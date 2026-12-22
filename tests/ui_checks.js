@@ -336,6 +336,107 @@ check('a phone selects with a long press and pinches to zoom', async (p) => {
   eq(await p.evaluate((b) => state.scale > b * 1.3, before), true, 'zoomed in');
 });
 
+// Opens the play tab with the demo tree of the mod, time standing still.
+const playMod = async (p) => {
+  await p.click('#tab-play');
+  await p.waitForFunction(() => play.game && !play.loading);
+  await p.evaluate(() => { play.speed = 0; });
+};
+const game = (p, fn) => p.evaluate(`((g) => (${fn})(g))(play.game)`);
+
+check('the play tab runs a focus, pays its reward and asks what its event wants', async (p) => {
+  await playMod(p);
+  const [x, y] = await centre(p, 'DMO_new_constitution');
+  await p.mouse.dblclick(x, y);
+  eq(await game(p, g => g.world.focus.id), 'DMO_new_constitution', 'double click');
+  await p.click('#play-skip');
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, document.querySelector('[data-id="DMO_new_constitution"]').dataset.play]), [35, 'done']);
+  const before = await game(p, g => g.view().pp);
+  await p.click('#play-skip');
+  await p.waitForSelector('#play-event .hoi4-ev-opt-btn');
+  eq(await p.evaluate(() => [Boolean(play.clock), play.game.pending.id]), [false, 'DMO_events.1'], 'the event stops time');
+  await p.keyboard.press('2');
+  eq(await p.evaluate(() => document.getElementById('play-event').classList.contains('hidden')), true, 'answered with a key');
+  eq(await game(p, g => g.view().pp) > before + 50, true, 'effect of the option');
+});
+
+check('the played game can be rewound and is still there after a reload', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.begin('DMO_new_constitution'); stopHere(); });
+  await p.keyboard.press('ArrowRight');
+  const day = await game(p, g => g.world.day);
+  await p.keyboard.press('ArrowLeft');
+  eq(await game(p, g => [g.world.day < g.world.start + 35, g.log.length <= 1]), [true, true], 'rewound');
+  await p.evaluate(() => goTo(play.points.length - 1));
+  eq(await game(p, g => g.world.day), day, 'and forward');
+  await p.click('#tab-ref');
+  await p.reload();
+  await p.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await game(p, g => [g.world.day, g.log.length > 1]), [day, true], 'after a reload');
+});
+
+check('the play tab follows changes of the draft and plays up to a focus', async (p) => {
+  await useDraft(p, [node(1, 4, 0, { cost: 1 }), node(2, 4, 1, { cost: 1, prereqs: ['TST_1'] }), node(3, 8, 0, { cost: 9 }), node(4, 6, 2, { cost: 1, prereqGroups: [['TST_2', 'TST_3']] })]);
+  await playMod(p);
+  eq(await p.evaluate(() => [play.src, play.tag]), ['draft', 'TST']);
+  await p.evaluate(() => { PLAY_ACTIONS.plan('TST_4'); stopHere(); });
+  eq(await p.evaluate(() => [...play.plan].sort()), ['TST_1', 'TST_2', 'TST_4'], 'the shortest way');
+  await p.click('#tab-edit');
+  await p.evaluate(() => { getActiveNodes().find(n => n.id === 'TST_1').reward = 'add_political_power = 500'; persistDraft('TST'); });
+  await playMod(p);
+  eq(await game(p, g => g.world.focus && g.world.focus.id), 'TST_1', 'the focus goes on');
+  await p.keyboard.press('ArrowRight');
+  eq(await game(p, g => g.view().pp > 490), true, 'with its new reward');
+});
+
+check('panels of the play tab: a decision, the world and code of your own', async (p) => {
+  await playMod(p);
+  await p.click('#play-world');
+  await p.fill('#drawer textarea', 'add_political_power = 200\nadd_ideas = no_such_spirit\nmake_it_rain = yes');
+  await p.click('[data-p="run"]');
+  eq(await game(p, g => [g.view().pp, g.problems.size, [...g.missing.keys()]]), [200, 1, ['make_it_rain']]);
+  await p.click('#play-decisions');
+  await p.click('#drawer [data-p="decide"]');
+  eq(await game(p, g => g.view().pp), 160, 'the decision costs 40');
+  await p.click('#play-report');
+  eq(await p.evaluate(() => /no_such_spirit/.test(document.getElementById('drawer').innerText)), true, 'the report names it');
+});
+
+check('the AI trial shows on every card how often a focus is taken', async (p) => {
+  await playMod(p);
+  await p.click('#play-report');
+  await p.click('[data-p="study"]');
+  await p.waitForFunction(() => play.study, null, { timeout: 20000 });
+  const shares = await p.evaluate(() => [...document.querySelectorAll('.focus-card .fc-share')].map(e => parseInt(e.textContent, 10)));
+  eq([shares.length, shares.filter(n => n === 100).length, shares.filter(n => n > 0 && n < 100).length], [5, 3, 2]);
+});
+
+check('time stops when the play tab is left, and its page is fully translated', async (p) => {
+  await playMod(p);
+  await p.keyboard.press(' ');
+  eq(await p.evaluate(() => Boolean(play.clock)), true, 'space starts time');
+  await p.click('#play-log');
+  eq(await p.evaluate(() => (document.body.innerText.match(/.*[\u00e7\u011f\u0131\u015f\u0130\u011e\u015e].*/g) || [])), [], 'Turkish text');
+  await p.click('#tab-ref');
+  eq(await p.evaluate(() => [Boolean(play.clock), document.getElementById('hud').offsetHeight]), [false, 0]);
+});
+
+check('a phone can play: the sheet makes room for time and events', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { document.querySelector('[data-id="DMO_new_constitution"]').scrollIntoView(); });
+  const [x, y] = await centre(p, 'DMO_new_constitution');
+  await p.touchscreen.tap(x, y);
+  await p.tap('#drawer [data-p="begin"]');
+  eq(await p.evaluate(() => [document.getElementById('drawer').classList.contains('hidden'), play.game.world.focus.id]), [true, 'DMO_new_constitution']);
+  const box = await p.evaluate(() => { const r = document.getElementById('play-dock').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= innerHeight]; });
+  eq(box, [true, true, true], 'the controls fit');
+  await p.evaluate(() => { stopHere(); play.game.fireEvent('DMO_events.1'); drawPlay(true); });
+  await p.tap('#play-event .hoi4-ev-opt-btn');
+  eq(await game(p, g => g.pending), null);
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.

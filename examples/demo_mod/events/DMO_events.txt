@@ -30,3 +30,55 @@ news_event = {
 		name = DMO_events.2.a
 	}
 }
+
+country_event = {
+	id = DMO_events.3
+	title = DMO_events.3.t
+	desc = DMO_events.3.d
+	is_triggered_only = yes
+
+	option = {
+		name = DMO_events.3.a
+		ai_chance = { factor = 3 }
+		DMO_take_the_hills = yes
+	}
+	option = {
+		name = DMO_events.3.b
+		ai_chance = { factor = 1 }
+		declare_war_on = {
+			target = DMN
+			type = annex_everything
+		}
+	}
+	option = {
+		name = DMO_events.3.c
+		ai_chance = { factor = 1 }
+		add_stability = 0.03
+	}
+}
+
+country_event = {
+	id = DMO_events.4
+	title = DMO_events.4.t
+	desc = DMO_events.4.d
+	fire_only_once = yes
+	trigger = {
+		tag = DMO
+		has_stability < 0.5
+		date > 1936.6.1
+	}
+	mean_time_to_happen = { days = 120 }
+
+	option = {
+		name = DMO_events.4.a
+		add_political_power = -50
+		add_stability = 0.05
+	}
+	option = {
+		name = DMO_events.4.b
+		add_popularity = {
+			ideology = communism
+			popularity = 0.05
+		}
+	}
+}

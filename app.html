@@ -120,7 +120,8 @@
     #search-count { font-size: 11px; color: var(--muted); min-width: 34px; text-align: center; }
     /* Controls that do nothing on a tab are not shown there. */
     body[data-tab="ref"] [data-on]:not([data-on~="ref"]), body[data-tab="edit"] [data-on]:not([data-on~="edit"]),
-    body[data-tab="icons"] [data-on]:not([data-on~="icons"]), body[data-tab="events"] [data-on]:not([data-on~="events"]) { display: none !important; }
+    body[data-tab="icons"] [data-on]:not([data-on~="icons"]), body[data-tab="events"] [data-on]:not([data-on~="events"]),
+    body[data-tab="play"] [data-on]:not([data-on~="play"]) { display: none !important; }
 
     /* Work area: canvas and side panel */
     .workspace { flex: 1; display: flex; min-height: 0; position: relative; }
@@ -160,7 +161,7 @@
       background: linear-gradient(180deg, #2b3541 0%, #1f2731 54%, #171d24 100%); color: var(--text);
       border: 1px solid #435062; user-select: none; touch-action: none; cursor: pointer;
       box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 3px 9px rgba(0,0,0,.4);
-      contain: layout style;
+      content-visibility: auto; overflow-clip-margin: 3px;  /* cards outside the view cost nothing; the margin keeps the line on the border */
     }
     .focus-card::before {
       content: ''; position: absolute; inset: -1px -1px auto; height: 4px; border-radius: 9px 9px 0 0;
@@ -215,6 +216,7 @@
       position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 32; display: flex; align-items: flex-end; gap: 12px; pointer-events: none;
     }
     .bottom-bar > * > * { pointer-events: auto; }
+    .bottom-bar { container-type: inline-size; }
     .bottom-center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .dock, .multi-bar, .map-tools {
       background: rgba(24,29,36,.95); border: 1px solid var(--line-2); border-radius: 13px; box-shadow: var(--shadow);
@@ -425,6 +427,93 @@
     .icon-btn.x { color: var(--red); } .hoi4-ev-news .hoi4-ev-meta .icon-btn.x { color: #a3271f; }
     .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
+    /* === Play tab === */
+    .hud { display: flex; align-items: stretch; gap: 2px; flex: none; padding: 4px 10px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(180deg, #231f16, #1a1813); border-bottom: 1px solid #54472a; z-index: 20; }
+    .hud:empty { display: none; }
+    .hud-item, .hud-idea {
+      display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 2px 9px; border: 1px solid transparent; border-radius: 8px;
+      background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
+    }
+    .hud-item:hover, .hud-idea:hover { background: rgba(216,177,90,.12); border-color: #54472a; }
+    .hud-item > .ic { color: var(--gold); width: 18px; height: 18px; }
+    .hud-item b { display: block; font-size: 13.5px; line-height: 1.2; } .hud-item small { display: block; font-size: 10.5px; line-height: 1.2; color: var(--muted); }
+    .hud-item small.up, .up { color: var(--green); } .hud-item small.down, .down { color: var(--red); }
+    .hud-flag { width: 44px; height: 28px; object-fit: cover; border: 1px solid #6b5a3c; border-radius: 3px; background: #2b2619; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: var(--gold-2); flex: none; }
+    .hud-ideas { display: flex; align-items: center; gap: 3px; margin-left: 4px; padding-left: 8px; border-left: 1px solid #54472a; }
+    .hud-idea { min-height: 36px; width: 38px; padding: 1px; justify-content: center; }
+    .idea-pic { width: 34px; height: 34px; object-fit: contain; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 800; font-size: 11px; color: var(--gold-2); background: #2f2818; border: 1px solid #54472a; }
+    img.idea-pic { background: none; border: none; }
+
+    .focus-card[data-play] .fc-flags { color: var(--cat); }
+    .focus-card[data-play="done"], .focus-card[data-play="bypassed"] { --cat: var(--gold); border-color: #a98639; background: linear-gradient(180deg, #51452a 0%, #312a19 54%, #201c12 100%); }
+    .focus-card[data-play="open"] { --cat: var(--green); border-color: #4d9169; background: linear-gradient(180deg, #2c4538 0%, #1f2f29 54%, #17211d 100%); }
+    .focus-card[data-play="unsure"] { --cat: var(--amber); border: 1px dashed var(--amber); }
+    .focus-card[data-play="active"] { --cat: var(--blue); border-color: var(--blue); box-shadow: 0 0 0 2px rgba(116,179,255,.45), 0 0 22px rgba(116,179,255,.35); z-index: 5; }
+    .focus-card[data-play="blocked"] { --cat: var(--red); }
+    .focus-card[data-play="locked"] .fc-icon { opacity: .42; } .focus-card[data-play="locked"] .fc-title { color: var(--muted); }
+    .focus-card[data-play="excluded"] { opacity: .34; } .focus-card[data-play="excluded"] .fc-title { text-decoration: line-through; }
+    .focus-card[data-play="hidden"], .edge.gone, .edge-mark.gone { display: none; }
+    .focus-card.selected[data-play] { box-shadow: 0 0 0 2px var(--gold-2), 0 10px 26px rgba(0,0,0,.55); }
+    .focus-card.planned { outline: 2px dotted var(--cyan); outline-offset: 2px; }
+    .edge.lit { stroke: #c9a24c; stroke-width: 2.8; }
+    .fc-progress { position: absolute; left: 0; right: 0; bottom: 37px; height: 4px; background: rgba(8,11,15,.7); pointer-events: none; }
+    .fc-progress i { display: block; height: 100%; background: var(--blue); transform-origin: 0 0; }
+    .fc-share { display: inline-block; padding: 1px 4px; border-radius: 5px; background: rgba(79,209,224,.18); color: var(--cyan); font-weight: 700; } .fc-share.none { background: rgba(242,127,120,.2); color: var(--red); }
+
+    @media (min-width: 701px) {
+      @container (max-width: 940px) { .play-dock .btn:not(#play-toggle) { min-width: 40px; } .play-dock .btn:not(#play-toggle) .lbl { display: none; } }
+      @container (max-width: 740px) { .play-dock .btn:not(#play-toggle) { min-width: 32px; padding-inline: 5px; } .play-dock .speed { display: none; } }
+    }
+    .play-dock .btn { min-width: 54px; position: relative; } .play-dock .break { display: none; }
+    .play-event > div:focus { outline: none; }
+    .play-dock #play-toggle { min-width: 70px; background: var(--gold); color: var(--gold-ink); }
+    .play-dock #play-toggle:hover { background: var(--gold-2); color: var(--gold-ink); }
+    .play-dock #play-date { min-width: 104px; } #play-date b { font-size: 14px; color: var(--gold-2); font-variant-numeric: tabular-nums; }
+    .speed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; font-size: 11px; font-weight: 600; color: var(--soft); }
+    .speed div { display: flex; align-items: flex-end; gap: 2px; height: 22px; }
+    .dock .speed button { width: 11px; min-width: 0; min-height: 0; padding: 0; border: none; border-radius: 3px; background: var(--line-2); cursor: pointer; }
+    .dock .speed button.on { background: var(--gold); }
+    .badge { position: absolute; top: 2px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: var(--gold-ink); font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; }
+    .badge:empty { display: none; } .badge.warn { background: var(--red); color: #2a0f0d; }
+    .play-now {
+      display: flex; align-items: center; gap: 10px; max-width: min(620px, 100%); padding: 6px 7px 6px 13px; background: rgba(24,29,36,.95); border: 1px solid var(--line-2);
+      border-radius: 11px; box-shadow: var(--shadow); font-size: 12.5px; position: relative; overflow: hidden;
+    }
+    .play-now:empty { display: none; } .play-now.wait { border-color: var(--green); }
+    .play-now > span { min-width: 0; } .play-now b { color: var(--text); }
+    .play-now > i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--blue); transform-origin: 0 0; }
+    .play-event { position: absolute; inset: 0; z-index: 45; display: flex; align-items: safe center; justify-content: center; padding: 14px; background: rgba(6,8,11,.55); overflow-y: auto; }
+    .play-event.hidden { display: none; }
+    .play-event > div { width: 100%; max-width: 470px; flex: none; } .play-event > .hoi4-ev-news { max-width: 560px; }
+    .play-event .hoi4-ev-pic { max-height: 210px; }
+    .play-event .hoi4-ev-opt-btn { cursor: pointer; padding: 9px 12px; font-size: 14px; }
+    .play-event .hoi4-ev-opt-btn:hover, .play-event .hoi4-ev-opt-btn:focus-visible { border-color: var(--gold-2); filter: brightness(1.25); }
+    .play-event .fx { font-family: system-ui, sans-serif; padding: 3px 12px 5px 26px; } .hoi4-ev-news .fx { color: #3d3121; } .hoi4-ev-news .fx .good { color: #1f6a3a; } .hoi4-ev-news .fx .bad { color: #9c241c; }
+
+    .fx, .needs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; line-height: 1.45; }
+    .fx .fx, .needs .needs { padding-left: 14px; margin-top: 3px; border-left: 1px solid var(--line-2); }
+    .fx .good { color: var(--green); } .fx .bad { color: var(--red); } .fx li.good > .fx, .fx li.bad > .fx { color: var(--text); }
+    .fx .raw { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+    .needs li > div { display: flex; align-items: flex-start; gap: 6px; } .needs li > div > .ic { width: 15px; height: 15px; margin-top: 1px; }
+    .needs .yes > div > .ic { color: var(--green); } .needs .no > div > .ic { color: var(--red); } .needs .maybe > div > .ic { color: var(--amber); }
+    .needs .pick { display: inline-flex; gap: 3px; margin-left: auto; flex: none; }
+    .play-card { border: 1px solid var(--line); border-radius: 10px; background: #1b2129; padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; }
+    .play-card.can { border-color: #4d9169; } .play-card.hot { border-color: var(--amber); }
+    .play-card > .top { display: flex; align-items: center; gap: 9px; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; } button.top { cursor: pointer; }
+    .play-card .top > span:not(.idea-pic) { flex: 1; min-width: 0; } .play-card .top b { display: block; } .play-card small { color: var(--muted); }
+    .bars { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--field); } .bars i { display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+    .log-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--gold-2); }
+    .log-line { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; line-height: 1.4; } .log-line .ic { width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+    .log-line button { background: none; border: none; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+    .log-line.done .ic { color: var(--gold); } .log-line.fail .ic, .log-line.cancel .ic { color: var(--red); } .log-line.event .ic { color: var(--blue); }
+    .share-row { display: grid; grid-template-columns: 1fr 44px 82px; align-items: center; gap: 8px; width: 100%; padding: 5px 7px; border: none; border-radius: 7px; background: none; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+    .share-row:hover { background: var(--raised); } .share-row small { color: var(--muted); }
+    .range { width: 100%; accent-color: var(--gold); margin: 0; }
+    .c-Y, .c-H { color: #ffd56a; } .c-G { color: #5fd08a; } .c-R { color: #ff8178; } .c-B { color: #6fa8ff; } .c-g { color: #9aa3ad; } .c-O { color: #ff9d4a; } .c-L { color: #c9b98f; } .c-T, .c-W { color: #fff; }
+    .hoi4-ev-news .c-Y, .hoi4-ev-news .c-H { color: #7a5200; } .hoi4-ev-news .c-W, .hoi4-ev-news .c-T { color: #000; } .hoi4-ev-news .c-G { color: #1f6a3a; } .hoi4-ev-news .c-R { color: #9c241c; }
+    .issue + details { margin-top: 8px; }
+
     @media (max-width: 1240px) {
       .brand span, #palette-btn kbd { display: none; }
       .bar-tools .btn .lbl { display: none; }
@@ -468,6 +557,14 @@
       .gallery-view { padding: 12px 10px 20px; } #pick-banner { top: -12px; margin: -12px -10px 10px; padding: 9px 10px; }
       .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
       .toast { bottom: 84px; width: max-content; } .selecting .toast { bottom: 190px; }
+      /* Playing: the country's numbers in one row to swipe, time and panels in two rows. */
+      [data-tab="play"] #src-group, [data-tab="play"] .search, [data-tab="play"] #save-status, [data-tab="play"] #help-btn, [data-tab="play"] #lang-select, [data-tab="play"] .bar-break.second { display: none !important; }
+      #play-src { order: 11; } #play-src .lbl { display: inline; } #play-new { order: 11; } #play-new .lbl { display: none; }
+      .hud { padding: 3px 6px; } .hud-item { padding: 2px 7px; gap: 5px; min-height: 38px; }
+      .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; }
+      .play-dock #play-toggle { min-width: 0; } .play-dock #play-date { flex: 1.6 1 0; min-width: 0; padding: 6px 0 4px; } #play-date b { font-size: 12px; }
+      .play-dock .break { display: block; flex-basis: 100%; height: 0; } .dock .speed button { width: 13px; }
+      .play-now { width: 100%; } [data-tab="play"] .toast { bottom: 188px; }
       .tool-banner { width: calc(100% - 16px); top: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; } .tool-banner span { flex: 1 1 60%; }
     }
   </style>
@@ -517,6 +614,20 @@
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7.5 2.7v5.3c0 4.4-3 7.6-7.5 9-4.500-1.400-7.500-4.600-7.500-9V6.200z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14" stroke-width="4"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7" stroke-width="2.600"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M15.500 5.200a3.200 3.200 0 0 1 0 5.700M17.500 14.300c2.200.7 3.500 2.500 3.500 5.200"/></symbol>
+  <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3.500 20V10.500l5.500 3v-3l5.500 3V4.500h5V20zM7.500 17h1M12 17h1M16.500 17h1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/></symbol>
+  <symbol id="i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="5.500" r="2"/><path d="M12 7.500V20M8 11h8M4.500 13.500c.5 4 3.500 6.500 7.500 6.500s7-2.500 7.500-6.500"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3.500h6M10 3.500v6l-5.300 9A1.700 1.700 0 0 0 6.200 21h11.600a1.700 1.700 0 0 0 1.500-2.500L14 9.500v-6M7.500 15h9"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.500" y="6.500" width="11" height="11" rx="2"/><path d="M9.500 3v3.500M14.500 3v3.500M9.500 17.500V21M14.500 17.500V21M3 9.500h3.500M3 14.500h3.500M17.500 9.500H21M17.500 14.500H21"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 4l12.500 12.500M20 4L7.500 16.500M14.500 18.500l4-4M17 17l3 3M9.500 18.500l-4-4M7 17l-3 3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M5 20.500h14M6 17h12v-3l-4-1.500c-.8-3 1-3.500 1-6a3 3 0 0 0-6 0c0 2.500 1.800 3 1 6L6 14z"/></symbol>
 </svg>
 <div class="app-shell">
 
@@ -529,6 +640,7 @@
         <button id="tab-edit" class="tab" role="tab" aria-selected="false" type="button"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span class="lbl">Taslak</span></button>
         <button id="tab-icons" class="tab" role="tab" aria-selected="false" type="button"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span class="lbl">İkonlar</span></button>
         <button id="tab-events" class="tab" role="tab" aria-selected="false" type="button"><svg class="ic" aria-hidden="true"><use href="#i-news"/></svg><span class="lbl">Eventler</span></button>
+        <button id="tab-play" class="tab" role="tab" aria-selected="false" type="button" title="Ağacı oyunu açmadan oyna"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Oyna</span></button>
       </div>
       <div class="spacer"></div>
       <button id="save-status" class="btn btn-sm btn-ghost" type="button" aria-live="polite"><span class="lbl"></span></button>
@@ -540,9 +652,14 @@
 
     <i class="bar-break"></i>
     <div class="bar bar-tools">
-      <select id="country-select" class="select" aria-label="Ülke Seç" data-on="ref edit"></select>
+      <select id="country-select" class="select" aria-label="Ülke Seç" data-on="ref edit play"></select>
       <span id="status-info" class="muted" data-on="ref edit">Yükleniyor...</span>
-      <div id="src-group" class="group" data-on="ref icons events">
+      <div id="play-src" class="seg" role="group" aria-label="Oynanacak ağaç" data-on="play">
+        <button id="play-src-draft" class="btn" type="button" title="Taslağındaki odakları ve eventleri oyna"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span class="lbl">Taslak</span></button>
+        <button id="play-src-mod" class="btn" type="button" title="Moddaki ağacı oyna"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="lbl">Mod</span></button>
+      </div>
+      <button id="play-new" class="btn btn-icon" type="button" data-on="play" title="Baştan başla veya başlangıç tarihini değiştir"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg><span class="lbl">Yeni Oyun</span></button>
+      <div id="src-group" class="group" data-on="ref icons events play">
         <div class="seg" role="group" aria-label="Kaynak Seçimi">
           <button id="src-github" class="btn" type="button" title="GitHub'daki dallar"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">GitHub</span></button>
           <button id="src-local" class="btn" type="button" title="Bu bilgisayardaki dosyalar"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Yerel</span></button>
@@ -559,7 +676,7 @@
       </div>
       <div class="spacer"></div>
       <i class="bar-break second"></i>
-      <div class="search" data-on="ref edit icons">
+      <div class="search" data-on="ref edit icons play">
         <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
         <input id="search-input" class="input" type="search" placeholder="Odak ara..." autocomplete="off" />
         <span id="search-count" style="display:none;"></span>
@@ -577,6 +694,9 @@
       </select>
     </div>
   </header>
+
+  <!-- THE COUNTRY BEING PLAYED -->
+  <div id="hud" class="hud" data-on="play"></div>
 
   <div class="workspace">
   <main class="main-area">
@@ -596,7 +716,7 @@
       <button id="tool-cancel-btn" class="btn btn-sm" type="button">Vazgeç</button>
     </div>
 
-    <div class="bottom-bar" data-on="ref edit">
+    <div class="bottom-bar" data-on="ref edit play">
       <div class="bottom-center">
         <div id="multi-bar" class="multi-bar" role="toolbar" aria-label="Seçili odaklar">
           <span id="multi-count"></span>
@@ -621,6 +741,20 @@
           <button id="tool-undo" class="btn" type="button" title="Geri Al (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="lbl">Geri Al</span></button>
           <button id="tool-redo" class="btn" type="button" title="Yinele (Ctrl+Y)"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg><span class="lbl">Yinele</span></button>
         </div>
+        <div id="play-now" class="play-now" data-on="play" aria-live="polite"></div>
+        <div id="play-dock" class="dock play-dock" role="toolbar" aria-label="Oyun denetimleri" data-on="play">
+          <button id="play-back" class="btn" type="button" title="Son hamleden önceye dön (←)"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="lbl">Geri Sar</span></button>
+          <button id="play-toggle" class="btn" type="button" title="Zamanı başlat veya durdur (Boşluk)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Oynat</span></button>
+          <button id="play-skip" class="btn" type="button" title="Odak bitene veya event çıkana kadar atla (→)"><svg class="ic" aria-hidden="true"><use href="#i-skip"/></svg><span class="lbl">Atla</span></button>
+          <div class="speed" role="group" aria-label="Hız"><div></div><span class="lbl">Hız</span></div>
+          <button id="play-date" class="btn" type="button" title="Takvim: geri dön veya bir tarihe atla"><b></b><span class="lbl"></span></button>
+          <i class="sep"></i><i class="break"></i>
+          <button id="play-ai" class="btn" type="button" aria-pressed="false" title="Odakları, kararları ve event seçeneklerini bilgisayar seçsin"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span class="lbl">Yapay Zeka</span></button>
+          <button id="play-decisions" class="btn" type="button" title="Kararlar ve görevler"><svg class="ic" aria-hidden="true"><use href="#i-stamp"/></svg><span class="lbl">Kararlar</span><span class="badge"></span></button>
+          <button id="play-world" class="btn" type="button" title="Savaş, gerginlik ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
+          <button id="play-log" class="btn" type="button" title="Olan biten ve zaman çizelgesi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Günlük</span></button>
+          <button id="play-report" class="btn" type="button" title="Eksikler, varsayımlar ve toplu deneme"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span class="lbl">Rapor</span><span class="badge warn"></span></button>
+        </div>
       </div>
       <div id="minimap-box" class="map-tools">
         <canvas id="minimap"></canvas>
@@ -634,6 +768,9 @@
         </div>
       </div>
     </div>
+
+    <!-- AN EVENT OF THE RUNNING GAME -->
+    <div id="play-event" class="play-event hidden" data-on="play"></div>
 
     <!-- EVENTS DRAFT & VIEWER -->
     <div id="events-view" class="gallery-view hidden">
@@ -715,6 +852,7 @@
         <li>Moddaki bir ağacı değiştirmek için Ağacı Taslağa Al düğmesine bas.</li>
         <li>Taslak sekmesinde odağa dokunup düzenle, sürükleyip yerini değiştir.</li>
         <li>Boş bir kareye çift dokununca oraya yeni odak eklenir.</li>
+        <li>Oyna sekmesinde ağacı oyunu açmadan dene.</li>
         <li>Bitince Dışa Aktar düğmesinden oyuna hazır dosyaları üret.</li>
       </ol>
       <p>Taslaklar kendiliğinden kaydedilir. Stüdyo mod dosyalarına hiçbir zaman yazmaz.</p>
@@ -727,11 +865,19 @@
         <tr><td>Tekerlek, <kbd>Shift</kbd> + tekerlek</td><td>Yakınlaştır, yana kaydır</td></tr>
         <tr><td>Dosya bırak</td><td>Görseli karta bırakınca ikon olur; .txt ve .json ağaç olarak alınır</td></tr>
       </tbody></table>
+      <h3>Oyna sekmesi</h3>
+      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Harita, savaş ve üretim hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
+      <table class="keys"><tbody>
+        <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
+        <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
+        <tr><td>Çift tıkla</td><td>Alınabilir odağı hemen başlat</td></tr>
+        <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Açık eventin seçeneğini seç</td></tr>
+      </tbody></table>
       <h3>Klavye</h3>
       <table class="keys"><tbody>
         <tr><td><kbd>Ctrl+K</kbd></td><td>Odak, ülke veya komut bul</td></tr>
         <tr><td><kbd>Ctrl+F</kbd></td><td>Açık sekmede ara</td></tr>
-        <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Sekmeler arasında geç</td></tr>
+        <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Sekmeler arasında geç</td></tr>
         <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></td><td>Yakınlaştır, uzaklaştır, sığdır</td></tr>
         <tr><td><kbd>N</kbd></td><td>Seçili odağın altına yeni odak ekle</td></tr>
         <tr><td><kbd>Ctrl+D</kbd></td><td>Seçili odağı çoğalt</td></tr>
@@ -1038,7 +1184,7 @@
   ];
 
   const state = {
-    tab: 'ref',       // 'ref' | 'edit' | 'icons' | 'events'
+    tab: 'ref',       // 'ref' | 'edit' | 'icons' | 'events' | 'play'
     source: 'github', // 'github' | 'local'
     sources: { github: [], local: [] },
     sourceRef: { github: 'origin/main', local: 'WORKTREE' },
@@ -1386,7 +1532,7 @@
 
     return {
       load, touch, adopt, pull, resolveConflict,
-      saveNow() { for (const tag of Object.keys(meta)) flush(tag); },
+      saveNow: () => Promise.all(Object.keys(meta).map(flush)),
       isSaved: (tag) => Boolean(meta[tag]),
       status() {
         const dirty = Object.keys(meta).filter(t => meta[t].dirty);
@@ -1459,7 +1605,11 @@
     return state.drafts[state.draftTag];
   }
 
+  // The tabs that show a tree on the canvas.
+  const onTree = () => state.tab === 'ref' || state.tab === 'edit' || state.tab === 'play';
+
   function getActiveNodes() {
+    if (state.tab === 'play') return play.nodes;
     if (state.tab === 'ref') {
       return (state.refData.trees[state.refTag] && state.refData.trees[state.refTag].focuses) || [];
     }
@@ -1576,12 +1726,12 @@
   })();
   place.views = Object(place.views);
   place.sections = Object(place.sections);  // which parts of the side panel are open
-  const viewKey = () => `${state.tab === 'edit' ? 'draft' : 'mod'}:${state.tab === 'edit' ? state.draftTag : state.refTag}`;
+  const viewKey = () => (state.tab === 'play' ? `play:${playKey()}` : state.tab === 'edit' ? `draft:${state.draftTag}` : `mod:${state.refTag}`);
   let shownView = '';   // the tree the camera belongs to; differs from viewKey() while switching
   let placeTimer = 0;
 
   function rememberPlace() {
-    if (shownView === viewKey() && (state.tab === 'ref' || state.tab === 'edit') && getActiveNodes().length) {
+    if (shownView === viewKey() && onTree() && getActiveNodes().length) {
       delete place.views[shownView];  // re-added last, so that the oldest one is dropped first
       place.views[shownView] = [state.scale, state.tx, state.ty];
       const keys = Object.keys(place.views);
@@ -1590,6 +1740,7 @@
     clearTimeout(placeTimer);
     placeTimer = setTimeout(() => {
       for (const k of ['tab', 'source', 'sourceRef', 'sourceCountry', 'draftTag', 'evTag']) place[k] = state[k];
+      place.play = [play.src, play.tag, play.speed];
       try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (_) { /* storage full */ }
     }, 300);
   }
@@ -1604,6 +1755,11 @@
     state.refTag = state.sourceCountry[state.source];
     if (isTag(place.draftTag)) state.draftTag = place.draftTag;
     if (isTag(place.evTag)) state.evTag = place.evTag;
+    if (Array.isArray(place.play)) {
+      const [src, tag, speed] = place.play;
+      Object.assign(play, { src: src === 'draft' ? 'draft' : 'mod', tag: String(tag || ''), speed: SPEEDS[speed] ? speed : 2 });
+      drawSpeed();
+    }
   }
 
   function showView() {
@@ -1703,10 +1859,13 @@
   function freeArea() {
     const r = viewport.getBoundingClientRect();
     const sheet = !drawer.classList.contains('hidden') && getComputedStyle(drawer).position === 'absolute' ? drawer.offsetHeight : 0;
-    return { w: r.width, h: Math.max(140, r.height - Math.max(sheet, state.tab === 'edit' ? 80 : 0)) };
+    return { w: r.width, h: Math.max(140, r.height - Math.max(sheet, state.tab === 'edit' ? 80 : state.tab === 'play' ? (r.width < 600 ? 180 : 120) : 0)) };
   }
 
-  function treeBounds(nodes = getActiveNodes()) {
+  // Branches the player cannot see yet take no part in the view.
+  const visibleNodes = () => (state.tab === 'play' && play.game ? play.nodes.filter(n => { const f = play.game.byId.get(n.id); return !f || play.shown[f.i] !== 'hidden'; }) : getActiveNodes());
+
+  function treeBounds(nodes = visibleNodes()) {
     if (!nodes.length) return null;
     const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
     const a = toPx(Math.min(...xs), Math.min(...ys)), b = toPx(Math.max(...xs), Math.max(...ys));
@@ -1715,32 +1874,42 @@
 
   // The minimap shows the whole tree in its own proportions; `mm` turns world into map coordinates.
   let mm = null;
+  let minimapStale = true;  // cards were added, moved, selected or changed their state
+  const mmCards = document.createElement('canvas');
   function drawMinimap() {
-    if (minimapBox.classList.contains('collapsed') || (state.tab !== 'ref' && state.tab !== 'edit')) return;
-    const nodes = getActiveNodes(), box = treeBounds(nodes);
+    if (minimapBox.classList.contains('collapsed') || !onTree()) return;
     const w = minimap.clientWidth, h = minimap.clientHeight, dpr = window.devicePixelRatio || 1;
-    if (minimap.width !== Math.round(w * dpr) || minimap.height !== Math.round(h * dpr)) {
-      minimap.width = Math.round(w * dpr);
-      minimap.height = Math.round(h * dpr);
-    }
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (minimap.width !== pw || minimap.height !== ph) { minimap.width = mmCards.width = pw; minimap.height = mmCards.height = ph; minimapStale = true; }
+    if (minimapStale) drawMinimapCards(w, h, dpr);
+    mmCtx.setTransform(1, 0, 0, 1, 0, 0);
+    mmCtx.clearRect(0, 0, pw, ph);
+    if (!mm || !w) return;
+    mmCtx.drawImage(mmCards, 0, 0);
     mmCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    mmCtx.clearRect(0, 0, w, h);
+    const { k } = mm;
+    mmCtx.strokeStyle = '#f1d18a';
+    mmCtx.lineWidth = 1.5;
+    mmCtx.strokeRect(-state.tx / state.scale * k + mm.x, -state.ty / state.scale * k + mm.y, viewport.clientWidth / state.scale * k, viewport.clientHeight / state.scale * k);
+  }
+  function drawMinimapCards(w, h, dpr) {
+    const nodes = visibleNodes(), box = treeBounds(nodes), c = mmCards.getContext('2d');
+    minimapStale = false;
     mm = null;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
     if (!box || !w) return;
     const bw = box.x1 - box.x0 + 160, bh = box.y1 - box.y0 + 160;
     const k = Math.min(w / bw, h / bh, 0.12);
     mm = { k, x: w / 2 - (box.x0 + box.x1) / 2 * k, y: h / 2 - (box.y0 + box.y1) / 2 * k };
     for (const f of nodes) {
       const p = toPx(f.x, f.y), on = f.id === state.selectedId || state.multiIds.has(f.id);
-      mmCtx.fillStyle = on ? '#fff' : state.tab === 'edit' ? catObj(f.cat).color : '#8d9bb0';
-      mmCtx.globalAlpha = on ? 1 : 0.8;
-      mmCtx.fillRect(p.x * k + mm.x, p.y * k + mm.y, Math.max(2, CARD_W * k), Math.max(2, CARD_H * k));
+      const played = state.tab === 'play' && play.game && play.game.byId.get(f.id);
+      c.fillStyle = on ? '#fff' : played ? PLAY_COLORS[play.shown[played.i]] || '#5b6777' : state.tab === 'edit' ? catObj(f.cat).color : '#8d9bb0';
+      c.globalAlpha = on ? 1 : 0.8;
+      c.fillRect(p.x * k + mm.x, p.y * k + mm.y, Math.max(2, CARD_W * k), Math.max(2, CARD_H * k));
     }
-    mmCtx.globalAlpha = 1;
-    const r = viewport.getBoundingClientRect();
-    mmCtx.strokeStyle = '#f1d18a';
-    mmCtx.lineWidth = 1.5;
-    mmCtx.strokeRect(-state.tx / state.scale * k + mm.x, -state.ty / state.scale * k + mm.y, r.width / state.scale * k, r.height / state.scale * k);
+    c.globalAlpha = 1;
   }
 
   function fitScale() {
@@ -1760,7 +1929,7 @@
 
   // The first row at a readable size: the start view of trees that are too big to show whole.
   function focusTopRoots(smooth = true) {
-    const nodes = getActiveNodes();
+    const nodes = visibleNodes();
     if (!nodes.length) return;
     const top = Math.min(...nodes.map(n => n.y));
     const roots = nodes.filter(n => n.y <= top + 1);
@@ -1820,11 +1989,20 @@
     return `/api/${kind}/${encodeURIComponent(name)}.png?ref=${encodeURIComponent(state.ref)}&amp;v=${encodeURIComponent(state.refData.assetVersion || '')}${any ? '&amp;any=1' : ''}`;
   }
 
+  const noImage = new Set();  // pictures the server does not have, asked for once
+
+  // Icons that can be shown: those of the mod and, when it is installed, of the game.
+  const hasIcon = (name) => {
+    const d = state.refData;
+    if (!d.icons) d.icons = new Set([...(d.goalIcons || []), ...(d.gameIcons || [])]);
+    return d.icons.has(name);
+  };
+
   function renderIconHtml(f, large = false) {
     const glyph = f.icon ? `<span>${fallbackGlyph(f.icon)}</span>` : ic('flag');
-    const img = (cls, src) => `<img class="${cls}" loading="lazy" decoding="async" src="${src}" alt="" data-glyph="${escapeHtml(glyph)}" onerror="this.outerHTML=this.dataset.glyph" />`;
-    const any = state.tab === 'edit';
-    if (f.icon && (f.hasCustomIcon || state.refData.goalIcons.includes(f.icon))) {
+    const img = (cls, src) => (noImage.has(src) ? glyph : `<img class="${cls}" loading="lazy" decoding="async" src="${src}" alt="" data-glyph="${escapeHtml(glyph)}" onerror="noImage.add(escapeHtml(this.getAttribute('src'))); this.outerHTML=this.dataset.glyph" />`);
+    const any = state.tab === 'edit' || (state.tab === 'play' && play.src === 'draft');
+    if (f.icon && (f.hasCustomIcon || hasIcon(f.icon))) {
       return img(large ? 'icon-img-lg' : 'icon-img', assetUrl('icon', f.icon, any));
     }
     if (f.leaderTag && (any || state.refData.leaders.includes(f.leaderTag))) return img('leader-img', assetUrl('leader', f.leaderTag, any));
@@ -1862,6 +2040,7 @@
 
   function closeDrawer() {
     state.selectedId = null;
+    play.panel = '';
     drawer.classList.add('hidden');
     renderCardsHighlight();
   }
@@ -1903,7 +2082,7 @@
 
   function updateSearchControls() {
     const countEl = $('search-count'), prevBtn = $('search-prev'), nextBtn = $('search-next');
-    const on = Boolean(state.query) && (state.tab === 'ref' || state.tab === 'edit');
+    const on = Boolean(state.query) && onTree();
     const matches = on ? getSearchMatches() : [];
     if (state.searchIdx >= matches.length) state.searchIdx = matches.length - 1;
     countEl.style.display = on ? '' : 'none';
@@ -1922,7 +2101,7 @@
 
   // Opens a focus of the shown tree in the side panel and brings it into view.
   function showFocus(f) {
-    if (state.tab === 'edit') openEditDrawer(f.id); else openRefDrawer(f.id);
+    (state.tab === 'edit' ? openEditDrawer : state.tab === 'play' ? openPlayFocus : openRefDrawer)(f.id);
     panToNode(f);
   }
 
@@ -1940,15 +2119,17 @@
     return true;
   }
 
-  function computePathTimeline(targetId, nodes) {
-    const map = new Map(nodes.map(n => [n.id, n]));
+  const MONTHS = [T('Oca'), T('Şub'), T('Mar'), T('Nis'), T('May'), T('Haz'), T('Tem'), T('Ağu'), T('Eyl'), T('Eki'), T('Kas'), T('Ara')];
+
+  // The focuses to take for one of them, itself included. Focuses are taken one at a time: every AND
+  // group adds its whole path, an OR group its cheapest. `weight` multiplies the cost of a focus.
+  function focusPath(targetId, map, weight = () => 1) {
     const memo = new Map();
-    const costSum = (ids) => { let t = 0; for (const id of ids) t += costOf(map.get(id)); return t; };
-    // Focuses are taken one at a time: every AND group adds its whole path, an OR group its cheapest.
+    const costSum = (ids) => { let t = 0; for (const id of ids) t += costOf(map.get(id)) * weight(id) || 0; return t; };
     const needed = (id, trail) => {
       if (memo.has(id)) return memo.get(id);
       const out = new Set([id]);
-      for (const grp of getPrereqGroups(map.get(id))) {
+      if (weight(id) > 0) for (const grp of getPrereqGroups(map.get(id))) {
         let best = null;
         for (const pid of grp) {
           if (!map.has(pid) || trail.has(pid)) continue;
@@ -1960,10 +2141,15 @@
       memo.set(id, out);
       return out;
     };
-    const days = map.has(targetId) ? Math.round(costSum(needed(targetId, new Set([targetId]))) * 7) : 0;
-    const dt = new Date(Date.UTC(1936, 0, 1 + days));
-    const months = [T('Oca'), T('Şub'), T('Mar'), T('Nis'), T('May'), T('Haz'), T('Tem'), T('Ağu'), T('Eyl'), T('Eki'), T('Kas'), T('Ara')];
-    return { days, dateStr: `${dt.getUTCDate()} ${months[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` };
+    return map.has(targetId) ? needed(targetId, new Set([targetId])) : new Set();
+  }
+
+  function computePathTimeline(targetId, nodes) {
+    const map = new Map(nodes.map(n => [n.id, n]));
+    let cost = 0;
+    for (const id of focusPath(targetId, map)) cost += costOf(map.get(id));
+    const days = Math.round(cost * 7), dt = new Date(Date.UTC(1936, 0, 1 + days));
+    return { days, dateStr: `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` };
   }
 
   function updateMultiBar() {
@@ -2000,6 +2186,7 @@
       if (e.hot !== hot) { e.hot = hot; e.path.classList.toggle('hot', hot); }
     }
     updateMultiBar();
+    minimapStale = true;
     drawMinimap();
   }
 
@@ -2010,8 +2197,18 @@
   let cardRows = [];           // { y, cards: [{ id, x }] }: what a line has to go around
 
   // The parts of a card, in the order of its child elements.
-  function cardParts(f, dupTotal = 1) {
+  function cardParts(f, dupTotal = 1, card = null) {
     const isEdit = state.tab === 'edit';
+    if (state.tab === 'play') {
+      const seen = play.study && play.study.focuses.find(x => x.id === f.id), share = seen ? Math.round(seen.n / play.study.runs * 100) : 0;
+      return [
+        renderIconHtml(f),
+        seen ? `<span class="fc-share ${share ? '' : 'none'}" title="${T('Yapay zeka oyunlarının kaçında bittiği')}">${T('%{0}', share)}</span>` : '',
+        T('{0}g', daysOf(f)),
+        card ? card.parts[3] : '',  // the sign of its state, see drawCards()
+        `<span class="line-clamp-2">${escapeHtml(f.title)}</span>`,
+      ];
+    }
     const hasCond = Boolean((f.available && f.available.trim()) || (f.bypass && f.bypass.trim()));
     return [
       renderIconHtml(f),
@@ -2028,7 +2225,7 @@
   function refreshCard(f) {
     const card = cardEls.get(f.id);
     if (!card) return;
-    cardParts(f).forEach((html, i) => {
+    cardParts(f, 1, card).forEach((html, i) => {
       if (card.parts[i] !== html) { card.parts[i] = html; card.children[i].innerHTML = html; }
     });
   }
@@ -2207,6 +2404,7 @@
     }
     nodesLayer.appendChild(frag);
     renderStatus(nodes);
+    if (state.tab === 'play') dressTree();
     renderCardsHighlight();
   }
 
@@ -2218,10 +2416,17 @@
     $('clone-tree-btn').disabled = isEdit || !nodes.length;
 
     const box = $('empty-state');
+    if (state.tab === 'play' && nodes.length && !play.game) {
+      box.style.display = 'flex';
+      box.innerHTML = play.error ? `${ic('close')}<div>${T('Oyun hazırlanamadı: {0}', escapeHtml(play.error))}</div><button id="empty-btn" class="btn btn-primary" type="button">${T('Tekrar dene')}</button>` : `${ic('sync')}<div>${T('Ülke, eventler ve kararlar okunuyor...')}</div>`;
+      if (play.error) $('empty-btn').addEventListener('click', openPlay);
+      return;
+    }
     box.style.display = nodes.length ? 'none' : 'flex';
     if (nodes.length) return;
     const button = (label) => `<button id="empty-btn" class="btn btn-primary" type="button">${label}</button>`;
-    if (isEdit) box.innerHTML = `${ic('tree')}<div>${T('Bu taslakta odak kalmadı.')}</div>${button(T('İlk odağı ekle'))}`;
+    if (state.tab === 'play' && !state.loading && !state.loadError) box.innerHTML = `${ic('play')}<div>${T('Oynanacak odak yok. Taslak sekmesinde birkaç odak ekle veya başka bir ülke seç.')}</div>${button(T('Taslağa geç'))}`;
+    else if (isEdit) box.innerHTML = `${ic('tree')}<div>${T('Bu taslakta odak kalmadı.')}</div>${button(T('İlk odağı ekle'))}`;
     else if (state.loading) box.innerHTML = `${ic('sync')}<div>${T('Mod dosyaları okunuyor...')}</div>`;
     else if (state.loadError) box.innerHTML = `${ic('close')}<div>${T('Mod okunamadı: {0}', escapeHtml(state.loadError))}</div>${button(T('Tekrar dene'))}`;
     else box.innerHTML = `${ic('tree')}<div>${T('Bu kaynakta odak ağacı yok. Kendi ağacını Taslak sekmesinde kurabilirsin.')}</div>${button(T('Taslağa geç'))}`;
@@ -2237,11 +2442,11 @@
     `<span class="chip ${cls}"><button type="button" data-${attr}="${escapeHtml(id)}">${escapeHtml(label)}</button></span>`;
   const none = () => `<span class="muted">${T('Yok')}</span>`;
 
-  function openRefDrawer(id) {
-    const nodes = getActiveNodes();
+  const block = (label, body) => `<div><div class="label">${label}</div>${body}</div>`;
+
+  // What comes before and after a focus and what it excludes, as buttons with data-jump.
+  function focusLinks(f, nodes) {
     const map = new Map(nodes.map(n => [n.id, n]));
-    const f = map.get(id);
-    if (!f) return;
     const children = nodes.filter(n => n.prereqs.some(grp => grp.includes(f.id)));
     const mutex = f.mutually.map(mid => map.get(mid)).filter(Boolean);
     const jumps = (arr, cls) => (arr.length ? arr.map(x => chipButton('jump', x.id, x.title, cls)).join('') : none());
@@ -2249,7 +2454,16 @@
       const chips = grp.filter(pid => map.has(pid)).map(pid => chipButton('jump', pid, map.get(pid).title, grp.length > 1 ? 'chip-or' : ''));
       return grp.length > 1 && chips.length ? `<div class="or-group">${chips.join(`<b>${T('VEYA')}</b>`)}</div>` : chips.join('');
     }).join('');
-    const block = (label, body) => `<div><div class="label">${label}</div>${body}</div>`;
+    return block(T('Önkoşullar'), `<div class="chip-wrap">${parents || none()}</div>`)
+      + (mutex.length ? block(T('Dışladıkları'), `<div class="chip-wrap">${jumps(mutex, 'chip-mutex')}</div>`) : '')
+      + block(T('Sonraki odaklar'), `<div class="chip-wrap">${jumps(children)}</div>`);
+  }
+
+  function openRefDrawer(id) {
+    const nodes = getActiveNodes();
+    const map = new Map(nodes.map(n => [n.id, n]));
+    const f = map.get(id);
+    if (!f) return;
     const code = (text) => `<textarea class="textarea code" rows="${Math.min(9, text.split('\n').length + 1)}" readonly>${escapeHtml(text)}</textarea>`;
 
     const same = showDrawer(id, T('{0} · moddaki odak', state.refTag), `
@@ -2264,9 +2478,7 @@
       </div>
       ${f.desc ? block(T('Açıklama'), `<div style="line-height:1.5;white-space:pre-line;">${escapeHtml(f.desc)}</div>`) : ''}
       ${f.highlights && f.highlights.length ? block(T('Öne çıkan etkiler'), `<ul style="margin:0;padding-left:18px;line-height:1.6;">${f.highlights.map(h => `<li>${escapeHtml(trLabel(h))}</li>`).join('')}</ul>`) : ''}
-      ${block(T('Önkoşullar'), `<div class="chip-wrap">${parents || none()}</div>`)}
-      ${mutex.length ? block(T('Dışladıkları'), `<div class="chip-wrap">${jumps(mutex, 'chip-mutex')}</div>`) : ''}
-      ${block(T('Sonraki odaklar'), `<div class="chip-wrap">${jumps(children)}</div>`)}
+      ${focusLinks(f, nodes)}
       ${f.available || f.bypass ? section('ref-cond', 'scale', T('Koşullar'), '', false,
         (f.available ? block(T('Alınabilme koşulu (available)'), code(f.available)) : '') + (f.bypass ? block(T('Atlama koşulu (bypass)'), code(f.bypass)) : '')) : ''}
       ${f.reward ? section('ref-reward', 'gift', T('Ödül kodu'), '', false, code(f.reward)) : ''}
@@ -2781,7 +2993,7 @@
     if (Array.isArray(f.prereqGroups) && f.prereqGroups.length) {
       return f.prereqGroups.map(g => (Array.isArray(g) ? g.filter(Boolean) : [g].filter(Boolean))).filter(g => g.length);
     }
-    return (f.prereqs || []).map(p => [p]);
+    return (f.prereqs || []).map(p => (Array.isArray(p) ? p : [p]));  // the trees of the mod have groups already
   }
 
   function setPrereqGroups(f, groups) {
@@ -3057,8 +3269,8 @@
   viewport.addEventListener('contextmenu', (e) => { if (e.target.closest('.focus-card')) e.preventDefault(); });  // long press
 
   function tap(g, e, isTouch) {
-    if (state.tab === 'ref') {
-      if (g.cardId) openRefDrawer(g.cardId); else if (state.selectedId) closeDrawer();
+    if (state.tab !== 'edit') {
+      if (g.cardId) (state.tab === 'play' ? openPlayFocus : openRefDrawer)(g.cardId); else if (state.selectedId) closeDrawer();
       return;
     }
     const f = g.cardId && getActiveNodes().find(n => n.id === g.cardId);
@@ -3236,7 +3448,8 @@
 
   // === TABS AND COUNTRIES ===
   function setCountry(tab, tag) {
-    if (tab === 'edit') {
+    if (tab === 'play') choosePlay(play.src, tag);
+    else if (tab === 'edit') {
       if (tag === state.draftTag) return;
       state.draftTag = tag;
       state.undoStack = [];
@@ -3264,6 +3477,12 @@
       return;
     }
     const { trees } = state.refData, tags = Object.keys(trees).sort();
+    if (state.tab === 'play') {
+      const all = [...new Set([...tags, ...Object.keys(state.drafts).filter(t => isPlayable(state.drafts[t]))])].sort();
+      countrySelect.innerHTML = all.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}${COUNTRY_NAMES[t] && COUNTRY_NAMES[t] !== t ? ` — ${escapeHtml(COUNTRY_NAMES[t])}` : ''}</option>`).join('');
+      countrySelect.value = play.tag;
+      return;
+    }
     if (!trees[state.refTag] && tags.length) state.refTag = tags[0];
     countrySelect.innerHTML = tags.map(tag => {
       const t = trees[tag], name = COUNTRY_NAMES[tag] || t.label;
@@ -3275,10 +3494,14 @@
   const searchInput = $('search-input');
 
   function switchTab(nextTab, opts = {}) {
+    // The play tab opens with the tree that was being looked at.
+    if (nextTab === 'play' && state.tab === 'edit') choosePlay('draft', state.draftTag);
+    else if (nextTab === 'play' && state.tab === 'ref' && state.refTag) choosePlay('mod', state.refTag);
+    if (state.tab === 'play' && nextTab !== 'play') { pauseClock(); saveGame(); }
     state.tab = nextTab;
     document.body.dataset.tab = nextTab;
     rememberPlace();
-    for (const t of ['ref', 'edit', 'icons', 'events']) $(`tab-${t}`).setAttribute('aria-selected', t === nextTab);
+    for (const t of ['ref', 'edit', 'icons', 'events', 'play']) $(`tab-${t}`).setAttribute('aria-selected', t === nextTab);
     galleryView.classList.toggle('hidden', nextTab !== 'icons');
     $('events-view').classList.toggle('hidden', nextTab !== 'events');
     state.pickingIconFor = null;
@@ -3294,7 +3517,7 @@
     if (nextTab === 'icons') renderGallery();
     else if (nextTab === 'events') renderEventsView();
     else {
-      renderTree();
+      if (nextTab === 'play') { openPlay(); populateCountrySelect(); } else renderTree();
       if (opts.fit) delete place.views[viewKey()];
       if (opts.preserveView) shownView = viewKey(); else showView();
     }
@@ -3745,6 +3968,860 @@
     return { txt: buildHoi4Txt(state.draftTag, nodes, head), yml: buildHoi4Yml(nodes), note: notes.join(', ') };
   }
 
+  // === PLAY ===
+  // sim.js knows the rules of the game. This part draws it, lets time run and passes on what the
+  // player does. Everything drawn while time runs changes only what is different from before.
+  const play = {
+    src: 'mod', tag: '', speed: 2,                       // what is played, and how fast
+    game: null, data: null, nodes: [], sprites: new Set(), sign: '', mod: null,
+    loading: false, error: '', request: 0,
+    clock: 0, last: 0, debt: 0, resume: false,           // `resume`: time goes on after the answer to an event
+    shown: [], lines: new Map(), bar: null,              // what the cards show now
+    points: [], cut: 0, book: null,                      // moments to go back to; `cut` is the one shown
+    plan: new Set(), goal: '',                           // focuses that are taken one after another
+    panel: '', html: '', drawn: 0, held: false, open: '', inputs: {},
+    seed: 1, study: null, workers: [], progress: 0,
+  };
+  const SPEEDS = [3, 8, 20, 60, 250];                    // days per second
+  const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event');
+  const playKey = () => `${play.src}:${play.tag}`;
+  const playTree = () => (play.src === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag]);
+  const isPlayable = (tree) => Boolean(tree && (tree.nodes || tree.focuses || []).length);
+  const playCountry = () => (isTag(play.tag) ? play.tag : isTag((playTree() || {}).tag) ? playTree().tag : state.draftTag);
+  const number = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }), fine = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+  const percent = (v) => T('%{0}', number.format(v * 100));
+  const share = (v) => (v < 0 ? '−' : '+') + percent(Math.abs(v));
+  const signed = (v, format = fine) => (v < 0 ? '−' : '+') + format.format(Math.abs(v));
+  const short = (n) => (Math.abs(n) >= 1e6 ? T('{0} Mn', number.format(n / 1e6)) : Math.abs(n) >= 1e4 ? T('{0} B', number.format(n / 1e3)) : number.format(Math.round(n)));
+  const dateText = (y, m, d) => `${d} ${MONTHS[m - 1]} ${y}`;
+  const dayText = (day) => dateText(...FocusSim.dateOf(day));
+  const isOpen = (s) => s === 'open' || s === 'unsure';
+
+  let simReady = null;  // the rules are loaded when they are first needed
+  const loadSim = () => simReady || (simReady = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/sim.js';
+    s.onload = resolve;
+    s.onerror = () => { simReady = null; reject(new Error(T('Oyun kuralları (sim.js) yüklenemedi'))); };
+    document.head.appendChild(s);
+  }));
+
+  /* ----- starting, saving and going back */
+
+  // What the game is built from. When it changes, the running game goes on with the new version.
+  const playSign = () => {
+    const stamp = (d) => (d ? d.updatedAt || 0 : 0);
+    return [playKey(), state.ref, ...(play.src === 'draft' ? [stamp(playTree()), ...Object.values(state.evDrafts).map(stamp)] : [])].join('|');
+  };
+
+  function choosePlay(src, tag) {
+    if (play.src === src && play.tag === tag) return;
+    pauseClock();
+    saveGame();
+    stopStudy();
+    Object.assign(play, { src, tag, game: null, data: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {} });
+    play.plan.clear();
+  }
+
+  async function openPlay() {
+    if (!isPlayable(playTree())) {
+      const other = play.src === 'draft' ? 'mod' : 'draft', tree = other === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag];
+      if (isPlayable(tree)) choosePlay(other, play.tag);
+      else if (!state.loading && !play.tag) {
+        const tag = Object.keys(state.refData.trees).sort()[0] || Object.keys(state.drafts)[0];
+        if (tag) choosePlay(state.refData.trees[tag] ? 'mod' : 'draft', tag);
+      }
+    }
+    press($('play-src-draft'), play.src === 'draft');
+    press($('play-src-mod'), play.src === 'mod');
+    $('play-src-draft').disabled = !isPlayable(state.drafts[play.tag]);
+    $('play-src-mod').disabled = !isPlayable(state.refData.trees[play.tag]);
+    const sign = playSign();
+    if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
+    const request = ++play.request, before = play.game ? packGame() : savedGame(), points = play.points;
+    pauseClock();
+    Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || state.loading, nodes: playNodes(), shown: [], study: null });
+    renderTree();
+    if (state.loading || !play.nodes.length) return;     // showMod() calls again
+    try {
+      // The server looks at the drafts to find out which spirits and texts the country needs.
+      await Promise.all([draftStore.saveNow(), eventStore.saveNow()]);
+      const [res] = await Promise.all([fetch(`/api/play?ref=${encodeURIComponent(state.ref)}&tag=${encodeURIComponent(playCountry())}`), loadSim()]);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (request !== play.request) return;
+      buildGame(data, before);
+      if (points.length > 1) Object.assign(play, { points, cut: points.length });
+      Object.assign(play, { sign, mod: state.refData });
+    } catch (e) {
+      if (request !== play.request) return;
+      play.error = e.message;
+    }
+    play.loading = false;
+    if (state.tab !== 'play') return;
+    renderStatus(play.nodes);  // the cards are there already
+    dressTree();
+    renderCardsHighlight();
+  }
+
+  function playNodes() {
+    const tree = playTree();
+    if (!tree) return [];
+    return play.src === 'mod' ? tree.focuses : tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
+  }
+
+  function buildGame(data, before) {
+    const events = new Map(data.events.map(e => [e.id, e])), tree = playTree();
+    if (play.src === 'draft') for (const d of Object.values(state.evDrafts)) for (const e of d.events || []) events.set(e.id, e);
+    play.sprites = new Set(data.sprites);
+    play.data = {
+      play: data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
+      focuses: play.nodes.map(f => ({ ...f, cost: costOf(f), groups: f.prereqs })),
+    };
+    const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format });
+    play.seed = (before && before.seed) || newSeed();
+    game.reset({ start: (before && before.start) || '1936.1.1', seed: play.seed });
+    play.game = game;
+    play.points = [{ day: game.world.day, label: T('Oyunun başı'), s: game.save() }];
+    play.cut = 0;
+    play.book = null;
+    if (before) {
+      try {
+        game.load(before.s);
+        game.log.length = 0;
+        game.log.push(...before.log);
+        play.cut = 1;
+      } catch (_) { game.load(play.points[0].s); }
+    }
+  }
+  const newSeed = () => Math.floor(Math.random() * 2 ** 30) + 1;
+
+  const packGame = () => {
+    const { world, log } = play.game, s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
+    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, seed: play.seed, time: Date.now() };
+  };
+  const PLAY_STORE = `${STORAGE_KEY}:play:`;
+  function savedGame() {
+    try { return JSON.parse(localStorage.getItem(PLAY_STORE + playKey())); } catch (_) { return null; }
+  }
+  // Only the last few games are kept: the space on the device belongs to the drafts.
+  function saveGame() {
+    if (!play.game) return;
+    try {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith(PLAY_STORE) && k !== PLAY_STORE + playKey());
+      if (keys.length > 5) {
+        const age = (k) => { try { return JSON.parse(localStorage.getItem(k)).time || 0; } catch (_) { return 0; } };
+        keys.sort((a, b) => age(b) - age(a)).slice(5).forEach(k => localStorage.removeItem(k));
+      }
+      localStorage.setItem(PLAY_STORE + playKey(), JSON.stringify(packGame()));
+    } catch (_) { /* storage full: the game goes on, it is only not remembered */ }
+  }
+  window.addEventListener('pagehide', saveGame);
+
+  // Time or the player changes something: what was beyond the shown moment is no longer true.
+  function settle() {
+    if (play.cut >= play.points.length) return;
+    play.points.length = play.cut + 1;
+    play.cut++;
+    play.book = null;
+  }
+  function mark(label) {
+    settle();
+    const s = play.game.save(), last = play.points[play.points.length - 1], { day } = play.game.world;
+    if (last && last.day === day && last.s === s) { last.label = label || last.label; return; }
+    play.points.push({ day, label, s });
+    if (play.points.length > 400) play.points.splice(play.points.findIndex((p, i) => i && !p.label) || 1, 1);
+    play.cut = play.points.length;
+  }
+  function goTo(i) {
+    const { game, points } = play, to = points[i];
+    if (!game || !to) return;
+    pauseClock();
+    if (play.cut >= points.length) { mark(''); play.book = game.log.slice(); }
+    if (!play.book) play.book = game.log.slice();
+    game.load(to.s);
+    game.log.length = 0;
+    game.log.push(...play.book.slice(0, game.world.logged));
+    play.cut = points.indexOf(to);
+    clearPlan();
+    drawPlay(true);
+  }
+  // Back to before the last thing the player did.
+  function rewind() {
+    if (!play.game) return;
+    const from = Math.min(play.cut, play.points.length);
+    for (let i = from - 1; i >= 0; i--) if (play.points[i].label) { goTo(i); return; }
+    toast(T('Oyunun başındasın'));
+  }
+  function goToDay(day) {
+    const { world } = play.game;
+    if (day < world.day) {
+      let i = play.points.length - 1;
+      while (i > 0 && play.points[i].day > day) i--;
+      goTo(i);
+    }
+    advance(day, false);
+  }
+
+  /* ----- time */
+
+  function startClock() {
+    if (!play.game || play.clock) return;
+    if (play.game.pending) { drawPlay(true); return; }
+    play.last = performance.now();
+    play.debt = 0;
+    play.clock = requestAnimationFrame(tick);
+    drawPlay();
+  }
+  function pauseClock() {
+    if (!play.clock) return;
+    cancelAnimationFrame(play.clock);
+    play.clock = 0;
+    play.resume = false;
+  }
+  function tick(now) {
+    const end = performance.now() + 10;
+    play.debt = Math.min(play.debt + (now - play.last) / 1000 * SPEEDS[play.speed], SPEEDS[play.speed] / 4 + 1);
+    play.last = now;
+    play.clock = requestAnimationFrame(tick);
+    while (play.debt >= 1) {
+      play.debt--;
+      if (!step()) { stopHere(true); return; }
+      if (performance.now() > end) { play.debt = 0; break; }
+    }
+    drawPlay();
+  }
+  function stopHere(resume = false) {
+    pauseClock();
+    play.resume = resume && Boolean(play.game.pending);
+    saveGame();
+    drawPlay(true);
+  }
+
+  // One day. False when the player has to do something, or with `every` also when a focus ended.
+  function step(every = false) {
+    const { game } = play, { world } = game;
+    settle();
+    if (play.plan.size && !world.focus) followPlan();
+    game.day();
+    if (FocusSim.dateOf(world.day)[2] === 1) mark('');
+    return handleStops(every);
+  }
+  function handleStops(every) {
+    const { game } = play;
+    let go = !game.pending;
+    for (const s of game.takeStops()) {
+      if (s.kind === 'idle') go = go && (play.plan.size > 0 || !game.statuses().some(isOpen));
+      else if (s.kind === 'cancel' || s.kind === 'fail') {
+        const line = [...game.log].reverse().find(x => x.kind === s.kind);
+        if (line) toast(line.text, true);
+        go = false;
+      } else if (s.kind === 'focus') {
+        play.plan.delete(s.id);
+        if (s.id === play.goal) { toast(T('Hedefe ulaşıldı: {0}', game.plain(game.focusName(s.id)))); clearPlan(); go = false; }
+        if (every) go = false;
+      }
+    }
+    return go;
+  }
+  // Runs without drawing until something happens, or until the given day.
+  function advance(until, every = true) {
+    pauseClock();
+    const { game } = play, { world } = game;
+    // Without anything under way there is nothing to wait for: a month passes.
+    if (!until) until = world.day + (world.focus || world.ai || play.plan.size ? 1095 : 30);
+    while (game.world.day < until && !game.pending) {
+      if (!step(every) && (every || game.pending)) break;
+    }
+    stopHere();
+  }
+
+  /* ----- a path to a focus further down */
+
+  function clearPlan() { play.plan.clear(); play.goal = ''; }
+  function planTo(id) {
+    const { game } = play, now = game.statuses(), states = new Map(game.focuses.map((f, i) => [f.id, now[i]]));
+    const path = focusPath(id, new Map(play.nodes.map(n => [n.id, n])), (x) => {
+      const s = states.get(x);
+      return s === 'done' || s === 'bypassed' ? 0 : s === 'excluded' || s === 'hidden' ? Infinity : 1;
+    });
+    clearPlan();
+    for (const x of path) if (!['done', 'bypassed'].includes(states.get(x))) play.plan.add(x);
+    play.goal = id;
+    if ([...play.plan].some(x => ['excluded', 'hidden'].includes(states.get(x)))) {
+      clearPlan();
+      toast(T('Bu odağa giden yol kapanmış'), true);
+      return;
+    }
+    game.world.ai = false;
+    if (!game.world.focus) followPlan();
+    startClock();
+    drawPlay(true);
+  }
+  function followPlan() {
+    const { game } = play;
+    for (const id of play.plan) {
+      if (!isOpen(game.status(game.byId.get(id)))) continue;
+      mark(T('Odak: {0}', game.plain(game.focusName(id))));
+      game.begin(id);
+      return;
+    }
+  }
+
+  // Everything the player does goes through here, so that it can be taken back.
+  function act(label, run) {
+    if (!play.game) return;
+    mark(label);
+    run(play.game);
+    handleStops(false);
+    play.cut = play.points.length;
+    saveGame();
+    drawPlay(true);
+  }
+
+  /* ----- drawing */
+
+  const PLAY_SIGNS = { done: 'check', bypassed: 'skip', blocked: 'lock', unsure: 'help', excluded: 'close', active: 'clock' };
+  const PLAY_COLORS = { done: '#d8b15a', bypassed: '#d8b15a', active: '#74b3ff', open: '#62cb8d', unsure: '#f3bb4f', blocked: '#a35652', locked: '#5b6777', excluded: '#3b424d' };
+
+  // Called by renderTree() once the cards are there.
+  function dressTree() {
+    play.shown = [];
+    play.lines = new Map();
+    for (const e of edges) for (const id of [e.a, e.b]) (play.lines.get(id) || play.lines.set(id, []).get(id)).push(e);
+    play.bar = document.createElement('div');
+    play.bar.className = 'fc-progress';
+    play.bar.innerHTML = '<i></i>';
+    drawPlay(true);
+  }
+
+  function drawCards() {
+    const { game, shown } = play, now = game.statuses();
+    let changed = false;
+    now.forEach((s, i) => {
+      if (shown[i] === s) return;
+      changed = true;
+      shown[i] = s;
+      const { id } = game.focuses[i], card = cardEls.get(id);
+      if (!card) return;
+      card.dataset.play = s;
+      const sign = PLAY_SIGNS[s] ? ic(PLAY_SIGNS[s]) : '';
+      if (card.parts[3] !== sign) { card.parts[3] = sign; card.children[3].innerHTML = sign; }
+      for (const e of play.lines.get(id) || []) {
+        if (e.a === id && e.type === 'prereq') e.path.classList.toggle('lit', s === 'done' || s === 'bypassed');
+        const other = game.byId.get(e.a === id ? e.b : e.a), gone = s === 'hidden' || (other && shown[other.i] === 'hidden');
+        e.path.classList.toggle('gone', gone);
+        if (e.mark) e.mark.classList.toggle('gone', gone);
+      }
+    });
+    for (const [id, card] of cardEls) if (card.classList.contains('planned') !== play.plan.has(id)) card.classList.toggle('planned', play.plan.has(id));
+    const { focus } = game.world;
+    if (focus) {
+      const card = cardEls.get(focus.id);
+      if (card && play.bar.parentNode !== card) card.appendChild(play.bar);
+      play.bar.firstChild.style.transform = `scaleX(${focus.p / focus.need})`;
+    } else play.bar.remove();
+    if (changed) minimapStale = true;
+    return changed;
+  }
+
+  const put = (el, text, cls) => {
+    if (el.shown !== text) { el.shown = text; el.textContent = text; }
+    if (cls !== undefined && el.className !== cls) el.className = cls;
+  };
+  const gfxUrl = (path) => `/api/gfx?ref=${encodeURIComponent(state.ref)}&amp;v=${encodeURIComponent(state.refData.assetVersion || '')}&amp;p=${encodeURIComponent(path)}`;
+  function flagHtml(gov) {
+    const flags = play.data.play.flags, tag = playCountry();
+    const file = [`${tag}_${gov}.`, `${tag}.`].map(start => flags.find(f => f.slice(f.lastIndexOf('/') + 1).startsWith(start))).find(Boolean);
+    return file ? `<img class="hud-flag" src="${gfxUrl(file)}" alt="" />` : `<span class="hud-flag">${escapeHtml(tag)}</span>`;
+  }
+  const spriteOf = (...names) => names.find(n => n && play.sprites.has(n));
+  function ideaHtml(name, ...names) {
+    const sprite = spriteOf(...names);
+    const letters = name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    return sprite ? `<img class="idea-pic" src="${assetUrl('icon', sprite, true)}" alt="" loading="lazy" />` : `<span class="idea-pic">${escapeHtml(letters)}</span>`;
+  }
+  const spiritHtml = (i) => ideaHtml(play.game.plain(play.game.ideaName(i.id)), `GFX_idea_${i.picture}`, i.picture, `GFX_${i.picture}`, `GFX_idea_${i.id}`);
+
+  const HUD_ITEMS = [
+    ['pp', 'star', T('Politik Güç')], ['stability', 'scale', T('İstikrar')], ['war', 'flag', T('Savaş Desteği')], ['manpower', 'people', T('İnsan Gücü')],
+    ['civ', 'factory', T('Sivil fabrika')], ['mil', 'gear', T('Askeri fabrika')], ['nav', 'anchor', T('Tersane')], ['slots', 'flask', T('Araştırma Slotu')], ['threat', 'globe', T('Dünya gerginliği')],
+  ];
+  let hudParts = null;
+  function drawHud(v) {
+    if (!hudParts || hudParts.key !== playKey()) {
+      hud.innerHTML = `<button class="hud-item" type="button" data-p="panel" data-v="country" title="${T('Ülke, lider ve milli ruhlar')}"><span class="hud-who"></span><span><b></b><small></small></span></button>`
+        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${id === 'threat' ? 'world' : 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
+        + '<div class="hud-ideas"></div>';
+      const items = [...hud.children];
+      hudParts = { key: playKey(), flag: items[0].firstChild, name: items[0].querySelector('b'), gov: items[0].querySelector('small'), ideas: items[items.length - 1], ideasKey: '', flagKey: '' };
+      HUD_ITEMS.forEach(([id], i) => { hudParts[id] = [items[i + 1].querySelector('b'), items[i + 1].querySelector('small')]; });
+    }
+    const p = hudParts, set = (id, value, note = '', cls = '') => { put(p[id][0], value); put(p[id][1], note, cls); };
+    if (p.flagKey !== v.gov) { p.flagKey = v.gov; p.flag.innerHTML = flagHtml(v.gov); }
+    put(p.name, v.name);
+    put(p.gov, play.game.ideologyName(v.gov));
+    set('pp', number.format(Math.floor(v.pp)), T('{0} / gün', signed(v.power.daily)), v.power.daily < 0 ? 'down' : 'up');
+    set('stability', percent(v.stability));
+    set('war', percent(v.warSupport));
+    set('manpower', short(v.manpower));
+    set('civ', String(v.factories.civ));
+    set('mil', String(v.factories.mil));
+    set('nav', String(v.factories.nav));
+    set('slots', String(v.slots));
+    set('threat', T('%{0}', number.format(v.threat)), v.wars.length ? T('Savaşta') : '', 'down');
+    const spirits = v.ideas.filter(i => !i.law), key = spirits.map(i => i.id).join();
+    if (p.ideasKey !== key) {
+      p.ideasKey = key;
+      p.ideas.style.display = spirits.length ? '' : 'none';
+      p.ideas.innerHTML = spirits.map(i => `<button class="hud-idea" type="button" data-p="idea" data-v="${escapeHtml(i.id)}" title="${escapeHtml(play.game.plain(play.game.ideaName(i.id)))}">${spiritHtml(i)}</button>`).join('');
+    }
+  }
+
+  function drawNow(states) {
+    const { game } = play, { focus, ai } = game.world;
+    const goal = play.goal ? `<br><small class="muted">${T('Hedef: {0} · sırada {1} odak', escapeHtml(game.plain(game.focusName(play.goal))), play.plan.size)}</small>` : '';
+    const stop = play.goal ? `<button class="btn btn-sm" type="button" data-p="unplan">${T('Hedefi bırak')}</button>` : '';
+    let html, wait = false;
+    if (focus) {
+      html = `<span><b>${escapeHtml(game.plain(game.focusName(focus.id)))}</b> · ${T('{0} gün kaldı', focus.need - focus.p)}${goal}</span>`
+        + `<button class="btn btn-sm" type="button" data-p="focus" data-v="${escapeHtml(focus.id)}">${T('Göster')}</button>${stop}<i style="transform:scaleX(${focus.p / focus.need})"></i>`;
+    } else {
+      const open = states.filter(isOpen).length;
+      wait = open > 0 && !ai && !play.plan.size;
+      if (wait) html = `<span><b>${T('Odak seç')}</b> · ${T('{0} odak alınabilir', open)}</span><button class="btn btn-sm" type="button" data-p="auto">${ic('cpu')}${T('Benim yerime seç')}</button>`;
+      else if (play.plan.size) html = `<span><b>${T('Koşulların sağlanması bekleniyor')}</b>${goal}</span>${stop}`;
+      else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>`;
+    }
+    if (playNow.shown !== html) { playNow.shown = html; playNow.innerHTML = html; }
+    playNow.classList.toggle('wait', wait);
+  }
+
+  // Colour codes of the game's texts (a section sign and a letter); everything else is shown as it is.
+  const paint = (s) => escapeHtml(s).replace(/\u00a3[\w|]+ ?/g, '').replace(/\u00a7([A-Za-z])([\s\S]*?)(?=\u00a7|$)/g, '<span class="c-$1">$2</span>').replace(/\u00a7!/g, '').replace(/\\n/g, '\n');
+  const effectsHtml = (list) => `<ul class="fx">${list.map(x => `<li class="${x.raw ? 'raw' : x.tone || ''}"${x.raw ? ` title="${T('Bu komut gösterilir ama hesaplanmaz')}"` : ''}>${paint(x.t)}${x.kids && x.kids.length ? effectsHtml(x.kids) : ''}</li>`).join('')}</ul>`;
+  // Conditions with their answer; where the studio cannot know it, the player decides.
+  const needsHtml = (list) => `<ul class="needs">${list.map(x => {
+    const set = x.id !== undefined ? play.game.assumptions[x.id] : undefined, yes = x.flip ? false : true;
+    const pick = x.id === undefined ? '' : `<span class="pick">${[[T('Evet'), yes], [T('Hayır'), !yes]].map(([label, value]) =>
+      `<button class="btn btn-xs ${set === value ? 'on' : ''}" type="button" data-p="assume" data-v="${escapeHtml(x.id)}" data-to="${set === value ? '' : Number(value)}">${label}</button>`).join('')}</span>`;
+    return `<li class="${x.ok === true ? 'yes' : x.ok === false ? 'no' : 'maybe'}"><div>${ic(x.ok === true ? 'check' : x.ok === false ? 'close' : 'help')}<span>${paint(x.t)}</span>${pick}</div>${x.kids && x.kids.length ? needsHtml(x.kids) : ''}</li>`;
+  }).join('')}</ul>`;
+
+  function drawEvent() {
+    const e = play.game.pending;
+    playEvent.classList.toggle('hidden', !e);
+    if (!e) { playEvent.shown = ''; return; }
+    const news = e.type === 'news_event', left = play.game.world.ask.length - 1;
+    const sprite = spriteOf(e.picture), pic = sprite ? `<img class="hoi4-ev-pic" src="${assetUrl('event_pic', sprite, true)}" alt="" />` : e.picture ? eventPicture({ picture: e.picture }, false) : '';
+    const html = `<div class="${news ? 'hoi4-ev-news' : 'hoi4-ev-country'}" role="dialog" tabindex="-1" aria-label="${escapeHtml(play.game.plain(e.title))}">
+      <div class="hoi4-ev-meta"><span><b class="mono">${escapeHtml(e.id)}</b>${e.from ? ` · ${T('Gönderen: {0}', escapeHtml(e.from))}` : ''}</span><span>${dayText(play.game.world.day)}${left ? ` · ${T('{0} event daha', left)}` : ''}</span></div>
+      <div class="hoi4-ev-hdr">${paint(e.title)}</div>
+      <div class="hoi4-ev-body">${pic}<div class="hoi4-ev-desc">${paint(e.desc)}</div>
+        <div class="hoi4-ev-opts">${e.options.map(o => `<button class="hoi4-ev-opt-btn" type="button" data-p="answer" data-v="${o.i}">${paint(o.label)}${o.unsure ? ' (?)' : ''}</button>${o.lines.length ? effectsHtml(o.lines) : ''}`).join('')
+        || `<button class="hoi4-ev-opt-btn" type="button" data-p="answer" data-v="-1">${T('Tamam')}</button>`}</div>
+      </div></div>`;
+    if (playEvent.shown === html) return;
+    playEvent.shown = html;
+    playEvent.innerHTML = html;
+    playEvent.scrollTop = 0;
+    if (isSheet()) hidePanel();
+    playEvent.firstElementChild.focus({ preventScroll: true });  // not a button: space must not answer by accident
+  }
+
+  const issueCount = () => play.game.missing.size + play.game.problems.size;
+  // `now`: also what is otherwise drawn only a few times a second.
+  function drawPlay(now = false) {
+    const { game } = play, on = Boolean(game) && state.tab === 'play';
+    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-decisions', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
+    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); } return; }
+    const changed = drawCards(), v = game.view(), running = play.clock > 0;
+    drawHud(v);
+    drawNow(play.shown);
+    put($('play-date').firstChild, dateText(...v.date));
+    put($('play-date').lastChild, T('{0}. gün', game.world.day - game.world.start + 1));
+    const main = $('play-toggle');
+    if (main.running !== running) {
+      main.running = running;
+      main.querySelector('use').setAttribute('href', running ? '#i-pause' : '#i-play');
+      setLabel(main, running ? T('Duraklat') : T('Oynat'));
+    }
+    press($('play-ai'), Boolean(game.world.ai));
+    if (now || performance.now() - play.drawn > 240) {
+      play.drawn = performance.now();
+      put($('play-decisions').lastChild, String(game.decisionList().filter(d => isOpen(d.state)).length || ''));
+      put($('play-report').lastChild, String(issueCount() || ''));
+      drawPanel(now);
+      if (changed || minimapStale) drawMinimap();
+    }
+    drawEvent();
+  }
+
+  /* ----- side panels */
+
+  const isSheet = () => getComputedStyle(drawer).position === 'absolute';
+  const button = (action, value, label, { icon = '', cls = '', title = '', off = false } = {}) =>
+    `<button class="btn btn-sm ${cls}" type="button" data-p="${action}" data-v="${escapeHtml(String(value))}" ${title ? `title="${title}"` : ''} ${off ? 'disabled' : ''}>${icon ? ic(icon) : ''}${label}</button>`;
+  // A field whose text survives the panel being drawn again.
+  const keep = (name, value = '') => `data-keep="${name}" value="${escapeHtml(play.inputs[name] ?? value)}"`;
+
+  const STATE_TEXT = {
+    done: T('Bitti'), bypassed: T('Atlandı'), active: T('Sürüyor'), open: T('Alınabilir'), unsure: T('Alınabilir, bir koşulu bilinmiyor'), blocked: T('Koşulu sağlanmıyor'),
+    locked: T('Önkoşulu bekliyor'), excluded: T('Seçtiğin başka odak bunu dışladı'), hidden: T('Gizli dal'),
+  };
+
+  function focusPanel(id) {
+    const { game } = play, f = play.nodes.find(n => n.id === id), sim = game.byId.get(id);
+    if (!f || !sim) return null;
+    const s = game.status(sim), { focus } = game.world, over = s === 'done' || s === 'bypassed', done = game.country(game.tag).done[id];
+    const needs = game.judge(f.available || ''), bypass = f.bypass ? game.judge(f.bypass) : [], effects = game.describe(f.reward || '');
+    const note = s === 'active' ? T('{0} gün kaldı', focus.need - focus.p) : over ? dayText(done) : '';
+    const body = `
+      <div class="col" style="align-items:center;text-align:center;font-size:44px;line-height:1.1;">
+        ${renderIconHtml(f, true)}
+        <div style="font-size:16px;font-weight:700;line-height:1.3;">${escapeHtml(game.plain(f.title))}</div>
+        <div class="row" style="justify-content:center;font-size:12px;line-height:1.4;">
+          <span class="pill" style="color:${PLAY_COLORS[s] || 'inherit'}">${STATE_TEXT[s]}${note ? ` · ${note}` : ''}</span><span class="pill">${T('{0} gün', sim.days)}</span>
+        </div>
+      </div>
+      ${f.desc ? `<div style="line-height:1.5;white-space:pre-line;">${paint(f.desc)}</div>` : ''}
+      ${effects.length ? block(T('Ödül'), effectsHtml(effects)) : block(T('Ödül'), `<span class="muted">${T('Bu odağın ödülü yok.')}</span>`)}
+      ${needs.length ? block(T('Alınma koşulu'), needsHtml(needs)) : ''}
+      ${bypass.length ? block(T('Atlama koşulu'), needsHtml(bypass)) : ''}
+      ${focusLinks(f, play.nodes)}
+      <div class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(f.id)}</div>`;
+    const foot = [
+      s === 'active' ? button('abandon', id, T('Odağı bırak'), { icon: 'close' }) : '',
+      isOpen(s) ? button('begin', id, focus ? T('Bırak ve bunu başlat') : T('Odağı Başlat'), { icon: 'play', cls: 'btn-primary' }) : '',
+      s === 'locked' || s === 'blocked' ? button('plan', id, T('Buraya kadar oyna'), { icon: 'skip', cls: 'btn-primary', title: T('Yoldaki odakları sırayla alır') }) : '',
+      over ? '' : button('finish', id, T('Hemen bitir'), { icon: 'check', title: T('Koşula ve süreye bakmadan bitmiş sayar') }),
+      play.src === 'draft' ? button('edit', id, T('Düzenle'), { icon: 'edit' }) : '',
+    ].join('');
+    return [f.title, body, foot];
+  }
+
+  const PLAY_PANELS = {
+    country() {
+      const { game } = play, v = game.view(), { leader, power } = v;
+      const colors = { democratic: '#4a7fd6', communism: '#c0473d', fascism: '#8a6b45', neutrality: '#8d9bb0' };
+      for (const [name, text] of Object.entries(play.data.play.ideologies)) {
+        const m = /color\s*=\s*(?:rgb\s*)?\{\s*(\d+)\s+(\d+)\s+(\d+)/.exec(text);
+        if (m) colors[name] = `rgb(${m.slice(1).join(',')})`;
+      }
+      const creed = leader && game.ideologyName(leader.ideology || v.gov);
+      const parties = Object.entries(v.pop).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+      const left = (i) => (i.until ? `<small>${T('{0} gün kaldı', i.until - v.day)}</small>` : '');
+      const spirit = (i) => {
+        const text = play.data.play.loc[`${i.id}_desc`];
+        return `<div class="play-card ${play.open === i.id ? 'hot' : ''}" data-idea="${escapeHtml(i.id)}"><div class="top">${spiritHtml(i)}<span><b>${paint(game.ideaName(i.id))}</b>${left(i)}</span></div>${effectsHtml(game.describeIdea(i.id))}${text ? `<small style="white-space:pre-line;">${paint(game.plain(text))}</small>` : ''}</div>`;
+      };
+      const pic = leader && (/^gfx\//.test(leader.pic) ? `<img class="leader-img" style="width:54px;height:54px;" src="${gfxUrl(leader.pic)}" alt="" />`
+        : spriteOf(leader.pic) ? `<img class="leader-img" style="width:54px;height:54px;" src="${assetUrl('icon', leader.pic, true)}" alt="" />`
+        : state.refData.leaders.includes(playCountry()) ? `<img class="leader-img" style="width:54px;height:54px;" src="${assetUrl('leader', playCountry(), true)}" alt="" />` : ic('people'));
+      const spirits = v.ideas.filter(i => !i.law), laws = v.ideas.filter(i => i.law);
+      const line = (t, value) => ({ t: `${t}: ${value}`, tone: '' });
+      return [v.name, `
+        ${leader ? `<div class="play-card"><div class="top">${pic}<span><b>${escapeHtml(leader.name)}</b><small>${escapeHtml(creed === leader.ideology ? game.ideologyName(v.gov) : creed)}</small></span></div>${game.leaderTraits(leader).map(t => `<div><b>${paint(t.name)}</b>${effectsHtml(t.lines)}</div>`).join('')}</div>` : ''}
+        ${block(T('Partiler'), `<div class="col"><div class="bars">${parties.map(([g, n]) => `<i style="width:${n}%;background:${colors[g] || '#8d9bb0'}"></i>`).join('')}</div><div class="legend">${parties.map(([g, n]) => `<span><i style="background:${colors[g] || '#8d9bb0'}"></i>${escapeHtml(game.ideologyName(g))} ${percent(n / 100)}</span>`).join('')}</div></div>`)}
+        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${block(T('Milli ruhlar'), spirits.length ? `<div class="col">${spirits.map(spirit).join('')}</div>` : none())}
+        ${laws.length ? block(T('Yasalar ve danışmanlar'), `<div class="col">${laws.map(spirit).join('')}</div>`) : ''}
+        ${block(T('Diğer'), effectsHtml([line(T('Eyalet'), v.states), line(T('Komuta gücü'), number.format(v.command)), line(T('Tecrübe (kara, deniz, hava)'), v.xp.map(x => number.format(x)).join(', ')), ...(v.faction ? [line(T('İttifak'), v.faction)] : []), ...(v.lord ? [line(T('Bağlı olduğu ülke'), game.countryName(v.lord))] : [])]))}`, ''];
+    },
+
+    decisions() {
+      const { game } = play, list = game.decisionList(), { day } = game.world;
+      const groups = new Map();
+      for (const d of list) (groups.get(d.cat) || groups.set(d.cat, []).get(d.cat)).push(d);
+      const card = (d) => {
+        const open = play.open === d.id, cost = d.costText ? paint(d.costText) : d.cost ? T('{0} Politik Güç', number.format(d.cost)) : T('Bedelsiz');
+        const time = d.until !== undefined ? T('{0} gün kaldı', d.until - day) : cost;
+        let more = '';
+        if (open) {
+          const x = game.decisionDetails(d.id);
+          more = (d.desc ? `<div style="white-space:pre-line;">${paint(d.desc)}</div>` : '') + (x.needs.length ? block(T('Koşullar'), needsHtml(x.needs)) : '')
+            + (x.effects.length ? block(T('Etkisi'), effectsHtml(x.effects)) : '') + (x.modifiers.length ? block(T('Sürerken'), effectsHtml(x.modifiers)) : '')
+            + (x.after.length ? block(T('Süre bitince'), effectsHtml(x.after)) : '') + (x.fail.length ? block(T('Başaramazsan'), effectsHtml(x.fail)) : '');
+        }
+        const icon = ideaHtml(game.plain(d.name), d.icon, `GFX_${d.icon}`, `GFX_decision_${d.icon}`);
+        return `<div class="play-card ${isOpen(d.state) ? 'can' : d.state === 'mission' ? 'hot' : ''}"><button class="top" type="button" data-p="unfold" data-v="${escapeHtml(d.id)}" aria-expanded="${open}">${icon}<span><b>${paint(d.name)}</b><small>${time}</small></span>${ic(open ? 'up' : 'down')}</button>${more}
+          ${d.state === 'mission' || d.state === 'running' ? '' : button('decide', d.id, T('Kararı al'), { icon: 'stamp', cls: isOpen(d.state) ? 'btn-primary' : '', off: !isOpen(d.state), title: isOpen(d.state) ? '' : T('Koşulu sağlanmıyor veya Politik Güç yetmiyor') })}</div>`;
+      };
+      const body = [...groups].map(([cat, items]) => block(escapeHtml(game.plain(game.categoryName(cat))), `<div class="col">${items.map(card).join('')}</div>`)).join('');
+      return [T('Kararlar'), body || `<div class="note-box">${T('Şu an görünen karar yok. Yenileri odaklarla veya zamanla açılabilir.')}</div>`, ''];
+    },
+
+    world() {
+      const { game } = play, v = game.view(), others = play.data.play.tags.filter(t => t !== game.tag);
+      const options = (list, name) => list.map(([value, label]) => `<option value="${escapeHtml(value)}" ${play.inputs[name] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
+      const named = others.map(t => [t, `${t} — ${game.countryName(t)}`]);
+      const adjust = (what, name, value, steps) => `<div class="list-row"><span>${name}<br><b>${value}</b></span><span class="row" style="gap:4px;">${steps.map(([n, label]) => button('adjust', `${what}:${n}`, label, {})).join('')}</span></div>`;
+      const step = [[-0.1, '−10'], [0.1, '+10']];
+      const flags = (list) => Object.keys(list).map(f => `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(f)}</span>`).join('');
+      return [T('Dünya ve deneme araçları'), `
+        ${block(T('Savaşlar'), v.wars.length ? `<div class="col">${v.wars.map(t => `<div class="list-row"><span>${escapeHtml(game.countryName(t))}</span>${button('peace', t, T('Barış yap'))}</div>`).join('')}</div>` : `<span class="muted">${T('Ülke barışta.')}</span>`)}
+        ${named.length ? `<div class="row" style="flex-wrap:nowrap;"><select class="select" style="flex:1;min-width:0;" data-keep="war" aria-label="${T('Ülke Seç')}">${options(named, 'war')}</select>${button('war', '', T('Savaş başlat'), { icon: 'swords' })}</div>` : ''}
+        ${block(T('Durumu değiştir'), `<div class="col">
+          ${adjust('add_political_power', T('Politik Güç'), number.format(Math.floor(v.pp)), [[-50, '−50'], [100, '+100']])}
+          ${adjust('add_stability', T('İstikrar'), percent(v.stability), step)}
+          ${adjust('add_war_support', T('Savaş Desteği'), percent(v.warSupport), step)}
+          ${adjust('threat', T('Dünya gerginliği'), T('%{0}', number.format(v.threat)), [[-10, '−10'], [10, '+10']])}</div>`)}
+        ${block(T('Event çıkar'), `<div class="row" style="flex-wrap:nowrap;"><input class="input" style="flex:1;min-width:0;" list="play-events" placeholder="TAG_events.1" spellcheck="false" ${keep('event')} aria-label="${T('Event ID (ad.numara)')}" />${button('fire', '', T('Çıkar'), { icon: 'news' })}</div>
+          <datalist id="play-events">${game.eventIds().slice(0, 1500).map(id => `<option value="${escapeHtml(id)}">${escapeHtml(game.plain(game.eventName(id)))}</option>`).join('')}</datalist>`)}
+        ${block(T('Etki kodu dene'), `<div class="col"><textarea class="textarea code" rows="4" spellcheck="false" data-keep="code" placeholder="add_stability = 0.05" aria-label="${T('Etki kodu dene')}">${escapeHtml(play.inputs.code || '')}</textarea>${button('run', '', T('Çalıştır'), { icon: 'play' })}</div>`)}
+        ${section('play-flags', 'flag', T('Flag ve değişkenler'), String(Object.keys(v.flags).length + Object.keys(v.globals).length + Object.keys(v.variables).length), false,
+          `<div class="chip-wrap">${flags(v.flags) + flags(v.globals) || none()}</div>${Object.keys(v.variables).length ? `<div class="mono" style="font-size:11.5px;">${Object.entries(v.variables).map(([k, x]) => `${escapeHtml(k)} = ${fine.format(Number(x) || 0)}`).join('<br>')}</div>` : ''}`)}`, ''];
+    },
+
+    log() {
+      const { game, points } = play, at = Math.min(play.cut, points.length - 1), [y, m, d] = FocusSim.dateOf(game.world.day), two = (n) => String(n).padStart(2, '0');
+      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', map: 'map' };
+      const book = play.book || game.log, rows = [];
+      let last = 0;
+      for (let i = book.length - 1; i >= 0 && rows.length < 400; i--) {
+        const x = book[i];
+        if (x.day !== last) { last = x.day; rows.push(`<div class="log-day"><span>${dayText(x.day)}</span>${button('day', x.day - 1, T('Buraya dön'), { cls: 'btn-xs btn-ghost', title: T('Bu günün başına döner') })}</div>`); }
+        const id = x.id && game.byId.has(x.id);
+        rows.push(`<div class="log-line ${x.kind}" ${x.day > game.world.day ? 'style="opacity:.45"' : ''}>${ic(icons[x.kind] || 'right')}<span>${id ? `<button type="button" data-p="focus" data-v="${escapeHtml(x.id)}">${paint(x.text)}</button>` : paint(x.text)}</span></div>`);
+      }
+      return [T('Takvim ve günlük'), `
+        ${block(`<span>${T('Zaman çizelgesi')}</span><span id="play-when">${dayText(game.world.day)}</span>`, `<input id="play-range" class="range" type="range" min="0" max="${points.length - (play.cut < points.length ? 1 : 0)}" value="${play.cut < points.length ? at : points.length}" aria-label="${T('Zaman çizelgesi')}" />`)}
+        <div class="row" style="flex-wrap:nowrap;"><input class="input" type="date" id="play-jump" value="${y}-${two(m)}-${two(d)}" min="1936-01-01" max="1960-12-31" style="flex:1;min-width:0;" aria-label="${T('Tarihe git')}" />${button('jump', '', T('Tarihe git'), { icon: 'skip' })}</div>
+        <div class="row">${[[30, T('+1 ay')], [182, T('+6 ay')], [365, T('+1 yıl')]].map(([n, label]) => button('later', n, label)).join('')}</div>
+        <div class="col" style="gap:4px;">${rows.join('') || `<span class="muted">${T('Henüz bir şey olmadı.')}</span>`}</div>`, ''];
+    },
+
+    report() {
+      const { game } = play, missing = [...game.missing.values()], problems = [...game.problems.keys()], set = Object.keys(game.assumptions);
+      const asked = [...new Set([...game.unknown.keys(), ...set])].slice(0, 60);
+      const rows = asked.map(id => { const x = game.explainAssumption(id), v = game.assumptions[id]; return { t: x.scope && x.scope !== game.countryName(game.tag) ? `${x.scope}: ${x.t}` : x.t, ok: v === undefined ? null : v, id }; });
+      const issue = (cls, text) => `<div class="issue ${cls}">${text}</div>`;
+      return [T('Rapor'), `
+        ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
+        ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Bunlar haritaya veya savaşa bağlı, stüdyo hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
+        ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Oyunda çalışırlar, burada yalnızca gösterilirler.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span><div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
+        ${studyHtml()}`, ''];
+    },
+  };
+
+  function openPanel(name) {
+    if (!play.game) return;
+    if (play.panel === name && !drawer.classList.contains('hidden')) { closeDrawer(); return; }
+    play.panel = name;
+    play.html = '';
+    drawPanel(true);
+    renderCardsHighlight();
+  }
+  function hidePanel() { play.panel = ''; if (!drawer.classList.contains('hidden')) closeDrawer(); }
+  function openPlayFocus(id) {
+    if (!play.game) return;
+    const same = play.panel === `focus:${id}`;
+    play.panel = `focus:${id}`;
+    play.html = '';
+    drawPanel(true);
+    renderCardsHighlight();
+    const f = play.nodes.find(n => n.id === id);
+    if (!same && f) keepInView(f);
+  }
+  // While time runs the open panel follows, but never while a button or field in it is being used.
+  function drawPanel(now) {
+    if (!play.panel || play.held) return;
+    if (!now && drawer.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) return;
+    const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind]();
+    if (!content) { hidePanel(); return; }
+    const html = content.join('\u0000');
+    if (html === play.html && !drawer.classList.contains('hidden')) return;
+    play.html = html;
+    showDrawer(kind === 'focus' ? id : play.panel, content[0], content[1], content[2]);
+  }
+  drawer.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; }, 0); });
+
+  /* ----- the computer plays many games */
+
+  function studyHtml() {
+    const { study, game, workers } = play, runs = play.inputs.runs || '100', until = play.inputs.until || '1945.1.1';
+    const pick = (name, list, value) => `<select class="select" data-keep="${name}" style="flex:1 1 110px;" aria-label="${name === 'runs' ? T('Oyun sayısı') : T('Bitiş')}">${list.map(([v, label]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+    let out = `<p class="muted" style="margin:0 0 7px;">${T('Bilgisayar ülkeyi baştan defalarca oynar. Hangi odakların ne sıklıkta ve ne zaman bittiğini görürsün.')}</p>
+      <div class="row">${pick('runs', ['20', '100', '500'].map(n => [n, T('{0} oyun', n)]), runs)}${pick('until', ['1939.9.1', '1942.1.1', '1945.1.1', '1949.1.1'].map(d => [d, T('{0} yılına dek', d.slice(0, 4))]), until)}
+      ${workers.length ? button('unstudy', '', T('Durdur'), { icon: 'close' }) : button('study', '', T('Dene'), { icon: 'cpu', cls: 'btn-primary' })}</div>`;
+    if (workers.length) out += `<div class="bars" style="margin-top:8px;"><i style="width:${Math.round(play.progress * 100)}%;background:var(--gold)"></i></div>`;
+    if (study) {
+      const share = (f) => T('%{0}', Math.round(f.n / study.runs * 100)), name = (id) => escapeHtml(game.plain(game.focusName(id)));
+      const taken = study.focuses.filter(f => f.n).sort((a, b) => a.average - b.average), never = study.focuses.filter(f => !f.n);
+      const taken100 = new Map(study.focuses.map(f => [f.id, f]));
+      const why = (f) => { const rival = (game.byId.get(f.id).rivals || []).find(r => (taken100.get(r.id) || {}).n); return rival ? T('Hep rakibi seçiliyor: {0}', name(rival.id)) : ''; };
+      const heads = Object.entries(study.rulers).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${escapeHtml(game.ideologyName(g))} ${percent(n / study.runs)}`).join(', ');
+      const silent = play.data.events.filter(e => !study.events[e.id]);
+      out += `<div class="stat-grid" style="margin-top:10px;"><div class="stat"><b>${taken.length}/${study.focuses.length}</b>${T('en az bir kez biten odak')}</div><div class="stat"><b>${number.format(study.idle)}</b>${T('odaksız geçen gün')}</div></div>
+        <p style="margin:8px 0;">${T('Bitişte yönetim: {0}', heads)}</p>
+        ${never.length ? `<div class="issue bad"><b>${T('{0} odak hiç alınmadı', never.length)}</b><div class="col" style="margin-top:6px;gap:2px;">${never.slice(0, 60).map(f => `<button class="share-row" style="grid-template-columns:1fr;" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}${why(f) ? `<br><small>${why(f)}</small>` : ''}</span></button>`).join('')}</div></div>` : `<div class="issue good">${T('Her odak en az bir oyunda alındı.')}</div>`}
+        ${silent.length ? section('play-silent', 'news', T('Hiç çıkmayan eventler'), String(silent.length), false, `<div class="chip-wrap">${silent.slice(0, 120).map(e => `<span class="chip"><button type="button" data-p="fire-id" data-v="${escapeHtml(e.id)}" title="${T('Bu eventi şimdi çıkar')}">${escapeHtml(e.id)}</button></span>`).join('')}</div>`) : ''}
+        <div class="col" style="margin-top:8px;gap:1px;">${taken.map(f => `<button class="share-row" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}</span><b>${share(f)}</b><small>${dayText(f.average)}</small></button>`).join('')}</div>`;
+    }
+    return block(T('Yapay zeka denemesi'), out);
+  }
+
+  function stopStudy() { play.workers.forEach(w => w.terminate()); play.workers = []; }
+  function startStudy() {
+    const total = Number(play.inputs.runs || 100), until = play.inputs.until || '1945.1.1';
+    const count = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1, Math.ceil(total / 5))), parts = [], shares = [];
+    const assume = { ...play.game.assumptions }, seed = newSeed();
+    stopStudy();
+    play.study = null;
+    play.progress = 0;
+    let first = 0;
+    for (let i = 0; i < count; i++) {
+      const runs = Math.floor(total / count) + (i < total % count ? 1 : 0), worker = new Worker('/sim.js');
+      const fail = (text) => { stopStudy(); toast(T('Deneme yapılamadı: {0}', text), true); drawPlay(true); };
+      worker.onerror = (e) => fail(e.message || 'sim.js');
+      worker.onmessage = ({ data }) => {
+        if (!play.workers.includes(worker)) return;
+        if (data.error) { fail(data.error); return; }
+        shares[i] = data.result ? runs : (data.progress || 0) * runs;
+        play.progress = shares.reduce((a, b) => a + (b || 0), 0) / total;
+        if (data.result) parts.push(data.result);
+        if (parts.length === count) { stopStudy(); play.study = mergeStudies(parts); showShares(); }
+        drawPlay(true);
+      };
+      play.workers.push(worker);
+      worker.postMessage({ data: play.data, options: { runs, until, assume, seed: seed + first * 7919 } });
+      first += runs;
+    }
+    drawPlay(true);
+  }
+  function mergeStudies(parts) {
+    const sum = (key) => parts.reduce((all, p) => { for (const [k, n] of Object.entries(p[key])) all[k] = (all[k] || 0) + n; return all; }, {});
+    const runs = parts.reduce((n, p) => n + p.runs, 0);
+    return {
+      runs, events: sum('events'), rulers: sum('rulers'), idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
+      focuses: parts[0].focuses.map((f, i) => {
+        const all = parts.map(p => p.focuses[i]), n = all.reduce((a, x) => a + x.n, 0);
+        return { id: f.id, n, average: n ? Math.round(all.reduce((a, x) => a + x.average * x.n, 0) / n) : 0 };
+      }),
+    };
+  }
+  // How often each focus was finished, on its card.
+  function showShares() { if (state.tab === 'play') play.nodes.forEach(refreshCard); }
+
+  /* ----- what the buttons do */
+
+  const PLAY_ACTIONS = {
+    panel: (v) => openPanel(v),
+    idea(v) { play.open = v; if (play.panel !== 'country') openPanel('country'); else drawPlay(true); const el = [...drawerBody.querySelectorAll('[data-idea]')].find(x => x.dataset.idea === v); if (el) el.scrollIntoView({ block: 'center' }); },
+    focus(v) { openPlayFocus(v); const f = play.nodes.find(n => n.id === v); if (f) panToNode(f); },
+    speed(v) { play.speed = Number(v); drawSpeed(); rememberPlace(); },
+    begin(v) {
+      const { game } = play;
+      act(T('Odak: {0}', game.plain(game.focusName(v))), g => { if (g.world.focus) g.abandon(); g.begin(v); });
+      clearPlan();
+      if (isSheet()) hidePanel();
+      startClock();
+    },
+    abandon: () => act(T('Odak bırakıldı'), g => g.abandon()),
+    finish: (v) => act(T('Hemen bitir'), g => { if (g.world.focus && g.world.focus.id === v) g.world.focus = null; g.complete(v); }),
+    plan(v) { planTo(v); if (isSheet()) hidePanel(); },
+    unplan() { clearPlan(); drawPlay(true); },
+    auto() { const f = play.game.chooseFocus() || play.game.focuses.find(x => isOpen(play.game.status(x))); if (f) PLAY_ACTIONS.begin(f.id); },
+    edit(v) { openFocus('edit', play.tag, v); },
+    answer(v) {
+      const { resume, game } = play, e = game.pending;
+      act(T('Event: {0}', game.plain(e.title)), g => { if (v === '-1') g.world.ask.shift(); else g.answer(Number(v)); });
+      if (resume && !game.pending) startClock(); else play.resume = resume;
+    },
+    assume(v, el) { act('', g => g.assume(v, el.dataset.to === '' ? null : el.dataset.to === '1')); },
+    unfold(v) { play.open = play.open === v ? '' : v; drawPlay(true); },
+    decide: (v) => act(T('Karar'), g => g.takeDecision(v)),
+    war: () => { const t = play.inputs.war || drawerBody.querySelector('[data-keep="war"]').value; act(T('Savaş'), g => g.setWar(t, true)); },
+    peace: (v) => act(T('Barış'), g => g.setWar(v, false)),
+    adjust(v) {
+      const [what, n] = v.split(':');
+      act(T('Durumu değiştir'), g => { if (what === 'threat') g.world.threat = Math.max(0, Math.min(100, g.world.threat + Number(n))); else g.run(`${what} = ${n}`); });
+    },
+    fire: () => PLAY_ACTIONS['fire-id']((play.inputs.event || '').trim()),
+    'fire-id'(id) {
+      if (!id) return;
+      if (!play.game.eventIds().includes(id)) { toast(T('Bu ID ile event yok: {0}', id), true); return; }
+      act(T('Event çıkar'), g => g.fireEvent(id));
+    },
+    run() {
+      const code = (play.inputs.code || '').trim(), before = play.game.missing.size;
+      if (!code) { toast(T('Önce etki kodunu yaz'), true); return; }
+      act(T('Etki kodu dene'), g => g.run(code));
+      toast(play.game.missing.size > before ? T('Çalıştı, bazı komutlar hesaplanmadı') : T('Etki çalıştı'));
+    },
+    day: (v) => goToDay(Number(v)),
+    later: (v) => goToDay(play.game.world.day + Number(v)),
+    jump() {
+      const day = FocusSim.dayOf($('play-jump').value.split('-').map(Number).join('.'));
+      if (Number.isFinite(day)) goToDay(Math.max(day, play.game.world.start));
+    },
+    study: startStudy,
+    unstudy() { stopStudy(); drawPlay(true); },
+  };
+  for (const el of [hud, playNow, playEvent, $('play-dock'), drawer]) {
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-p], [data-jump]');
+      if (!b || !play.game || state.tab !== 'play') return;
+      play.held = false;
+      if (b.dataset.jump) { PLAY_ACTIONS.focus(b.dataset.jump); return; }
+      PLAY_ACTIONS[b.dataset.p](b.dataset.v, b);
+    });
+  }
+  drawer.addEventListener('input', (e) => {
+    if (state.tab !== 'play' || !play.game) return;
+    if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
+    if (e.target.id === 'play-range') {
+      const i = Number(e.target.value);
+      if (i < play.points.length) goTo(i);
+      $('play-when').textContent = dayText(play.game.world.day);
+    }
+  });
+
+  function drawSpeed() {
+    const box = $('play-dock').querySelector('.speed div');
+    if (!box.children.length) box.innerHTML = SPEEDS.map((n, i) => `<button type="button" data-p="speed" data-v="${i}" style="height:${8 + i * 3.5}px" title="${T('Hız {0}', i + 1)}" aria-label="${T('Hız {0}', i + 1)}"></button>`).join('');
+    [...box.children].forEach((b, i) => { b.classList.toggle('on', i <= play.speed); b.setAttribute('aria-pressed', i === play.speed); });
+  }
+  drawSpeed();
+
+  $('play-back').addEventListener('click', rewind);
+  $('play-toggle').addEventListener('click', () => { if (play.clock) stopHere(); else startClock(); });
+  $('play-skip').addEventListener('click', () => { if (play.game && !play.game.pending) advance(); });
+  $('play-date').addEventListener('click', () => openPanel('log'));
+  $('play-ai').addEventListener('click', () => {
+    const { world } = play.game;
+    world.ai = !world.ai;
+    clearPlan();
+    if (world.ai) startClock();
+    drawPlay(true);
+  });
+  for (const name of ['decisions', 'world', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
+  for (const src of ['draft', 'mod']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
+  $('play-new').addEventListener('click', async () => {
+    const dates = new Map([['1936.1.1', ''], ...play.data.play.bookmarks.map(([name, date]) => [date.split('.').slice(0, 3).map(Number).join('.'), play.game.plain(play.game.text(name) || '')])]);
+    const start = await ask(T('Yeni oyun'), T('Bu ülkenin süren oyunu silinip seçtiğin tarihten başlanacak.'), [{ label: T('Vazgeç'), value: null },
+      ...[...dates].map(([date, name], i) => ({ label: [dateText(...date.split('.').map(Number)), name].filter(Boolean).join(' · '), value: date, cls: i ? '' : 'btn-primary' }))]);
+    if (!start) return;
+    const assume = { ...play.game.assumptions };
+    pauseClock();
+    clearPlan();
+    play.seed = newSeed();
+    play.game.reset({ start, seed: play.seed, assume });
+    Object.assign(play, { points: [], cut: 0, book: null });
+    mark(T('Oyunun başı'));
+    saveGame();
+    renderTree();
+  });
+  let tabbed = false;  // the focused button was reached with the Tab key, not with a click
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
+  window.addEventListener('pointerdown', () => { tabbed = false; }, true);
+  viewport.addEventListener('dblclick', (e) => {
+    if (state.tab !== 'play' || !play.game) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY), card = under && under.closest('.focus-card');  // the canvas holds the pointer, so it is the target
+    if (card && isOpen(play.game.status(play.game.byId.get(card.dataset.id))) && !play.game.world.focus) PLAY_ACTIONS.begin(card.dataset.id);
+  });
+
   // === SOURCE OF THE MOD FILES ===
   function updateSourceUi() {
     const isLocal = state.source === 'local', sync = $('sync-btn');
@@ -3832,6 +4909,7 @@
     if (state.tab === 'icons') renderGallery();
     else if (state.tab === 'events') renderEventsView();
     else if (state.tab === 'edit') refreshDraft();
+    else if (state.tab === 'play') { openPlay(); populateCountrySelect(); showView(); }
     else {
       const open = state.selectedId;
       renderTree();
@@ -3840,7 +4918,7 @@
     }
   }
 
-  for (const t of ['ref', 'edit', 'icons']) $(`tab-${t}`).addEventListener('click', () => switchTab(t));
+  for (const t of ['ref', 'edit', 'icons', 'play']) $(`tab-${t}`).addEventListener('click', () => switchTab(t));
   $('tab-events').addEventListener('click', () => { switchTab('events'); eventStore.pull(); });
   $('src-github').addEventListener('click', () => switchSource('github'));
   $('src-local').addEventListener('click', () => switchSource('local'));
@@ -3852,6 +4930,7 @@
     const { tab } = state;
     const tag = countrySelect.value === NEW_TAG ? await askNewTag() : countrySelect.value;
     if (!tag) { countrySelect.value = state.draftTag; return; }
+    if (tab === 'play') drawer.classList.add('hidden');
     setCountry(tab, tag);
     switchTab(tab);
   });
@@ -4121,7 +5200,9 @@
 
   // Commands press the button with that id, so their name and state are always the button's own.
   // The third value lists the tabs where the button works; elsewhere the first of them is opened.
-  const COMMANDS = [['tab-ref', '1'], ['tab-edit', '2'], ['tab-icons', '3'], ['tab-events', '4'], ['clone-tree-btn', '', 'ref'],
+  const COMMANDS = [['tab-ref', '1'], ['tab-edit', '2'], ['tab-icons', '3'], ['tab-events', '4'], ['tab-play', '5'],
+    ['play-toggle', T('Boşluk'), 'play'], ['play-skip', '→', 'play'], ['play-back', '←', 'play'], ['play-report', '', 'play'], ['play-new', '', 'play'],
+    ['clone-tree-btn', '', 'ref'],
     ['tool-add', '', 'edit'], ['tool-tidy', '', 'edit'], ['tool-undo', 'Ctrl+Z', 'edit'], ['tool-redo', 'Ctrl+Y', 'edit'],
     ['zoom-fit', '0', 'edit ref'], ['zoom-top', '', 'edit ref'], ['stats-btn', '', 'edit ref'], ['diff-btn', '', 'edit'], ['sync-btn', ''],
     ['snap-btn', '', 'edit events'], ['import-btn', '', 'edit'], ['export-btn', ''],
@@ -4240,13 +5321,24 @@
     }
     const inField = e.target.closest && e.target.closest('input, textarea, select');
     if (inField) return;
+    if (state.tab === 'play' && plain && play.game) {
+      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back' }[key];
+      if (play.game.pending && answers[key - 1]) { e.preventDefault(); answers[key - 1].click(); return; }
+      // A button reached with the keyboard keeps its space; one that was only clicked does not.
+      if (id && !(key === ' ' && tabbed && e.target.closest('button, summary'))) {
+        e.preventDefault();
+        if (key === ' ' && e.target !== document.body) e.target.blur();
+        if (!e.repeat) $(id).click();
+        return;
+      }
+    }
     if (key === ' ' && !(e.target.closest && e.target.closest('button, summary, [role="button"]'))) {
       e.preventDefault();
       if (!spaceHeld) { spaceHeld = true; viewport.classList.add('grabbing'); }
       return;
     }
     if (plain) {
-      const button = { 1: 'tab-ref', 2: 'tab-edit', 3: 'tab-icons', 4: 'tab-events', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-fit', '?': 'help-btn' }[key];
+      const button = { 1: 'tab-ref', 2: 'tab-edit', 3: 'tab-icons', 4: 'tab-events', 5: 'tab-play', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-fit', '?': 'help-btn' }[key];
       if (button) { e.preventDefault(); $(button).click(); return; }
     }
     if (state.tab !== 'edit') return;
@@ -4274,7 +5366,7 @@
     if (gesture && gesture.mode === 'drag') { renderTree(); return; }
     if (closeModals()) return;
     if (state.pickingIconFor) { leavePicking(); return; }
-    if (state.tab === 'ref' || state.tab === 'edit') {
+    if (onTree()) {
       if (state.tool !== 'select') setTool('select');
       else if (state.multiIds.size) { state.multiIds = new Set(); renderCardsHighlight(); }
       else if (state.selectedId) closeDrawer();
@@ -4318,7 +5410,7 @@
         note: String(n.note || n.desc || (prev && prev.note) || ''),
         x: Number(n.x) || 0, y: Number(n.y) || 0, cost: costOf(n),
         cat: n.cat || (prev && prev.cat) || 'pol1',
-        icon: n.icon || '', hasCustomIcon: Boolean(n.icon && (n.hasCustomIcon || state.refData.goalIcons.includes(n.icon))),
+        icon: n.icon || '', hasCustomIcon: Boolean(n.icon && (n.hasCustomIcon || hasIcon(n.icon))),
         leaderTag: n.leaderTag || (prev && prev.leaderTag) || '',
         mutually: Array.isArray(n.mutually) ? [...n.mutually] : [],
         available: String(n.available || ''), bypass: String(n.bypass || ''), hidden: Boolean(n.hidden),
@@ -4443,7 +5535,7 @@
     }).catch(() => {});
     updateSourceUi();
     // The mod can take a while to read after a server start; a draft can be edited meanwhile.
-    switchTab(['ref', 'edit', 'icons', 'events'].includes(place.tab) ? place.tab : 'ref');
+    switchTab(['ref', 'edit', 'icons', 'events', 'play'].includes(place.tab) ? place.tab : 'ref');
     if (firstVisit) openModal('help-modal');
     place.seenHelp = true;
     await loadMod();

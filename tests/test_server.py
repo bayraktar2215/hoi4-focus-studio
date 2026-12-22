@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "examples" / "demo_mod"
@@ -25,7 +26,7 @@ class ServerTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.data = Path(cls.tmp.name)
-        config = {"countries": {"DMO": "Demo </script><b>"}}
+        config = {"countries": {"DMO": "Demo </script><b>"}, "gamePath": False}
         server.configure(config, DEMO, cls.data, cls.data / ".studio_token")
         cls.srv = server.QuietThreadingHTTPServer(("127.0.0.1", 0), server.StudioHandler)
         cls.port = cls.srv.server_address[1]
@@ -62,6 +63,27 @@ class ServerTest(unittest.TestCase):
             except (ConnectionResetError, TimeoutError):
                 pass
             return out
+
+    # -------------------------------------------------------------- play tab
+    def test_the_play_tab_gets_what_the_country_uses(self):
+        code, play, hdr = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")
+        self.assertEqual((code, play["tag"], play["hasGame"]), (200, "DMO", False))
+        self.assertIn("DMO_divided_parliament", play["ideas"])
+        self.assertIn("DMO_take_the_hills", play["effects"])
+        self.assertTrue({"DMO_events.1", "DMO_events.4"} <= {ev["id"] for ev in play["events"]})
+        self.assertEqual([s["owner"] for s in play["states"] if s["id"] == 901], ["DMO"])
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
+
+    def test_the_rules_and_flags_are_served_with_the_token_only(self):
+        self.assertEqual(self.call("GET", "/sim.js", token=False)[0], 401)
+        code, body, hdr = self.call("GET", "/sim.js")
+        self.assertEqual((code, hdr.get_content_type()), (200, "text/javascript"))
+        self.assertIn(b"createGame", body)
+        code, body, _ = self.call("GET", "/api/gfx?ref=WORKTREE&p=gfx/flags/DMO.tga")
+        self.assertEqual((code, body[:4] in (b"RIFF", b"\x89PNG")), (200, True))
+        for bad in ("gfx/../descriptor.mod", "../../server.py", "common/ideas/DMO_ideas.txt", "gfx/nothing.tga"):
+            self.assertIn(self.call("GET", f"/api/gfx?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
 
     # -------------------------------------------------------------- access
     def test_every_request_needs_the_token(self):
@@ -178,7 +200,7 @@ class ServerTest(unittest.TestCase):
 
     def test_nested_event_calls_are_not_events(self):
         events = self.call("GET", "/api/events")[1]["events"]
-        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2"])
+        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2", "DMO_events.3", "DMO_events.4"])
         self.assertIn("news_event = { id = DMO_events.2 hours = 6 }", events[0]["options"][1]["effect"])
 
     def test_braces_in_quotes_and_comments(self):
@@ -191,6 +213,85 @@ def dds(pixels: bytes, size=(4, 4), fourcc=b"\0\0\0\0", flags=0x40, bits=32, mas
     struct.pack_into("<4sIIII", header, 0, b"DDS ", 124, 0x1007, size[1], size[0])
     struct.pack_into("<II4sI4I", header, 76, 32, 4 if fourcc.strip(b"\0") else flags, fourcc, bits, *masks)
     return bytes(header) + pixels
+
+
+class GameFolderTest(unittest.TestCase):
+    """A small mod on top of a small "game"."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.mod, self.game = root / "mod", root / "game"
+        self.write(self.game, {
+            "common/ideas/a.txt": "ideas = { country = { old_spirit = { modifier = { stability_factor = 0.1 } } shared_spirit = { modifier = { stability_factor = 0.2 } } } }",
+            "common/ideas/b.txt": "ideas = { country = { other_spirit = { } } }",
+            "common/decisions/a.txt": "politics = { old_decision = { cost = 10 } }",
+            "common/country_tags/a.txt": 'TST = "countries/Test.txt"',
+            "history/countries/TST - Test.txt": "capital = 1\nset_stability = 0.3\n",
+            "events/Game.txt": "add_namespace = game\ncountry_event = { id = game.1 is_triggered_only = yes option = { name = game.1.a add_ideas = other_spirit } }",
+            "localisation/english/a_l_english.yml": 'l_english:\n old_spirit:0 "Old Spirit"\n game.1.a:0 "Fine"\n',
+        })
+        self.write(self.mod, {
+            "descriptor.mod": 'name = "Test"\nreplace_path = "common/decisions"\n',
+            "common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.5 } } } }",
+            "common/decisions/z.txt": "politics = { new_decision = { cost = 20 } }",
+            "common/national_focus/t.txt": "focus_tree = { id = t country = { factor = 0 modifier = { add = 10 tag = TST } } focus = { id = TST_a x = 0 y = 0 cost = 1 "
+                                           "completion_reward = { add_ideas = shared_spirit add_ideas = old_spirit country_event = game.1 } } }",
+        })
+        self.configure({"gamePath": str(self.game)})
+        for name, value in (("_BUNDLE_CHECK_SECONDS", 0), ("list_event_pics", dict)):
+            patch = mock.patch.object(server, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    @staticmethod
+    def write(root, files):
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+
+    def configure(self, config):
+        data = Path(self.tmp.name) / "data"
+        server.configure(config, self.mod, data, data / ".studio_token")
+
+    def play(self, ref="WORKTREE", commit="WORKTREE"):
+        return server.build_play_data(ref, server.build_ref_bundle(ref, commit), "TST")
+
+    def test_the_mod_lies_over_the_game(self):
+        play = self.play()
+        self.assertTrue(play["hasGame"])
+        self.assertIn("set_stability = 0.3", play["start"])
+        # A file with the same name replaces the one of the game, as in the game itself.
+        self.assertEqual({k: "0.5" in v["body"] for k, v in play["ideas"].items()}, {"shared_spirit": True, "other_spirit": False})
+        self.assertEqual([d[1] for d in play["decisions"]], ["new_decision"])  # replace_path
+        self.assertEqual([ev["id"] for ev in play["events"]], ["game.1"])
+        self.assertEqual(play["loc"]["game.1.a"], "Fine")
+
+    def test_without_the_game_only_the_mod_is_read(self):
+        for config in ({"gamePath": False}, {"gamePath": str(self.mod / "nowhere")}):
+            self.configure(config)
+            play = self.play()
+            self.assertEqual((play["hasGame"], list(play["ideas"]), play["events"], play["start"]), (False, ["shared_spirit"], [], ""))
+
+    def test_a_changed_file_is_seen(self):
+        self.assertIn("0.5", self.play()["ideas"]["shared_spirit"]["body"])
+        self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.75 } } } }"})
+        self.assertIn("0.75", self.play()["ideas"]["shared_spirit"]["body"])
+        self.write(self.mod, {"common/ideas/new.txt": "ideas = { country = { old_spirit = { } } }"})
+        self.assertIn("old_spirit", self.play()["ideas"])
+
+    def test_a_branch_is_read_from_git(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.mod, check=True, capture_output=True)
+        git("init", "-b", "main")
+        git("add", "-A")
+        git("commit", "-m", "first")
+        self.configure({"gamePath": str(self.game)})
+        self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.9 } } } }"})
+        commit = subprocess.run(["git", "rev-parse", "main"], cwd=self.mod, check=True, capture_output=True, text=True).stdout.strip()
+        self.assertIn("0.5", self.play("local/main", commit)["ideas"]["shared_spirit"]["body"])
+        self.assertIn("0.9", self.play()["ideas"]["shared_spirit"]["body"])
 
 
 class DdsTest(unittest.TestCase):

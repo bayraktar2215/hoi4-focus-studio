@@ -1,0 +1,53 @@
+ideas = {
+	country = {
+		DMO_divided_parliament = {
+			picture = generic_disunited_democracy
+			modifier = {
+				political_power_factor = -0.15
+				stability_factor = -0.05
+			}
+		}
+		DMO_united_parliament = {
+			picture = generic_democracy
+			modifier = {
+				political_power_factor = 0.1
+				democratic_drift = 0.02
+			}
+		}
+		DMO_volunteer_corps = {
+			modifier = {
+				conscription_factor = 0.25
+				army_core_defence_factor = 0.1
+			}
+		}
+		DMO_building_boom = {
+			modifier = {
+				production_speed_buildings_factor = 0.15
+				consumer_goods_factor = 0.05
+			}
+		}
+	}
+
+	economy = {
+		law = yes
+		DMO_civilian_economy = {
+			modifier = {
+				consumer_goods_factor = 0.35
+				production_speed_arms_factory_factor = -0.3
+			}
+		}
+		DMO_early_mobilization = {
+			modifier = {
+				consumer_goods_factor = 0.3
+				production_speed_arms_factory_factor = -0.1
+			}
+		}
+	}
+
+	mobilization_laws = {
+		law = yes
+		DMO_volunteer_only = {
+			modifier = { conscription = 0.015 }
+		}
+	}
+}

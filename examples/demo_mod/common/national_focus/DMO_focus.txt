@@ -42,6 +42,10 @@ focus_tree = {
 					instant_build = yes
 				}
 			}
+			add_timed_idea = {
+				idea = DMO_building_boom
+				days = 365
+			}
 		}
 	}
 
@@ -95,6 +99,7 @@ focus_tree = {
 		completion_reward = {
 			add_manpower = 10000
 			add_war_support = 0.05
+			add_ideas = DMO_volunteer_corps
 		}
 	}
 }

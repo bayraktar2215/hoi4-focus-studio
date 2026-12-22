@@ -1,0 +1,7 @@
+DMO_home_affairs = {
+	allowed = { original_tag = DMO }
+}
+DMO_border_question = {
+	allowed = { original_tag = DMO }
+	visible = { has_completed_focus = DMO_border_forts }
+}

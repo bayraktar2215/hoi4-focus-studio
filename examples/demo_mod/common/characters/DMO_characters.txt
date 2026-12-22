@@ -1,0 +1,16 @@
+characters = {
+	DMO_elin_arda = {
+		name = DMO_elin_arda
+		country_leader = {
+			ideology = conservatism
+			traits = { DMO_people_speaker }
+		}
+	}
+	DMO_viktor_sand = {
+		name = DMO_viktor_sand
+		country_leader = {
+			ideology = oligarchism
+			traits = { }
+		}
+	}
+}

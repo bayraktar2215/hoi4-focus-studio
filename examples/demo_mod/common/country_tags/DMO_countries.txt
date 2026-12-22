@@ -1,0 +1,2 @@
+DMO = "countries/DMO.txt"
+DMN = "countries/DMN.txt"

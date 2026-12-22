@@ -5,6 +5,7 @@
 A focus tree and event editor for Hearts of Iron IV mods that runs in your browser. It starts a small server on your computer; you can also connect from a phone or tablet and design the tree by dragging.
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
+- **Play** tab: play your tree, its events and decisions day by day without opening the game
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -28,6 +29,34 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 
 `run_studio.cmd` also restarts the server if it stops.
 
+## Play without the game
+
+The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once.
+
+- Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
+- Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
+- Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
+- **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
+- **World** lets you run any script or fire any event to test it.
+
+Not simulated: the map, combat, production, research and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. Effects such as units or equipment are written to the log only. The report lists every command the studio does not know, so nothing is skipped silently.
+
+The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, ideologies, texts and icons. Without them the studio only knows what your mod contains.
+
+<details>
+<summary>Rules used</summary>
+
+- A focus takes cost × 7 days and costs 1 political power a day. The base gain is 2 a day.
+- Stability changes the political power gain: −50% at 0% stability, nothing at 50%, +20% at 100%.
+- The ruling party's support adds up to 15% stability. War takes 20%.
+- `bypass` completes a focus without its reward. `cancel_if_invalid`, `continue_if_invalid` and `allow_branch` are followed.
+- The AI multiplies each focus's `ai_will_do` by a random number and takes the highest; a focus right after the last one counts 1.5 times.
+- Taken from memory, not checked against the current game version: events with `mean_time_to_happen` are drawn every 20 days.
+
+The rules are in `sim.js`. If something runs differently in the game, trust the game and open an issue.
+
+</details>
+
 ## Settings
 
 All of them are optional and live in `config.json`. See `config.example.json` for an example.
@@ -35,6 +64,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | Setting | Meaning |
 | --- | --- |
 | `modPath` | The mod folder, the one that contains `common/national_focus`. On Windows use `/`, or write `\\`. |
+| `gamePath` | The folder of the installed game, used by the **Play** tab. Empty: Steam's folders are searched. `false`: the game's files are not read. They are never changed. |
 | `language` | `auto` (the browser's language), `en` or `tr`. Everyone can pick their own language at the top right. |
 | `host`, `port` | Address to listen on. Set `host` to `0.0.0.0` to connect from the local network. |
 | `openBrowser` | Set it to `false` to stop `run_studio.cmd` from opening the browser. |
@@ -70,7 +100,7 @@ Copy `lang/en.json` under a two-letter language code (for example `lang/de.json`
 python -m unittest discover tests
 ```
 
-The page is tested in a real browser. That needs `npm install --no-save playwright` and `npx playwright install chromium`, and is skipped without them.
+The page is tested in a real browser. That needs `npm install --no-save playwright` and `npx playwright install chromium`, and is skipped without them. The rules of the **Play** tab are tested with Node.js (`node tests/sim_checks.js`).
 
 ---
 

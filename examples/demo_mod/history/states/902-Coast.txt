@@ -1,0 +1,17 @@
+state = {
+	id = 902
+	name = "STATE_902"
+	manpower = 1400000
+	state_category = town
+
+	history = {
+		owner = DMO
+		add_core_of = DMO
+		buildings = {
+			infrastructure = 2
+			industrial_complex = 2
+			dockyard = 1
+		}
+	}
+	provinces = { 4 5 }
+}

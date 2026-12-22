@@ -1,0 +1,7 @@
+DMO_take_the_hills = {
+	transfer_state = 903
+	add_named_threat = {
+		threat = 3
+		name = DMO_claim_the_hills
+	}
+}

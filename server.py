@@ -42,6 +42,7 @@ except Exception:
 STUDIO_DIR = Path(__file__).resolve().parent
 APP_HTML = STUDIO_DIR / "app.html"
 SW_JS = STUDIO_DIR / "sw.js"
+SIM_JS = STUDIO_DIR / "sim.js"
 
 # One draft can hold a whole tree plus the snapshot it is compared with.
 MAX_DRAFT_BYTES = 16 * 1024 * 1024
@@ -52,6 +53,7 @@ TAG_PATTERN = r"[A-Z][A-Z0-9]{2}"
 CONFIG: dict = {}
 MOD_ROOT = STUDIO_DIR
 MOD_HAS_GIT = False
+GAME_ROOT: Path | None = None  # the installed game: only read, for what the mod does not contain
 STUDIO_TOKEN = ""
 
 
@@ -121,12 +123,15 @@ def load_config(path: Path) -> dict:
 
 def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) -> None:
     """Point the server at a mod folder and a data folder. Must run before serving."""
-    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN
+    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN, GAME_ROOT
     global DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR
     global EXPORTS_DIR, EVENT_DRAFTS_DIR, EVENT_PICS_DIR, FAVORITES_FILE
     CONFIG = config
+    _PARSED.clear()
+    _TREE_CACHE.clear()
     MOD_ROOT = mod_root
     MOD_HAS_GIT = is_git_root(mod_root)
+    GAME_ROOT = find_game(config.get("gamePath", ""))
     DRAFTS_DIR = data_dir
     DRAFT_ICONS_DIR = DRAFTS_DIR / "icons"
     ICON_DISK_CACHE_DIR = DRAFTS_DIR / ".icon_cache"
@@ -503,6 +508,7 @@ def save_favorites(favs: list[str]) -> list[str]:
 _DRAFT_ICONS_CACHE: tuple[float, dict[str, Path]] = (0.0, {})
 _DRAFT_ICONS_SIG = ""
 _WORKTREE_CACHE_TTL = 15.0
+_BUNDLE_CHECK_SECONDS = 2.0  # how often the files of the mod are looked at for changes
 _REFS_CACHE: tuple[float, dict | None] = (0.0, None)
 _REFS_CACHE_TTL = 10.0
 _REFS_BUILD_LOCK = threading.Lock()
@@ -713,21 +719,34 @@ def validate_ref(ref: str) -> tuple[bool, str, str]:
     return False, "", ""
 
 
-def list_ref_files(ref: str, subdirs: list[str]) -> list[str]:
+def file_versions(ref: str, folders: list[str]) -> dict[str, str]:
+    """path -> something that changes with the content: the blob of a branch, or time and size on disk."""
+    found: dict[str, str] = {}
     if ref == "WORKTREE":
-        files = []
-        for sd in subdirs:
-            base = MOD_ROOT / sd
-            if base.is_dir():
-                for p in base.rglob("*"):
-                    if p.is_file():
-                        files.append(str(p.relative_to(MOD_ROOT)).replace("\\", "/"))
-        return sorted(files)
-    git_rev = git_rev_for_ref(ref)
-    rc, out, _ = run_git_bytes(["ls-tree", "-r", "--name-only", git_rev, "--"] + subdirs)
-    if rc != 0:
-        return []
-    return sorted(line.strip() for line in out.decode("utf-8", errors="replace").splitlines() if line.strip())
+        skip = len(str(MOD_ROOT)) + 1
+        todo = [str(MOD_ROOT / folder) for folder in folders]
+        while todo:
+            try:
+                with os.scandir(todo.pop()) as entries:
+                    for entry in entries:
+                        if entry.is_dir():
+                            todo.append(entry.path)
+                        elif entry.is_file():
+                            st = entry.stat()
+                            found[entry.path[skip:].replace("\\", "/")] = f"{st.st_mtime_ns}-{st.st_size}"
+            except OSError:
+                continue
+        return found
+    rc, out, _ = run_git_bytes(["ls-tree", "-r", "-z", git_rev_for_ref(ref), "--", *folders])
+    for line in out.decode("utf-8", errors="replace").split("\0") if rc == 0 else []:
+        info, _, rel = line.partition("\t")
+        if rel:
+            found[rel] = info.split()[2]
+    return found
+
+
+def list_ref_files(ref: str, subdirs: list[str]) -> list[str]:
+    return sorted(file_versions(ref, subdirs))
 
 
 def read_ref_bytes(ref: str, rel_path: str) -> bytes | None:
@@ -742,6 +761,40 @@ def read_ref_bytes(ref: str, rel_path: str) -> bytes | None:
     git_rev = git_rev_for_ref(ref)
     rc, out, _ = run_git_bytes(["show", f"{git_rev}:{rel_clean}"])
     return out if rc == 0 else None
+
+
+FROM_GAME = "game"  # the version of a file that comes from the installed game
+_PARSED: dict[tuple, object] = {}  # (kind, path, version, context) -> what was read from that file
+
+
+def read_many(ref: str, files: list[tuple[str, str]]) -> list[bytes]:
+    """The content of (path, version) pairs. A branch costs one git process, not one per file."""
+    blobs: dict[str, bytes] = {}
+    wanted = [version for _rel, version in files if version != FROM_GAME] if ref != "WORKTREE" else []
+    if wanted:
+        _rc, out, _ = run_git_bytes(["cat-file", "--batch"], stdin="\n".join(wanted).encode() + b"\n")
+        pos = 0
+        for version in wanted:
+            end = out.find(b"\n", pos)
+            if end < 0:
+                break
+            size = int(out[pos:end].split()[-1])
+            blobs[version] = out[end + 1 : end + 1 + size]
+            pos = end + size + 2
+    return [(read_game_bytes(rel) if version == FROM_GAME else blobs.get(version) if wanted else read_ref_bytes(ref, rel)) or b""
+            for rel, version in files]
+
+
+def parse_files(ref: str, kind: str, files, parse, context: str = "") -> list[tuple[str, object]]:
+    """[(path, parse(text, path))]. A file is read again only when it changes, on every branch that has it."""
+    files = list(files)
+    new = [f for f in files if (kind, *f, context) not in _PARSED]
+    if len(_PARSED) > 60000:
+        _PARSED.clear()
+        new = files
+    for (rel, version), raw in zip(new, read_many(ref, new)):
+        _PARSED[kind, rel, version, context] = parse(raw.decode("utf-8-sig", errors="replace"), rel)
+    return [(rel, _PARSED[kind, rel, version, context]) for rel, version in files]
 
 
 def encode_png_rgba(w: int, h: int, rgba: bytes | bytearray) -> bytes:
@@ -883,6 +936,44 @@ def dds_bytes_to_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
     return w, h, rgba
 
 
+def tga_bytes_to_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
+    """Flags are 24 or 32 bit TGA files, plain (2) or run-length encoded (10)."""
+    if len(data) < 18 or data[2] not in (2, 10) or data[16] not in (24, 32):
+        return None
+    w, h = struct.unpack_from("<HH", data, 12)
+    size, pos = data[16] // 8, 18 + data[0]
+    need = w * h * size
+    if not 0 < w * h <= 4096 * 4096:
+        return None
+    if data[2] == 2:
+        px = data[pos : pos + need]
+    else:
+        px = bytearray()
+        while len(px) < need and pos < len(data):
+            count = (data[pos] & 127) + 1
+            if data[pos] & 128:
+                px += data[pos + 1 : pos + 1 + size] * count
+                pos += 1 + size
+            else:
+                px += data[pos + 1 : pos + 1 + count * size]
+                pos += 1 + count * size
+    if len(px) < need:
+        return None
+    rgba = bytearray(b"\xff") * (w * h * 4)
+    top_down = bool(data[17] & 32)
+    for y in range(h):
+        row = px[(y if top_down else h - 1 - y) * w * size :][: w * size]
+        at = y * w * 4
+        rgba[at : at + w * 4 : 4] = row[2::size]
+        rgba[at + 1 : at + w * 4 : 4] = row[1::size]
+        rgba[at + 2 : at + w * 4 : 4] = row[0::size]
+        if size == 4:
+            rgba[at + 3 : at + w * 4 : 4] = row[3::size]
+    if size == 4 and not any(rgba[3::4]):  # no alpha was drawn: the picture is meant to be opaque
+        rgba[3::4] = b"\xff" * (w * h)
+    return w, h, rgba
+
+
 def sample_bilinear(buf: bytearray, w: int, h: int, fx: float, fy: float) -> list[int]:
     fx = max(0.0, min(w - 1.0001, fx))
     fy = max(0.0, min(h - 1.0001, fy))
@@ -945,6 +1036,12 @@ def build_pwa_icon_192() -> bytes:
 def strip_comments(text: str) -> str:
     cleaned = []
     for line in text.splitlines():
+        if "#" not in line:
+            cleaned.append(line)
+            continue
+        if '"' not in line:
+            cleaned.append(line.split("#", 1)[0])
+            continue
         out = []
         in_str = False
         esc = False
@@ -968,39 +1065,29 @@ def strip_comments(text: str) -> str:
     return "\n".join(cleaned)
 
 
-def parse_yml_into(text: str, out: dict) -> None:
-    for line in text.splitlines():
-        m = re.match(r'^\s+([A-Za-z0-9_.-]+):\d*\s+"(.*)"\s*(?:#.*)?$', line)
-        if m:
-            out[m.group(1)] = m.group(2).replace("\\n", "\n").replace('\\"', '"')
+_LOC_RE = re.compile(r'^[ \t]+([A-Za-z0-9_.-]+):\d*[ \t]+"(.*)"[ \t\r]*(?:#.*)?$', re.M)
 
 
-def parse_gfx_sprites(text: str, sprite_map: dict) -> None:
+def parse_loc(text: str, _rel: str = "") -> dict[str, str]:
+    return {k: v.replace("\\n", "\n").replace('\\"', '"') if "\\" in v else v for k, v in _LOC_RE.findall(text)}
+
+
+def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
+    sprites: dict[str, str] = {}
     text = strip_comments(text)
     pat = re.compile(r"\b[Ss]priteType\s*=\s*\{")
     pos = 0
-    while True:
-        m = pat.search(text, pos)
-        if not m:
-            break
-        start = m.end()
-        depth = 1
-        i = start
-        while i < len(text) and depth > 0:
-            if text[i] == "{":
-                depth += 1
-            elif text[i] == "}":
-                depth -= 1
-            i += 1
-        blk = text[start : i - 1]
-        pos = i
+    while m := pat.search(text, pos):
+        pos = find_block_end(text, m.end())
+        blk = text[m.end() : pos - 1]
         nm = re.search(r'name\s*=\s*"([^"]+)"', blk)
         tf = re.search(r'texturefile\s*=\s*"([^"]+)"', blk, re.I)
         if nm and tf:
             sname = nm.group(1)
             tpath = tf.group(1).replace("\\", "/")
             if not sname.endswith("_shine"):
-                sprite_map[sname] = tpath
+                sprites[sname] = tpath
+    return sprites
 
 
 def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[dict], str]:
@@ -1178,12 +1265,30 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
     return items, "\n".join(head)
 
 
+# Everything the bundle and the play data are read from.
+SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/english", "gfx/leaders", "gfx/flags",
+                  "gfx/interface/goals", "history/countries", "history/states", "common/ideas", "common/characters",
+                  "common/scripted_effects", "common/scripted_triggers", "common/country_leader", "common/decisions",
+                  "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
+                  "common/bookmarks", "common/on_actions", "descriptor.mod"]
+
+
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
     with _LOCK:
         cached = _TREE_CACHE.get((ref, commit_key))
-    if cached and (ref != "WORKTREE" or (time.monotonic() - cached["_builtAt"]) < _WORKTREE_CACHE_TTL):
+    if not cached or ref != "WORKTREE" or time.monotonic() - cached["_checkedAt"] < _BUNDLE_CHECK_SECONDS:
         return cached
-    return None
+    if worktree_signature(cached["spriteMap"], cached["leaders"]) != cached["_signature"]:
+        return None
+    cached["_checkedAt"] = time.monotonic()
+    return cached
+
+
+def worktree_signature(sprites: dict, leaders: dict) -> tuple:
+    files = file_versions("WORKTREE", SOURCE_FOLDERS[:-1])
+    descriptor = MOD_ROOT / SOURCE_FOLDERS[-1]
+    return (hash(frozenset(files.items())), worktree_asset_signature([*sprites.values(), *leaders.values()]),
+            descriptor.stat().st_mtime_ns if descriptor.is_file() else 0)
 
 
 def build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1194,16 +1299,6 @@ def build_ref_bundle(ref: str, commit_key: str) -> dict:
         build_lock = _BUILD_LOCKS.setdefault(ref, threading.Lock())
     with build_lock:  # one build per ref; requests that waited reuse its result
         return _cached_bundle(ref, commit_key) or _build_ref_bundle(ref, commit_key)
-
-
-def read_localisation(ref: str) -> dict:
-    loc = {}
-    for yml in list_ref_files(ref, ["localisation/english"]):
-        if yml.endswith(".yml"):
-            raw = read_ref_bytes(ref, yml)
-            if raw:
-                parse_yml_into(raw.decode("utf-8-sig", errors="replace"), loc)
-    return loc
 
 
 def worktree_asset_signature(paths) -> str:
@@ -1233,32 +1328,30 @@ def tree_tag(stem: str, head: str) -> str:
 
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
-    loc = read_localisation(ref)
-
-    sprite_map = {}
-    for gfx in list_ref_files(ref, ["interface"]):
-        if gfx.endswith(".gfx") and not gfx.endswith("_shine.gfx"):
-            raw = read_ref_bytes(ref, gfx)
-            if raw:
-                parse_gfx_sprites(raw.decode("utf-8-sig", errors="replace"), sprite_map)
+    started = time.monotonic()
+    files = file_versions(ref, SOURCE_FOLDERS)
+    inside = lambda folder, ext: sorted((rel, v) for rel, v in files.items() if rel.startswith(folder + "/") and rel.endswith(ext))
+    loc_files = inside("localisation/english", ".yml")
+    gfx_files = [f for f in inside("interface", ".gfx") if not f[0].endswith("_shine.gfx")]
+    loc, sprite_map = {}, {}
+    for _rel, entries in parse_files(ref, "loc", loc_files, parse_loc):
+        loc.update(entries)
+    for _rel, entries in parse_files(ref, "gfx", gfx_files, parse_gfx_sprites):
+        sprite_map.update(entries)
 
     leaders = {}
-    for lp in list_ref_files(ref, ["gfx/leaders"]):
-        if lp.lower().endswith(".dds"):
+    for lp in sorted(files):
+        if lp.startswith("gfx/leaders/") and lp.lower().endswith(".dds"):
             parts = lp.split("/")
             # gfx/leaders/<TAG>/x.dds; the game also has folders such as gfx/leaders/Europe
             if len(parts) >= 4 and re.fullmatch(TAG_PATTERN, parts[2]):
                 leaders[parts[2]] = lp
 
     trees = {}
-    for fp in list_ref_files(ref, ["common/national_focus"]):
-        if not fp.endswith(".txt"):
-            continue
-        raw = read_ref_bytes(ref, fp)
-        if not raw:
-            continue
-        text = raw.decode("utf-8-sig", errors="replace")
-        parsed, head = parse_focus_tree_text(text, loc, sprite_map)
+    # Titles come from the localisation, so the trees are read again when that changes.
+    context = hashlib.blake2b(repr((loc_files, gfx_files)).encode(), digest_size=8).hexdigest()
+    for fp, (parsed, head) in parse_files(ref, "tree", inside("common/national_focus", ".txt"),
+                                          lambda text, _rel: parse_focus_tree_text(text, loc, sprite_map), context):
         if not parsed:
             continue
         tag = tree_tag(Path(fp).stem, head)
@@ -1279,7 +1372,7 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
             and (MOD_ROOT / v.replace("\\", "/").lstrip("/")).is_file()
         )
     else:
-        existing_goal_files = {p.lower() for p in list_ref_files(ref, ["gfx/interface/goals"])}
+        existing_goal_files = {rel.lower() for rel in files}
         goal_icons = sorted(
             k for k, v in sprite_map.items()
             if "gfx/interface/goals/" in v.lower()
@@ -1294,13 +1387,318 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
         "goalIcons": goal_icons,
         "leaders": leaders,
         "loc": loc,
-        "assetSig": (worktree_asset_signature([*sprite_map.values(), *leaders.values()])
-                     if ref == "WORKTREE" else commit_key),
-        "_builtAt": time.monotonic(),
+        "files": files,
+        "context": context,
+        "assetSig": commit_key,
+        "_builtAt": started,
+        "_checkedAt": started,
     }
+    if ref == "WORKTREE":
+        bundle["_signature"] = worktree_signature(sprite_map, leaders)
+        bundle["assetSig"] = bundle["_signature"][1]
     with _LOCK:
         _TREE_CACHE[(ref, commit_key)] = bundle
     return bundle
+
+
+# ------------------------------------------------------------------------- play
+# What the play tab needs to run a tree without the game: the start of the country, its spirits,
+# decisions, characters and states. Files of the mod come first and the installed game fills the gaps,
+# in the way the game itself combines them (same path: the mod wins; replace_path: the folder is the mod's).
+
+def find_game(wanted: object) -> Path | None:
+    """The folder of the installed game. `gamePath: false` in the config turns the search off."""
+    if wanted is False:
+        return None
+    if wanted:
+        folder = Path(str(wanted))
+        return folder.resolve() if (folder / "common").is_dir() else None
+    home = Path.home()
+    steam = [home / ".steam/steam", home / ".local/share/Steam",
+             home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+             home / "Library/Application Support/Steam"]
+    if sys.platform == "win32":
+        import winreg
+        steam = [Path("C:/Program Files (x86)/Steam")]
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+                steam.insert(0, Path(winreg.QueryValueEx(key, "SteamPath")[0]))
+        except OSError:
+            pass
+    for root in steam:
+        libraries = [root]
+        try:
+            listed = (root / "steamapps/libraryfolders.vdf").read_text(encoding="utf-8", errors="replace")
+            libraries += [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', listed)]
+        except OSError:
+            pass
+        for lib in libraries:
+            folder = lib / "steamapps/common/Hearts of Iron IV"
+            if (folder / "common").is_dir():
+                return folder.resolve()
+    return None
+
+
+_GAME_CACHE: dict = {}  # (game folder, what) -> parsed content; the game's files do not change while we run
+_GAME_LOCK = threading.RLock()
+
+
+def from_game(what: str, build):
+    with _GAME_LOCK:
+        key = (GAME_ROOT, what)
+        if key not in _GAME_CACHE:
+            _GAME_CACHE[key] = build()
+        return _GAME_CACHE[key]
+
+
+def read_game_bytes(rel: str) -> bytes | None:
+    if GAME_ROOT is None:
+        return None
+    target = (GAME_ROOT / rel).resolve()
+    return target.read_bytes() if GAME_ROOT in target.parents and target.is_file() else None
+
+
+def game_files(folder: str) -> list[str]:
+    if GAME_ROOT is None or not (GAME_ROOT / folder).is_dir():
+        return []
+    return from_game(f"files {folder}", lambda: sorted(
+        p.relative_to(GAME_ROOT).as_posix() for p in (GAME_ROOT / folder).rglob("*") if p.is_file()))
+
+
+def read_game_tables(folder: str, ext: str, parse) -> dict[str, str]:
+    def build() -> dict[str, str]:
+        table: dict[str, str] = {}
+        for rel in game_files(folder):
+            if rel.endswith(ext) and not rel.endswith("_shine.gfx"):
+                table.update(parse(read_game_bytes(rel).decode("utf-8-sig", errors="replace")))
+        return table
+    return from_game(folder, build) if GAME_ROOT else {}
+
+
+def game_sprites() -> dict[str, str]:
+    return read_game_tables("interface", ".gfx", parse_gfx_sprites)
+
+
+def game_localisation() -> dict[str, str]:
+    return read_game_tables("localisation/english", ".yml", parse_loc)
+
+
+def game_goal_icons() -> list[str]:
+    return sorted(k for k, v in game_sprites().items() if v.lower().startswith("gfx/interface/goals/"))
+
+
+def replaced_folders(ref: str) -> set[str]:
+    raw = read_ref_bytes(ref, "descriptor.mod") or b""
+    text = raw.decode("utf-8-sig", errors="replace")
+    return {p.strip("/").lower() for p in re.findall(r'^\s*replace_path\s*=\s*"([^"]+)"', text, re.M)}
+
+
+def read_events(ref: str, bundle: dict) -> list[dict]:
+    uploaded = list_event_pics()
+    files = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("events/") and rel.endswith(".txt"))
+    parsed = parse_files(ref, "events", files, lambda text, rel: parse_events_text(text, bundle["loc"], rel), bundle["context"])
+    return [{**ev, "hasPic": bool(ev["picture"]) and (ev["picture"] in uploaded or ev["picture"] in bundle["spriteMap"])}
+            for _rel, events in parsed for ev in events]
+
+
+def squeeze(body: str) -> str:
+    """One space for every gap outside quotes: the scripts are only read by the page's parser."""
+    return re.sub(r'("(?:\\.|[^"\\\n])*")|\s+', lambda m: m[1] or " ", body).strip()
+
+
+def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
+    """(name, body) of the top-level blocks of a script, or of the blocks inside each `wrapper = { }`."""
+    top = [(key, body) for key, _op, body, is_block in iter_entries(strip_comments(text)) if is_block]
+    if not wrapper:
+        return top
+    return [(k, b) for key, body in top if key == wrapper for k, _op, b, sub in iter_entries(body) if sub]
+
+
+def parse_ideas(text: str, _rel: str) -> dict[str, dict]:
+    ideas = {}
+    for category, body in blocks_in(text, "ideas"):
+        law = any(k == "law" and v == "yes" for k, _op, v, sub in iter_entries(body) if not sub)
+        ideas.update((key, {"cat": category, "law": law, "body": squeeze(blk)})
+                     for key, _op, blk, is_block in iter_entries(body) if is_block)
+    return ideas
+
+
+def parse_decisions(text: str, _rel: str) -> list[tuple[str, str, str]]:
+    return [(category, key, squeeze(blk)) for category, body in blocks_in(text)
+            for key, _op, blk, is_block in iter_entries(body) if is_block]
+
+
+def parse_bookmarks(text: str, _rel: str) -> list[tuple[str, str]]:
+    marks = [{k: v.strip('"') for k, _op, v, sub in iter_entries(body) if not sub} for _name, body in blocks_in(text, "bookmarks")]
+    return [(m.get("name", ""), m["date"]) for m in marks if "date" in m]
+
+
+def meant_for(tag: str, *bodies: str) -> bool:
+    """False when `allowed` or `trigger` names other countries only: that can never happen to `tag`."""
+    allowed = next((v for body in bodies for k, _op, v, sub in iter_entries(body) if sub and k in ("allowed", "trigger")), "")
+    if re.search(r"\bNOT\b", allowed):
+        return True
+    named = re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed)
+    return not named or tag in named
+
+
+def parse_states(text: str, _rel: str) -> list[dict]:
+    states = []
+    for key, body in blocks_in(text):
+        top = {k: v for k, _op, v, _sub in iter_entries(body)}
+        sid = script_number(top.get("id", ""), 0)
+        if key != "state" or not sid:
+            continue
+        entries = list(iter_entries(top.get("history", "")))
+        state = {
+            "id": sid, "name": top.get("name", "").strip('"'), "mp": script_number(top.get("manpower", ""), 0),
+            "cat": top.get("state_category", "").strip('" \n\t'),
+            "owner": next((v for k, _op, v, sub in entries if k == "owner" and not sub), ""),
+            "cores": [v for k, _op, v, sub in entries if k == "add_core_of" and not sub],
+            "b": {k: script_number(v, 0) for name, _op, blk, is_block in entries if name == "buildings" and is_block
+                  for k, _o, v, sub in iter_entries(blk) if not sub},
+        }
+        later = [[k, squeeze(v)] for k, _op, v, sub in entries if sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", k)]
+        if later:
+            state["later"] = later
+        states.append(state)
+    return states
+
+
+_WORD_RE = re.compile(r"[A-Za-z_][\w.\-]*")
+_EVENT_ID_RE = re.compile(r"[A-Za-z_]\w*\.\d+")
+
+
+def play_library(ref: str, bundle: dict) -> dict:
+    """Everything the play tab may need from a source; kept with the bundle, so made once per change."""
+    with bundle.setdefault("playLock", threading.Lock()):
+        if "play" not in bundle:
+            bundle["play"] = _play_library(ref, bundle)
+        return bundle["play"]
+
+
+def _play_library(ref: str, bundle: dict) -> dict:
+    replaced = replaced_folders(ref)
+
+    def files(folder: str) -> list[tuple[str, str]]:
+        """The .txt files of a folder in the order in which the game reads them, from the mod or the game."""
+        found = {rel.lower(): (rel, FROM_GAME) for rel in game_files(folder) if rel.rsplit("/", 1)[0].lower() not in replaced}
+        found.update((rel.lower(), (rel, v)) for rel, v in bundle["files"].items() if rel.startswith(folder + "/"))
+        return [found[k] for k in sorted(found) if k.endswith(".txt")]
+
+    def read(kind: str, folder: str, parse) -> list:
+        return [value for _rel, value in parse_files(ref, kind, files(folder), parse)]
+
+    def blocks(folder: str, wrapper: str = "") -> dict[str, str]:
+        return {name: body for part in read(folder, folder, lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, wrapper)])
+                for name, body in part}
+
+    def joined(kind: str, folder: str, parse) -> list:
+        return [item for part in read(kind, folder, parse) for item in part]
+
+    tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
+    return {
+        "countries": files("history/countries"),
+        "ideas": {k: v for part in read("ideas", "common/ideas", parse_ideas) for k, v in part.items()},
+        "effects": blocks("common/scripted_effects"),
+        "triggers": blocks("common/scripted_triggers"),
+        "characters": blocks("common/characters", "characters"),
+        "traits": blocks("common/country_leader", "leader_traits"),
+        "opinions": blocks("common/opinion_modifiers", "opinion_modifiers"),
+        "dynamic": blocks("common/dynamic_modifiers"),
+        "ideologies": blocks("common/ideologies", "ideologies"),
+        "categories": blocks("common/decisions/categories"),
+        "decisions": joined("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)),
+        "states": joined("states", "history/states", parse_states),
+        "tags": dict(joined("tags", "common/country_tags", lambda text, _rel: tag_line.findall(strip_comments(text)))),
+        "bookmarks": joined("bookmarks", "common/bookmarks", parse_bookmarks),
+        "onActions": joined("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]),
+        "events": {ev["id"]: ev for ev in read_events(ref, bundle)},
+    }
+
+
+def game_events(wanted: set[str]) -> list[dict]:
+    """Events of the game by id. Its event files are large, so only those that hold one of the ids are parsed."""
+    found = []
+    for rel in game_files("events"):
+        text = read_game_bytes(rel).decode("utf-8-sig", errors="replace")
+        if any(space in text for space in {eid.rsplit(".", 1)[0] + "." for eid in wanted}):
+            found += [ev for ev in parse_events_text(text, game_localisation(), rel) if ev["id"] in wanted]
+    return found
+
+
+def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
+    library = play_library(ref, bundle)
+    own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
+    start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
+    decisions = [d for d in library["decisions"]
+                 if meant_for(tag, d[2]) and meant_for(tag, library["categories"].get(d[0], ""))]
+    repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
+                           r"(daily|weekly|monthly)(_" + tag + r")?)")
+    on_actions = [a for a in library["onActions"] if repeating.fullmatch(a[0])]
+    all_events = library["events"]
+    # Events that fire by themselves in this country; the others follow once something calls them.
+    events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(tag, *ev["extra"])}
+
+    # The texts that can run for this country. Names found in them decide which spirits, characters
+    # and scripts are sent, and what those contain can name more.
+    texts = [start, *(body for _name, body in on_actions), *(" ".join(d) for d in decisions)]
+    texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if t["tag"] == tag]
+    texts += [(_read_raw(folder / f"{tag}.json") or b"").decode("utf-8", errors="replace") for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
+    texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
+    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic")
+    picked: dict[str, dict] = {kind: {} for kind in kinds}
+    words: set[str] = set()
+    while texts:
+        fresh = "\n".join(texts)
+        texts = []
+        new_words = set(_WORD_RE.findall(fresh.replace("\\n", " ").replace("\\t", " "))) - words
+        words |= new_words
+        for kind in kinds:
+            for name in new_words & library[kind].keys():
+                picked[kind][name] = library[kind][name]
+                texts.append(library[kind][name]["body"] if kind == "ideas" else library[kind][name])
+        called = {eid: all_events[eid] for eid in new_words & all_events.keys() - events.keys()}
+        missing = {w for w in new_words if _EVENT_ID_RE.fullmatch(w)} - all_events.keys()
+        if missing and GAME_ROOT:
+            called.update((ev["id"], ev) for ev in game_events(missing))
+        events.update(called)
+        texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
+
+    tags = {s["owner"] for s in library["states"]} | (words & library["tags"].keys()) | {tag}
+    names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
+    names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
+    names |= {d[0] for d in decisions} | {name for name, _date in library["bookmarks"]}
+    loc, game_loc = {}, game_localisation()
+    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")]
+    while todo:
+        key = todo.pop()
+        text = bundle["loc"].get(key, game_loc.get(key))
+        if text is not None and key not in loc:
+            loc[key] = text
+            todo += re.findall(r"\$([\w.\-]+)\$", text)
+    sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
+    pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
+    pictures |= {f"{start}{w}" for w in words for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_")}
+    flags = [rel for rel in game_files("gfx/flags") + [rel for rel in bundle["files"] if rel.startswith("gfx/flags/")]
+             if rel.count("/") == 2 and rel.rsplit("/", 1)[1].startswith(tag)]
+    return {
+        "tag": tag,
+        "hasGame": GAME_ROOT is not None,
+        "start": start,
+        **picked,
+        "ideologies": library["ideologies"],
+        "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
+        "decisions": decisions,
+        "states": library["states"],
+        "tags": sorted(tags),
+        "bookmarks": library["bookmarks"],
+        "onActions": on_actions,
+        "events": list(events.values()),
+        "loc": loc,
+        "sprites": sorted(pictures & sprites),
+        "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),
+    }
 
 
 def _ordered_fallback_refs(primary_ref: str, source: str, allow_any: bool = False) -> list[dict]:
@@ -1569,6 +1967,35 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
             pass
 
+    def send_texture(self, ref: str, rel: str) -> None:
+        """A texture by its path, from the mod or else from the game. Nothing outside gfx/ is served."""
+        rel = rel.replace("\\", "/").lstrip("/")
+        ext = Path(rel).suffix.lower()
+        parts = rel.split("/")
+        if parts[0].lower() != "gfx" or ".." in parts or ext not in (".dds", ".tga", ".png"):
+            self.send_bytes(400, "text/plain", b"Bad path")
+            return
+        raw = read_ref_bytes(ref, rel) or read_game_bytes(rel)
+        if not raw:
+            self.send_bytes(404, "text/plain", b"Not found")
+            return
+        cache = "private, max-age=3600"
+        if ext == ".png":
+            self.send_bytes(200, "image/png", raw, cache=cache)
+            return
+        want_webp = _HAS_PIL and "image/webp" in (self.headers.get("Accept") or "").lower()
+        key = ("TEXTURE", hashlib.blake2b(raw, digest_size=12).hexdigest())
+        ready = _disk_cache_path(key, "webp" if want_webp else "png")
+        if ready.is_file():
+            self.send_bytes(200, "image/webp" if want_webp else "image/png", ready.read_bytes(), cache=cache)
+            return
+        decoded = tga_bytes_to_rgba(raw) if ext == ".tga" else dds_bytes_to_rgba(raw)
+        if not decoded:
+            self.send_bytes(415, "text/plain", b"Unsupported texture")
+            return
+        ctype, out = encode_icon_with_cache(key, *decoded, want_webp=want_webp)
+        self.send_bytes(200, ctype, out, cache=cache)
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
@@ -1666,6 +2093,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                         _PNG_CACHE[mem_ck] = out_b
                     self.send_bytes(200, ctype, out_b, cache=pic_cache)
                 return
+            if sprite not in (bundle or {}).get("spriteMap", {}) and sprite in game_sprites():
+                self.send_texture(r_ev, game_sprites()[sprite])
+                return
             # Only check the requested ref (NEVER scan all git branches — prevents 10s stalls on vanilla sprites!)
             if bundle is not None:
                 rel_tex = bundle["spriteMap"].get(sprite)
@@ -1714,6 +2144,10 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"tag": tag, "snapshots": snaps}, cache="no-store")
             return
 
+        if path == "/sim.js":
+            self.send_bytes(200, "text/javascript; charset=utf-8", SIM_JS.read_bytes(), cache="no-cache")
+            return
+
         if path == "/" or path == "/index.html":
             self.send_bytes(200, "text/html; charset=utf-8", get_app_html_bytes(), cache="no-store")
             return
@@ -1748,6 +2182,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "trees": bundle["trees"],
                     "goalIcons": all_icons,
                     "leaders": sorted(bundle["leaders"].keys()),
+                    "gameIcons": game_goal_icons(),
                     "assetVersion": asset_version(bundle),
                 }
             self.send_cached_json(ck, _build_trees, cache="no-store")
@@ -1757,27 +2192,30 @@ class StudioHandler(BaseHTTPRequestHandler):
             bundle = build_ref_bundle(ref, commit_key)
             built_at = bundle.get("_builtAt", 0.0)
             def _build_events():
-                loc = bundle["loc"]
-                all_evs = []
                 uploaded_pics = list_event_pics()
-                sp_map = bundle["spriteMap"]
-                for ef in list_ref_files(ref, ["events"]):
-                    if not ef.endswith(".txt"):
-                        continue
-                    raw = read_ref_bytes(ref, ef)
-                    if not raw:
-                        continue
-                    for ev in parse_events_text(raw.decode("utf-8-sig", errors="replace"), loc, ef):
-                        pic = ev.get("picture") or ""
-                        ev["hasPic"] = bool(pic and (pic in uploaded_pics or pic in sp_map))
-                        all_evs.append(ev)
                 return {
                     "source": ref_source,
                     "ref": ref,
-                    "events": all_evs,
+                    "events": read_events(ref, bundle),
                     "uploadedPics": sorted(uploaded_pics.keys()),
                 }
             self.send_cached_json(("events", ref, commit_key, built_at), _build_events, cache="no-store")
+            return
+
+        if path == "/api/play":
+            tag = qs.get("tag", [""])[0]
+            if not re.fullmatch(TAG_PATTERN, tag):
+                self.send_json(400, {"error": f"Invalid tag: {tag}"})
+                return
+            bundle = build_ref_bundle(ref, commit_key)
+            drafts = [folder / f"{tag}.json" for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
+            saved = tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in drafts)
+            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, saved, asset_version(bundle)),
+                                  lambda: build_play_data(ref, bundle, tag), cache="no-cache")
+            return
+
+        if path == "/api/gfx":
+            self.send_texture(ref, qs.get("p", [""])[0])
             return
 
         if path == "/api/icons":
@@ -1847,6 +2285,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_bytes(200, ctype, out_bytes, cache=cache_hdr)
                 return
             found = find_sprite_across_refs(sprite, ref, commit_key, ref_source, allow_any=allow_any)
+            if not found and sprite in game_sprites():
+                self.send_texture(ref, game_sprites()[sprite])
+                return
             if not found:
                 self.send_bytes(404, "text/plain", b"Not found")
                 return
@@ -2337,6 +2778,7 @@ def _warm_draft_icons_cache():
             loaded += 1
         print(f"Pre-warmed {loaded} draft icon(s) ({fmt.upper()}, RAM+disk cache).")
         sys.stdout.flush()
+        play_library("WORKTREE", build_ref_bundle("WORKTREE", "WORKTREE"))  # the play tab then opens at once
         _warm_ref_icons_batch("WORKTREE", "WORKTREE")
         sources = list_source_refs()
         for item in sources["github"][:1]:  # the default branch comes first

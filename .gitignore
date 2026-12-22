@@ -4,5 +4,6 @@
 .studio_token
 
 __pycache__/
+node_modules/
 *.py[cod]
 *.tmp

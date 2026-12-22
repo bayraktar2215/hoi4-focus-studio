@@ -1353,15 +1353,16 @@ LOGIN_HTML = """<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Focus Studio — {{Giriş}}</title>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f131a;color:#eef2f7;font-family:system-ui,sans-serif;padding:16px}
-.box{width:100%;max-width:360px;background:#171c26;border:1px solid #2a3242;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
-input{padding:10px;border-radius:8px;border:1px solid #2a3242;background:#12161f;color:#eef2f7;font-size:15px}
-button{padding:11px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1115;color:#ebeef2;font-family:system-ui,sans-serif;padding:16px}
+.box{width:100%;max-width:360px;background:#181d24;border:1px solid #3f4a5a;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+input{padding:10px;border-radius:8px;border:1px solid #3f4a5a;background:#10141a;color:#ebeef2;font-size:16px}
+input:focus,button:focus-visible{outline:2px solid #f1d18a;outline-offset:1px}
+button{padding:11px;border-radius:8px;border:none;background:#d8b15a;color:#1a1405;font-weight:700;font-size:15px;cursor:pointer}
 </style></head><body>
 <form class="box" method="GET" action="/">
   <h2 style="margin:0;font-size:18px;">Focus Studio</h2>
-  <p style="margin:0;font-size:13px;color:#94a3b8;">{{Sunucunun terminalinde gösterilen erişim anahtarını gir veya doğrudan anahtarlı bağlantıyı aç.}}</p>
-  <input type="text" name="token" placeholder="{{Erişim Anahtarı (Token)}}" required autofocus />
+  <p style="margin:0;font-size:13px;line-height:1.5;color:#c3cbd6;">{{Sunucunun terminalinde gösterilen erişim anahtarını gir veya doğrudan anahtarlı bağlantıyı aç.}}</p>
+  <input type="text" name="token" placeholder="{{Erişim Anahtarı (Token)}}" aria-label="{{Erişim Anahtarı (Token)}}" autocomplete="off" required autofocus />
   <button type="submit">{{Giriş Yap}}</button>
 </form></body></html>"""
 
@@ -1603,8 +1604,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "short_name": "Focus Studio",
                 "start_url": "/",
                 "display": "standalone",
-                "background_color": "#0f131a",
-                "theme_color": "#171c26",
+                "background_color": "#0e1115",
+                "theme_color": "#181d24",
                 "icons": [
                     {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
                 ],

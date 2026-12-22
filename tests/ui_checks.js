@@ -1,0 +1,371 @@
+// Checks of the page in a real browser. test_ui.py starts the server and runs this file:
+//   node tests/ui_checks.js <url with token>
+// Prints one line per check and exits with 1 when any of them failed.
+const { chromium } = require('playwright');
+
+const url = process.argv[2];
+const checks = [];
+const check = (name, fn) => checks.push([name, fn]);
+const eq = (got, want, what = '') => {
+  const [a, b] = [JSON.stringify(got), JSON.stringify(want)];
+  if (a !== b) throw new Error(`${what} got ${a}, wanted ${b}`);
+};
+
+const node = (n, x, y, more = {}) => ({
+  id: `TST_${n}`, title: `Focus ${n}`, note: '', x, y, cost: 5, cat: 'pol1', icon: '', leaderTag: '', prereqs: [], mutually: [], ...more,
+});
+// Replaces the draft that is open with the given focuses.
+const useDraft = (p, nodes, tag = 'TST') => p.evaluate(([nodes, tag]) => {
+  state.draftTag = tag;
+  state.drafts[tag] = { updatedAt: Date.now(), format: 2, nodes };
+  state.undoStack = []; state.redoStack = [];
+  switchTab('edit', { fit: true });
+}, [nodes, tag]);
+const at = (p, id) => p.evaluate((id) => { const n = getActiveNodes().find(x => x.id === id); return n && [n.x, n.y]; }, id);
+const centre = (p, id) => p.evaluate((id) => {
+  const r = document.querySelector(`.focus-card[data-id="${id}"]`).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+}, id);
+
+check('typing can be undone without losing earlier steps', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0)]);
+  await p.evaluate(() => { openEditDrawer('TST_1'); document.querySelector('[data-cost="10"]').click(); });
+  await p.fill('#ed-title', 'Renamed');
+  await p.evaluate(() => { document.activeElement.blur(); popUndo(); });
+  eq(await p.evaluate(() => { const n = getActiveNodes()[0]; return [n.title, n.cost]; }), ['Focus 1', 10]);
+});
+
+check('"move the branch too" stays off after a move', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 4, 1, { prereqs: ['TST_1'] })]);
+  await p.evaluate(() => {
+    openEditDrawer('TST_1');
+    document.getElementById('ed-shift-branch').click();
+    document.getElementById('nudge-right').click();
+    document.getElementById('nudge-right').click();
+  });
+  eq([await at(p, 'TST_1'), await at(p, 'TST_2')], [[6, 0], [4, 1]]);
+});
+
+check('a group cannot be moved outside the grid or onto other focuses', async (p) => {
+  await useDraft(p, [node(1, 0, 0), node(2, 4, 0)]);
+  await p.evaluate(() => { state.multiIds = new Set(['TST_1']); document.getElementById('mb-left').click(); });
+  eq(await at(p, 'TST_1'), [0, 0], 'left edge');
+  for (let i = 0; i < 4; i++) await p.evaluate(() => document.getElementById('mb-right').click());
+  eq(await at(p, 'TST_1'), [2, 0], 'next to TST_2');
+});
+
+check('dragging one selected focus moves the whole selection', async (p) => {
+  await useDraft(p, [node(1, 4, 1), node(2, 8, 1), node(3, 14, 1)]);
+  await p.evaluate(() => { state.multiIds = new Set(['TST_1', 'TST_2']); renderCardsHighlight(); });
+  const [x, y] = await centre(p, 'TST_1');
+  const step = await p.evaluate(() => CELL_Y * state.scale);
+  await p.mouse.move(x, y); await p.mouse.down();
+  await p.mouse.move(x, y + step / 2, { steps: 4 }); await p.mouse.move(x, y + step, { steps: 4 });
+  await p.mouse.up();
+  eq([await at(p, 'TST_1'), await at(p, 'TST_2'), await at(p, 'TST_3')], [[4, 2], [8, 2], [14, 1]]);
+});
+
+check('a selection does not follow into another country', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate(() => { state.multiIds = new Set(['TST_1']); renderCardsHighlight(); openFocus('edit', 'OTH'); });
+  eq(await p.evaluate(() => getComputedStyle(document.getElementById('multi-bar')).display), 'none');
+});
+
+check('a focus cannot be linked to its own descendant', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 4, 1, { prereqs: ['TST_1'] })]);
+  await p.evaluate(() => togglePrereq('TST_2', 'TST_1'));
+  eq(await p.evaluate(() => getActiveNodes()[0].prereqs), []);
+});
+
+check('renaming an ID also renames it in conditions', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0, { available: 'has_completed_focus = TST_1\nhas_completed_focus = TST_10' })]);
+  await p.evaluate(() => openEditDrawer('TST_1'));
+  await p.fill('#ed-id', 'TST_start');
+  await p.press('#ed-id', 'Enter');
+  eq(await p.evaluate(() => getActiveNodes()[1].available), 'has_completed_focus = TST_start\nhas_completed_focus = TST_10');
+});
+
+check('a sideways scroll does not zoom', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  const before = await p.evaluate(() => state.scale);
+  await p.mouse.move(600, 500);
+  await p.mouse.wheel(120, 0);
+  await p.waitForTimeout(60);
+  eq(await p.evaluate(() => state.scale), before);
+});
+
+check('the code preview follows the conditions', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate(() => openEditDrawer('TST_1'));
+  await p.evaluate(() => {
+    const el = document.getElementById('ed-available');
+    el.value = 'has_war = yes';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  eq(await p.evaluate(() => document.getElementById('ed-hoi4-preview').value.includes('has_war = yes')), true);
+});
+
+check('a slow answer for an earlier branch does not replace the current one', async (p) => {
+  await p.route('**/api/trees?*', async (route) => {
+    const ref = new URL(route.request().url()).searchParams.get('ref');
+    if (ref === 'slow') await new Promise(r => setTimeout(r, 300));
+    await route.fulfill({ json: { trees: { [ref === 'slow' ? 'SLO' : 'FST']: { tag: 'X', label: 'X', head: '', focuses: [] } }, goalIcons: [], leaders: [], assetVersion: '' } });
+  });
+  await p.evaluate(() => Promise.allSettled([loadRefTrees('slow'), loadRefTrees('fast')]));
+  eq(await p.evaluate(() => Object.keys(state.refData.trees)), ['FST']);
+});
+
+check('the event list follows the chosen branch', async (p) => {
+  await p.evaluate(async () => { switchTab('events'); document.getElementById('ev-sub-ref').click(); });
+  await p.waitForSelector('[data-ev-clone]');
+  await p.route('**/api/events?*', (route) => route.fulfill({ json: { events: [] } }));
+  await p.evaluate(() => loadRefTrees(state.ref));
+  await p.waitForTimeout(150);
+  eq(await p.locator('[data-ev-clone]').count(), 0);
+});
+
+check('a file dropped beside a card does not leave the page', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  eq(await p.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['x'], 'x.png', { type: 'image/png' }));
+    return ['dragover', 'drop'].map(type => !document.getElementById('viewport')
+      .dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer })));
+  }), [true, true]);
+});
+
+check('exported events declare every namespace they use', async (p) => {
+  const txt = await p.evaluate(() => buildEventsTxt('TST', [{ id: 'other.4', options: [] }, { id: 'TST_events.1', options: [] }]));
+  eq((txt.match(/add_namespace = .*/g) || []).sort(), ['add_namespace = TST_events', 'add_namespace = other']);
+});
+
+check('an event of a tag with digits goes to that country', async (p) => {
+  await p.route('**/api/events?*', (route) => route.fulfill({ json: { events: [{ id: 'D01_events.1', tag: 'D01', type: 'country_event', title: 'T', desc: '', options: [] }] } }));
+  await p.evaluate(() => { switchTab('events'); document.getElementById('ev-sub-ref').click(); });
+  await p.click('[data-ev-clone]');
+  eq(await p.evaluate(() => state.evTag), 'D01');
+});
+
+check('two events cannot share an ID', async (p) => {
+  await p.evaluate(() => {
+    state.evTag = 'TST'; state.evSub = 'draft';
+    state.evDrafts.TST = { events: [{ id: 'TST_events.1', options: [] }, { id: 'TST_events.2', options: [] }] };
+    switchTab('events');
+  });
+  await p.waitForSelector('[data-ev-id="1"]');
+  await p.fill('[data-ev-id="1"]', 'TST_events.1');
+  await p.evaluate(() => document.activeElement.blur());
+  eq(await p.evaluate(() => state.evDrafts.TST.events.map(e => e.id)), ['TST_events.1', 'TST_events.2']);
+});
+
+check('news headlines are not capitalised by Turkish rules', async (p) => {
+  await p.evaluate(() => { switchTab('events'); document.getElementById('ev-sub-ref').click(); });
+  await p.waitForSelector('.hoi4-ev-news .hoi4-ev-hdr');
+  eq(await p.evaluate(() => document.querySelector('.hoi4-ev-news .hoi4-ev-hdr').innerText), 'A New Era in the Demo Republic');
+});
+
+check('the side panel leaves the toolbar free', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate(() => openEditDrawer('TST_1'));
+  await p.waitForTimeout(250);
+  const covered = await p.evaluate(() => [...document.querySelectorAll('.topbar button, .topbar select, .topbar input')].filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.width && !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }).map(el => el.id));
+  eq(covered, []);
+});
+
+check('no Turkish is left in the English page', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate(() => openEditDrawer('TST_1'));
+  const texts = await p.evaluate(() => {
+    state.evTag = 'TST'; state.evSub = 'draft'; state.evDrafts.TST = { events: [] };
+    const found = [document.getElementById('ed-ai').placeholder];
+    switchTab('events');
+    return [...found, document.getElementById('ev-list').innerText];
+  });
+  eq(texts.filter(t => /\b(oyun|veya|henüz)\b/i.test(t)), []);
+});
+
+check('a box drawn with Shift selects the focuses in it', async (p) => {
+  await useDraft(p, [node(1, 4, 1), node(2, 8, 1), node(3, 8, 4)]);
+  const [a, b] = [await centre(p, 'TST_1'), await centre(p, 'TST_2')];
+  await p.keyboard.down('Shift');
+  await p.mouse.move(a[0] - 100, a[1] - 60); await p.mouse.down();
+  await p.mouse.move(b[0], b[1] + 5, { steps: 4 }); await p.mouse.up();
+  await p.keyboard.up('Shift');
+  eq(await p.evaluate(() => [...state.multiIds].sort()), ['TST_1', 'TST_2']);
+});
+
+check('a card dropped onto another one goes back', async (p) => {
+  await useDraft(p, [node(1, 4, 1), node(2, 8, 1)]);
+  const [a, b] = [await centre(p, 'TST_1'), await centre(p, 'TST_2')];
+  await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...b, { steps: 5 }); await p.mouse.up();
+  eq(await at(p, 'TST_1'), [4, 1]);
+  eq((await centre(p, 'TST_1')).map(Math.round), a.map(Math.round), 'card on the screen');
+});
+
+check('Escape while dragging puts the card back', async (p) => {
+  await useDraft(p, [node(1, 4, 1)]);
+  const [x, y] = await centre(p, 'TST_1');
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 200, y + 100, { steps: 5 });
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  eq([await at(p, 'TST_1'), (await centre(p, 'TST_1')).map(Math.round)], [[4, 1], [x, y].map(Math.round)]);
+});
+
+check('a double click on a free place adds a focus there', async (p) => {
+  await useDraft(p, [node(1, 4, 1)]);
+  const [x, y] = await centre(p, 'TST_1');
+  const step = await p.evaluate(() => CELL_Y * state.scale);
+  await p.mouse.dblclick(x, y + step);
+  eq(await p.evaluate(() => getActiveNodes().map(n => [n.x, n.y])), [[4, 1], [4, 2]]);
+});
+
+check('the link tool makes OR groups and shows what it waits for', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0), node(3, 6, 1)]);
+  await p.click('#tool-link');
+  await p.click('#link-or-toggle');
+  for (const id of ['TST_1', 'TST_3', 'TST_2', 'TST_3']) await p.mouse.click(...await centre(p, id));
+  eq(await p.evaluate(() => getPrereqGroups(getActiveNodes()[2])), [['TST_1', 'TST_2']]);
+});
+
+check('the health check repairs overlapping focuses and broken links', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 5, 0, { mutually: ['TST_1'] }), node(3, 4, 1, { prereqs: ['TST_1', 'TST_9'] })]);
+  await p.click('#stats-btn');
+  for (let i = 0; i < 3; i++) await p.click('[data-fix]');
+  eq(await p.locator('[data-fix]').count(), 0);
+  eq(await p.evaluate(() => getActiveNodes().map(n => [n.x, getPrereqGroups(n).flat(), n.mutually])), [[4, [], ['TST_2']], [6, [], ['TST_1']], [4, ['TST_1'], []]]);
+});
+
+check('the health check finds focuses that wait for each other', async (p) => {
+  await useDraft(p, [node(1, 4, 0, { prereqs: ['TST_3'] }), node(2, 4, 1, { prereqs: ['TST_1'] }), node(3, 4, 2, { prereqs: ['TST_2'] }), node(4, 4, 3, { prereqs: ['TST_3'] })]);
+  eq(await p.evaluate(() => focusesInLoops(getActiveNodes(), n => getPrereqGroups(n).flat()).map(n => n.id)), ['TST_1', 'TST_2', 'TST_3']);
+});
+
+check('an icon is chosen for the focus that asked for it', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0)]);
+  await p.evaluate(() => openEditDrawer('TST_2'));
+  await p.click('#pick-custom-icon-btn');
+  await p.click('.gallery-card');
+  eq(await p.evaluate(() => [state.tab, state.selectedId, getActiveNodes().map(n => Boolean(n.icon))]), ['edit', 'TST_2', [false, true]]);
+});
+
+check('searching icons leaves the search of the tree alone', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.fill('#search-input', 'focus');
+  await p.click('#tab-icons');
+  await p.fill('#search-input', 'gear');
+  eq(await p.locator('.gallery-card').count(), 1);
+  await p.click('#tab-edit');
+  eq(await p.inputValue('#search-input'), 'focus');
+});
+
+check('a dropped draft file is imported after a question', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate((focus) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([JSON.stringify([focus])], 'tree.json'));
+    document.getElementById('viewport').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+  }, node(7, 9, 0));
+  await p.click('#ask-modal .btn-primary');
+  await p.waitForFunction(() => getActiveNodes()[0].id === 'TST_7');
+  await p.evaluate(() => popUndo());
+  eq(await p.evaluate(() => getActiveNodes().map(n => n.id)), ['TST_1']);
+});
+
+check('the arrow keys move the selection and Delete removes it', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0), node(3, 14, 0)]);
+  await p.evaluate(() => { state.multiIds = new Set(['TST_1', 'TST_2']); renderCardsHighlight(); });
+  await p.keyboard.press('ArrowDown');
+  eq([await at(p, 'TST_1'), await at(p, 'TST_2'), await at(p, 'TST_3')], [[4, 1], [8, 1], [14, 0]]);
+  await p.keyboard.press('Delete');
+  eq(await p.evaluate(() => getActiveNodes().map(n => n.id)), ['TST_3']);
+  await p.keyboard.press('Control+z');
+  eq(await p.evaluate(() => getActiveNodes().length), 3);
+});
+
+check('typing in a field does not press shortcuts', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.evaluate(() => openEditDrawer('TST_1'));
+  await p.click('#ed-title');
+  await p.keyboard.press('End');
+  await p.keyboard.type(' 1 n?');
+  eq(await p.evaluate(() => [state.tab, getActiveNodes().map(n => n.title)]), ['edit', ['Focus 1 1 n?']]);
+});
+
+check('quick find opens a focus of another tab', async (p) => {
+  await useDraft(p, [node(1, 4, 0)]);
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('national guard');
+  await p.keyboard.press('Enter');
+  eq(await p.evaluate(() => [state.tab, getActiveNodes().find(n => n.id === state.selectedId).title]), ['ref', 'National Guard']);
+});
+
+check('a tree that cannot be read can be tried again', async (p) => {
+  await p.evaluate(() => switchTab('ref'));
+  await p.route('**/api/trees?*', (route) => route.fulfill({ status: 500, json: { error: 'broken' } }));
+  await p.evaluate(() => loadMod());
+  eq(await p.evaluate(() => document.getElementById('empty-state').innerText.includes('broken')), true);
+  await p.unroute('**/api/trees?*');
+  await p.click('#empty-btn');
+  await p.waitForSelector('.focus-card');
+});
+
+check('a new event keeps its own number and its texts are exported', async (p) => {
+  await p.evaluate(() => { state.evTag = 'TST'; state.evDrafts.TST = { events: [{ id: 'TST_events.4', options: [] }] }; switchTab('events'); });
+  await p.click('#ev-new-news-btn');
+  await p.fill('[data-ev-title="0"]', 'Big news');
+  await p.fill('[data-ev-op-lbl="0:0"]', 'Good');
+  const [txt, yml] = await p.evaluate(() => { const l = getEvDraft('TST').events; return [buildEventsTxt('TST', l), buildEventsYml(l)]; });
+  eq([txt.includes('news_event = {'), txt.includes('id = TST_events.5'), yml.includes('Big news'), yml.includes('Good')], [true, true, true, true]);
+});
+
+check('a phone selects with a long press and pinches to zoom', async (p) => {
+  await useDraft(p, [node(1, 4, 0), node(2, 8, 0)]);
+  const [x, y] = await centre(p, 'TST_1'), [x2, y2] = await centre(p, 'TST_2');
+  const touch = await p.context().newCDPSession(p);
+  const send = (type, ...points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
+  await send('touchStart', [x, y]); await p.waitForTimeout(550); await send('touchEnd');
+  await send('touchStart', [x2, y2]); await send('touchEnd');
+  eq(await p.evaluate(() => [...state.multiIds]), ['TST_1', 'TST_2']);
+  const before = await p.evaluate(() => state.scale);
+  await send('touchStart', [100, 500], [200, 500]);
+  for (const d of [20, 40, 60]) await send('touchMove', [100 - d, 500], [200 + d, 500]);
+  await send('touchEnd');
+  eq(await p.evaluate((b) => state.scale > b * 1.3, before), true, 'zoomed in');
+});
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  // Each check gets its own browser profile, so that they can run side by side.
+  const run = async ([name, fn]) => {
+    const phone = name.startsWith('a phone');
+    const ctx = await browser.newContext({
+      viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, isMobile: phone, hasTouch: phone,
+      locale: name.includes('Turkish rules') ? 'tr-TR' : 'en-US', serviceWorkers: 'block',
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // The checks share one server: their saves must not meet each other's drafts.
+    await page.route(/\/api\/(event_)?drafts/, (route) => route.fulfill(
+      { json: route.request().method() === 'GET' ? { drafts: {}, versions: {}, snapshots: [] } : { ok: true, version: String(Math.random()) } }));
+    let problem = '';
+    try {
+      await page.goto(url);
+      await page.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
+      await page.keyboard.press('Escape');
+      await fn(page);
+      if (errors.length) problem = `page error: ${errors.join('; ')}`;
+    } catch (e) { problem = e.message.split('\n')[0]; }
+    await ctx.close();
+    return [name, problem];
+  };
+  const results = [];
+  for (let i = 0; i < checks.length; i += 6) results.push(...await Promise.all(checks.slice(i, i + 6).map(run)));
+  await browser.close();
+  for (const [name, problem] of results) console.log(`${problem ? 'FAIL' : 'ok  '} ${name}${problem ? `\n       ${problem}` : ''}`);
+  process.exit(results.some(r => r[1]) ? 1 : 0);
+})();

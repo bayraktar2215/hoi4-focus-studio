@@ -8,7 +8,9 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
-- **Hızlı Bul** (`Ctrl+K`), hazır etki ve koşullar, **Otomatik Düzen**, geri alma ve kaldığın yerden devam
+- **Hızlı Bul** (`Ctrl+K`), hazır etki ve koşullar, **Otomatik Diz**, geri alma ve kaldığın yerden devam
+- **Kontrol**: üst üste binen odakları, kopuk bağları ve birbirini bekleyen odakları bulur, çoğunu tek düğmeyle düzeltir
+- Birden fazla odağı seçip birlikte taşıma; `.txt`, `.json` ve görselleri sayfaya sürükleyip bırakma
 - Arayüz Türkçe ve İngilizce
 - Aynı taslak iki cihazda değişirse hangisinin kalacağını sorar, diğerini yedekler
 
@@ -41,7 +43,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | `title`, `localLabel` | Pencere başlığı ve yerel dosyaların adı |
 | `iconFilters` | İkon galerisindeki TAG düğmeleri |
 | `leaderCrops` | TAG → `[x0, y0, x1, y1]`, portreden kesilecek yüz alanı |
-| `promptRules` | "Değişiklikleri Kopyala" metninde anılacak kural dosyası |
+| `promptRules` | **Dışa Aktar** penceresindeki değişiklik özetinde anılacak kural dosyası |
 | `storageKey` | Taslakların tarayıcıda tutulduğu ad. Sonradan değiştirme. |
 
 Komut satırından `--mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
@@ -67,6 +69,8 @@ Komut satırından `--mod`, `--config`, `--data`, `--host`, `--port` ve `--open`
 ```
 python -m unittest discover tests
 ```
+
+Sayfa testleri gerçek bir tarayıcıda çalışır: `npm install --no-save playwright` ve `npx playwright install chromium` ister, yoksa atlanır.
 
 ---
 

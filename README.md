@@ -8,6 +8,8 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
+- **Check** finds overlapping focuses, broken links and focuses that wait for each other, and repairs most of them with one button
+- Select several focuses and move them together; drop `.txt`, `.json` and image files on the page
 - Imports `.txt` trees and creates game-ready `.txt` + `.yml` files for `focus_tree`, `shared_focus` and `joint_focus`
 - If the same draft changes on two devices, it asks which one to keep and backs up the other
 - English and Turkish interface
@@ -41,7 +43,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | `title`, `localLabel` | Window title and the name of the local files |
 | `iconFilters` | TAG buttons in the icon gallery |
 | `leaderCrops` | TAG → `[x0, y0, x1, y1]`, the face area cut from a portrait |
-| `promptRules` | A rules file to mention in the "Copy Changes" text |
+| `promptRules` | A rules file to mention in the summary of changes in the **Export** window |
 | `storageKey` | The name drafts are kept under in the browser. Don't change it later. |
 
 You can also use `--mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
@@ -67,6 +69,8 @@ Copy `lang/en.json` under a two-letter language code (for example `lang/de.json`
 ```
 python -m unittest discover tests
 ```
+
+The page is tested in a real browser. That needs `npm install --no-save playwright` and `npx playwright install chromium`, and is skipped without them.
 
 ---
 

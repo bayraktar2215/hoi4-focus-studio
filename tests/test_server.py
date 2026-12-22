@@ -3,6 +3,8 @@ import base64
 import json
 import re
 import socket
+import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -182,6 +184,58 @@ class ServerTest(unittest.TestCase):
     def test_braces_in_quotes_and_comments(self):
         text = 'country_event = { # }\n id = a.1\n title = "x } {"\n option = { name = b log = "}" } }\ncountry_event = { id = a.2 }'
         self.assertEqual([e["id"] for e in server.parse_events_text(text, {}, "a.txt")], ["a.1", "a.2"])
+
+
+def dds(pixels: bytes, size=(4, 4), fourcc=b"\0\0\0\0", flags=0x40, bits=32, masks=(0xFF0000, 0xFF00, 0xFF, 0)):
+    header = bytearray(128)
+    struct.pack_into("<4sIIII", header, 0, b"DDS ", 124, 0x1007, size[1], size[0])
+    struct.pack_into("<II4sI4I", header, 76, 32, 4 if fourcc.strip(b"\0") else flags, fourcc, bits, *masks)
+    return bytes(header) + pixels
+
+
+class DdsTest(unittest.TestCase):
+    def pixels(self, data):
+        w, h, rgba = server.dds_bytes_to_rgba(data)
+        self.assertEqual(len(rgba), w * h * 4)
+        return [tuple(rgba[i:i + 4]) for i in range(0, len(rgba), 4)]
+
+    def test_compressed_textures(self):
+        # One 4x4 block: red and blue as the two end colours; the first row picks each of the four.
+        colors = struct.pack("<HHI", 0xF800, 0x001F, 0b11100100)
+        self.assertEqual(self.pixels(dds(colors, fourcc=b"DXT1"))[:5],
+                         [(255, 0, 0, 255), (0, 0, 255, 255), (170, 0, 85, 255), (85, 0, 170, 255), (255, 0, 0, 255)])
+        see_through = struct.pack("<HHI", 0x001F, 0xF800, 0b11100100)
+        self.assertEqual(self.pixels(dds(see_through, fourcc=b"DXT1"))[3], (0, 0, 0, 0))
+        self.assertEqual(self.pixels(dds(b"\x8f" + bytes(7) + colors, fourcc=b"DXT3"))[:2], [(255, 0, 0, 255), (0, 0, 255, 136)])
+        self.assertEqual(self.pixels(dds(b"\x80\x10" + b"\x08" + bytes(5) + colors, fourcc=b"DXT5"))[:2],
+                         [(255, 0, 0, 128), (0, 0, 255, 16)])
+        # A size that is no multiple of 4 is cut from whole blocks.
+        self.assertEqual(self.pixels(dds(colors * 2, size=(5, 2), fourcc=b"DXT1"))[4:7],
+                         [(255, 0, 0, 255), (255, 0, 0, 255), (255, 0, 0, 255)])
+        self.assertIsNone(server.dds_bytes_to_rgba(dds(colors[:4], fourcc=b"DXT1")))
+        self.assertIsNone(server.dds_bytes_to_rgba(dds(colors * 4, fourcc=b"ATI2")))
+
+    def test_channel_order_and_missing_alpha(self):
+        blue_first, red_first = bytes([10, 20, 30, 0]) * 16, bytes([30, 20, 10, 0]) * 16
+        self.assertEqual(set(self.pixels(dds(blue_first))), {(30, 20, 10, 255)})
+        self.assertEqual(set(self.pixels(dds(red_first, masks=(0xFF, 0xFF00, 0xFF0000, 0)))), {(30, 20, 10, 255)})
+        with_alpha = dds(bytes([10, 20, 30, 40]) * 16, flags=0x41, masks=(0xFF0000, 0xFF00, 0xFF, 0xFF000000))
+        self.assertEqual(set(self.pixels(with_alpha)), {(30, 20, 10, 40)})
+        self.assertEqual(set(self.pixels(dds(bytes([10, 20, 30]) * 16, bits=24))), {(30, 20, 10, 255)})
+
+
+class StartTest(unittest.TestCase):
+    def test_a_port_in_use_is_explained(self):
+        with socket.socket() as busy, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            busy.bind(("127.0.0.1", 0))
+            busy.listen()
+            port = busy.getsockname()[1]
+            run = subprocess.run([sys.executable, str(ROOT / "server.py"), "--mod", str(DEMO), "--data", tmp,
+                                  "--config", str(Path(tmp) / "none.json"), "--port", str(port)],
+                                 capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertIn(f"--port {port + 1}", run.stderr)
+        self.assertNotIn("Traceback", run.stderr)
 
 
 if __name__ == "__main__":

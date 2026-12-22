@@ -529,7 +529,6 @@
  "Dosya yazılamadı: {0}": "The file could not be written: {0}",
  "Desteklenmeyen biçim: {0}": "Unsupported format: {0}",
  "Görsel boş, bozuk veya {0} MB'den büyük": "The image is empty, damaged or larger than {0} MB",
- "Desteklenmeyen DDS biçimi (sıkıştırılmamış 24/32 bit gerekli)": "Unsupported DDS format (it must be uncompressed 24/32 bit)",
  "DDS'e çevirmek için sunucuda Pillow gerekli (pip install pillow)": "Converting to DDS needs Pillow on the server (pip install pillow)",
  "Görsel okunamadı (dosya bozuk olabilir)": "The image could not be read (the file may be damaged)",
  "Taslak diske yazılamadı: {0}": "The draft could not be written to disk: {0}",
@@ -567,5 +566,7 @@
  "Mod klasörü belirtilmedi.\n  Deneme : python server.py --mod examples/demo_mod\n  Kalıcı : config.json içine modPath yaz veya sunucuyu bir terminalde başlatıp listeden seç.": "No mod folder was given.\n  Try it    : python server.py --mod examples/demo_mod\n  Permanent : set modPath in config.json, or start the server in a terminal and choose from the list.",
  "Yerel ağdan erişim kapalı. Açmak için: --host 0.0.0.0": "Access from the local network is off. To turn it on: --host 0.0.0.0",
  "Bu bağlantılar erişim anahtarını içerir; yalnızca güvendiğin kişilerle paylaş.": "These links contain the access key; share them only with people you trust.",
- "Yerel": "Local"
+ "Yerel": "Local",
+ "Desteklenmeyen DDS biçimi (24/32 bit, DXT1, DXT3 veya DXT5 gerekli)": "Unsupported DDS format (24/32-bit, DXT1, DXT3 or DXT5 needed)",
+ "Port {0} açılamadı: {1}\nStüdyo zaten açık olabilir. Başka bir port denemek için: --port {2}": "Port {0} could not be opened: {1}\nThe studio may already be running. To try another port: --port {2}"
 }

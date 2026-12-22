@@ -774,8 +774,12 @@ def encode_webp_rgba(w: int, h: int, rgba: bytes | bytearray, quality: int = 85)
     return buf.getvalue()
 
 
+# Raise when dds_bytes_to_rgba changes its output, so that stored icons are made again.
+DECODER_VERSION = 2
+
+
 def _disk_cache_path(key: tuple, ext: str) -> Path:
-    digest = hashlib.blake2b(repr(key).encode("utf-8"), digest_size=12).hexdigest()
+    digest = hashlib.blake2b(repr((DECODER_VERSION, key)).encode("utf-8"), digest_size=12).hexdigest()
     return ICON_DISK_CACHE_DIR / f"{digest}.{ext}"
 
 
@@ -810,30 +814,73 @@ def encode_icon_with_cache(cache_key: tuple, w: int, h: int, rgba: bytes | bytea
     return ctype, data
 
 
+def decode_dxt(px: bytes, w: int, h: int, kind: int) -> bytearray | None:
+    """Pixels of a DXT1, DXT3 or DXT5 texture (`kind` is that number) as RGBA."""
+    step = 8 if kind == 1 else 16
+    across, down = (w + 3) // 4, (h + 3) // 4
+    if len(px) < across * down * step:
+        return None
+    stride = across * 16
+    out = bytearray(stride * down * 4)  # whole 4x4 blocks, cut to size at the end
+    for n in range(across * down):
+        at = n * step
+        alpha = None
+        if kind == 3:
+            bits = int.from_bytes(px[at:at + 8], "little")
+            alpha = bytes((bits >> (4 * i) & 15) * 17 for i in range(16))
+        elif kind == 5:
+            a, b = px[at], px[at + 1]
+            if a > b:
+                ramp = [a, b] + [((7 - i) * a + i * b) // 7 for i in range(1, 7)]
+            else:
+                ramp = [a, b] + [((5 - i) * a + i * b) // 5 for i in range(1, 5)] + [0, 255]
+            bits = int.from_bytes(px[at + 2:at + 8], "little")
+            alpha = bytes(ramp[bits >> (3 * i) & 7] for i in range(16))
+        c0, c1, picks = struct.unpack_from("<HHI", px, at + step - 8)
+        first, last = (((c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31) for c in (c0, c1))
+        if kind == 1 and c0 <= c1:
+            mixed = [bytes((x + y) // 2 for x, y in zip(first, last)) + b"\xff", b"\0\0\0\0"]
+        else:
+            mixed = [bytes((2 * x + y) // 3 for x, y in zip(first, last)) + b"\xff",
+                     bytes((x + 2 * y) // 3 for x, y in zip(first, last)) + b"\xff"]
+        colors = [bytes(first) + b"\xff", bytes(last) + b"\xff", *mixed]
+        for row in range(4):
+            o = (n // across * 4 + row) * stride + n % across * 16
+            out[o:o + 16] = b"".join(colors[picks >> (8 * row + 2 * i) & 3] for i in range(4))
+            if alpha is not None:
+                out[o + 3:o + 16:4] = alpha[row * 4:row * 4 + 4]
+    if across * 4 != w:
+        out = bytearray(b"".join(out[y * stride:y * stride + w * 4] for y in range(h)))
+    return out[:w * h * 4]
+
+
 def dds_bytes_to_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
     if len(data) < 128 or data[:4] != b"DDS ":
         return None
     h, w = struct.unpack_from("<II", data, 12)
-    _pf_flags, fourcc, rgb_bits = struct.unpack_from("<I4sI", data, 80)
-    if fourcc != b"\x00\x00\x00\x00":
-        return None
+    flags, fourcc, bits, *masks = struct.unpack_from("<I4sI4I", data, 80)
     px = data[128:]
+    if not w or not h:
+        return None
+    if fourcc != b"\0\0\0\0" and not flags & 0x40:  # 0x40: plain RGB, whatever the code says
+        kind = {b"DXT1": 1, b"DXT3": 3, b"DXT5": 5}.get(fourcc)
+        rgba = decode_dxt(px, w, h, kind) if kind else None
+        return (w, h, rgba) if rgba is not None else None
+    if bits not in (24, 32) or len(px) < w * h * bits // 8:
+        return None
+    if not any(masks[:3]):
+        masks = [0xFF0000, 0xFF00, 0xFF, 0xFF000000 if bits == 32 else 0]
+    places = {0xFF << (8 * i): i for i in range(bits // 8)}
+    if not all(m in places for m in masks[:3]):
+        return None
+    size, end = bits // 8, w * h * bits // 8
     rgba = bytearray(w * h * 4)
-    if rgb_bits == 32 and len(px) >= w * h * 4:
-        nbytes = w * h * 4
-        rgba[0::4] = px[2:nbytes:4]
-        rgba[1::4] = px[1:nbytes:4]
-        rgba[2::4] = px[0:nbytes:4]
-        rgba[3::4] = px[3:nbytes:4]
-        return w, h, rgba
-    if rgb_bits == 24 and len(px) >= w * h * 3:
-        nbytes = w * h * 3
-        rgba[0::4] = px[2:nbytes:3]
-        rgba[1::4] = px[1:nbytes:3]
-        rgba[2::4] = px[0:nbytes:3]
-        rgba[3::4] = b"\xff" * (w * h)
-        return w, h, rgba
-    return None
+    for channel in range(3):
+        rgba[channel::4] = px[places[masks[channel]]:end:size]
+    # Textures without an alpha channel leave the fourth byte at 0; the game shows them solid.
+    alpha = px[places[masks[3]]:end:size] if masks[3] in places else b""
+    rgba[3::4] = alpha if alpha and (flags & 1 or any(alpha)) else b"\xff" * (w * h)
+    return w, h, rgba
 
 
 def sample_bilinear(buf: bytearray, w: int, h: int, fx: float, fy: float) -> list[int]:
@@ -1173,7 +1220,7 @@ def worktree_asset_signature(paths) -> str:
 
 def asset_version(bundle: dict) -> str:
     list_draft_icons()
-    return f"{bundle['assetSig']}-{_DRAFT_ICONS_SIG}"
+    return f"{bundle['assetSig']}.{DECODER_VERSION}-{_DRAFT_ICONS_SIG}"
 
 
 def tree_tag(stem: str, head: str) -> str:
@@ -1326,7 +1373,8 @@ def login_page(lang: str) -> bytes:
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # On Windows this option would let a second server take over a port that is in use.
+    allow_reuse_address = os.name != "nt"
     # The default of 5 waiting connections refuses part of a page full of icons.
     request_queue_size = 128
 
@@ -2057,7 +2105,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.fail(400, "Görsel boş, bozuk veya {0} MB'den büyük", max_bytes // (1024 * 1024))
             return None
         if ext == ".dds" and dds_bytes_to_rgba(raw) is None:
-            self.fail(415, "Desteklenmeyen DDS biçimi (sıkıştırılmamış 24/32 bit gerekli)")
+            self.fail(415, "Desteklenmeyen DDS biçimi (24/32 bit, DXT1, DXT3 veya DXT5 gerekli)")
             return None
         return raw, ext
 
@@ -2389,7 +2437,12 @@ def main():
 
     host = args.host or str(config.get("host") or "127.0.0.1")
     port = args.port or int(config.get("port") or 8765)
-    srv = QuietThreadingHTTPServer((host, port), StudioHandler)
+    try:
+        srv = QuietThreadingHTTPServer((host, port), StudioHandler)
+    except OSError as exc:
+        print(say("Port {0} açılamadı: {1}\nStüdyo zaten açık olabilir. Başka bir port denemek için: --port {2}",
+                  port, exc.strerror or exc, port + 1), file=sys.stderr)
+        raise SystemExit(2) from None  # run_studio.cmd does not restart after this code
     link = f"http://127.0.0.1:{port}/?token={STUDIO_TOKEN}"
     print(f"=== {studio_title()} (Port {port}) ===")
     print(f"Mod    : {mod_root}")

@@ -4019,7 +4019,7 @@
     pauseClock();
     saveGame();
     stopStudy();
-    Object.assign(play, { src, tag, game: null, data: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {} });
+    Object.assign(play, { src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {} });
     play.plan.clear();
   }
 
@@ -4038,8 +4038,10 @@
     $('play-src-mod').disabled = !isPlayable(state.refData.trees[play.tag]);
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
-    const request = ++play.request, before = play.game ? packGame() : savedGame(), points = play.points;
+    const request = ++play.request;
+    if (play.game) play.before = packGame();  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
+    stopStudy();
     Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || state.loading, nodes: playNodes(), shown: [], study: null });
     renderTree();
     if (state.loading || !play.nodes.length) return;     // showMod() calls again
@@ -4050,9 +4052,11 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (request !== play.request) return;
-      buildGame(data, before);
-      if (points.length > 1) Object.assign(play, { points, cut: points.length });
-      Object.assign(play, { sign, mod: state.refData });
+      const { points } = play, kept = Boolean(play.before);
+      buildGame(data, play.before || savedGame());
+      const past = kept ? points.filter(p => p.day <= play.game.world.day) : [];
+      if (past.length > 1) Object.assign(play, { points: past, cut: past.length });
+      Object.assign(play, { sign, mod: state.refData, before: null });
     } catch (e) {
       if (request !== play.request) return;
       play.error = e.message;
@@ -4264,6 +4268,7 @@
       if (!isOpen(game.status(game.byId.get(id)))) continue;
       mark(T('Odak: {0}', game.plain(game.focusName(id))));
       game.begin(id);
+      mark('');
       return;
     }
   }
@@ -4274,7 +4279,7 @@
     mark(label);
     run(play.game);
     handleStops(false);
-    play.cut = play.points.length;
+    mark('');  // going back to a later day starts from here, with what was done
     saveGame();
     drawPlay(true);
   }
@@ -4570,7 +4575,7 @@
           <datalist id="play-events">${game.eventIds().slice(0, 1500).map(id => `<option value="${escapeHtml(id)}">${escapeHtml(game.plain(game.eventName(id)))}</option>`).join('')}</datalist>`)}
         ${block(T('Etki kodu dene'), `<div class="col"><textarea class="textarea code" rows="4" spellcheck="false" data-keep="code" placeholder="add_stability = 0.05" aria-label="${T('Etki kodu dene')}">${escapeHtml(play.inputs.code || '')}</textarea>${button('run', '', T('Çalıştır'), { icon: 'play' })}</div>`)}
         ${section('play-flags', 'flag', T('Flag ve değişkenler'), String(Object.keys(v.flags).length + Object.keys(v.globals).length + Object.keys(v.variables).length), false,
-          `<div class="chip-wrap">${flags(v.flags) + flags(v.globals) || none()}</div>${Object.keys(v.variables).length ? `<div class="mono" style="font-size:11.5px;">${Object.entries(v.variables).map(([k, x]) => `${escapeHtml(k)} = ${fine.format(Number(x) || 0)}`).join('<br>')}</div>` : ''}`)}`, ''];
+          `<div class="chip-wrap">${flags(v.flags) + flags(v.globals) || none()}</div>${Object.keys(v.variables).length ? `<div class="mono" style="font-size:11.5px;">${Object.entries(v.variables).map(([k, x]) => `${escapeHtml(k)} = ${typeof x === 'number' ? fine.format(x) : escapeHtml(String(x))}`).join('<br>')}</div>` : ''}`)}`, ''];
     },
 
     log() {

@@ -234,6 +234,64 @@ check('a scripted effect that calls itself does not hang', () => {
   g.run('while_loop_effect = { limit = { always = yes } add_political_power = 1 }');
 });
 
+check('scopes: owner, PREV.PREV and FROM.FROM lead where the game leads', () => {
+  const g = start([], { play: { states: [{ id: 1, name: 'STATE_1', mp: 1000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: {} }, { id: 2, name: 'STATE_2', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }] },
+    events: [event('t.1', { options: [{ label: 'a', effect: 'BBB = { country_event = t.2 }' }] }), event('t.2', { options: [{ label: 'a', effect: 'FROM = { country_event = t.3 }' }] }), event('t.3', { options: [{ label: 'a', effect: 'FROM.FROM = { set_country_flag = far } FROM = { set_country_flag = near }' }] })] });
+  g.run('1 = { owner = { add_political_power = 10 } }');
+  eq(pp(g), 10, 'owner');
+  g.run('BBB = { 2 = { transfer_state_to = PREV.PREV } }');
+  eq(g.view().states, 2, 'PREV.PREV');
+  g.run('country_event = t.1');
+  g.answer(0);
+  g.answer(0);
+  eq([g.test('has_country_flag = far'), g.test('has_country_flag = near'), g.test('BBB = { has_country_flag = near }')], [true, false, true], 'FROM.FROM');
+});
+
+check('global variables belong to nobody, and a dynamic modifier follows its variable', () => {
+  const g = start([], { play: { dynamic: { mood: 'icon = x political_power_gain = pp_var' } } });
+  g.run('set_variable = { global.count = 1 } BBB = { add_to_variable = { global.count = 5 } } 1 = { set_variable = { size = 3 } clear_variable = size }');
+  eq([g.test('check_variable = { global.count = 6 }'), g.test('has_variable = global.count'), g.test('1 = { has_variable = size }')], [true, true, false]);
+  g.run('set_variable = { pp_var = 1 } add_dynamic_modifier = { modifier = mood }');
+  eq(g.view().power.gain, 3);
+  g.run('set_variable = { pp_var = 4 }');
+  eq(g.view().power.gain, 6, 'after the change');
+});
+
+check('lists: adding, reading, looping and scripts written by scripts', () => {
+  const g = start();
+  g.run('add_to_array = { array = global.club value = AAA } add_to_array = { global.club = BBB } add_to_array = { nums = 4 } add_to_array = { nums = 6 }');
+  eq([g.test('is_in_array = { array = global.club value = BBB }'), g.test('check_variable = { nums^num = 2 }'), g.test('check_variable = { nums^1 = 6 }')], [true, true, true]);
+  g.run('for_each_loop = { array = nums value = n add_to_variable = { sum = n } } for_each_scope_loop = { array = global.club set_country_flag = member }');
+  eq([g.view().variables.sum, g.test('BBB = { has_country_flag = member }')], [10, true]);
+  g.run('for_loop_effect = { start = 1 end = 4 value = k add_to_variable = { steps = k } } meta_effect = { text = { set_country_flag = made_[WHAT] } WHAT = "[?nums^0]" }');
+  eq([g.view().variables.steps, g.test('has_country_flag = made_4')], [6, true]);
+  g.run('remove_from_array = { nums = 4 } resize_array = { array = nums value = 0 index = 3 }');
+  eq(g.view().variables.nums, '[6, 0, 0]');
+  g.load(g.save());
+  eq(g.test('check_variable = { nums^num = 3 }'), true, 'saved');
+});
+
+check('events of other countries stay away, those that only mention one do not', () => {
+  const own = (id, trigger, more = '') => event(id, { file: 'x', isTriggeredOnly: false, fireOnlyOnce: true, options: [], extra: [`trigger = { ${trigger} }`, `mean_time_to_happen = { days = 1 ${more} }`] });
+  const g = start([], { events: [own('t.1', 'NOT = { tag = GER }'), own('t.2', 'has_war = no', 'modifier = { factor = 2 original_tag = GER }'), own('t.3', 'tag = GER')] });
+  g.play(400);
+  eq(['t.1', 't.2', 't.3'].map(id => Boolean(g.world.fired[id])), [true, true, false]);
+});
+
+check('chances of a random list can be raised by a modifier', () => {
+  const g = start();
+  for (let i = 0; i < 2000; i++) g.run('random_list = { 10 = { modifier = { add = 10 always = yes } add_to_variable = { hit = 1 } } 80 = { } }');
+  const share = g.view().variables.hit / 2000;
+  if (Math.abs(share - 0.2) > 0.03) throw new Error(`hit ${share}, wanted 0.2`);
+});
+
+check('what was wrong while loading is still reported in every new game', () => {
+  const g = start([focus('A', { available: 'OR = yes', reward: 'random_list = 5' })]);
+  eq(g.problems.size, 2);
+  g.reset();
+  eq(g.problems.size, 2, 'after a new game');
+});
+
 check('the trial plays many games and finds the focus that is never taken', () => {
   const r = Sim.study({ ...{ play: { tag: 'AAA', start: 'set_stability = 0.5', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, ideologies: {}, categories: {}, decisions: [], states: [], tags: ['AAA'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] } },
     head: '', events: [], start: '1936.1.1', focuses: [focus('A'), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], aiWillDo: 'factor = 0', extra: ['ai_will_do = { factor = 0 }'] })] }, { runs: 20, until: '1936.6.1' });

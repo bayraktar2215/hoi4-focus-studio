@@ -98,8 +98,10 @@
   const FACTORIES = { industrial_complex: 'civ', arms_factory: 'mil', dockyard: 'nav' };
   const yes = () => true, never = () => null, nothing = () => {};
 
+  const NONE = [];
   class Ctx {
-    constructor(s, r, f, p) { this.s = s; this.r = r; this.f = f; this.p = p; this.t = p ? p.t : {}; }
+    // s: THIS, r: ROOT, f: FROM, p: the context PREV leads to, more: FROM.FROM and further, t: temporary variables
+    constructor(s, r, f, p, more) { this.s = s; this.r = r; this.f = f; this.p = p; this.more = more || (p ? p.more : NONE); this.t = p ? p.t : {}; }
   }
   const into = (c, s) => new Ctx(s, c.r, c.f, c);
 
@@ -141,6 +143,9 @@
       if (seen) seen.count++;
       else missing.set(e.k, { key: e.k, sample: source(e).slice(0, 300), count: 1 });
     };
+    const flaws = [];          // found while the scripts are compiled, which happens once: they stay for every game
+    const flaw = (map, key, value) => { flaws.push([map, key, value]); map.set(key, value); };
+    const damaged = (e) => flaw(problems, T('Bu kod okunamadı: {0}', source(e).slice(0, 200)), 0);
     const problem = (text) => { if (!problems.has(text)) problems.set(text, W ? W.day : 0); };
     const note = (kind, text, extra) => {
       if (W.quiet) return;
@@ -217,7 +222,9 @@
     const once = (read) => { const known = new Map(); return (id) => { let v = known.get(id); if (!v) known.set(id, v = read(id)); return v; }; };
     const ideaNumbers = once(id => (play.ideas[id] ? inBlocks(parse(play.ideas[id].body)) : []));
     const traitNumbers = once(id => numbers(parse(play.traits[id])));
-    const dynamicNumbers = once(id => numbers(parse(play.dynamic[id])));
+    // Some dynamic modifiers take their numbers from variables: then a change of a variable changes the modifiers.
+    const moving = Object.values(play.dynamic || {}).some(body => parse(body).some(e => !isList(e.v) && !isNumber(e.v) && !['yes', 'no'].includes(e.v) && !['icon', 'name', 'desc'].includes(e.k)));
+    const dynamicNumbers = once(id => parse(play.dynamic[id]).filter(e => !isList(e.v) && e.v !== 'yes' && e.v !== 'no' && !['icon', 'name', 'desc'].includes(e.k)).map(e => [e.k, number(e.v)]));
 
     function modifiersOf(t) {
       let sum = modifiers.get(t);
@@ -225,11 +232,11 @@
       sum = {};
       const add = (list) => { for (const [k, n] of list) sum[k] = (sum[k] || 0) + n; };
       const c = country(t);
+      modifiers.set(t, sum);  // now already: a value may be a variable that asks for a modifier
       for (const id in c.ideas) add(ideaNumbers(id));
       for (const id of (leaderOf(t) || {}).traits || []) add(traitNumbers(id));
-      for (const id in c.dyn) add(dynamicNumbers(id));
+      for (const id in c.dyn) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
       if (t === tag) for (const id in W.dec) { const d = decisions.get(id); if (d) add(d.numbers); }
-      modifiers.set(t, sum);
       return sum;
     }
     const mod = (t, key) => modifiersOf(t)[key] || 0;
@@ -312,9 +319,21 @@
 
     function scopeKey(key) {
       if (key.includes('.')) {
-        const steps = key.split('.').map(scopeKey);
+        const names = key.toUpperCase().split('.');
+        let senders = 0;
+        while (names[senders] === 'FROM') senders++;
+        const steps = key.split('.').slice(senders).map(scopeKey);
         if (steps.some(s => !s)) return null;
-        return (c) => { let at = c, s; for (const step of steps) { s = step(at); if (s === undefined || s === null) return s; at = into(at, s); } return s; };
+        return (c) => {
+          let at = c, s;
+          if (senders) { s = senders === 1 ? c.f : c.more[senders - 2]; if (s === undefined) return s; at = into(c, s); }
+          for (let i = 0; i < steps.length; i++) {
+            s = steps[i](at);
+            if (s === undefined || s === null) return s;
+            at = names[senders + i] === 'PREV' && at.p ? at.p : into(at, s);
+          }
+          return s;
+        };
       }
       switch (key.toUpperCase()) {
         case 'ROOT': return c => c.r;
@@ -342,24 +361,58 @@
       num_owned_controlled_states: c => (statesKnown ? ownedBy(landlord(c)).length : null),
       command_power: c => mine(c, x => x.cp), date: () => W.day,
     };
+    const READ_AT = {
+      modifier: (c, k) => mod(landlord(c), k), party_popularity: (c, k) => (here(c).pop[groupOf(k)] || 0) / 100,
+      building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? s.b[k] || 0 : null; },
+      resource: (c, k) => (statesKnown ? resourcesOf(landlord(c))[k] || 0 : null), resource_produced: (c, k) => READ_AT.resource(c, k),
+    };
+    READ_AT.non_damaged_building_level = READ_AT.building_level;
+    // Where a variable is kept: with a country or state, with the whole world (global.x) or only in this script.
+    function place(name) {
+      let key = String(name).replace(/^var:/, '').replace(/\?.*$/, ''), at = null, world = false;
+      const dot = key.lastIndexOf('.');
+      if (dot > 0) {
+        if (/^global$/i.test(key.slice(0, dot))) { world = true; key = key.slice(dot + 1); }
+        else if ((at = scopeKey(key.slice(0, dot)))) key = key.slice(dot + 1);
+      }
+      const context = (c) => (at ? into(c, at(c)) : c);
+      return {
+        key, at, world, context,
+        read(c) {
+          if (world) return W.gv;
+          if (!at && (key in c.t || `${key}^` in c.t)) return c.t;
+          const { s } = context(c);
+          return typeof s === 'string' ? country(s).v : (stateOf(s) || {}).v || NONE;
+        },
+        write(c) {
+          if (world) { if (moving) modifiers.clear(); return W.gv; }
+          const { s } = context(c);
+          if (typeof s === 'string') { if (moving) touch(s); return country(s).v; }
+          const x = writeState(s);
+          return x ? x.v || (x.v = {}) : {};
+        },
+      };
+    }
     // A constant stays a number; a name becomes a function that reads it.
     function number(v) {
       if (typeof v === 'number') return v;
       if (isNumber(v)) return Number(v);
       if (isList(v)) return never;
-      let name = v.replace(/^var:/, '').replace(/[@^?].*$/, m => (m[0] === '?' ? '' : m)), at = null;
-      const dot = name.lastIndexOf('.');
-      if (dot > 0) { at = scopeKey(name.slice(0, dot)); if (at) name = name.slice(dot + 1); }
-      const read = READ[name];
+      const cut = v.indexOf('^');
+      if (cut > 0) {  // an element of a list, or its length
+        const list = place(v.slice(0, cut)), index = v.slice(cut + 1), n = index === 'num' ? null : number(index);
+        return (c) => { const items = list.read(c)[`${list.key}^`] || NONE; return n === null ? items.length : items[valueOf(n, c)] ?? 0; };
+      }
+      const { key, at, world, read: box, context } = place(v), or = /\?(-?[\d.]+)$/.exec(v), read = READ[key], sign = key.indexOf('@');
+      const special = sign > 0 ? READ_AT[key.slice(0, sign)] : null, part = key.slice(sign + 1);
       return (c) => {
-        const x = at ? into(c, at(c)) : c;
-        if (x.s === undefined || x.s === null) return null;
-        if (!at && name in c.t) return c.t[name];
-        const box = typeof x.s === 'string' ? country(x.s).v : (stateOf(x.s) || { fl: {} }).v || {};
-        if (name in box) return box[name];
-        if (read) return read(x);
-        if (mod(landlord(x), name.replace(/^modifier@/, ''))) return mod(landlord(x), name.replace(/^modifier@/, ''));
-        return 0;
+        const x = at ? context(c) : c;
+        if (!world && (x.s === undefined || x.s === null)) return null;
+        const b = box(c);
+        if (key in b) return b[key];
+        if (special) return special(x, part);
+        if (read && !world) return read(x);
+        return world ? Number(or ? or[1] : 0) : mod(landlord(x), key) || Number(or ? or[1] : 0);
       };
     }
     const valueOf = (n, c) => (typeof n === 'function' ? n(c) : n);
@@ -399,6 +452,10 @@
       }
       const tests = (isList(v) ? v : []).filter(e => e.k && e.k !== 'tooltip').map(e => check(e.op, asReader(e.k), e.v));
       return c => tests.every(t => t(c));
+    };
+    const scopesInList = (v, any, plainValues) => {
+      const at = place(get(v, 'array', '')), value = get(v, 'value', 'v'), index = get(v, 'index', 'i'), test = conditions(without(v, 'array', 'value', 'index', 'tooltip'));
+      return (c) => { let i = 0; for (const s of items(at, c)) { c.t[index] = i++; if (plainValues) c.t[value] = s; if ((test(plainValues ? c : into(c, s)) === true) === any) return any; } return !any; };
     };
     const asReader = (name) => { const n = number(name); return c => valueOf(n, c); };
 
@@ -502,12 +559,15 @@
       has_opinion: v => { const t = toTag(get(v, 'target', '')), e = find(v, 'value') || { op: '>', v: '0' }; return (c) => { const o = here(c).op[t(c)]; return o === undefined ? null : COMPARE[e.op](o.n, Number(e.v)); }; },
       has_opinion_modifier: v => c => Object.values(here(c).op).some(o => o.by.includes(v)),
       has_wargoal_against: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return c => (landlord(c) === tag ? Boolean(country(tag).v[`wargoal@${t(c)}`]) : null); },
-      check_variable: v => variableTest(v), has_variable: v => { const n = isList(v) ? get(v, 'which', '') : v; return c => n in here(c).v || n in c.t; },
+      check_variable: v => variableTest(v), has_variable: v => { const at = place(isList(v) ? get(v, 'which', '') : v); return c => at.key in at.read(c); },
       has_decision: v => () => Object.keys(W.dec).some(id => id.split('@')[0] === v), has_active_mission: v => () => Object.keys(W.mis).some(id => id.split('@')[0] === v),
       has_cosmetic_tag: v => c => here(c).cos === v,
       has_dynamic_modifier: v => c => (get(v, 'modifier', '') in here(c).dyn),
       has_event_target: v => () => v in W.tgt, has_guaranteed: v => { const t = toTag(v); return c => mine(c, x => Boolean(x.v[`guarantee@${t(c)}`])); },
-      is_in_array: never, has_non_aggression_pact_with: v => { const t = toTag(v); return c => mine(c, x => Boolean(x.v[`pact@${t(c)}`])); },
+      is_in_array: v => { const [name, value] = listAndValue(v), at = place(name || ''), n = value === undefined ? c => c.s : scoped(value); return c => items(at, c).includes(valueOf(n, c)); },
+      any_of_scopes: v => scopesInList(v, true), all_of_scopes: v => scopesInList(v, false), any_of: v => scopesInList(v, true, true), all_of: v => scopesInList(v, false, true),
+      meta_trigger: v => c => nested(() => conditions(meta(v, c))(c), null),
+      has_non_aggression_pact_with: v => { const t = toTag(v); return c => mine(c, x => Boolean(x.v[`pact@${t(c)}`])); },
       is_major: v => yesNo(v, c => { const f = here(c).v.major; return f === undefined ? null : Boolean(f); }),
       num_faction_members: (v, op) => check(op, c => { const f = W.fac[here(c).fac]; return f ? f.in.length : mine(c, () => 0); }, v),
       num_subjects: (v, op) => check(op, c => COUNTRY_LISTS.subject_country(c).length, v),
@@ -539,7 +599,7 @@
       if (known) return known;
       let f = null, asks = false;
       const { k, v, op } = e;
-      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { problem(T('Bu kod okunamadı: {0}', source(e).slice(0, 200))); f = yes; } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
+      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { damaged(e); f = yes; } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
       else if (BUILDING_KEYS.has(k)) f = check(op, c => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s && !s.made ? s.b[k] || 0 : null; }, v);
       else {
         const list = isList(v) && listKey(k, ['any_', 'all_']);
@@ -728,16 +788,51 @@
       }
       touch(t);
     }
+    // A value that may also be a country or a state.
+    const scoped = (value) => (!isList(value) && !isNumber(value) && scopeKey(value)) || number(value);
+    // `{ array = x value = y }` or `{ x = y }`
+    const listAndValue = (v) => (find(v, 'array') ? [get(v, 'array'), get(v, 'value')] : [(v[0] || {}).k || '', (v[0] || {}).v]);
+    const items = (at, c, write, temp) => { const box = temp || `${at.key}^` in c.t ? c.t : write ? at.write(c) : at.read(c); return box[`${at.key}^`] || (write ? (box[`${at.key}^`] = []) : NONE); };
+    const listEffect = (temp, change) => (v) => {
+      const [name, value] = isList(v) ? listAndValue(v) : [v], at = place(name || ''), n = value === undefined ? c => c.s : scoped(value), index = isList(v) && find(v, 'index') ? number(get(v, 'index')) : null;
+      return (c) => change(items(at, c, true, temp), valueOf(n, c), index === null ? null : valueOf(index, c));
+    };
+    const LIST_EFFECTS = {
+      add_to: (list, x, i) => { if (i === null) list.push(x); else list.splice(i, 0, x); }, clear: (list) => { list.length = 0; },
+      remove_from: (list, x, i) => { const n = i === null ? list.indexOf(x) : i; if (n >= 0 && n < list.length) list.splice(n, 1); },
+      resize: (list, x, i) => { const size = clamp(Math.round(i ?? x) || 0, 0, 5000); while (list.length < size) list.push(0); list.length = size; },
+    };
+    // `for_each_loop` and its relatives: the value and its place are temporary variables of the body.
+    const LOOP_KEYS = ['array', 'value', 'index', 'break', 'limit', 'start', 'end', 'compare', 'add', 'tooltip'];
+    const loop = (v, scope) => {
+      const at = place(get(v, 'array', '')), value = get(v, 'value', 'v'), index = get(v, 'index', 'i'), stop = get(v, 'break', 'break'), when = conditions(get(v, 'limit', [])), run = effects(without(v, ...LOOP_KEYS));
+      return (c) => {
+        const list = [...items(at, c)];
+        for (let i = 0; i < list.length && i < 1000; i++) {
+          const x = scope ? into(c, list[i]) : c;
+          c.t[index] = i;
+          if (!scope) c.t[value] = list[i];
+          if (when(x) === false) continue;
+          run(x);
+          if (c.t[stop]) { delete c.t[stop]; break; }
+        }
+      };
+    };
+    // Script written by a script: every [NAME] in the text is filled in, then it runs.
+    const meta = (v, c) => {
+      const code = get(v, 'text', []);
+      const words = new Map(v.filter(e => e.k !== 'text' && e.k !== 'debug' && !isList(e.v)).map(e => [e.k, plain(fill(e.v.replace(/^"|"$/g, ''), c))]));
+      return parse((isList(code) ? code.map(source).join(' ') : code).replace(/\[([\w.]+)\]/g, (m, k) => words.get(k) ?? m).replace(/"([\w.@^:]+)"/g, '$1'));
+    };
     const setVariable = (combine, temp) => (v) => {
       const pairs = get(v, 'var') !== undefined ? [[get(v, 'var'), get(v, 'value', '0')]] : without(v, 'tooltip').filter(e => e.k).map(e => [e.k, e.v]);
       const jobs = pairs.map(([name, value]) => {
-        const dot = name.lastIndexOf('.'), at = dot > 0 ? scopeKey(name.slice(0, dot)) : null;
-        const key = at ? name.slice(dot + 1) : name, n = scopeKey(isList(value) ? '' : value) && !isNumber(value) ? scopeKey(value) : number(value);
-        return (c) => {
-          const x = at ? into(c, at(c)) : c;
-          const box = temp ? c.t : typeof x.s === 'string' ? country(x.s).v : (writeState(x.s) || {}).v || ((writeState(x.s) || {}).v = {});
-          box[key] = combine(box[key] || 0, valueOf(n, c) ?? 0);
-        };
+        const at = place(name), n = scoped(value), cut = at.key.indexOf('^');
+        if (cut > 0) {
+          const list = `${at.key.slice(0, cut)}^`, index = number(at.key.slice(cut + 1));
+          return (c) => { const box = temp || list in c.t ? c.t : at.write(c), items = box[list] || (box[list] = []), i = valueOf(index, c); items[i] = combine(items[i] || 0, valueOf(n, c) ?? 0); };
+        }
+        return (c) => { const box = temp ? c.t : at.write(c); box[at.key] = combine(box[at.key] || 0, valueOf(n, c) ?? 0); };
       });
       return (c) => { for (const j of jobs) j(c); };
     };
@@ -782,8 +877,8 @@
       hidden_effect: v => effects(v),
       random: v => { const n = number(get(v, 'chance', '100')), f = effects(without(v, 'chance')); return (c) => { if (random() * 100 < valueOf(n, c)) f(c); }; },
       random_list: (v) => {
-        const items = v.filter(e => isList(e.v) && e.k).map(e => ({ n: number(e.k), w: weight([{ k: 'base', op: '=', v: '1' }, ...all(e.v, 'modifier')]), f: effects(without(e.v, 'modifier')) }));
-        return (c) => { const i = pick(items.map(x => (valueOf(x.n, c) || 0) * x.w(c))); if (i >= 0) items[i].f(c); };
+        const items = v.filter(e => isList(e.v) && e.k).map(e => ({ w: weight([{ k: 'base', op: '=', v: e.k }, ...all(e.v, 'modifier')]), f: effects(without(e.v, 'modifier')) }));
+        return (c) => { const i = pick(items.map(x => x.w(c) || 0)); if (i >= 0) items[i].f(c); };
       },
       set_politics: v => (c) => { const t = landlord(c), x = country(t), g = get(v, 'ruling_party'); if (g) setRuler(t, groupOf(g)); const e = get(v, 'elections_allowed'); if (e) x.elections = e === 'yes'; const f = get(v, 'election_frequency'); if (f) x.every = Number(f); const l = get(v, 'last_election'); if (l) x.voted = dayOf(l); },
       set_popularities: v => (c) => { const x = here(c); x.pop = {}; for (const e of v) if (e.k) x.pop[groupOf(e.k)] = Number(e.v) || 0; },
@@ -848,13 +943,24 @@
       remove_dynamic_modifier: v => (c) => { delete here(c).dyn[isList(v) ? get(v, 'modifier', '') : v]; touch(landlord(c)); },
       save_event_target_as: v => (c) => { W.tgt[v] = c.s; }, save_global_event_target_as: v => EFFECTS.save_event_target_as(v), clear_global_event_target: v => () => { delete W.tgt[v]; },
       set_major: v => (c) => { here(c).v.major = v === 'yes' ? 1 : 0; },
-      clear_variable: v => (c) => { delete here(c).v[v]; }, round_variable: v => (c) => { const x = here(c).v; x[v] = Math.round(x[v] || 0); }, round_temp_variable: v => (c) => { c.t[v] = Math.round(c.t[v] || 0); },
-      clamp_variable: v => { const n = get(v, 'var', ''), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { const x = here(c).v; x[n] = clamp(x[n] || 0, valueOf(lo, c), valueOf(hi, c)); }; },
-      randomize_variable: v => { const n = get(v, 'var', ''), lo = Number(get(v, 'min', '0')), hi = Number(get(v, 'max', '1')); return (c) => { here(c).v[n] = lo + random() * (hi - lo); }; },
+      clear_variable: v => { const at = place(v); return (c) => { const x = at.write(c); delete x[at.key]; delete x[`${at.key}^`]; }; },
+      round_variable: v => { const at = place(v); return (c) => { const x = at.write(c); x[at.key] = Math.round(x[at.key] || 0); }; }, round_temp_variable: v => (c) => { c.t[v] = Math.round(c.t[v] || 0); },
+      clamp_variable: v => { const at = place(get(v, 'var', '')), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { const x = at.write(c); x[at.key] = clamp(x[at.key] || 0, valueOf(lo, c), valueOf(hi, c)); }; },
+      clamp_temp_variable: v => { const n = get(v, 'var', ''), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { c.t[n] = clamp(c.t[n] || 0, valueOf(lo, c), valueOf(hi, c)); }; },
+      randomize_variable: v => { const at = place(get(v, 'var', '')), lo = Number(get(v, 'min', '0')), hi = Number(get(v, 'max', '1')); return (c) => { at.write(c)[at.key] = lo + random() * (hi - lo); }; },
+      for_each_loop: v => loop(v), for_each_scope_loop: v => loop(v, true),
+      for_loop_effect: v => {
+        const [from, to, by] = [['start', '0'], ['end', '0'], ['add', '1']].map(([k, or]) => number(get(v, k, or))), value = get(v, 'value', 'v'), stop = get(v, 'break', 'break'), test = COMPARE[get(v, 'compare', 'less_than')] || COMPARE['<'], run = effects(without(v, ...LOOP_KEYS));
+        return (c) => { const end = valueOf(to, c), step = valueOf(by, c) || 1; let n = 0; for (let i = valueOf(from, c); test(i, end) && n < 1000; i += step, n++) { c.t[value] = i; run(c); if (c.t[stop]) { delete c.t[stop]; break; } } };
+      },
+      while_loop_effect: v => { const when = conditions(get(v, 'limit', [])), run = effects(without(v, 'limit')), stop = get(v, 'break', 'break'); return (c) => { for (let n = 0; n < 1000 && when(c) === true; n++) { run(c); if (c.t[stop]) { delete c.t[stop]; break; } } }; },
+      random_scope_in_array: v => { const at = place(get(v, 'array', '')), when = conditions(get(v, 'limit', [])), run = effects(without(v, 'array', 'limit', 'break')); return (c) => { const list = items(at, c).map(s => into(c, s)).filter(x => when(x) !== false); if (list.length) run(list[Math.floor(random() * list.length)]); }; },
+      meta_effect: v => c => nested(() => effects(meta(v, c))(c)),
       set_temp_variable: setVariable(VARIABLE.set, true), add_to_temp_variable: setVariable(VARIABLE.add_to, true), subtract_from_temp_variable: setVariable(VARIABLE.subtract_from, true),
       multiply_temp_variable: setVariable(VARIABLE.multiply, true), divide_temp_variable: setVariable(VARIABLE.divide, true),
     };
     for (const k of ['set', 'add_to', 'subtract_from', 'multiply', 'divide', 'modulo']) EFFECTS[`${k}_variable`] = setVariable(VARIABLE[k], false);
+    for (const [k, change] of Object.entries(LIST_EFFECTS)) { EFFECTS[`${k}_array`] = listEffect(false, change); EFFECTS[`${k}_temp_array`] = listEffect(true, change); }
 
     const effectCache = new Map();
     function effect(e) {
@@ -862,7 +968,7 @@
       if (known) return known;
       const { k, v } = e;
       let f = null;
-      if (EFFECTS[k]) try { f = EFFECTS[k](v, e); } catch (_) { problem(T('Bu kod okunamadı: {0}', source(e).slice(0, 200))); f = nothing; }
+      if (EFFECTS[k] && !(isList(v) && (k === 'owner' || k === 'controller'))) try { f = EFFECTS[k](v, e); } catch (_) { damaged(e); f = nothing; }
       else if (SILENT.has(k)) f = nothing;
       else {
         const list = isList(v) && listKey(k, ['every_', 'random_']);
@@ -940,7 +1046,8 @@
     }
     const natural = [...events.keys()].filter(id => { const ev = events.get(id); return !ev.isTriggeredOnly && (!ev.file || meantForUs(ev)); });
     function meantForUs(ev) {
-      const named = [...(ev.extra || []).join(' ').matchAll(/\b(?:original_)?tag\s*=\s*([A-Z][A-Z0-9]{2})\b/g)].map(m => m[1]);
+      const e = find(parse((ev.extra || []).join(' ')), 'trigger'), text = e ? source(e) : '';
+      const named = /\bNOT\b/.test(text) ? [] : [...text.matchAll(/\b(?:original_)?tag = ([A-Z][A-Z0-9]{2})\b/g)].map(m => m[1]);
       return !named.length || named.includes(tag);
     }
     const variant = (list, or, c) => {
@@ -958,26 +1065,28 @@
       return (c) => {
         const wait = (valueOf(days, c) || 0) * 24 + (valueOf(hours, c) || 0)
           + Math.floor(random() * ((valueOf(rd, c) || 0) * 24 + (valueOf(rh, c) || 0) + (valueOf(rand, c) || 0) + (rd || rh || rand ? 1 : 0)));
-        const job = { id, to: landlord(c), from: c.r, at: W.day * 24 + W.hour + wait };
+        const job = { id, to: landlord(c), from: c.r, ...(c.f !== c.r || c.more.length ? { more: [c.f, ...c.more].slice(0, 4) } : {}), at: W.day * 24 + W.hour + wait };
         if (wait <= 0) { fire(job); return; }
         let i = W.q.length;
         while (i > 0 && W.q[i - 1].at > job.at) i--;
         W.q.splice(i, 0, job);
       };
     }
-    function fire({ id, to, from }) {
+    const eventContext = (job) => new Ctx(job.to, job.to, job.from, null, job.more);
+    function fire(job) {
+      const { id, to } = job;
       const e = eventOf(id);
       if (!e) { problem(T('Event bulunamadı: {0}', id)); return; }
       if (e.once && W.fired[id]) return;
-      const c = new Ctx(to, to, from, null);
+      const c = eventContext(job);
       if (e.when(c) === false) return;
       W.fired[id] = W.day;
       nested(() => {
         e.now(c);
         if (e.hidden || !e.options.length) return;
         if (to === tag || (e.major && e.type === 'news_event')) {
-          if (W.ai) choose({ id, to, from }, -1);
-          else { W.ask.push({ id, to, from }); stops.push({ kind: 'event', id }); }
+          if (W.ai) choose(job, -1);
+          else { W.ask.push({ id, to, from: job.from, ...(job.more ? { more: job.more } : {}) }); stops.push({ kind: 'event', id }); }
         } else {
           const i = answer(e, c);
           if (i >= 0) { note('other', `${countryName(to)}: ${plain(variant(e.titles, e.title, c)) || id} → ${plain(e.options[i].label)}`); e.options[i].run(c); e.after(c); }
@@ -986,7 +1095,7 @@
     }
     const answer = (e, c) => pick(e.options.map(o => (o.when(c) === false ? 0 : Math.max(0, o.ai(c)))));
     function choose(job, index) {
-      const e = eventOf(job.id), c = new Ctx(job.to, job.to, job.from, null);
+      const e = eventOf(job.id), c = eventContext(job);
       const i = index < 0 ? answer(e, c) : index, o = e.options[i];
       if (!o) return;
       note('event', `${plain(variant(e.titles, e.title, c)) || job.id}: ${plain(variant(o.names, o.label, c))}`, { id: job.id });
@@ -996,7 +1105,7 @@
     }
     // What the event window shows.
     function eventView(job) {
-      const e = eventOf(job.id), c = new Ctx(job.to, job.to, job.from, null);
+      const e = eventOf(job.id), c = eventContext(job);
       return {
         id: job.id, type: e.type, title: fill(variant(e.titles, e.title, c), c) || job.id, desc: fill(variant(e.descs, e.desc, c), c), picture: e.picture,
         from: job.from !== job.to ? scopeName(job.from) : '',
@@ -1043,7 +1152,7 @@
         for (const f of focuses) if (!W.hid[f.id] && f.parents.some(g => g.every(p => W.hid[p.id]))) { W.hid[f.id] = 1; more = true; }
       }
     }
-    const self = () => new Ctx(tag, tag, tag, null);
+    const self = (t = tag) => new Ctx(t, t, t, null);
     // Focuses that could be started or skipped now, conditions aside. Most days nothing changes here.
     let frontier = null;
     function reachable() {
@@ -1130,7 +1239,7 @@
         ai: weight(get(ast, 'ai_will_do', undefined), 1), good: get(ast, 'is_good') === 'yes', icon: isList(get(ast, 'icon', '')) ? '' : get(ast, 'icon', ''),
       };
       if (targets) for (const t of words(targets.v)) decisions.set(`${id}@${t}`, { ...base, id: `${id}@${t}`, key: id, target: t });
-      else if (find(ast, 'target_array') || find(ast, 'state_target')) missing.set(id, { key: id, sample: T('Hedefli karar'), count: 1 });
+      else if (find(ast, 'target_array') || find(ast, 'state_target')) flaw(missing, id, { key: id, sample: T('Hedefli karar'), count: 1 });
       else decisions.set(id, { ...base, id, key: id, target: '' });
     }
     const starters = [...decisions.values()].filter(d => d.limit !== null && d.starts);
@@ -1244,7 +1353,7 @@
       for (const d of starters) {
         if (W.mis[d.id] !== undefined || (d.once && W.taken[d.id]) || (W.wait[d.id] || 0) > W.day) continue;
         const c = at(d);
-        if (d.starts(c) === true && d.shown(c) !== false && d.allowed(c) !== false) startMission(d.id);
+        if (d.starts(c) === true && d.shown(c) !== false && d.allowed(c) !== false && d.catAllowed(c) !== false && d.catShown(c) !== false) startMission(d.id);
       }
 
       onAction(daily[0]); onAction(daily[1]);
@@ -1289,12 +1398,13 @@
     function reset(o = {}) {
       const start = dayOf(o.start || data.start || '1936.1.1');
       W = {
-        v: 1, tag, day: start, start, hour: 0, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
+        v: 2, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
         logged: 0, hist2: [], running: false, quiet: true,
       };
       log.length = 0; owned = null; usable = null; frontier = null; stops = [];
       modifiers.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
+      for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
       for (const s of baseStates.values()) for (const [date, body] of s.later || []) if (dayOf(date) <= start) later.push([dayOf(date), body, s.id]);
@@ -1318,6 +1428,7 @@
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.focus && !byId.has(W.focus.id)) W.focus = null;
       for (const list of [W.dec, W.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
+      if (!W.gv) W.gv = {};
       W.ask = W.ask.filter(job => events.has(job.id));
       owned = null; usable = null; frontier = null; modifiers.clear(); factories.clear(); unknown.clear(); stops = [];
       if (log.length > W.logged) log.length = W.logged;
@@ -1542,7 +1653,7 @@
           day: W.day, date: dateOf(W.day), pp: c.pp, power: pp, stability: stability(tag), warSupport: warSupport(tag), manpower: manpower(tag), xp: c.xp, command: c.cp, slots: c.slots,
           factories: factoriesOf(tag), gov: c.gov, pop: c.pop, leader: leaderOf(tag), name: countryName(tag), wars: c.wars, faction: c.fac, lord: c.lord, threat: W.threat,
           ideas: Object.keys(c.ideas).map(id => ({ id, until: c.ideas[id], law: Boolean(play.ideas[id] && play.ideas[id].law), cat: play.ideas[id] ? play.ideas[id].cat : '', picture: play.ideas[id] ? get(parse(play.ideas[id].body), 'picture', id) : id })).filter(x => !play.ideas[x.id] || !/^hidden/.test(x.cat)),
-          focus: W.focus, flags: c.fl, globals: W.gf, variables: c.v, states: ownedBy(tag).length,
+          focus: W.focus, flags: c.fl, globals: W.gf, variables: Object.fromEntries(Object.entries({ ...c.v, ...Object.fromEntries(Object.entries(W.gv).map(([k, x]) => [`global.${k}`, x])) }).map(([k, x]) => (isList(x) ? [k.slice(0, -1), `[${x.join(', ')}]`] : [k, x]))), states: ownedBy(tag).length,
         };
       },
       decisionList() {

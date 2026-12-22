@@ -391,6 +391,18 @@ check('the play tab follows changes of the draft and plays up to a focus', async
   eq(await game(p, g => g.view().pp > 490), true, 'with its new reward');
 });
 
+check('going back to a day keeps what was done before it, and a failed reload keeps the game', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { stopHere(); PLAY_ACTIONS.begin(play.game.focuses.find(f => isOpen(play.game.status(f))).id); stopHere(); goToDay(play.game.world.start + 20); goToDay(play.game.world.start + 9); });
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, Boolean(play.game.world.focus)]), [9, true]);
+  await p.route('**/api/play?*', r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }));
+  await p.evaluate(() => { play.sign = ''; return openPlay(); });
+  eq(await p.evaluate(() => [Boolean(play.game), play.error]), [false, 'x']);
+  await p.unroute('**/api/play?*');
+  await p.evaluate(() => openPlay());
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, Boolean(play.game.world.focus), play.points.every(q => q.day <= play.game.world.day)]), [9, true, true]);
+});
+
 check('panels of the play tab: a decision, the world and code of your own', async (p) => {
   await playMod(p);
   await p.click('#play-world');

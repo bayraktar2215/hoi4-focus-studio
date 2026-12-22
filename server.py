@@ -764,7 +764,8 @@ def read_ref_bytes(ref: str, rel_path: str) -> bytes | None:
 
 
 FROM_GAME = "game"  # the version of a file that comes from the installed game
-_PARSED: dict[tuple, object] = {}  # (kind, path, version, context) -> what was read from that file
+_PARSED: dict[tuple, dict] = {}  # (kind, path) -> {(version, context): what was read from that file}
+PARSED_VERSIONS = 6  # kept of each file: the disk and the branches somebody is looking at
 
 
 def read_many(ref: str, files: list[tuple[str, str]]) -> list[bytes]:
@@ -787,14 +788,20 @@ def read_many(ref: str, files: list[tuple[str, str]]) -> list[bytes]:
 
 def parse_files(ref: str, kind: str, files, parse, context: str = "") -> list[tuple[str, object]]:
     """[(path, parse(text, path))]. A file is read again only when it changes, on every branch that has it."""
-    files = list(files)
-    new = [f for f in files if (kind, *f, context) not in _PARSED]
-    if len(_PARSED) > 60000:
-        _PARSED.clear()
-        new = files
+    result, new = {}, []
+    for rel, version in files:
+        known = _PARSED.get((kind, rel), {})
+        result[rel] = known.get((version, context))
+        if result[rel] is None:
+            new.append((rel, version))
     for (rel, version), raw in zip(new, read_many(ref, new)):
-        _PARSED[kind, rel, version, context] = parse(raw.decode("utf-8-sig", errors="replace"), rel)
-    return [(rel, _PARSED[kind, rel, version, context]) for rel, version in files]
+        result[rel] = parse(raw.decode("utf-8-sig", errors="replace"), rel)
+        with _LOCK:
+            known = _PARSED.setdefault((kind, rel), {})
+            known[version, context] = result[rel]
+            while len(known) > PARSED_VERSIONS:  # oldest first: every save of a file leaves one behind
+                del known[next(iter(known))]
+    return list(result.items())
 
 
 def encode_png_rgba(w: int, h: int, rgba: bytes | bytearray) -> bytes:
@@ -1284,11 +1291,17 @@ def _cached_bundle(ref: str, commit_key: str) -> dict | None:
     return cached
 
 
-def worktree_signature(sprites: dict, leaders: dict) -> tuple:
-    files = file_versions("WORKTREE", SOURCE_FOLDERS[:-1])
+def descriptor_time() -> int:
     descriptor = MOD_ROOT / SOURCE_FOLDERS[-1]
+    return descriptor.stat().st_mtime_ns if descriptor.is_file() else 0
+
+
+def worktree_signature(sprites: dict, leaders: dict, files: dict | None = None, descriptor: int | None = None) -> tuple:
+    """Changes with the mod on disk. A build passes what it has read, so that a file saved meanwhile counts as new."""
+    if files is None:
+        files = file_versions("WORKTREE", SOURCE_FOLDERS[:-1])
     return (hash(frozenset(files.items())), worktree_asset_signature([*sprites.values(), *leaders.values()]),
-            descriptor.stat().st_mtime_ns if descriptor.is_file() else 0)
+            descriptor_time() if descriptor is None else descriptor)
 
 
 def build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1329,6 +1342,7 @@ def tree_tag(stem: str, head: str) -> str:
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
     started = time.monotonic()
+    descriptor = descriptor_time()
     files = file_versions(ref, SOURCE_FOLDERS)
     inside = lambda folder, ext: sorted((rel, v) for rel, v in files.items() if rel.startswith(folder + "/") and rel.endswith(ext))
     loc_files = inside("localisation/english", ".yml")
@@ -1394,7 +1408,7 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
         "_checkedAt": started,
     }
     if ref == "WORKTREE":
-        bundle["_signature"] = worktree_signature(sprite_map, leaders)
+        bundle["_signature"] = worktree_signature(sprite_map, leaders, files, descriptor)
         bundle["assetSig"] = bundle["_signature"][1]
     with _LOCK:
         _TREE_CACHE[(ref, commit_key)] = bundle
@@ -2093,7 +2107,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         _PNG_CACHE[mem_ck] = out_b
                     self.send_bytes(200, ctype, out_b, cache=pic_cache)
                 return
-            if sprite not in (bundle or {}).get("spriteMap", {}) and sprite in game_sprites():
+            if bundle is not None and sprite not in bundle["spriteMap"] and sprite in game_sprites():
                 self.send_texture(r_ev, game_sprites()[sprite])
                 return
             # Only check the requested ref (NEVER scan all git branches — prevents 10s stalls on vanilla sprites!)

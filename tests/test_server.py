@@ -281,6 +281,25 @@ class GameFolderTest(unittest.TestCase):
         self.write(self.mod, {"common/ideas/new.txt": "ideas = { country = { old_spirit = { } } }"})
         self.assertIn("old_spirit", self.play()["ideas"])
 
+    def test_a_file_saved_during_a_build_is_not_missed(self):
+        parse, path = server.parse_focus_tree_text, self.mod / "common/national_focus/t.txt"
+
+        def saved_meanwhile(*args):
+            path.write_text(path.read_text(encoding="utf-8").replace("cost = 1 ", "cost = 22 "), encoding="utf-8")
+            return parse(*args)
+        with mock.patch.object(server, "parse_focus_tree_text", saved_meanwhile):
+            first = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(str(first["trees"]["TST"]["focuses"][0]["cost"]), "1")
+        again = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(str(again["trees"]["TST"]["focuses"][0]["cost"]), "22")
+
+    def test_old_versions_of_a_file_do_not_pile_up(self):
+        for i in range(20):
+            self.write(self.mod, {"localisation/english/b_l_english.yml": f'l_english:\n TST_a:0 "Title {i} {"x" * i}"\n'})
+            bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(bundle["trees"]["TST"]["focuses"][0]["title"], f'Title 19 {"x" * 19}')
+        self.assertLessEqual(max(map(len, server._PARSED.values())), server.PARSED_VERSIONS)
+
     def test_a_branch_is_read_from_git(self):
         def git(*args):
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.mod, check=True, capture_output=True)

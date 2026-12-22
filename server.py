@@ -27,6 +27,7 @@ import textwrap
 import threading
 import time
 import urllib.parse
+import webbrowser
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -52,7 +53,58 @@ CONFIG: dict = {}
 MOD_ROOT = STUDIO_DIR
 MOD_HAS_GIT = False
 STUDIO_TOKEN = ""
-LOCAL_LABEL = "Yerel"
+
+
+# ---------------------------------------------------------------------- languages
+# Texts are written in Turkish in the code. lang/<code>.json maps each of them to another
+# language; app.html uses the same files.
+
+LANG_DIR = STUDIO_DIR / "lang"
+OS_LANG = ""
+
+
+def load_languages() -> dict[str, dict[str, str]]:
+    found = {}
+    for path in sorted(LANG_DIR.glob("*.json")):
+        try:
+            texts = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            print(f"{path.name}: {exc}", file=sys.stderr)
+            continue
+        if re.fullmatch(r"[a-z]{2}", path.stem) and isinstance(texts, dict):
+            found[path.stem] = {str(k): str(v) for k, v in texts.items()}
+    return found
+
+
+LANGS = load_languages()
+
+
+def pick_language(*wanted: str | None) -> str:
+    """The first supported language among the given codes ("en-US,tr;q=0.8" also works)."""
+    for item in wanted:
+        for part in str(item or "").split(","):
+            code = part.strip()[:2].lower()
+            if code == "tr" or code in LANGS:
+                return code
+    return "en" if "en" in LANGS else "tr"
+
+
+def tr(lang: str, text: str, *args: object) -> str:
+    text = LANGS.get(lang, {}).get(text, text)
+    return re.sub(r"\{(\d+)\}", lambda m: str(args[int(m[1])]) if int(m[1]) < len(args) else m[0], text)
+
+
+def say(text: str, *args: object) -> str:
+    """A text for the terminal, in the language of the config or of the computer."""
+    return tr(pick_language(CONFIG.get("language"), OS_LANG), text, *args)
+
+
+def os_language() -> str:
+    if sys.platform == "win32":
+        import ctypes
+        import locale
+        return locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+    return os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
 
 
 def load_config(path: Path) -> dict:
@@ -61,19 +113,18 @@ def load_config(path: Path) -> dict:
     try:
         cfg = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        raise SystemExit(f"Ayar dosyası okunamadı: {path}\n  {exc}")
+        raise SystemExit(say("Ayar dosyası okunamadı: {0}", path) + f"\n  {exc}")
     if not isinstance(cfg, dict):
-        raise SystemExit(f"Ayar dosyası bir JSON nesnesi olmalı: {path}")
+        raise SystemExit(say("Ayar dosyası bir JSON nesnesi olmalı: {0}", path))
     return cfg
 
 
 def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) -> None:
     """Point the server at a mod folder and a data folder. Must run before serving."""
-    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN, LOCAL_LABEL
+    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN
     global DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR
     global EXPORTS_DIR, EVENT_DRAFTS_DIR, EVENT_PICS_DIR, FAVORITES_FILE
     CONFIG = config
-    LOCAL_LABEL = str(config.get("localLabel") or "Yerel")
     MOD_ROOT = mod_root
     MOD_HAS_GIT = is_git_root(mod_root)
     DRAFTS_DIR = data_dir
@@ -95,10 +146,8 @@ def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) ->
 def client_config() -> dict:
     """The part of the config the browser needs (never the mod path or the token)."""
     keys = ("title", "countries", "defaultTag", "defaultDraftTag", "defaultEventTag",
-            "iconFilters", "promptRules", "storageKey")
-    out = {k: CONFIG[k] for k in keys if k in CONFIG}
-    out["localLabel"] = LOCAL_LABEL
-    return out
+            "iconFilters", "promptRules", "storageKey", "language", "localLabel")
+    return {k: CONFIG[k] for k in keys if k in CONFIG}
 
 
 def studio_title() -> str:
@@ -364,7 +413,7 @@ def parse_events_text(text: str, loc: dict, file_rel: str) -> list[dict]:
                         effects.append(raw_entry(okey, oop, oval, oblock))
                 options.append({
                     "key": name,
-                    "label": loc.get(name, name) if name else "Seçenek",
+                    "label": loc.get(name, name) if name else "",
                     "effect": "\n".join(effects),
                 })
             elif key in ("id", "title", "desc", "picture", "is_triggered_only", "fire_only_once") \
@@ -466,9 +515,11 @@ def get_app_html_bytes() -> bytes:
     st = APP_HTML.stat()
     sig = (st.st_mtime_ns, st.st_size)
     if _APP_HTML_CACHE[0] != sig:
-        # "<" is escaped so that a country name can never close the script element.
-        cfg = json.dumps(client_config(), ensure_ascii=False).replace("<", "\\u003c")
-        page = APP_HTML.read_text(encoding="utf-8").replace("/*STUDIO_CONFIG*/{}", cfg, 1)
+        page = APP_HTML.read_text(encoding="utf-8")
+        for marker, value in (("/*STUDIO_CONFIG*/{}", client_config()), ("/*STUDIO_LANGS*/{}", LANGS)):
+            # "<" is escaped so that a country name can never close the script element.
+            text = json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+            page = page.replace(marker, text, 1)
         _APP_HTML_CACHE = (sig, page.encode("utf-8"))
     return _APP_HTML_CACHE[1]
 
@@ -614,18 +665,14 @@ def _list_source_refs_uncached() -> dict:
     dirty_lines = [ln for ln in st_out.decode("utf-8", errors="replace").splitlines() if ln.strip()]
     dirty_count = len(dirty_lines)
 
-    # A mod folder without git still works: it only has the live files.
-    live = " · ".join(x for x in ("Canlı", br_s, f"{dirty_count} değişiklik" if dirty_count else "") if x)
+    # A mod folder without git still works: it only has the live files. The page writes the labels.
     local_refs = [{
         "source": "local",
         "ref": "WORKTREE",
-        "label": f"📂 {LOCAL_LABEL} Disk ({live})",
         "commit": "WORKTREE",
         "branch": br_s,
         "head": head_s,
         "dirtyCount": dirty_count,
-        "subject": f"Yerel dal: {br_s}" if br_s else "",
-        "date": "canlı",
     }]
 
     rc_l, out_l, _ = run_git_bytes([
@@ -645,7 +692,6 @@ def _list_source_refs_uncached() -> dict:
                 "source": "local",
                 "ref": f"local/{bname}",
                 "branch": bname,
-                "label": f"🌿 {LOCAL_LABEL} Dal: {bname} ({sha})",
                 "commit": sha,
                 "subject": subj,
                 "date": dt,
@@ -1257,8 +1303,8 @@ def find_leader_across_refs(tag: str, primary_ref: str, primary_commit: str, sou
 
 
 LOGIN_HTML = """<!DOCTYPE html>
-<html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Focus Studio — Giriş</title>
+<html lang="{lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus Studio — {{Giriş}}</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f131a;color:#eef2f7;font-family:system-ui,sans-serif;padding:16px}
 .box{width:100%;max-width:360px;background:#171c26;border:1px solid #2a3242;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
@@ -1267,10 +1313,15 @@ button{padding:11px;border-radius:8px;border:none;background:#3b82f6;color:#fff;
 </style></head><body>
 <form class="box" method="GET" action="/">
   <h2 style="margin:0;font-size:18px;">Focus Studio</h2>
-  <p style="margin:0;font-size:13px;color:#94a3b8;">Sunucunun terminalinde gösterilen erişim anahtarını gir veya doğrudan anahtarlı bağlantıyı aç.</p>
-  <input type="text" name="token" placeholder="Erişim Anahtarı (Token)" required autofocus />
-  <button type="submit">Giriş Yap</button>
+  <p style="margin:0;font-size:13px;color:#94a3b8;">{{Sunucunun terminalinde gösterilen erişim anahtarını gir veya doğrudan anahtarlı bağlantıyı aç.}}</p>
+  <input type="text" name="token" placeholder="{{Erişim Anahtarı (Token)}}" required autofocus />
+  <button type="submit">{{Giriş Yap}}</button>
 </form></body></html>"""
+
+
+def login_page(lang: str) -> bytes:
+    page = re.sub(r"\{\{(.+?)\}\}", lambda m: tr(lang, m[1]), LOGIN_HTML)
+    return page.replace("{lang}", lang, 1).encode("utf-8")
 
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
@@ -1340,10 +1391,24 @@ class StudioHandler(BaseHTTPRequestHandler):
                 pass
             self.close_connection = True
 
+    def cookie(self, name: str) -> str:
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            return ""
+        return jar[name].value if name in jar else ""
+
+    def language(self) -> str:
+        return pick_language(self.cookie("studio_lang"), CONFIG.get("language"), self.headers.get("Accept-Language"))
+
+    def fail(self, code: int, text: str, *args: object, **extra: object) -> None:
+        self.send_json(code, {"error": tr(self.language(), text, *args), **extra})
+
     def read_json(self, max_bytes: int) -> dict | None:
         """The request's JSON object, or None after an error answer has been sent."""
         if self._body_left > max_bytes:
-            self.send_json(413, {"error": f"İstek çok büyük (en fazla {max_bytes // (1024 * 1024) or 1} MB)"})
+            self.fail(413, "İstek çok büyük (en fazla {0} MB)", max_bytes // (1024 * 1024) or 1)
             return None
         raw = self.rfile.read(self._body_left)
         self._body_left -= len(raw)
@@ -1366,16 +1431,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             return True, True
         if token_matches(self.headers.get("X-Studio-Token")):
             return True, False
-        raw_cookie = self.headers.get("Cookie", "")
-        if raw_cookie:
-            ck = http.cookies.SimpleCookie()
-            try:
-                ck.load(raw_cookie)
-            except http.cookies.CookieError:
-                return False, False
-            if "studio_token" in ck and token_matches(ck["studio_token"].value):
-                return True, False
-        return False, False
+        return token_matches(self.cookie("studio_token")), False
 
     def send_bytes(self, code: int, content_type: str, body: bytes, cache: str | None = None, set_cookie: bool = False):
         compressible = (
@@ -1479,7 +1535,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 self.send_json(401, {"error": "Unauthorized"})
             else:
-                self.send_bytes(401, "text/html; charset=utf-8", LOGIN_HTML.encode("utf-8"))
+                self.send_bytes(401, "text/html; charset=utf-8", login_page(self.language()))
             return
 
         if set_ck and path == "/":
@@ -1916,7 +1972,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             _cur, version = read_doc(dest)
             result = save_doc(dest, draft_obj, version, backup_as=snap_folder + tag)
             if not result["ok"]:
-                self.send_json(409, {"error": "Taslak bu sırada değişti, tekrar dene"})
+                self.fail(409, "Taslak bu sırada değişti, tekrar dene")
                 return
             self.send_json(200, {"ok": True, "tag": tag, "draft": draft_obj, "version": result["version"]})
             return
@@ -1936,7 +1992,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 # HOI4 only reads localisation files that start with a UTF-8 BOM.
                 write_atomic(edir / f"{tag}_l_english.yml", b"\xef\xbb\xbf" + loc_yml.encode("utf-8", errors="replace"))
             except OSError as exc:
-                self.send_json(500, {"error": f"Dosya yazılamadı: {exc.strerror}"})
+                self.fail(500, "Dosya yazılamadı: {0}", exc.strerror)
                 return
             self.send_json(200, {"ok": True, "written": [
                 f"exports/{tag}/{tag}_focus.txt", f"exports/{tag}/{tag}_l_english.yml",
@@ -1988,7 +2044,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         ext = str(payload.get("ext") or ".png").lower()
         ext = ext if ext.startswith(".") else "." + ext
         if ext not in _DRAFT_ICON_MIME:
-            self.send_json(400, {"error": f"Desteklenmeyen biçim: {ext}"})
+            self.fail(400, "Desteklenmeyen biçim: {0}", ext)
             return None
         data = str(payload.get("data") or "")
         if data.startswith("data:") and "," in data:
@@ -1998,10 +2054,10 @@ class StudioHandler(BaseHTTPRequestHandler):
         except ValueError:
             raw = b""
         if not 0 < len(raw) <= max_bytes:
-            self.send_json(400, {"error": f"Görsel boş, bozuk veya {max_bytes // (1024 * 1024)} MB'den büyük"})
+            self.fail(400, "Görsel boş, bozuk veya {0} MB'den büyük", max_bytes // (1024 * 1024))
             return None
         if ext == ".dds" and dds_bytes_to_rgba(raw) is None:
-            self.send_json(415, {"error": "Desteklenmeyen DDS biçimi (sıkıştırılmamış 24/32 bit gerekli)"})
+            self.fail(415, "Desteklenmeyen DDS biçimi (sıkıştırılmamış 24/32 bit gerekli)")
             return None
         return raw, ext
 
@@ -2023,14 +2079,14 @@ class StudioHandler(BaseHTTPRequestHandler):
         convert_dds = bool(payload.get("convertDds")) and ext != ".dds"
         if convert_dds:
             if not _HAS_PIL:
-                self.send_json(415, {"error": "DDS'e çevirmek için sunucuda Pillow gerekli (pip install pillow)"})
+                self.fail(415, "DDS'e çevirmek için sunucuda Pillow gerekli (pip install pillow)")
                 return
             try:
                 dds = image_bytes_to_dds_100x88(raw)
             except Exception:  # Pillow raises many types for a damaged or oversized image
                 dds = None
             if dds is None:
-                self.send_json(400, {"error": "Görsel okunamadı (dosya bozuk olabilir)"})
+                self.fail(400, "Görsel okunamadı (dosya bozuk olabilir)")
                 return
             raw, ext = dds, ".dds"
         sprite = self.store_upload(DRAFT_ICONS_DIR / "uploads", payload.get("name"), "custom_icon", ext, raw)
@@ -2054,7 +2110,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 buf = io.BytesIO()
                 img.save(buf, format="WEBP", quality=82, method=4)
             except Exception:
-                self.send_json(400, {"error": "Görsel okunamadı (dosya bozuk olabilir)"})
+                self.fail(400, "Görsel okunamadı (dosya bozuk olabilir)")
                 return
             raw, ext = buf.getvalue(), ".webp"
         sprite = self.store_upload(EVENT_PICS_DIR, payload.get("name"), "event_pic", ext, raw)
@@ -2087,12 +2143,12 @@ class StudioHandler(BaseHTTPRequestHandler):
         try:
             result = save_doc(folder / f"{tag}.json", data, self.headers.get("X-Base-Version"), backup)
         except OSError as exc:
-            self.send_json(500, {"error": f"Taslak diske yazılamadı: {exc.strerror}"})
+            self.fail(500, "Taslak diske yazılamadı: {0}", exc.strerror)
             return
         if result["ok"]:
             self.send_json(200, {"ok": True, "tag": tag, "version": result["version"], "updatedAt": data["updatedAt"]})
         else:
-            self.send_json(409, {"error": "Taslak başka bir yerde değişti", "version": result["version"], "doc": result["doc"]})
+            self.fail(409, "Taslak başka bir yerde değişti", version=result["version"], doc=result["doc"])
 
 
 def detect_lan_ips() -> list[tuple[str, str]]:
@@ -2240,32 +2296,91 @@ def _warm_draft_icons_cache():
         pass
 
 
+def hoi4_user_folders() -> list[Path]:
+    """Where the game keeps the player's own mods."""
+    docs = [Path.home() / "Documents", Path.home() / ".local" / "share"]
+    if sys.platform == "win32":
+        import ctypes
+        buf = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0:  # Documents may be moved
+            docs.insert(0, Path(buf.value))
+    folders = [d / "Paradox Interactive" / "Hearts of Iron IV" for d in docs]
+    return [f for f in dict.fromkeys(folders) if (f / "mod").is_dir()]
+
+
+def find_mods() -> list[tuple[str, Path]]:
+    """(name, folder) of every installed mod, the player's own ones first."""
+    found: dict[Path, str] = {}
+    for user in hoi4_user_folders():
+        for desc in sorted((user / "mod").glob("*.mod"), key=lambda p: (p.name.startswith("ugc_"), p.name.lower())):
+            text = desc.read_text(encoding="utf-8-sig", errors="replace")
+            path = re.search(r'^\s*path\s*=\s*"([^"]+)"', text, re.M)
+            name = re.search(r'^\s*name\s*=\s*"([^"]+)"', text, re.M)
+            folder = user / path[1] if path else None  # an absolute path replaces the first part
+            if folder and folder.is_dir():
+                found.setdefault(folder.resolve(), name[1] if name else desc.stem)
+        for folder in sorted((user / "mod").iterdir()):
+            if (folder / "common").is_dir():
+                found.setdefault(folder.resolve(), folder.name)
+    return [(name, folder) for folder, name in found.items()]
+
+
+def ask_for_mod() -> Path | None:
+    """Let the person at the terminal choose a mod by number or by path."""
+    mods = find_mods()
+    print(say("Hangi modu düzenlemek istiyorsun?"))
+    for i, (name, folder) in enumerate(mods, 1):
+        print(f"  {i}) {name}  [{folder}]")
+    print(say("  Numarasını veya mod klasörünün yolunu yaz. Örnek modu denemek için Enter'a bas."))
+    while True:
+        try:
+            answer = input("> ").strip().strip('"')
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if not answer:
+            return STUDIO_DIR / "examples" / "demo_mod"
+        if answer.isdigit() and 1 <= int(answer) <= len(mods):
+            return mods[int(answer) - 1][1]
+        if not answer.isdigit() and Path(answer).is_dir():
+            return Path(answer).resolve()
+        print(say("Mod klasörü bulunamadı: {0}", answer))
+
+
 def main():
+    global CONFIG, OS_LANG
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="HOI4 Focus Studio sunucusu")
-    parser.add_argument("--mod", help="HOI4 mod klasörü (config.json içindeki modPath yerine)")
-    parser.add_argument("--config", default=str(STUDIO_DIR / "config.json"), help="Ayar dosyası")
-    parser.add_argument("--data", help="Taslak klasörü (varsayılan: drafts)")
-    parser.add_argument("--host", help="Dinlenecek adres (varsayılan: 127.0.0.1; yerel ağ için 0.0.0.0)")
-    parser.add_argument("--port", type=int, help="Port (varsayılan: 8765)")
+    OS_LANG = os_language()
+    parser = argparse.ArgumentParser(description=say("HOI4 Focus Studio sunucusu"))
+    parser.add_argument("--mod", help=say("HOI4 mod klasörü (config.json içindeki modPath yerine)"))
+    parser.add_argument("--config", default=str(STUDIO_DIR / "config.json"), help=say("Ayar dosyası"))
+    parser.add_argument("--data", help=say("Taslak klasörü (varsayılan: drafts)"))
+    parser.add_argument("--host", help=say("Dinlenecek adres (varsayılan: 127.0.0.1; yerel ağ için 0.0.0.0)"))
+    parser.add_argument("--port", type=int, help=say("Port (varsayılan: 8765)"))
+    parser.add_argument("--open", action="store_true", help=say("Açılınca tarayıcıda göster"))
     args = parser.parse_args()
 
     config_path = Path(args.config).resolve()
-    config = load_config(config_path)
+    config = CONFIG = load_config(config_path)
+    demo = STUDIO_DIR / "examples" / "demo_mod"
     # A relative path on the command line is relative to the shell, one in the file to the file.
     if args.mod:
         mod_root = Path(args.mod).resolve()
     elif config.get("modPath"):
         mod_root = (config_path.parent / str(config["modPath"])).resolve()
     else:
-        print("Mod klasörü belirtilmedi.\n"
-              "  Deneme : python server.py --mod examples/demo_mod\n"
-              "  Kalıcı : config.example.json dosyasını config.json olarak kopyalayıp modPath değerini yaz.",
+        mod_root = ask_for_mod() if sys.stdin and sys.stdin.isatty() else None
+        if mod_root and mod_root != demo:  # the demo is not remembered, so that the question comes again
+            config["modPath"] = mod_root.as_posix()
+            write_atomic(config_path, (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            print(say("Seçimin kaydedildi: {0}", config_path))
+    if mod_root is None:
+        print(say("Mod klasörü belirtilmedi.\n  Deneme : python server.py --mod examples/demo_mod\n"
+                  "  Kalıcı : config.json içine modPath yaz veya sunucuyu bir terminalde başlatıp listeden seç."),
               file=sys.stderr)
         raise SystemExit(2)
     if not mod_root.is_dir():
-        print(f"Mod klasörü bulunamadı: {mod_root}", file=sys.stderr)
+        print(say("Mod klasörü bulunamadı: {0}", mod_root), file=sys.stderr)
         raise SystemExit(2)
     data_dir = Path(args.data).resolve() if args.data else STUDIO_DIR / "drafts"
     token_file = (data_dir if args.data else STUDIO_DIR) / ".studio_token"
@@ -2275,17 +2390,20 @@ def main():
     host = args.host or str(config.get("host") or "127.0.0.1")
     port = args.port or int(config.get("port") or 8765)
     srv = QuietThreadingHTTPServer((host, port), StudioHandler)
+    link = f"http://127.0.0.1:{port}/?token={STUDIO_TOKEN}"
     print(f"=== {studio_title()} (Port {port}) ===")
     print(f"Mod    : {mod_root}")
-    print(f"PC     : http://127.0.0.1:{port}/?token={STUDIO_TOKEN}")
+    print(f"PC     : {link}")
     if host in ("0.0.0.0", "::"):
         for alias, ip in detect_lan_ips():
             print(f"Tablet : http://{ip}:{port}/?token={STUDIO_TOKEN}  ({alias})")
     else:
-        print("Yerel ağdan erişim kapalı. Açmak için: --host 0.0.0.0")
-    print("Bu bağlantılar erişim anahtarını içerir; yalnızca güvendiğin kişilerle paylaş.")
+        print(say("Yerel ağdan erişim kapalı. Açmak için: --host 0.0.0.0"))
+    print(say("Bu bağlantılar erişim anahtarını içerir; yalnızca güvendiğin kişilerle paylaş."))
     sys.stdout.flush()
     threading.Thread(target=_warm_draft_icons_cache, daemon=True).start()
+    if args.open and config.get("openBrowser", True):
+        threading.Thread(target=webbrowser.open, args=(link,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

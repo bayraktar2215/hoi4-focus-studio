@@ -10,14 +10,19 @@ where py >nul 2>nul && set "PY=py -3"
 if not defined PY for /d %%D in ("%LocalAppData%\Programs\Python\Python3*") do if exist "%%D\python.exe" set PY="%%D\python.exe"
 if not defined PY set "PY=python"
 
+:first
+%PY% server.py --open %*
+goto stopped
+
 :loop
-echo [%date% %time%] Focus Studio baslatiliyor...
 %PY% server.py %*
+
+:stopped
 if %errorlevel%==2 (
   pause
   exit /b 2
 )
 echo.
-echo [%date% %time%] Sunucu durdu (cikis kodu: %errorlevel%). 3 saniye sonra yeniden baslatilacak...
+echo [%date% %time%] Server stopped (%errorlevel%), restarting in 3 seconds / Sunucu durdu, 3 saniye sonra yeniden baslayacak...
 timeout /t 3 /nobreak >nul
 goto loop

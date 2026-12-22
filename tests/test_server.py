@@ -94,6 +94,14 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn(server.STUDIO_TOKEN.encode(), page)
 
     # -------------------------------------------------------------- drafts
+    def test_messages_follow_the_visitors_language(self):
+        for header, text in (("tr-TR", "Giriş Yap"), ("en-US,tr;q=0.5", "Sign In")):
+            code, page, _ = self.call("GET", "/", headers={"Accept-Language": header}, token=False)
+            self.assertEqual(code, 401)
+            self.assertIn(text, page.decode())
+        _, page, _ = self.call("GET", "/")
+        self.assertTrue('"Yerel":"Local"' in page.decode(), "languages missing from the page")
+
     def test_a_stale_save_is_refused_and_the_loser_is_kept(self):
         def put(title, base=None, **headers):
             if base is not None:

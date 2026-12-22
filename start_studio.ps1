@@ -5,7 +5,7 @@ $py = Get-Command python -ErrorAction SilentlyContinue |
     Where-Object { $_.Source -notlike "*\WindowsApps\*" } |
     Select-Object -First 1
 if (-not $py) {
-    Write-Error "Python bulunamadi. https://www.python.org adresinden Python 3.10 veya ustunu kur."
+    Write-Error "Python not found. Install Python 3.10 or newer from https://www.python.org / Python bulunamadi, 3.10 veya ustunu kur."
     exit 1
 }
 

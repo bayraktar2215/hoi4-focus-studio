@@ -114,6 +114,24 @@
     }
     #minimap { display: block; background: #12161f; border-radius: 4px; cursor: crosshair; touch-action: none; }
     .minimap-wrap.collapsed #minimap { display: none; }
+    /* On a phone each toolbar row scrolls sideways, so that the tree keeps most of the screen. */
+    @media (max-width: 700px) {
+      .topbar .row > div { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+      .topbar .row > div > * { flex-shrink: 0; }
+    }
+    #help-modal h3 { margin: 6px 0 0; font-size: 13px; color: #60a5fa; }
+    #help-modal ol { margin: 0; padding-left: 20px; }
+    #help-modal p { margin: 0; color: #94a3b8; }
+    .keys td { padding: 3px 12px 3px 0; vertical-align: top; }
+    kbd { background: #12161f; border: 1px solid #2a3242; border-radius: 5px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+    .palette-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+      padding: 9px 10px; border: none; border-radius: 8px; background: none; color: #eef2f7;
+      font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+    }
+    .palette-item[aria-selected="true"] { background: #1d4ed8; }
+    .palette-item small { color: #94a3b8; white-space: nowrap; }
+    .palette-item[aria-selected="true"] small { color: #dbeafe; }
     .dock {
       position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
       background: #171c26; border: 1px solid #2a3242; border-radius: 14px;
@@ -336,6 +354,9 @@
         <button id="tab-edit" class="btn" type="button">✏️ Taslak</button>
         <button id="tab-icons" class="btn" type="button">🖼️ İkonlar</button>
         <button id="tab-events" class="btn" type="button">📰 Eventler</button>
+        <button id="palette-btn" class="btn" type="button" title="Odak, ülke veya komut bul (Ctrl+K)">🔎 Hızlı Bul</button>
+        <button id="help-btn" class="btn" type="button" title="Yardım ve kısayollar">❓</button>
+        <select id="lang-select" class="select" aria-label="Dil" title="Dil"></select>
       </div>
 
       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
@@ -475,6 +496,7 @@
       <button id="tool-link" class="btn" type="button">🔗 Bağla</button>
       <button id="tool-mutex" class="btn" type="button">⚡ Dışlayıcı</button>
       <button id="tool-delete" class="btn" type="button">🗑️ Sil</button>
+      <button id="tool-tidy" class="btn" type="button" title="Odakları çakışmadan, üst odağının altına dizer">📐 Otomatik Düzen</button>
       <button id="tool-undo" class="btn" type="button">↩️ Geri Al</button>
       <button id="tool-redo" class="btn" type="button">↪️ Yinele</button>
     </div>
@@ -488,6 +510,50 @@
     </div>
     <div id="drawer-body" style="padding:14px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;"></div>
   </aside>
+
+  <!-- QUICK FIND -->
+  <div id="palette-modal" class="modal-backdrop hidden" style="align-items:flex-start;">
+    <div class="modal-card" style="margin-top:6vh;max-height:76vh;overflow:hidden;">
+      <input id="palette-input" class="input" type="search" autocomplete="off" placeholder="Odak, ülke veya komut yaz..." style="width:100%;font-size:15px;" />
+      <div id="palette-list" style="overflow-y:auto;display:flex;flex-direction:column;gap:2px;"></div>
+    </div>
+  </div>
+
+  <!-- HELP -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:640px;font-size:13px;line-height:1.5;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h2 style="margin:0;font-size:15px;font-weight:700;">❓ Yardım</h2>
+        <button id="close-help-btn" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <h3>Nasıl başlarım?</h3>
+      <ol>
+        <li>Ülkeni üstteki listeden seç. Listede yoksa Taslak sekmesinde yeni TAG ekleyebilirsin.</li>
+        <li>Oyundaki ağacı değiştirmek için bir odağa dokunup tüm ağacı taslağa al.</li>
+        <li>Taslak sekmesinde odağa dokunup düzenle, sürükleyip yerini değiştir.</li>
+        <li>Boş bir kareye çift dokununca oraya yeni odak eklenir.</li>
+        <li>Bitince Değişiklikleri Kopyala düğmesinden oyuna hazır dosyaları üret.</li>
+      </ol>
+      <p>Taslaklar kendiliğinden kaydedilir. Stüdyo mod dosyalarına hiçbir zaman yazmaz.</p>
+      <h3>Kısayollar</h3>
+      <table class="keys"><tbody>
+        <tr><td><kbd>Ctrl+K</kbd></td><td>Odak, ülke veya komut bul</td></tr>
+        <tr><td><kbd>Ctrl+F</kbd></td><td>Açık ağaçta ara</td></tr>
+        <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Sekmeler arasında geç</td></tr>
+        <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></td><td>Yakınlaştır, uzaklaştır, sığdır</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Seçili odağın altına yeni odak ekle</td></tr>
+        <tr><td><kbd>Ctrl+D</kbd></td><td>Seçili odağı çoğalt</td></tr>
+        <tr><td><kbd>← ↑ → ↓</kbd></td><td>Seçili odağı kaydır</td></tr>
+        <tr><td><kbd>Shift</kbd> + <kbd>← ↑ → ↓</kbd></td><td>Alt dallarıyla birlikte kaydır</td></tr>
+        <tr><td><kbd>Shift</kbd> + 🖱️</td><td>Birden fazla odak seç</td></tr>
+        <tr><td><kbd>Del</kbd></td><td>Seçili odağı sil</td></tr>
+        <tr><td><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd></td><td>Geri al, yinele</td></tr>
+        <tr><td><kbd>Ctrl+S</kbd></td><td>Hemen kaydet</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Pencereyi veya paneli kapat</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Bu yardımı aç</td></tr>
+      </tbody></table>
+    </div>
+  </div>
 
   <!-- SNAPSHOTS MODAL -->
   <div id="snap-modal" class="modal-backdrop hidden">
@@ -590,7 +656,68 @@
   const MAX_SCALE = 2.0;
   // The server fills this in from config.json; the empty object keeps the page working without it.
   const CFG = /*STUDIO_CONFIG*/{};
-  const LOCAL = CFG.localLabel || 'Yerel';
+
+  // Every text is written in Turkish in this file and looked up in lang/<code>.json. A missing
+  // entry falls back to the Turkish text.
+  const LANGS = /*STUDIO_LANGS*/{};
+  const LANG_KEY = 'focus-studio:lang';
+  const LANG = (() => {
+    const known = (c) => c === 'tr' || !!LANGS[c];
+    let saved = null;
+    try { saved = localStorage.getItem(LANG_KEY); } catch (_) { /* storage blocked */ }
+    if (known(saved)) return saved;
+    if (known(CFG.language)) return CFG.language;
+    const wanted = (navigator.languages || [navigator.language || '']).map(l => l.slice(0, 2).toLowerCase());
+    return wanted.find(known) || (LANGS.en ? 'en' : 'tr');
+  })();
+  const DICT = LANGS[LANG] || {};
+  const LOCALE = LANG === 'tr' ? 'tr-TR' : LANG;
+  document.documentElement.lang = LANG;
+  document.cookie = `studio_lang=${LANG}; path=/; max-age=31536000; SameSite=Lax`;  // for the server's messages
+
+  // Search text without case, accents and dots, so that "istanbul" finds "İstanbul".
+  const fold = (v) => String(v || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+
+  function T(key, ...args) {
+    const text = Object.prototype.hasOwnProperty.call(DICT, key) ? DICT[key] : key;
+    // {0} is the first value; {0|focus|focuses} picks a word by whether that value is 1.
+    return args.length ? text.replace(/\{(\d+)(?:\|([^|}]*)\|([^}]*))?\}/g, (m, i, one, many) => {
+      if (i >= args.length) return m;
+      return one === undefined ? String(args[i]) : (Number(args[i]) === 1 ? one : many);
+    }) : text;
+  }
+  // "Label: value" lines written by the server: only the label is translated.
+  const trLabel = (line) => {
+    const i = line.indexOf(': ');
+    return i < 0 ? line : T(line.slice(0, i)) + line.slice(i);
+  };
+
+  function translateMarkup(root) {
+    const tr = (s) => T(s.trim().replace(/\s+/g, ' '));
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeValue.trim() && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)
+        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      n.nodeValue = n.nodeValue.replace(/^(\s*)[\s\S]*?(\s*)$/, (m, a, b) => a + tr(m) + b);
+    }
+    for (const attr of ['title', 'placeholder', 'aria-label']) {
+      root.querySelectorAll(`[${attr}]`).forEach(el => el.setAttribute(attr, tr(el.getAttribute(attr))));
+    }
+  }
+  if (LANG !== 'tr') translateMarkup(document.body);
+
+  const langSelect = document.getElementById('lang-select');
+  langSelect.innerHTML = ['tr', ...Object.keys(LANGS).sort()]
+    .map(c => `<option value="${c}">🌐 ${c.toUpperCase()}</option>`).join('');
+  langSelect.value = LANG;
+  langSelect.addEventListener('change', () => {
+    try { localStorage.setItem(LANG_KEY, langSelect.value); } catch (_) { /* storage blocked */ }
+    location.reload();  // unsaved drafts are kept in the browser and sent after the reload
+  });
+
+  const LOCAL = CFG.localLabel ? T(CFG.localLabel) : T('Yerel');
   // Drafts from the first versions name the local source differently; everything but 'github' is local.
   const isLocalBase = (d) => !!d.baseSource && d.baseSource !== 'github';
   const STORAGE_KEY = CFG.storageKey || 'hoi4_focus_studio';
@@ -610,23 +737,101 @@
   function countryOptions() {
     return countryList().map(c =>
       `<option value="${c.tag}">${c.tag}${c.name !== c.tag ? ` — ${escapeHtml(c.name)}` : ''}</option>`
-    ).join('') + `<option value="${NEW_TAG}">➕ Yeni ülke TAG'i...</option>`;
+    ).join('') + `<option value="${NEW_TAG}">${T('➕ Yeni ülke TAG\'i...')}</option>`;
   }
 
   function askNewTag() {
-    const tag = (window.prompt('3 karakterli ülke TAG\'i (örn: GER)') || '').trim().toUpperCase();
+    const tag = (window.prompt(T('3 karakterli ülke TAG\'i (örn: GER)')) || '').trim().toUpperCase();
     if (!tag) return '';
-    if (!isTag(tag)) { toast('TAG bir harfle başlayan 3 karakter olmalı', true); return ''; }
+    if (!isTag(tag)) { toast(T('TAG bir harfle başlayan 3 karakter olmalı'), true); return ''; }
     return tag;
   }
 
   const CATS = [
-    { id: 'pol1', label: '1. Siyasi Yol', cls: 'cat-pol1', emoji: '🔵' },
-    { id: 'pol2', label: '2. Siyasi Yol', cls: 'cat-pol2', emoji: '🟣' },
-    { id: 'econ', label: 'Ekonomi', cls: 'cat-econ', emoji: '🟡' },
-    { id: 'army', label: 'Ordu / Donanma', cls: 'cat-army', emoji: '🟢' },
-    { id: 'meme', label: 'Komik / Gönderme', cls: 'cat-meme', emoji: '🩷' },
-    { id: 'war',  label: 'Savaş / Kriz', cls: 'cat-war',  emoji: '🔴' },
+    { id: 'pol1', label: T('1. Siyasi Yol'), cls: 'cat-pol1', emoji: '🔵' },
+    { id: 'pol2', label: T('2. Siyasi Yol'), cls: 'cat-pol2', emoji: '🟣' },
+    { id: 'econ', label: T('Ekonomi'), cls: 'cat-econ', emoji: '🟡' },
+    { id: 'army', label: T('Ordu / Donanma'), cls: 'cat-army', emoji: '🟢' },
+    { id: 'meme', label: T('Komik / Gönderme'), cls: 'cat-meme', emoji: '🩷' },
+    { id: 'war',  label: T('Savaş / Kriz'), cls: 'cat-war',  emoji: '🔴' },
+  ];
+
+  // Ready-made script lines. TAG_ becomes the draft's own prefix; XYZ, 123 and the like are selected
+  // after the insert so that they can be typed over.
+  const PLACEHOLDER = /\bXYZ\b|\bFOCUS_ID\b|\b123\b|\b[A-Z][A-Z0-9]{2}_(?:idea|new_idea|flag|bonus|faction)\b/;
+  const inState = (body, limit = '') => `random_owned_controlled_state = { ${limit ? `limit = { ${limit} } ` : ''}${body} }`;
+  const build = (type, level) => `add_extra_state_shared_building_slots = ${level} add_building_construction = { type = ${type} level = ${level} instant_build = yes }`;
+  const REWARD_PRESETS = [
+    [T('Siyaset'), [
+      [T('+50 Politik Güç'), 'add_political_power = 50'],
+      [T('+50 Komuta Gücü'), 'add_command_power = 50'],
+      [T('Milli ruh ekle'), 'add_ideas = TAG_idea'],
+      [T('Süreli milli ruh ekle (180 gün)'), 'add_timed_idea = { idea = TAG_idea days = 180 }'],
+      [T('Milli ruhu yenisiyle değiştir'), 'swap_ideas = { remove_idea = TAG_idea add_idea = TAG_new_idea }'],
+      [T('Milli ruhu kaldır'), 'remove_ideas = TAG_idea'],
+      [T('İktidar partisini değiştir'), 'set_politics = { ruling_party = democratic elections_allowed = yes }'],
+      [T('İdeoloji desteği +%10'), 'add_popularity = { ideology = democratic popularity = 0.1 }'],
+      [T('Ülke flag\'i koy'), 'set_country_flag = TAG_flag'],
+    ]],
+    [T('Ekonomi ve araştırma'), [
+      [T('+1 Tersane (kıyıda)'), inState(build('dockyard', 1), 'is_coastal = yes')],
+      [T('+1 Altyapı'), inState('add_building_construction = { type = infrastructure level = 1 instant_build = yes }', 'infrastructure < 5')],
+      [T('+1 Sentetik Rafineri'), inState(build('synthetic_refinery', 1))],
+      [T('+2 Yapı yuvası'), inState('add_extra_state_shared_building_slots = 2')],
+      [T('Sanayi araştırma bonusu %100'), 'add_tech_bonus = { name = TAG_bonus bonus = 1 uses = 1 category = industry }'],
+      [T('Piyade silahı araştırma bonusu %100'), 'add_tech_bonus = { name = TAG_bonus bonus = 1 uses = 1 category = infantry_weapons }'],
+      [T('Zırhlı araştırma bonusu %100'), 'add_tech_bonus = { name = TAG_bonus bonus = 1 uses = 1 category = armor }'],
+    ]],
+    [T('Ordu'), [
+      [T('+25 Kara tecrübesi'), 'army_experience = 25'],
+      [T('+25 Deniz tecrübesi'), 'navy_experience = 25'],
+      [T('+25 Hava tecrübesi'), 'air_experience = 25'],
+      [T('+1000 Piyade teçhizatı'), 'add_equipment_to_stockpile = { type = infantry_equipment amount = 1000 }'],
+    ]],
+    [T('Diplomasi ve toprak'), [
+      [T('Savaş sebebi (ilhak)'), 'create_wargoal = { type = annex_everything target = XYZ }'],
+      [T('Savaş ilan et'), 'declare_war_on = { target = XYZ type = annex_everything }'],
+      [T('İttifak kur'), 'create_faction = TAG_faction'],
+      [T('İttifaka al'), 'add_to_faction = XYZ'],
+      [T('Bağımsızlığını garanti et'), 'give_guarantee = XYZ'],
+      [T('Kukla yap'), 'puppet = XYZ'],
+      [T('İlhak et'), 'annex_country = { target = XYZ transfer_troops = yes }'],
+      [T('Eyalet al'), 'transfer_state = 123'],
+      [T('Eyalete core ekle'), 'add_state_core = 123'],
+      [T('Eyalete hak iddia et'), 'add_state_claim = 123'],
+    ]],
+    [T('Eventler'), [
+      [T('Event (3 gün sonra)'), 'country_event = { id = TAG_events.1 days = 3 }'],
+      [T('Haber eventi'), 'news_event = { id = TAG_events.1 hours = 6 }'],
+    ]],
+  ];
+  const CONDITION_PRESETS = [
+    [T('Ülke durumu'), [
+      [T('İstikrar %50 üstü'), 'has_stability > 0.5'],
+      [T('Savaş desteği %50 üstü'), 'has_war_support > 0.5'],
+      [T('100 Politik Güç var'), 'has_political_power > 100'],
+      [T('50 üstü fabrika'), 'num_of_factories > 50'],
+      [T('20 üstü askeri fabrika'), 'num_of_military_factories > 20'],
+      [T('Tümen sayısı 50 üstü'), 'has_army_size = { size > 50 }'],
+      [T('Yönetim ideolojisi'), 'has_government = democratic'],
+      [T('Milli ruh var'), 'has_idea = TAG_idea'],
+      [T('Ülke flag\'i var'), 'has_country_flag = TAG_flag'],
+      [T('Kukla değil'), 'is_subject = no'],
+      [T('Yalnızca oyuncu'), 'is_ai = no'],
+    ]],
+    [T('Dünya ve toprak'), [
+      [T('Dünya gerginliği %25 üstü'), 'threat > 0.25'],
+      [T('Ülke var'), 'country_exists = XYZ'],
+      [T('Ülke yok'), 'NOT = { country_exists = XYZ }'],
+      [T('Ülkeyle savaşta'), 'has_war_with = XYZ'],
+      [T('Ülkeyle aynı ittifakta'), 'is_in_faction_with = XYZ'],
+      [T('Eyalet bizim'), 'owns_state = 123'],
+      [T('Eyalet kontrolümüzde'), 'controls_state = 123'],
+    ]],
+    [T('Mantık'), [
+      [T('Herhangi biri (OR)'), 'OR = {\n\thas_war = yes\n\tthreat > 0.25\n}'],
+      [T('Hiçbiri (NOT)'), 'NOT = { has_completed_focus = FOCUS_ID }'],
+    ]],
   ];
 
   const state = {
@@ -722,10 +927,10 @@
       baseSnapshot: null,
       updatedAt: Date.now(),
       nodes: [
-        { id: `${tag}_1`, title: `${tag} Başlangıç Krizi`, note: `${name} için başlangıç odağı.`, x: 6, y: 0, cost: 5, cat: 'pol1', icon: '', leaderTag: tag, prereqs: [], mutually: [] },
-        { id: `${tag}_2`, title: '1. Ana Yol', note: 'İlk ana siyasi yol.', x: 4, y: 1, cost: 5, cat: 'pol1', icon: '', leaderTag: '', prereqs: [`${tag}_1`], mutually: [`${tag}_3`] },
-        { id: `${tag}_3`, title: '2. Ana Yol', note: 'İkinci ana siyasi yol.', x: 8, y: 1, cost: 5, cat: 'pol2', icon: '', leaderTag: '', prereqs: [`${tag}_1`], mutually: [`${tag}_2`] },
-        { id: `${tag}_4`, title: `${tag} Ekonomi Ağacı`, note: 'Ekonomi reformu başlangıcı.', x: 14, y: 0, cost: 5, cat: 'econ', icon: '', leaderTag: '', prereqs: [], mutually: [] },
+        { id: `${tag}_1`, title: T('{0} Başlangıç Krizi', tag), note: T('{0} için başlangıç odağı.', name), x: 6, y: 0, cost: 5, cat: 'pol1', icon: '', leaderTag: tag, prereqs: [], mutually: [] },
+        { id: `${tag}_2`, title: T('1. Ana Yol'), note: T('İlk ana siyasi yol.'), x: 4, y: 1, cost: 5, cat: 'pol1', icon: '', leaderTag: '', prereqs: [`${tag}_1`], mutually: [`${tag}_3`] },
+        { id: `${tag}_3`, title: T('2. Ana Yol'), note: T('İkinci ana siyasi yol.'), x: 8, y: 1, cost: 5, cat: 'pol2', icon: '', leaderTag: '', prereqs: [`${tag}_1`], mutually: [`${tag}_2`] },
+        { id: `${tag}_4`, title: T('{0} Ekonomi Ağacı', tag), note: T('Ekonomi reformu başlangıcı.'), x: 14, y: 0, cost: 5, cat: 'econ', icon: '', leaderTag: '', prereqs: [], mutually: [] },
       ],
     };
   }
@@ -754,7 +959,7 @@
     });
   }
   const confirmAsk = async (title, body, yes, cls = 'btn-danger') =>
-    (await ask(title, body, [{ label: 'Vazgeç', value: false }, { label: yes, value: true, cls }])) === true;
+    (await ask(title, body, [{ label: T('Vazgeç'), value: false }, { label: yes, value: true, cls }])) === true;
 
   /*
    * Keeps one kind of document (focus drafts, event drafts) in step with the server.
@@ -853,7 +1058,7 @@
         } else if (res.status === 409) {
           conflicts[tag] = { doc: out.doc, version: out.version };
         } else if (!res.ok || !out.ok) {
-          throw new Error(res.status === 401 ? 'oturum kapalı, sayfayı yenile' : (out.error || `HTTP ${res.status}`));
+          throw new Error(res.status === 401 ? T('oturum kapalı, sayfayı yenile') : (out.error || `HTTP ${res.status}`));
         } else {
           m.base = out.version;
           saves[tag] = (saves[tag] || 0) + 1;
@@ -865,7 +1070,7 @@
         delete errors[tag];
         store(tag);
       } catch (e) {
-        errors[tag] = e instanceof TypeError ? 'sunucuya ulaşılamıyor' : e.message;
+        errors[tag] = e instanceof TypeError ? T('sunucuya ulaşılamıyor') : e.message;
         retryMs = Math.min(30000, (retryMs || 1000) * 2);
         next = retryMs;
       } finally {
@@ -881,12 +1086,12 @@
       const c = conflicts[tag];
       if (!c) return;
       const mine = docs()[tag];
-      const when = (d) => (d && d.updatedAt ? new Date(d.updatedAt).toLocaleString('tr-TR') : '?');
-      const choice = await ask(`⚠️ ${tag} taslağı iki yerde değişmiş`,
-        `Sunucudaki: ${count(c.doc)} ${noun}, ${when(c.doc)}\nBu cihazdaki: ${count(mine)} ${noun}, ${when(mine)}\n\nSeçmediğin sürüm silinmez, yedeklere eklenir.`,
-        [{ label: 'Sonra karar ver', value: null },
-         { label: 'Sunucudakini al', value: 'server' },
-         { label: 'Bu cihazdakini kaydet', value: 'mine', cls: 'btn-primary' }]);
+      const when = (d) => (d && d.updatedAt ? new Date(d.updatedAt).toLocaleString(LOCALE) : '?');
+      const choice = await ask(T('⚠️ {0} taslağı iki yerde değişmiş', tag),
+        T('Sunucudaki: {0} {1}, {2}\nBu cihazdaki: {3} {4}, {5}\n\nSeçmediğin sürüm silinmez, yedeklere eklenir.', count(c.doc), noun, when(c.doc), count(mine), noun, when(mine)),
+        [{ label: T('Sonra karar ver'), value: null },
+         { label: T('Sunucudakini al'), value: 'server' },
+         { label: T('Bu cihazdakini kaydet'), value: 'mine', cls: 'btn-primary' }]);
       if (conflicts[tag] !== c || !choice) return;
       if (choice === 'mine') {
         delete conflicts[tag];
@@ -898,15 +1103,15 @@
       try {
         const res = await fetch(`/api/${kind}/${tag}/snapshots`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ label: 'Otomatik: çakışmada bu cihazdaki sürüm', auto: true, draft: mine }),
+          body: JSON.stringify({ label: T('Otomatik: çakışmada bu cihazdaki sürüm'), auto: true, draft: mine }),
         });
         if (!res.ok) throw new Error();
       } catch (_) {
-        toast('Bu cihazdaki sürüm yedeklenemedi, hiçbir şey değiştirilmedi', true);
+        toast(T('Bu cihazdaki sürüm yedeklenemedi, hiçbir şey değiştirilmedi'), true);
         return;
       }
       if (c.doc) adopt(tag, c.doc, c.version);
-      toast(`${tag}: sunucudaki sürüm alındı, bu cihazdaki yedeklendi`);
+      toast(T('{0}: sunucudaki sürüm alındı, bu cihazdaki yedeklendi', tag));
     }
 
     async function doPull() {
@@ -916,7 +1121,7 @@
         const res = await fetch(`/api/${kind}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         data = await res.json();
-        if (!data.drafts || !data.versions) throw new Error('beklenmeyen yanıt');
+        if (!data.drafts || !data.versions) throw new Error(T('beklenmeyen yanıt'));
       } catch (_) {
         if (!ready) setTimeout(pull, 5000);
         updateSaveStatus();
@@ -959,7 +1164,7 @@
   }
 
   const draftStore = createDocStore({
-    kind: 'drafts', noun: 'odak', docs: () => state.drafts, legacyKey: STORAGE_KEY,
+    kind: 'drafts', noun: T('odak'), docs: () => state.drafts, legacyKey: STORAGE_KEY,
     count: (d) => ((d && d.nodes) || []).length,
     onReplace: (tag) => {
       if (tag !== state.draftTag) return;
@@ -973,7 +1178,7 @@
     },
   });
   const eventStore = createDocStore({
-    kind: 'event_drafts', noun: 'event', docs: () => state.evDrafts,
+    kind: 'event_drafts', noun: T('event'), docs: () => state.evDrafts,
     count: (d) => ((d && d.events) || []).length,
     onReplace: () => { if (state.tab === 'events' && state.evSub === 'draft') renderEventsView(); },
   });
@@ -984,12 +1189,12 @@
     const conflict = all.find(x => x.conflict);
     const error = all.find(x => x.error);
     const dirty = all.flatMap(x => x.dirty);
-    let text = '✓ Kaydedildi', color = '#4ade80';
-    if (conflict) { text = `⚠️ ${conflict.conflict}: iki farklı sürüm, seç`; color = '#fbbf24'; }
-    else if (!all[0].ready) { text = '⏳ Taslaklar sunucudan bekleniyor'; color = '#fbbf24'; }
-    else if (error) { text = `⚠️ Kaydedilemedi: ${error.error}`; color = '#f87171'; }
-    else if (dirty.length) { text = '⏳ Kaydediliyor'; color = '#94a3b8'; }
-    if (dirty.length && all.some(x => x.storageFull)) { text += ' (cihaz belleği dolu, sayfayı kapatma)'; color = '#f87171'; }
+    let text = T('✓ Kaydedildi'), color = '#4ade80';
+    if (conflict) { text = T('⚠️ {0}: iki farklı sürüm, seç', conflict.conflict); color = '#fbbf24'; }
+    else if (!all[0].ready) { text = T('⏳ Taslaklar sunucudan bekleniyor'); color = '#fbbf24'; }
+    else if (error) { text = T('⚠️ Kaydedilemedi: {0}', error.error); color = '#f87171'; }
+    else if (dirty.length) { text = T('⏳ Kaydediliyor'); color = '#94a3b8'; }
+    if (dirty.length && all.some(x => x.storageFull)) { text += T(' (cihaz belleği dolu, sayfayı kapatma)'); color = '#f87171'; }
     el.textContent = text;
     el.style.color = color;
     el.style.display = 'inline-flex';
@@ -1102,6 +1307,60 @@
     return { gx, gy };
   }
 
+  // Tab, country, source and the view of each tree, remembered on this device.
+  const PLACE_KEY = `${STORAGE_KEY}:place`;
+  const place = (() => {
+    try { return Object(JSON.parse(localStorage.getItem(PLACE_KEY))); } catch (_) { return {}; }
+  })();
+  place.views = Object(place.views);
+  const viewKey = () => `${state.tab === 'edit' ? 'draft' : 'mod'}:${state.tab === 'edit' ? state.draftTag : state.refTag}`;
+  let shownView = '';   // the tree the camera belongs to; differs from viewKey() while switching
+  let placeTimer = 0;
+
+  function rememberPlace() {
+    if (shownView === viewKey() && (state.tab === 'ref' || state.tab === 'edit') && getActiveNodes().length) {
+      delete place.views[shownView];  // re-added last, so that the oldest one is dropped first
+      place.views[shownView] = [state.scale, state.tx, state.ty];
+      const keys = Object.keys(place.views);
+      if (keys.length > 80) delete place.views[keys[0]];
+    }
+    clearTimeout(placeTimer);
+    placeTimer = setTimeout(() => {
+      for (const k of ['tab', 'source', 'sourceRef', 'sourceCountry', 'draftTag', 'evTag']) place[k] = state[k];
+      try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (_) { /* storage full */ }
+    }, 300);
+  }
+
+  function restorePlace() {
+    if (['github', 'local'].includes(place.source)) state.source = place.source;
+    for (const src of ['github', 'local']) {
+      if (place.sourceRef && place.sourceRef[src]) state.sourceRef[src] = String(place.sourceRef[src]);
+      if (place.sourceCountry && place.sourceCountry[src]) state.sourceCountry[src] = String(place.sourceCountry[src]);
+    }
+    state.ref = state.sourceRef[state.source];
+    state.refTag = state.sourceCountry[state.source];
+    if (isTag(place.draftTag)) state.draftTag = place.draftTag;
+    if (isTag(place.evTag)) state.evTag = place.evTag;
+  }
+
+  function showView() {
+    const saved = place.views[viewKey()];
+    shownView = viewKey();
+    if (Array.isArray(saved) && saved.length === 3 && saved.every(Number.isFinite)) {
+      const [scale, tx, ty] = saved, r = viewport.getBoundingClientRect();
+      const visible = getActiveNodes().some(n => {
+        const p = toPx(n.x, n.y), x = p.x * scale + tx, y = p.y * scale + ty;
+        return x + CARD_W * scale > 0 && x < r.width && y + CARD_H * scale > 0 && y < r.height;
+      });
+      if (visible) {
+        Object.assign(state, { scale, tx, ty });
+        applyTransform();
+        return;
+      }
+    }
+    fitAll();
+  }
+
   function screenToWorld(cx, cy) {
     const r = viewport.getBoundingClientRect();
     return { wx: (cx - r.left - state.tx) / state.scale, wy: (cy - r.top - state.ty) / state.scale };
@@ -1134,6 +1393,7 @@
     world.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${state.scale})`;
     document.getElementById('zoom-label').textContent = `${Math.round(state.scale * 100)}%`;
     drawMinimap();
+    rememberPlace();
   }
 
   function scheduleTransform() {
@@ -1248,6 +1508,10 @@
     return `<span style="font-size:${large ? '34px' : '22px'};line-height:1;">${emoji}</span>`;
   }
 
+  const presetOptions = (groups) => groups.map(([name, items]) =>
+    `<optgroup label="${escapeHtml(name)}">${items.map(([label, code]) =>
+      `<option value="${escapeHtml(code)}">${escapeHtml(label)}</option>`).join('')}</optgroup>`).join('');
+
   function closeDrawer() {
     state.selectedId = null;
     drawer.classList.add('hidden');
@@ -1265,24 +1529,24 @@
     if (orBtn) {
       orBtn.style.display = t === 'link' ? 'inline-flex' : 'none';
       const isOr = Boolean(state.linkAsOr);
-      orBtn.textContent = isOr ? 'Mod: VEYA (OR)' : 'Mod: VE (AND)';
+      orBtn.textContent = isOr ? T('Mod: VEYA (OR)') : T('Mod: VE (AND)');
       orBtn.style.borderColor = isOr ? '#f59e0b' : '#2a3242';
       orBtn.style.color = isOr ? '#fbbf24' : '#cbd5e1';
     }
-    if (t === 'pan') { toolBanner.style.display = 'flex'; toolBannerText.textContent = '🧭 Gezinme modu: Kartlara dokununca açılır, sürüklerken harita kayar.'; }
-    else if (t === 'add') { toolBanner.style.display = 'flex'; toolBannerText.textContent = '➕ Boş bir kareye dokun — yeni odak eklensin (varsayılan 35g).'; }
-    else if (t === 'link') { toolBanner.style.display = 'flex'; toolBannerText.textContent = state.linkAsOr ? '🔗 [VEYA] 1. Üst odağa, sonra 2. Alt odağa dokun.' : '🔗 [VE] 1. Üst odağa, sonra 2. Alt odağa dokun.'; }
-    else if (t === 'mutex') { toolBanner.style.display = 'flex'; toolBannerText.textContent = '⚡ Birbirini dışlayacak 2 odağa sırayla dokun.'; }
-    else if (t === 'delete') { toolBanner.style.display = 'flex'; toolBannerText.textContent = '🗑️ Silmek istediğin odak kartına veya çizgiye dokun.'; }
+    if (t === 'pan') { toolBanner.style.display = 'flex'; toolBannerText.textContent = T('🧭 Gezinme modu: Kartlara dokununca açılır, sürüklerken harita kayar.'); }
+    else if (t === 'add') { toolBanner.style.display = 'flex'; toolBannerText.textContent = T('➕ Boş bir kareye dokun — yeni odak eklensin (varsayılan 35g).'); }
+    else if (t === 'link') { toolBanner.style.display = 'flex'; toolBannerText.textContent = state.linkAsOr ? T('🔗 [VEYA] 1. Üst odağa, sonra 2. Alt odağa dokun.') : T('🔗 [VE] 1. Üst odağa, sonra 2. Alt odağa dokun.'); }
+    else if (t === 'mutex') { toolBanner.style.display = 'flex'; toolBannerText.textContent = T('⚡ Birbirini dışlayacak 2 odağa sırayla dokun.'); }
+    else if (t === 'delete') { toolBanner.style.display = 'flex'; toolBannerText.textContent = T('🗑️ Silmek istediğin odak kartına veya çizgiye dokun.'); }
     else { toolBanner.style.display = 'none'; }
     renderCardsHighlight();
   }
 
   function getSearchMatches() {
-    const q = state.query.toLowerCase();
+    const q = fold(state.query);
     if (!q) return [];
     return getActiveNodes()
-      .filter(f => `${f.id} ${f.title} ${f.note || f.desc || ''}`.toLowerCase().includes(q))
+      .filter(f => fold(`${f.id} ${f.title} ${f.note || f.desc || ''}`).includes(q))
       .sort((a, b) => a.y - b.y || a.x - b.x);
   }
 
@@ -1353,7 +1617,7 @@
     };
     const days = map.has(targetId) ? Math.round(costSum(needed(targetId, new Set([targetId]))) * 7) : 0;
     const dt = new Date(Date.UTC(1936, 0, 1 + days));
-    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const months = [T('Oca'), T('Şub'), T('Mar'), T('Nis'), T('May'), T('Haz'), T('Tem'), T('Ağu'), T('Eyl'), T('Eki'), T('Kas'), T('Ara')];
     return { days, dateStr: `${dt.getUTCDate()} ${months[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` };
   }
 
@@ -1363,7 +1627,7 @@
     if (!bar) return;
     if (state.tab === 'edit' && cnt > 0) {
       bar.style.display = 'flex';
-      document.getElementById('multi-count').textContent = `${cnt} seçili`;
+      document.getElementById('multi-count').textContent = T('{0} seçili', cnt);
     } else {
       bar.style.display = 'none';
     }
@@ -1371,7 +1635,7 @@
 
   function renderCardsHighlight() {
     const nodes = getActiveNodes();
-    const q = state.query.toLowerCase();
+    const q = fold(state.query);
     const fMode = state.treeFilter || 'ALL';
     const matches = updateSearchControls();
     const activeMatchId = (state.searchIdx >= 0 && matches[state.searchIdx]) ? matches[state.searchIdx].id : null;
@@ -1396,7 +1660,7 @@
         }
       }
       if (f && (q || fMode !== 'ALL')) {
-        const hay = `${f.id} ${f.title} ${f.note || f.desc || ''}`.toLowerCase();
+        const hay = fold(`${f.id} ${f.title} ${f.note || f.desc || ''}`);
         const qOk = !q || hay.includes(q);
         const fOk = nodeMatchesTreeFilter(f, fMode);
         card.classList.toggle('dimmed', !(qOk && fOk));
@@ -1545,9 +1809,9 @@
       card.className = `focus-card ${catCls}`;
       const hasCond = Boolean((f.available && f.available.trim()) || (f.bypass && f.bypass.trim()));
       const badges = [
-        f.hidden ? `<span class="badge-corner hidden-badge" title="Koşullu / Gizli Dal">🔒</span>` : '',
-        hasCond ? `<span class="badge-corner" style="left:4px;right:auto;background:#92400e;color:#fde68a;border:1px solid #f59e0b;" title="Koşul var (available / bypass)">⚖️</span>` : '',
-        (state.tab === 'ref' && p.dupTotal > 1) ? `<span class="badge-corner overlap-badge" title="Aynı koordinatta ${p.dupTotal} odak">${p.dupTotal}×</span>` : '',
+        f.hidden ? `<span class="badge-corner hidden-badge" title="${T('Koşullu / Gizli Dal')}">🔒</span>` : '',
+        hasCond ? `<span class="badge-corner" style="left:4px;right:auto;background:#92400e;color:#fde68a;border:1px solid #f59e0b;" title="${T('Koşul var (available / bypass)')}">⚖️</span>` : '',
+        (state.tab === 'ref' && p.dupTotal > 1) ? `<span class="badge-corner overlap-badge" title="${T('Aynı koordinatta {0} odak', p.dupTotal)}">${p.dupTotal}×</span>` : '',
       ].join('');
       card.innerHTML = `
         ${badges}
@@ -1556,7 +1820,7 @@
         </div>
         <div class="card-title line-clamp-2" style="font-size:12px;font-weight:700;line-height:1.2;width:100%;">${escapeHtml(f.title)}</div>
         <div style="width:100%;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;border-top:1px solid #2a3242;padding-top:2px;">
-          <span>${daysOf(f)}g</span>
+          <span>${T('{0}g', daysOf(f))}</span>
           <span style="font-family:monospace;">${f.x},${f.y}</span>
         </div>
       `;
@@ -1569,13 +1833,13 @@
       const basePill = isLocalBase(dObj)
         ? `<span class="source-pill-local">🖥️ ${escapeHtml(LOCAL)}</span> `
         : (dObj.baseSource === 'github' ? `<span class="source-pill-gh">🌐 GitHub</span> ` : '');
-      statusEl.innerHTML = `${basePill}${escapeHtml(state.draftTag)} Taslağı · ${nodes.length} odak`;
+      statusEl.innerHTML = T('{0}{1} Taslağı · {2} odak', basePill, escapeHtml(state.draftTag), nodes.length);
     } else if (state.source === 'local') {
       const item = (state.sources.local || []).find(x => x.ref === state.ref);
-      const shortLbl = item ? item.label : state.ref;
-      statusEl.innerHTML = `<span class="source-pill-local">🖥️ ${escapeHtml(LOCAL)}</span> ${escapeHtml(state.refTag)} (${escapeHtml(shortLbl)}) · ${nodes.length} odak`;
+      const shortLbl = item ? refLabel(item) : state.ref;
+      statusEl.innerHTML = `<span class="source-pill-local">🖥️ ${escapeHtml(LOCAL)}</span> ${T('{0} ({1}) · {2} odak', escapeHtml(state.refTag), escapeHtml(shortLbl), nodes.length)}`;
     } else {
-      statusEl.innerHTML = `<span class="source-pill-gh">🌐 GitHub</span> ${escapeHtml(state.refTag)} (${escapeHtml(state.ref)}) · ${nodes.length} odak`;
+      statusEl.innerHTML = `<span class="source-pill-gh">🌐 GitHub</span> ${T('{0} ({1}) · {2} odak', escapeHtml(state.refTag), escapeHtml(state.ref), nodes.length)}`;
     }
     renderCardsHighlight();
   }
@@ -1586,38 +1850,38 @@
     const f = map.get(id);
     if (!f) return;
     state.selectedId = id;
-    drawerTitle.textContent = `${state.refTag} — İnceleme`;
+    drawerTitle.textContent = T('{0} — İnceleme', state.refTag);
     const children = nodes.filter(n => n.prereqs.some(grp => grp.includes(f.id)));
     const parents = f.prereqs.flat().map(pid => map.get(pid)).filter(Boolean);
     const mutex = f.mutually.map(mid => map.get(mid)).filter(Boolean);
     const mkChips = (arr, border = '') => arr.length
       ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${arr.map(x => `<button type="button" data-jump="${escapeHtml(x.id)}" class="btn btn-sm" style="${border}">${escapeHtml(x.title)}</button>`).join('')}</div>`
-      : `<div style="font-size:12px;color:#94a3b8;">— Yok —</div>`;
+      : `<div style="font-size:12px;color:#94a3b8;">${T('— Yok —')}</div>`;
 
     drawerBody.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-bottom:10px;border-bottom:1px solid #2a3242;">
         ${renderIconHtml(f, true)}
         <h3 style="margin:0;font-size:15px;">${escapeHtml(f.title)}</h3>
-        <div style="font-size:11px;font-family:monospace;color:#94a3b8;">${escapeHtml(f.id)} · ${daysOf(f)}g · x:${f.x}, y:${f.y}</div>
-        ${f.hidden ? `<div style="font-size:11px;padding:3px 8px;border-radius:999px;background:#1e293b;border:1px solid #f59e0b;color:#fbbf24;">🔒 Koşullu / Gizli Dal${f.hiddenCond ? `: ${escapeHtml(f.hiddenCond)}` : ''}</div>` : ''}
+        <div style="font-size:11px;font-family:monospace;color:#94a3b8;">${T('{0} · {1}g · x:{2}, y:{3}', escapeHtml(f.id), daysOf(f), f.x, f.y)}</div>
+        ${f.hidden ? `<div style="font-size:11px;padding:3px 8px;border-radius:999px;background:#1e293b;border:1px solid #f59e0b;color:#fbbf24;">${T('🔒 Koşullu / Gizli Dal{0}', f.hiddenCond ? `: ${escapeHtml(f.hiddenCond)}` : '')}</div>` : ''}
       </div>
       <div>
-        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Açıklama</div>
-        <p style="margin:0;font-size:12px;line-height:1.5;white-space:pre-line;">${escapeHtml(f.desc || 'Açıklama bulunmuyor.')}</p>
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Açıklama')}</div>
+        <p style="margin:0;font-size:12px;line-height:1.5;white-space:pre-line;">${escapeHtml(f.desc || T('Açıklama bulunmuyor.'))}</p>
       </div>
       ${(f.highlights && f.highlights.length) ? `
         <div>
-          <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Öne Çıkan Etkiler</div>
+          <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Öne Çıkan Etkiler')}</div>
           <ul style="margin:0;padding-left:16px;font-size:12px;line-height:1.45;">
-            ${f.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
+            ${f.highlights.map(h => `<li>${escapeHtml(trLabel(h))}</li>`).join('')}
           </ul>
         </div>` : ''}
-      <div><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Önkoşullar</div>${mkChips(parents)}</div>
-      ${mutex.length ? `<div><div style="font-size:11px;font-weight:700;color:#f87171;margin-bottom:4px;">Dışlayıcılar</div>${mkChips(mutex, 'border-color:#ef4444;')}</div>` : ''}
-      <div><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Sonraki Odaklar</div>${mkChips(children)}</div>
+      <div><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Önkoşullar')}</div>${mkChips(parents)}</div>
+      ${mutex.length ? `<div><div style="font-size:11px;font-weight:700;color:#f87171;margin-bottom:4px;">${T('Dışlayıcılar')}</div>${mkChips(mutex, 'border-color:#ef4444;')}</div>` : ''}
+      <div><div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Sonraki Odaklar')}</div>${mkChips(children)}</div>
       <div style="border-top:1px solid #2a3242;padding-top:10px;display:flex;flex-direction:column;gap:6px;">
-        <button id="clone-one-btn" class="btn btn-primary" type="button" style="justify-content:center;">📥 Bu Odağı ${state.draftTag} Taslağına Kopyala</button>
-        <button id="clone-all-btn" class="btn" type="button" style="justify-content:center;">📑 Tüm ${state.refTag} Ağacını Taslağa Al (Düzenle & Diff Çıkar)</button>
+        <button id="clone-one-btn" class="btn btn-primary" type="button" style="justify-content:center;">${T('📥 Bu Odağı {0} Taslağına Kopyala', state.draftTag)}</button>
+        <button id="clone-all-btn" class="btn" type="button" style="justify-content:center;">${T('📑 Tüm {0} Ağacını Taslağa Al (Düzenle & Diff Çıkar)', state.refTag)}</button>
       </div>
     `;
     drawer.classList.remove('hidden');
@@ -1645,7 +1909,7 @@
       switchTab('edit', { preserveView: true });
       openEditDrawer(nid);
       panToNode(created);
-      toast(`"${f.title}" ${state.draftTag} taslağına eklendi`);
+      toast(T('"{0}" {1} taslağına eklendi', f.title, state.draftTag));
     });
 
     document.getElementById('clone-all-btn').addEventListener('click', async () => {
@@ -1653,9 +1917,9 @@
       const tag = isTag(state.refTag) ? state.refTag : (isTag(tree.tag) ? tree.tag : state.draftTag);
       const old = state.drafts[tag];
       const replacing = draftStore.isSaved(tag) && old && old.nodes.length;
-      if (replacing && !await confirmAsk(`${tag} taslağının yerine geçsin mi?`,
-        `Mevcut ${tag} taslağındaki ${old.nodes.length} odağın yerine moddaki ${nodes.length} odak gelecek.\nEski taslak yedeklere eklenir; Geri Al ile de dönebilirsin.`,
-        'Taslağı değiştir')) return;
+      if (replacing && !await confirmAsk(T('{0} taslağının yerine geçsin mi?', tag),
+        T('Mevcut {0} taslağındaki {1} odağın yerine moddaki {2} odak gelecek.\nEski taslak yedeklere eklenir; Geri Al ile de dönebilirsin.', tag, old.nodes.length, nodes.length),
+        T('Taslağı değiştir'))) return;
       const cloned = nodes.map(n => ({ ...refToDraftNode(n), cat: 'pol1' }));
       state.draftTag = tag;
       state.undoStack = replacing ? [JSON.stringify(old)] : [];
@@ -1670,8 +1934,8 @@
         nodes: cloned,
       };
       persistDraft(tag, { backup: true });
-      switchTab('edit');
-      toast(`${tag} ağacı taslağa aktarıldı — değişiklikler Diff'e yansıyacak!`);
+      switchTab('edit', { fit: true });
+      toast(T('{0} ağacı taslağa aktarıldı — değişiklikler Diff\'e yansıyacak!', tag));
     });
     renderCardsHighlight();
   }
@@ -1698,11 +1962,11 @@
     for (const m of movingNodes) {
       const nx = m.x + dx, ny = m.y + dy;
       if (nx < 0 || ny < 0) {
-        toast('0 sınırının dışına kaydırılamaz', true);
+        toast(T('0 sınırının dışına kaydırılamaz'), true);
         return false;
       }
       if (hasHorizontalCollision(m.id, nx, ny, movingIds)) {
-        toast(`Çakışma var (${nx}, ${ny})`, true);
+        toast(T('Çakışma var ({0}, {1})', nx, ny), true);
         return false;
       }
     }
@@ -1723,14 +1987,14 @@
     const f = nodeMap.get(id);
     if (!f) return;
     state.selectedId = id;
-    drawerTitle.textContent = `Odak Düzenle (${f.x}, ${f.y})`;
+    drawerTitle.textContent = T('Odak Düzenle ({0}, {1})', f.x, f.y);
     const catBtns = CATS.map(c =>
       `<button type="button" data-cat="${c.id}" class="btn btn-sm ${f.cat === c.id ? 'btn-primary' : ''}">${c.emoji} ${c.label}</button>`
     ).join('');
     const durBtns = [4, 5, 7, 8, 10, 15].map(c =>
-      `<button type="button" data-cost="${c}" class="btn btn-sm ${f.cost === c ? 'btn-primary' : ''}">${c * 7}g</button>`
+      `<button type="button" data-cost="${c}" class="btn btn-sm ${f.cost === c ? 'btn-primary' : ''}">${T('{0}g', c * 7)}</button>`
     ).join('');
-    const leaderBtns = [`<button type="button" data-ldr="" class="btn btn-sm ${!f.leaderTag ? 'btn-primary' : ''}">Yok</button>`]
+    const leaderBtns = [`<button type="button" data-ldr="" class="btn btn-sm ${!f.leaderTag ? 'btn-primary' : ''}">${T('Yok')}</button>`]
       .concat(state.refData.leaders.map(tag =>
         `<button type="button" data-ldr="${tag}" title="${tag}" style="padding:2px;border-radius:50%;border:2px solid ${f.leaderTag === tag ? '#3b82f6' : 'transparent'};background:none;cursor:pointer;"><img class="leader-img" src="${assetUrl('leader', tag, true)}" alt="${tag}" /></button>`
       )).join('');
@@ -1741,17 +2005,17 @@
           const isOrGrp = grp.length > 1;
           const items = grp.map((pid, ii) => {
             const p = nodeMap.get(pid);
-            const sep = ii > 0 ? `<span style="font-size:10px;font-weight:800;color:#fbbf24;padding:0 2px;">VEYA</span>` : '';
+            const sep = ii > 0 ? `<span style="font-size:10px;font-weight:800;color:#fbbf24;padding:0 2px;">${T('VEYA')}</span>` : '';
             const splitBtn = isOrGrp
-              ? `<button type="button" data-split-pre="${gi}:${escapeHtml(pid)}" style="color:#fbbf24;font-size:10px;" title="Ayrı VE (AND) grubuna ayır">⇅</button>`
-              : (gi > 0 ? `<button type="button" data-or-merge="${gi}" style="color:#fbbf24;font-size:10px;" title="Önceki önkoşulla VEYA (OR) yap">⇄OR</button>` : '');
-            return `${sep}<span class="chip" style="${isOrGrp ? 'border-color:#f59e0b;background:rgba(245,158,11,0.12);' : ''}"><button type="button" data-ejump="${escapeHtml(pid)}">${escapeHtml(p ? p.title : pid)}</button>${splitBtn}<button type="button" data-rm-pre="${escapeHtml(pid)}" style="color:#f87171;" title="Bağlantıyı kes">✕</button></span>`;
+              ? `<button type="button" data-split-pre="${gi}:${escapeHtml(pid)}" style="color:#fbbf24;font-size:10px;" title="${T('Ayrı VE (AND) grubuna ayır')}">⇅</button>`
+              : (gi > 0 ? `<button type="button" data-or-merge="${gi}" style="color:#fbbf24;font-size:10px;" title="${T('Önceki önkoşulla VEYA (OR) yap')}">⇄OR</button>` : '');
+            return `${sep}<span class="chip" style="${isOrGrp ? 'border-color:#f59e0b;background:rgba(245,158,11,0.12);' : ''}"><button type="button" data-ejump="${escapeHtml(pid)}">${escapeHtml(p ? p.title : pid)}</button>${splitBtn}<button type="button" data-rm-pre="${escapeHtml(pid)}" style="color:#f87171;" title="${T('Bağlantıyı kes')}">✕</button></span>`;
           }).join('');
           return isOrGrp
             ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:3px 5px;border:1px dashed #f59e0b;border-radius:8px;background:rgba(245,158,11,0.06);">${items}</div>`
             : items;
         }).join('')
-      : `<span style="font-size:12px;color:#94a3b8;">— Yok —</span>`;
+      : `<span style="font-size:12px;color:#94a3b8;">${T('— Yok —')}</span>`;
 
     const addPreOptions = nodes
       .filter(n => n.id !== f.id && !(f.prereqs || []).includes(n.id))
@@ -1763,14 +2027,14 @@
     const mutexChips = f.mutually.length
       ? f.mutually.map(mid => {
           const m = nodeMap.get(mid);
-          return `<span class="chip" style="border-color:#ef4444;"><button type="button" data-ejump="${escapeHtml(mid)}">${escapeHtml(m ? m.title : mid)}</button><button type="button" data-rm-mut="${escapeHtml(mid)}" style="color:#f87171;" title="Dışlayıcıyı kaldır">✕</button></span>`;
+          return `<span class="chip" style="border-color:#ef4444;"><button type="button" data-ejump="${escapeHtml(mid)}">${escapeHtml(m ? m.title : mid)}</button><button type="button" data-rm-mut="${escapeHtml(mid)}" style="color:#f87171;" title="${T('Dışlayıcıyı kaldır')}">✕</button></span>`;
         }).join('')
-      : `<span style="font-size:12px;color:#94a3b8;">— Yok —</span>`;
+      : `<span style="font-size:12px;color:#94a3b8;">${T('— Yok —')}</span>`;
 
     const childNodes = nodes.filter(n => (n.prereqs || []).includes(f.id));
     const childChips = childNodes.length
       ? childNodes.map(c => `<span class="chip" style="border-color:#38bdf8;"><button type="button" data-ejump="${escapeHtml(c.id)}">↓ ${escapeHtml(c.title)}</button></span>`).join('')
-      : `<span style="font-size:12px;color:#94a3b8;">— Yok —</span>`;
+      : `<span style="font-size:12px;color:#94a3b8;">${T('— Yok —')}</span>`;
 
     const buildSingleHoi4Snippet = () => focusToHoi4(f, '');
     const hoi4Snippet = buildSingleHoi4Snippet();
@@ -1788,8 +2052,8 @@
         <div style="min-width:64px;display:flex;justify-content:center;">${renderIconHtml(f, false)}</div>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
           <div style="display:flex;align-items:center;gap:5px;">
-            <input id="ed-id" class="input" type="text" value="${escapeHtml(f.id)}" style="font-size:11px;font-family:monospace;padding:3px 7px;min-height:26px;flex:1;min-width:0;" title="Odak ID (harf/rakam/_)" />
-            <button id="copy-id-btn" class="btn btn-sm" type="button" title="ID'yi kopyala" style="min-height:26px;padding:2px 6px;">📋</button>
+            <input id="ed-id" class="input" type="text" value="${escapeHtml(f.id)}" style="font-size:11px;font-family:monospace;padding:3px 7px;min-height:26px;flex:1;min-width:0;" title="${T('Odak ID (harf/rakam/_)')}" />
+            <button id="copy-id-btn" class="btn btn-sm" type="button" title="${T('ID\'yi kopyala')}" style="min-height:26px;padding:2px 6px;">📋</button>
             <span style="font-size:11px;font-family:monospace;color:#94a3b8;white-space:nowrap;">${f.x},${f.y}</span>
           </div>
           <input id="ed-title" class="input" type="text" value="${escapeHtml(f.title)}" style="width:100%;font-weight:700;" />
@@ -1798,8 +2062,8 @@
 
       <div>
         <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
-          <span>Konumu Kaydır</span>
-          <span style="font-size:10px;color:#38bdf8;" title="1936 başlangıcından tahmini bitiş">📅 ${timeline.days}g → ${timeline.dateStr}</span>
+          <span>${T('Konumu Kaydır')}</span>
+          <span style="font-size:10px;color:#38bdf8;" title="${T('1936 başlangıcından tahmini bitiş')}">${T('📅 {0}g → {1}', timeline.days, timeline.dateStr)}</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
           <button id="nudge-left" class="btn btn-sm" type="button">◀ X−</button>
@@ -1808,122 +2072,124 @@
           <button id="nudge-down" class="btn btn-sm" type="button">Y+ ▼</button>
         </div>
         <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:#cbd5e1;cursor:pointer;">
-          <input id="ed-shift-branch" type="checkbox" checked /> Alt dallarla birlikte kaydır
+          <input id="ed-shift-branch" type="checkbox" checked /> ${T('Alt dallarla birlikte kaydır')}
         </label>
       </div>
 
       <div>
-        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Not / Hikaye / Event / Etki Fikri</div>
-        <textarea id="ed-note" class="textarea" rows="3" style="width:100%;" placeholder="Örn: Sanayi bonusu verir, komşu ülkeye event gönderir...">${escapeHtml(f.note || '')}</textarea>
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Not / Hikaye / Event / Etki Fikri')}</div>
+        <textarea id="ed-note" class="textarea" rows="3" style="width:100%;" placeholder="${T('Örn: Sanayi bonusu verir, komşu ülkeye event gönderir...')}">${escapeHtml(f.note || '')}</textarea>
       </div>
 
       <div style="padding:8px;border:1px solid #2a3242;border-radius:9px;background:#12161f;display:flex;flex-direction:column;gap:6px;">
-        <div style="font-size:11px;font-weight:700;color:#fbbf24;">⚖️ Koşullar (Available / Bypass)</div>
+        <div style="font-size:11px;font-weight:700;color:#fbbf24;">${T('⚖️ Koşullar (Available / Bypass)')}</div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;">
-          <button type="button" class="btn btn-sm" data-cond-preset="has_war = yes" style="font-size:10px;padding:2px 6px;min-height:22px;">+ Savaşta</button>
-          <button type="button" class="btn btn-sm" data-cond-preset="has_war = no" style="font-size:10px;padding:2px 6px;min-height:22px;">+ Barışta</button>
-          <button type="button" class="btn btn-sm" data-cond-preset="date > 1938.1.1" style="font-size:10px;padding:2px 6px;min-height:22px;">+ Tarih</button>
-          <button type="button" class="btn btn-sm" data-cond-preset="has_completed_focus = FOCUS_ID" style="font-size:10px;padding:2px 6px;min-height:22px;">+ Odak</button>
-          <button type="button" class="btn btn-sm" data-cond-preset="is_in_faction = yes" style="font-size:10px;padding:2px 6px;min-height:22px;">+ İttifak</button>
-          <button type="button" class="btn btn-sm" data-cond-preset-bp="NOT = { country_exists = TAG }" style="font-size:10px;padding:2px 6px;min-height:22px;border-color:#92400e;">+ Bypass: Yok</button>
+          <button type="button" class="btn btn-sm" data-cond-preset="has_war = yes" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ Savaşta')}</button>
+          <button type="button" class="btn btn-sm" data-cond-preset="has_war = no" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ Barışta')}</button>
+          <button type="button" class="btn btn-sm" data-cond-preset="date > 1938.1.1" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ Tarih')}</button>
+          <button type="button" class="btn btn-sm" data-cond-preset="has_completed_focus = FOCUS_ID" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ Odak')}</button>
+          <button type="button" class="btn btn-sm" data-cond-preset="is_in_faction = yes" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ İttifak')}</button>
+          <button type="button" class="btn btn-sm" data-cond-preset-bp="NOT = { country_exists = TAG }" style="font-size:10px;padding:2px 6px;min-height:22px;border-color:#92400e;">${T('+ Bypass: Yok')}</button>
         </div>
         <div>
-          <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Alınabilirlik Koşulu (available)</div>
-          <textarea id="ed-available" class="textarea" rows="2" style="width:100%;font-family:monospace;font-size:11px;" placeholder="Örn: date > 1937.1.1&#10;has_war = yes">${escapeHtml(f.available || '')}</textarea>
+          <select id="ed-available-more" class="select" style="font-size:11px;padding:3px 6px;"><option value="">${T('➕ Diğer hazır koşullar...')}</option>${presetOptions(CONDITION_PRESETS)}</select>
+          <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">${T('Alınabilirlik Koşulu (available)')}</div>
+          <textarea id="ed-available" class="textarea" rows="2" style="width:100%;font-family:monospace;font-size:11px;" placeholder="${T('Örn: date > 1937.1.1&#10;has_war = yes')}">${escapeHtml(f.available || '')}</textarea>
         </div>
         <div>
-          <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Atlama Koşulu (bypass)</div>
-          <textarea id="ed-bypass" class="textarea" rows="2" style="width:100%;font-family:monospace;font-size:11px;" placeholder="Örn: NOT = { country_exists = XYZ }">${escapeHtml(f.bypass || '')}</textarea>
+          <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">${T('Atlama Koşulu (bypass)')}</div>
+          <textarea id="ed-bypass" class="textarea" rows="2" style="width:100%;font-family:monospace;font-size:11px;" placeholder="${T('Örn: NOT = { country_exists = XYZ }')}">${escapeHtml(f.bypass || '')}</textarea>
         </div>
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;cursor:pointer;">
-          <input id="ed-hidden" type="checkbox" ${f.hidden ? 'checked' : ''} /> 🔒 Gizli / Koşullu Dal (kartta kilit göster)
+          <input id="ed-hidden" type="checkbox" ${f.hidden ? 'checked' : ''} /> ${T('🔒 Gizli / Koşullu Dal (kartta kilit göster)')}
         </label>
       </div>
 
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <span style="font-size:11px;font-weight:700;color:#94a3b8;">Süre</span>
-          <button id="bulk-cost-branch-btn" class="btn btn-sm" type="button" style="font-size:10px;padding:1px 6px;min-height:20px;" title="Bu süreyi tüm alt dallara uygula">Tüm alt dala uygula (${daysOf(f)}g)</button>
+          <span style="font-size:11px;font-weight:700;color:#94a3b8;">${T('Süre')}</span>
+          <button id="bulk-cost-branch-btn" class="btn btn-sm" type="button" style="font-size:10px;padding:1px 6px;min-height:20px;" title="${T('Bu süreyi tüm alt dallara uygula')}">${T('Tüm alt dala uygula ({0}g)', daysOf(f))}</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;">${durBtns}</div>
       </div>
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <span style="font-size:11px;font-weight:700;color:#94a3b8;">Kategori / Dal</span>
-          <button id="bulk-cat-branch-btn" class="btn btn-sm" type="button" style="font-size:10px;padding:1px 6px;min-height:20px;" title="Bu kategoriyi tüm alt dallara uygula">Tüm alt dala uygula</button>
+          <span style="font-size:11px;font-weight:700;color:#94a3b8;">${T('Kategori / Dal')}</span>
+          <button id="bulk-cat-branch-btn" class="btn btn-sm" type="button" style="font-size:10px;padding:1px 6px;min-height:20px;" title="${T('Bu kategoriyi tüm alt dallara uygula')}">${T('Tüm alt dala uygula')}</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;">${catBtns}</div>
       </div>
 
       <div>
-        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">Özel İkon Seç, Yükle veya Lider Portresi</div>
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;">${T('Özel İkon Seç, Yükle veya Lider Portresi')}</div>
         <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-          <button id="pick-custom-icon-btn" class="btn btn-sm" type="button">🖼️ İkon Galerisinden Seç</button>
-          <label class="btn btn-sm btn-primary" style="margin:0;">⬆️ İkon Yükle<input id="direct-icon-upload" type="file" accept=".png,.jpg,.jpeg,.webp,.dds" style="display:none;" /></label>
-          ${f.icon ? `<button id="clear-icon-btn" class="btn btn-sm" type="button">Temizle</button>` : ''}
+          <button id="pick-custom-icon-btn" class="btn btn-sm" type="button">${T('🖼️ İkon Galerisinden Seç')}</button>
+          <label class="btn btn-sm btn-primary" style="margin:0;">${T('⬆️ İkon Yükle')}<input id="direct-icon-upload" type="file" accept=".png,.jpg,.jpeg,.webp,.dds" style="display:none;" /></label>
+          ${f.icon ? `<button id="clear-icon-btn" class="btn btn-sm" type="button">${T('Temizle')}</button>` : ''}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${leaderBtns}</div>
       </div>
 
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-          <span style="font-size:11px;font-weight:700;color:#94a3b8;">Önkoşullar (VE / VEYA)</span>
-          <span style="font-size:10px;color:#fbbf24;">Kesik sarı = VEYA</span>
+          <span style="font-size:11px;font-weight:700;color:#94a3b8;">${T('Önkoşullar (VE / VEYA)')}</span>
+          <span style="font-size:10px;color:#fbbf24;">${T('Kesik sarı = VEYA')}</span>
         </div>
         <div class="chip-wrap" style="margin-bottom:6px;">${prereqChips}</div>
         <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
           <select id="add-pre-sel" class="select" style="flex:1;min-width:120px;font-size:11px;padding:4px 6px;">
-            <option value="">+ Önkoşul odak seç...</option>${addPreOptions}
+            <option value="">${T('+ Önkoşul odak seç...')}</option>${addPreOptions}
           </select>
-          <button id="add-pre-and-btn" class="btn btn-sm" type="button" title="VE (AND) olarak ekle">+ VE</button>
-          <button id="add-pre-or-btn" class="btn btn-sm" type="button" style="border-color:#f59e0b;color:#fbbf24;" title="Öncekiyle VEYA (OR) grubuna ekle">+ VEYA</button>
+          <button id="add-pre-and-btn" class="btn btn-sm" type="button" title="${T('VE (AND) olarak ekle')}">${T('+ VE')}</button>
+          <button id="add-pre-or-btn" class="btn btn-sm" type="button" style="border-color:#f59e0b;color:#fbbf24;" title="${T('Öncekiyle VEYA (OR) grubuna ekle')}">${T('+ VEYA')}</button>
         </div>
       </div>
       <div>
-        <div style="font-size:11px;font-weight:700;color:#f87171;margin-bottom:4px;">Dışlayıcılar</div>
+        <div style="font-size:11px;font-weight:700;color:#f87171;margin-bottom:4px;">${T('Dışlayıcılar')}</div>
         <div class="chip-wrap">${mutexChips}</div>
       </div>
       <div>
-        <div style="font-size:11px;font-weight:700;color:#38bdf8;margin-bottom:4px;">Alt Odaklar (${childNodes.length})</div>
+        <div style="font-size:11px;font-weight:700;color:#38bdf8;margin-bottom:4px;">${T('Alt Odaklar ({0})', childNodes.length)}</div>
         <div class="chip-wrap">${childChips}</div>
       </div>
 
       <details style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:6px 8px;">
         <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#94a3b8;display:flex;align-items:center;justify-content:space-between;">
-          <span>📄 HOI4 Kodu Önizle</span>
+          <span>${T('📄 HOI4 Kodu Önizle')}</span>
         </summary>
         <div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;">
           <textarea id="ed-hoi4-preview" class="textarea" rows="7" readonly style="font-family:monospace;font-size:10px;width:100%;">${escapeHtml(hoi4Snippet)}</textarea>
-          <button id="copy-hoi4-snippet-btn" class="btn btn-sm" type="button">📋 Bu Odağın Kodunu Kopyala</button>
+          <button id="copy-hoi4-snippet-btn" class="btn btn-sm" type="button">${T('📋 Bu Odağın Kodunu Kopyala')}</button>
         </div>
       </details>
 
       <div style="padding:8px;border:1px solid #2a3242;border-radius:9px;background:#12161f;display:flex;flex-direction:column;gap:6px;">
-        <div style="font-size:11px;font-weight:700;color:#4ade80;">🎁 Ödül Oluşturucu (completion_reward)</div>
+        <div style="font-size:11px;font-weight:700;color:#4ade80;">${T('🎁 Ödül Oluşturucu (completion_reward)')}</div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;">
-          <button type="button" class="btn btn-sm" data-rw-preset="add_political_power = 120" style="font-size:10px;padding:2px 6px;min-height:22px;">+120 PP</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="add_stability = 0.05" style="font-size:10px;padding:2px 6px;min-height:22px;">+5% İstikrar</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="add_war_support = 0.05" style="font-size:10px;padding:2px 6px;min-height:22px;">+5% Savaş Dest.</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="random_owned_controlled_state = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } }" style="font-size:10px;padding:2px 6px;min-height:22px;">+2 Sivil Fab.</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="random_owned_controlled_state = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = arms_factory level = 2 instant_build = yes } }" style="font-size:10px;padding:2px 6px;min-height:22px;">+2 Askeri Fab.</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="add_manpower = 50000" style="font-size:10px;padding:2px 6px;min-height:22px;">+50k İnsan</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="add_research_slot = 1" style="font-size:10px;padding:2px 6px;min-height:22px;">+1 Araştırma</button>
-          <button type="button" class="btn btn-sm" data-rw-preset="country_event = { id = TAG_events.1 }" style="font-size:10px;padding:2px 6px;min-height:22px;">+ Event</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="add_political_power = 120" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+120 PP')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="add_stability = 0.05" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+5% İstikrar')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="add_war_support = 0.05" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+5% Savaş Dest.')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="random_owned_controlled_state = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } }" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+2 Sivil Fab.')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="random_owned_controlled_state = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = arms_factory level = 2 instant_build = yes } }" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+2 Askeri Fab.')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="add_manpower = 50000" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+50k İnsan')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="add_research_slot = 1" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+1 Araştırma')}</button>
+          <button type="button" class="btn btn-sm" data-rw-preset="country_event = { id = TAG_events.1 }" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('+ Event')}</button>
         </div>
-        <textarea id="ed-reward" class="textarea" rows="3" style="width:100%;font-family:monospace;font-size:10px;" placeholder="Örn: add_political_power = 120">${escapeHtml(f.reward || '')}</textarea>
+        <select id="ed-reward-more" class="select" style="font-size:11px;padding:3px 6px;"><option value="">${T('➕ Diğer hazır etkiler...')}</option>${presetOptions(REWARD_PRESETS)}</select>
+        <textarea id="ed-reward" class="textarea" rows="3" style="width:100%;font-family:monospace;font-size:10px;" placeholder="${T('Örn: add_political_power = 120')}">${escapeHtml(f.reward || '')}</textarea>
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:10px;color:#94a3b8;">AI Öncelik (ai_will_do):</span>
-          <input id="ed-ai" class="input" type="number" min="0" step="any" title="Boş bırakırsan oyunun varsayılanı geçerli olur" value="${f.aiWillDo ?? ''}" placeholder="oyun" style="width:68px;padding:2px 6px;min-height:24px;font-size:11px;" />
+          <span style="font-size:10px;color:#94a3b8;">${T('AI Öncelik (ai_will_do):')}</span>
+          <input id="ed-ai" class="input" type="number" min="0" step="any" title="${T('Boş bırakırsan oyunun varsayılanı geçerli olur')}" value="${f.aiWillDo ?? ''}" placeholder="oyun" style="width:68px;padding:2px 6px;min-height:24px;font-size:11px;" />
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:3px;">${filterChips}</div>
       </div>
 
       <div style="border-top:1px solid #2a3242;padding-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
-        <button id="qa-child" class="btn btn-primary btn-sm" type="button">+ Altına Odak</button>
-        <button id="qa-split" class="btn btn-sm" type="button">+ 2 Yola Ayır</button>
-        <button id="qa-clone-sub" class="btn btn-sm" type="button" title="Bu odak ve alt dallarını sağa klonla">🧬 Alt Dalı Klonla</button>
-        <button id="qa-dup" class="btn btn-sm" type="button">📋 Çoğalt</button>
-        <button id="qa-del" class="btn btn-danger btn-sm" type="button">🗑️ Sil</button>
+        <button id="qa-child" class="btn btn-primary btn-sm" type="button">${T('+ Altına Odak')}</button>
+        <button id="qa-split" class="btn btn-sm" type="button">${T('+ 2 Yola Ayır')}</button>
+        <button id="qa-clone-sub" class="btn btn-sm" type="button" title="${T('Bu odak ve alt dallarını sağa klonla')}">${T('🧬 Alt Dalı Klonla')}</button>
+        <button id="qa-dup" class="btn btn-sm" type="button">${T('📋 Çoğalt')}</button>
+        <button id="qa-del" class="btn btn-danger btn-sm" type="button">${T('🗑️ Sil')}</button>
       </div>
     `;
     drawer.classList.remove('hidden');
@@ -1933,7 +2199,7 @@
       const clean = edId.value.trim().replace(/[^A-Za-z0-9_]/g, '_');
       if (!clean || clean === f.id) { edId.value = f.id; return; }
       if (nodes.some(n => n.id === clean)) {
-        toast('Bu ID zaten kullanılıyor', true);
+        toast(T('Bu ID zaten kullanılıyor'), true);
         edId.value = f.id;
         return;
       }
@@ -1951,33 +2217,46 @@
       persistDraft(state.draftTag);
       renderTree();
       openEditDrawer(clean);
-      toast(`ID güncellendi: ${clean}`);
+      toast(T('ID güncellendi: {0}', clean));
     };
     edId.addEventListener('blur', commitIdRename);
     edId.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); edId.blur(); } });
     document.getElementById('copy-id-btn').addEventListener('click', async () => {
       const ok = await copyText(f.id);
-      toast(ok ? `ID kopyalandı: ${f.id}` : 'Kopyalanamadı', !ok);
+      toast(ok ? T('ID kopyalandı: {0}', f.id) : T('Kopyalanamadı'), !ok);
     });
     const cpSnipBtn = document.getElementById('copy-hoi4-snippet-btn');
     if (cpSnipBtn) cpSnipBtn.addEventListener('click', async () => {
       const txt = buildSingleHoi4Snippet();
       const ok = await copyText(txt);
-      toast(ok ? 'HOI4 odak kodu kopyalandı!' : 'Kopyalanamadı', !ok);
+      toast(ok ? T('HOI4 odak kodu kopyalandı!') : T('Kopyalanamadı'), !ok);
     });
-    drawerBody.querySelectorAll('[data-cond-preset]').forEach(b => b.addEventListener('click', () => {
-      const el = document.getElementById('ed-available');
-      const snip = b.dataset.condPreset;
-      el.value = el.value.trim() ? `${el.value.trim()}\n${snip}` : snip;
-      f.available = el.value; persistDraft(state.draftTag); renderTree();
-    }));
-    drawerBody.querySelectorAll('[data-cond-preset-bp]').forEach(b => b.addEventListener('click', () => {
-      const el = document.getElementById('ed-bypass');
-      const snip = b.dataset.condPresetBp;
-      el.value = el.value.trim() ? `${el.value.trim()}\n${snip}` : snip;
-      f.bypass = el.value; persistDraft(state.draftTag); renderTree();
-    }));
-
+    const addPreset = (elId, field, code) => {
+      pushUndo();
+      const el = document.getElementById(elId);
+      const text = code.replace(/\bTAG_/g, `${state.draftTag}_`);
+      const before = el.value.trim() ? `${el.value.trim()}\n` : '';
+      el.value = before + text;
+      f[field] = el.value;
+      persistDraft(state.draftTag); renderTree();
+      const pv = document.getElementById('ed-hoi4-preview');
+      if (pv) pv.value = buildSingleHoi4Snippet();
+      const blank = PLACEHOLDER.exec(text);
+      if (blank) {
+        el.focus();
+        el.setSelectionRange(before.length + blank.index, before.length + blank.index + blank[0].length);
+      }
+    };
+    drawerBody.querySelectorAll('[data-cond-preset]').forEach(b => b.addEventListener('click', () => addPreset('ed-available', 'available', b.dataset.condPreset)));
+    drawerBody.querySelectorAll('[data-cond-preset-bp]').forEach(b => b.addEventListener('click', () => addPreset('ed-bypass', 'bypass', b.dataset.condPresetBp)));
+    drawerBody.querySelectorAll('[data-rw-preset]').forEach(b => b.addEventListener('click', () => addPreset('ed-reward', 'reward', b.dataset.rwPreset)));
+    for (const field of ['available', 'reward']) {
+      document.getElementById(`ed-${field}-more`).addEventListener('change', (e) => {
+        const code = e.target.value;
+        e.target.value = '';
+        if (code) addPreset(`ed-${field}`, field, code);
+      });
+    }
     document.getElementById('ed-title').addEventListener('input', (e) => {
       f.title = e.target.value;
       persistDraft(state.draftTag);
@@ -2008,13 +2287,6 @@
       const pv = document.getElementById('ed-hoi4-preview');
       if (pv) pv.value = buildSingleHoi4Snippet();
     });
-    drawerBody.querySelectorAll('[data-rw-preset]').forEach(b => b.addEventListener('click', () => {
-      const el = document.getElementById('ed-reward');
-      el.value = el.value.trim() ? `${el.value.trim()}\n${b.dataset.rwPreset}` : b.dataset.rwPreset;
-      f.reward = el.value; persistDraft(state.draftTag);
-      const pv = document.getElementById('ed-hoi4-preview');
-      if (pv) pv.value = buildSingleHoi4Snippet();
-    }));
     document.getElementById('ed-ai').addEventListener('change', (e) => {
       pushUndo();
       const raw = e.target.value.trim();
@@ -2052,7 +2324,7 @@
       // Links inside the branch point to the copies; links to focuses outside it stay as they are.
       const remap = (id) => idMap.get(id) || id;
       const clones = source.map(n => {
-        const c = { ...deepCopy(n), id: idMap.get(n.id), x: n.x + dx, title: `${n.title} (Kopya)` };
+        const c = { ...deepCopy(n), id: idMap.get(n.id), x: n.x + dx, title: T('{0} (Kopya)', n.title) };
         setPrereqGroups(c, getPrereqGroups(n).map(g => g.map(remap)));
         c.mutually = (n.mutually || []).filter(m => idMap.has(m)).map(remap);
         return c;
@@ -2061,7 +2333,7 @@
       persistDraft(state.draftTag); renderTree();
       const rootClone = clones.find(c => c.id === idMap.get(f.id));
       openEditDrawer(rootClone.id); panToNode(rootClone);
-      toast(`${clones.length} odak alt dal olarak klonlandı`);
+      toast(T('{0} odak alt dal olarak klonlandı', clones.length));
     });
 
     const withSub = () => document.getElementById('ed-shift-branch').checked;
@@ -2078,16 +2350,16 @@
     }));
     const applySubtreeProp = (prop, val, label) => {
       const ids = collectSubtreeIds(f.id, nodes);
-      if (ids.size <= 1) { toast('Alt dal bulunamadı'); return; }
+      if (ids.size <= 1) { toast(T('Alt dal bulunamadı')); return; }
       pushUndo();
       let cnt = 0;
       for (const n of nodes) {
         if (ids.has(n.id)) { n[prop] = val; cnt++; }
       }
       persistDraft(state.draftTag); renderTree(); openEditDrawer(f.id);
-      toast(`${cnt} odağa "${label}" uygulandı`);
+      toast(T('{0} odağa "{1}" uygulandı', cnt, label));
     };
-    document.getElementById('bulk-cost-branch-btn').addEventListener('click', () => applySubtreeProp('cost', costOf(f), `${daysOf(f)}g`));
+    document.getElementById('bulk-cost-branch-btn').addEventListener('click', () => applySubtreeProp('cost', costOf(f), T('{0}g', daysOf(f))));
     document.getElementById('bulk-cat-branch-btn').addEventListener('click', () => applySubtreeProp('cat', f.cat || 'pol1', catObj(f.cat).label));
     drawerBody.querySelectorAll('[data-ldr]').forEach(b => b.addEventListener('click', () => {
       pushUndo(); f.leaderTag = b.dataset.ldr; f.icon = ''; f.hasCustomIcon = false; persistDraft(state.draftTag); renderTree(); openEditDrawer(f.id);
@@ -2159,7 +2431,7 @@
     document.getElementById('pick-custom-icon-btn').addEventListener('click', () => {
       state._pickingIconFor = f.id;
       switchTab('icons', { preserveView: true });
-      toast('Taslağa atamak istediğin ikona dokun');
+      toast(T('Taslağa atamak istediğin ikona dokun'));
     });
     const clrBtn = document.getElementById('clear-icon-btn');
     if (clrBtn) clrBtn.addEventListener('click', () => {
@@ -2171,7 +2443,7 @@
       let nx = f.x, ny = f.y + 1;
       while (hasHorizontalCollision(null, nx, ny)) nx += 2;
       const nid = nextDraftId(state.draftTag);
-      const created = { id: nid, title: 'Yeni Devam Odağı', note: '', x: nx, y: ny, cost: 5, cat: f.cat, icon: '', hasCustomIcon: false, leaderTag: f.leaderTag || '', prereqs: [f.id], mutually: [] };
+      const created = { id: nid, title: T('Yeni Devam Odağı'), note: '', x: nx, y: ny, cost: 5, cat: f.cat, icon: '', hasCustomIcon: false, leaderTag: f.leaderTag || '', prereqs: [f.id], mutually: [] };
       nodes.push(created);
       persistDraft(state.draftTag); renderTree(); openEditDrawer(nid); panToNode(created);
     });
@@ -2183,10 +2455,10 @@
       let rx = lx + 2;
       while (hasHorizontalCollision(null, rx, ny)) rx += 2;
       const idL = nextDraftId(state.draftTag);
-      const nodeL = { id: idL, title: 'Yol A', note: '', x: lx, y: ny, cost: 5, cat: f.cat, icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [f.id], mutually: [] };
+      const nodeL = { id: idL, title: T('Yol A'), note: '', x: lx, y: ny, cost: 5, cat: f.cat, icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [f.id], mutually: [] };
       nodes.push(nodeL);
       const idR = nextDraftId(state.draftTag);
-      nodes.push({ id: idR, title: 'Yol B', note: '', x: rx, y: ny, cost: 5, cat: 'pol2', icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [f.id], mutually: [idL] });
+      nodes.push({ id: idR, title: T('Yol B'), note: '', x: rx, y: ny, cost: 5, cat: 'pol2', icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [f.id], mutually: [idL] });
       nodeL.mutually.push(idR);
       persistDraft(state.draftTag); renderTree(); openEditDrawer(idL); panToNode(nodeL);
     });
@@ -2200,13 +2472,86 @@
         while (hasHorizontalCollision(null, nx, ny)) nx += 2;
       }
       const nid = nextDraftId(state.draftTag);
-      const copy = { ...deepCopy(f), id: nid, title: `${f.title} (Kopya)`, x: nx, y: ny, mutually: [] };
+      const copy = { ...deepCopy(f), id: nid, title: T('{0} (Kopya)', f.title), x: nx, y: ny, mutually: [] };
       nodes.push(copy);
       persistDraft(state.draftTag); renderTree(); openEditDrawer(nid); panToNode(copy);
     });
 
     document.getElementById('qa-del').addEventListener('click', () => deleteDraftNode(f.id));
     renderCardsHighlight();
+  }
+
+  // Positions without overlaps: every focus sits one row under its lowest prerequisite, a parent is
+  // centred over its children, and neighbours keep their left-to-right order.
+  function tidyLayout(nodes) {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const parentsOf = (n) => getPrereqGroups(n).flat().filter(id => id !== n.id && byId.has(id)).map(id => byId.get(id));
+    const rows = new Map(), open = new Set();
+    const rowOf = (n) => {
+      if (rows.has(n.id)) return rows.get(n.id);
+      if (open.has(n.id)) return n.y;  // prerequisites that form a loop
+      open.add(n.id);
+      const above = parentsOf(n).map(rowOf);
+      open.delete(n.id);
+      rows.set(n.id, above.length ? Math.max(...above) + 1 : n.y);
+      return rows.get(n.id);
+    };
+    nodes.forEach(rowOf);
+
+    const children = new Map(), roots = [];
+    for (const n of [...nodes].sort((a, b) => a.x - b.x || a.y - b.y)) {
+      const parent = parentsOf(n).filter(p => rows.get(p.id) < rows.get(n.id))
+        .sort((a, b) => rows.get(b.id) - rows.get(a.id) || Math.abs(a.x - n.x) - Math.abs(b.x - n.x))[0];
+      if (!parent) roots.push(n);
+      else if (children.has(parent.id)) children.get(parent.id).push(n);
+      else children.set(parent.id, [n]);
+    }
+
+    const widen = (block, y, lo, hi) => {
+      block.left.set(y, Math.min(lo, block.left.has(y) ? block.left.get(y) : lo));
+      block.right.set(y, Math.max(hi, block.right.has(y) ? block.right.get(y) : hi));
+    };
+    // Side by side, as close as every shared row allows.
+    const pack = (blocks) => {
+      const out = { pos: new Map(), left: new Map(), right: new Map() };
+      for (const b of blocks) {
+        const gaps = [...b.left].filter(([y]) => out.right.has(y)).map(([y, x]) => out.right.get(y) + 2 - x);
+        const shift = gaps.length ? Math.max(...gaps)
+          : out.pos.size ? Math.max(...out.right.values()) + 2 - Math.min(...b.left.values()) : 0;
+        for (const [id, x] of b.pos) out.pos.set(id, x + shift);
+        for (const [y, x] of b.left) widen(out, y, x + shift, b.right.get(y) + shift);
+      }
+      return out;
+    };
+    const blockOf = (n) => {
+      const kids = children.get(n.id) || [];
+      const block = pack(kids.map(blockOf));
+      const xs = kids.map(k => block.pos.get(k.id));
+      const x = xs.length ? Math.round((Math.min(...xs) + Math.max(...xs)) / 2) : 0;
+      block.pos.set(n.id, x);
+      widen(block, rows.get(n.id), x, x);
+      return block;
+    };
+    const { pos } = pack(roots.map(blockOf));
+    const shift = Math.max(0, Math.min(...nodes.map(n => n.x))) - Math.min(...pos.values());
+    return new Map(nodes.map(n => [n.id, { x: pos.get(n.id) + shift, y: rows.get(n.id) }]));
+  }
+
+  async function tidyDraft() {
+    const moves = () => {
+      const nodes = getActiveNodes(), next = nodes.length ? tidyLayout(nodes) : new Map();
+      return nodes.map(n => [n, next.get(n.id)]).filter(([n, p]) => n.x !== p.x || n.y !== p.y);
+    };
+    const count = moves().length;
+    if (!count) { toast(T('Ağaç zaten düzenli')); return; }
+    if (!await confirmAsk(T('Ağaç otomatik dizilsin mi?'),
+      T('{0} odağın yeri değişecek. Bağlantılar ve içerik aynı kalır; Geri Al ile dönebilirsin.', count), T('Otomatik diz'), 'btn-primary')) return;
+    pushUndo();
+    for (const [n, p] of moves()) { n.x = p.x; n.y = p.y; }
+    persistDraft(state.draftTag);
+    renderTree();
+    if (state.selectedId) openEditDrawer(state.selectedId);
+    fitAll();
   }
 
   function deleteDraftNode(...ids) {
@@ -2242,16 +2587,16 @@
   function formatPrereqsText(f) {
     const groups = getPrereqGroups(f);
     if (!groups.length) return '-';
-    return groups.map(g => (g.length > 1 ? `(${g.join(' VEYA ')})` : g[0])).join(' VE ');
+    return groups.map(g => (g.length > 1 ? `(${g.join(T(' VEYA '))})` : g[0])).join(T(' VE '));
   }
 
   async function uploadCustomIconFile(file) {
     if (!file) return null;
-    if (file.size > 3 * 1024 * 1024) { toast('Görsel en fazla 3 MB olabilir', true); return null; }
+    if (file.size > 3 * 1024 * 1024) { toast(T('Görsel en fazla 3 MB olabilir'), true); return null; }
     const extMatch = (file.name || '').match(/(\.[A-Za-z0-9]+)$/);
     const ext = extMatch ? extMatch[1].toLowerCase() : '.png';
     if (!['.png', '.jpg', '.jpeg', '.webp', '.dds'].includes(ext)) {
-      toast('Desteklenen formatlar: PNG, JPG, WEBP, DDS', true); return null;
+      toast(T('Desteklenen formatlar: PNG, JPG, WEBP, DDS'), true); return null;
     }
     const dataUrl = await new Promise((resolve, reject) => {
       const rd = new FileReader();
@@ -2259,7 +2604,7 @@
       rd.onerror = () => reject(new Error('read failed'));
       rd.readAsDataURL(file);
     }).catch(() => null);
-    if (!dataUrl) { toast('Dosya okunamadı', true); return null; }
+    if (!dataUrl) { toast(T('Dosya okunamadı'), true); return null; }
     try {
       const convertDds = Boolean((document.getElementById('dds-convert-chk') || {}).checked) && ext !== '.dds';
       const res = await fetch('/api/icons/upload', {
@@ -2268,16 +2613,16 @@
         body: JSON.stringify({ name: file.name, ext, data: dataUrl, convertDds }),
       });
       const json = await res.json();
-      if (!res.ok || !json.ok) { toast(json.error || 'Yükleme başarısız', true); return null; }
+      if (!res.ok || !json.ok) { toast(json.error || T('Yükleme başarısız'), true); return null; }
       if (!state.refData.goalIcons.includes(json.sprite)) {
         state.refData.goalIcons.push(json.sprite);
         state.refData.goalIcons.sort();
       }
       state.refData.assetVersion = String(state.refData.assetVersion || '').replace(/-[^-]*$/, `-${json.draftSig}`);
-      toast(`İkon yüklendi: ${json.sprite}`);
+      toast(T('İkon yüklendi: {0}', json.sprite));
       return json.sprite;
     } catch (_) {
-      toast('Sunucuya yüklenemedi', true);
+      toast(T('Sunucuya yüklenemedi'), true);
       return null;
     }
   }
@@ -2464,6 +2809,22 @@
     }
   });
 
+  function addFocusAt(clientX, clientY) {
+    const wpt = screenToWorld(clientX, clientY);
+    const snap = fromPx(wpt.wx, wpt.wy);
+    if (hasHorizontalCollision(null, snap.gx, snap.gy)) {
+      toast(T('Bu konumda başka odak var'), true);
+      return;
+    }
+    pushUndo();
+    const nid = nextDraftId(state.draftTag);
+    const created = { id: nid, title: T('Yeni Odak'), note: '', x: snap.gx, y: snap.gy, cost: 5, cat: 'pol1', icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [], mutually: [] };
+    getActiveNodes().push(created);
+    persistDraft(state.draftTag);
+    renderTree();
+    openEditDrawer(nid);
+  }
+
   function handleCanvasTap(g, clientX, clientY, shiftKey = false) {
     if (state.tab === 'ref') {
       if (g.cardId) openRefDrawer(g.cardId);
@@ -2493,7 +2854,7 @@
       } else if (state.tool === 'link') {
         if (!state.connectFrom) {
           state.connectFrom = f.id;
-          toolBannerText.textContent = `🔗 ${state.linkAsOr ? '[VEYA]' : '[VE]'} Seçildi: "${f.title}" → Alt odağa dokun.`;
+          toolBannerText.textContent = T('🔗 {0} Seçildi: "{1}" → Alt odağa dokun.', state.linkAsOr ? T('[VEYA]') : T('[VE]'), f.title);
           renderCardsHighlight();
         } else {
           if (state.linkAsOr && state.connectFrom !== f.id) {
@@ -2511,18 +2872,18 @@
             togglePrereq(state.connectFrom, f.id);
           }
           state.connectFrom = null;
-          toolBannerText.textContent = state.linkAsOr ? '🔗 [VEYA] 1. Üst odağa, sonra 2. Alt odağa dokun.' : '🔗 [VE] 1. Üst odağa, sonra 2. Alt odağa dokun.';
+          toolBannerText.textContent = state.linkAsOr ? T('🔗 [VEYA] 1. Üst odağa, sonra 2. Alt odağa dokun.') : T('🔗 [VE] 1. Üst odağa, sonra 2. Alt odağa dokun.');
           renderCardsHighlight();
         }
       } else if (state.tool === 'mutex') {
         if (!state.connectFrom) {
           state.connectFrom = f.id;
-          toolBannerText.textContent = `⚡ Seçildi: "${f.title}" → Dışlayacağı odağa dokun.`;
+          toolBannerText.textContent = T('⚡ Seçildi: "{0}" → Dışlayacağı odağa dokun.', f.title);
           renderCardsHighlight();
         } else {
           toggleMutex(state.connectFrom, f.id);
           state.connectFrom = null;
-          toolBannerText.textContent = '⚡ Birbirini dışlayacak 2 odağa sırayla dokun.';
+          toolBannerText.textContent = T('⚡ Birbirini dışlayacak 2 odağa sırayla dokun.');
           renderCardsHighlight();
         }
       } else if (state.tool === 'delete') {
@@ -2532,19 +2893,7 @@
     }
 
     if (state.tool === 'add') {
-      const wpt = screenToWorld(clientX, clientY);
-      const snap = fromPx(wpt.wx, wpt.wy);
-      if (hasHorizontalCollision(null, snap.gx, snap.gy)) {
-        toast('Bu konumda başka odak var', true);
-        return;
-      }
-      pushUndo();
-      const nid = nextDraftId(state.draftTag);
-      const created = { id: nid, title: 'Yeni Odak', note: '', x: snap.gx, y: snap.gy, cost: 5, cat: 'pol1', icon: '', hasCustomIcon: false, leaderTag: '', prereqs: [], mutually: [] };
-      getActiveNodes().push(created);
-      persistDraft(state.draftTag);
-      renderTree();
-      openEditDrawer(nid);
+      addFocusAt(clientX, clientY);
     } else if (state.selectedId) {
       closeDrawer();
     }
@@ -2589,7 +2938,7 @@
       const f = getActiveNodes().find(n => n.id === g.cardId);
       if (f && g.lastSnap) {
         if (g.hasCollision) {
-          toast('Bu konumda başka odak var', true);
+          toast(T('Bu konumda başka odak var'), true);
         } else if (g.lastSnap.gx !== g.origGx || g.lastSnap.gy !== g.origGy) {
           pushUndo();
           f.x = g.lastSnap.gx;
@@ -2607,6 +2956,13 @@
     }
   }
 
+  viewport.addEventListener('dblclick', (e) => {
+    if (state.tab !== 'edit' || state.tool !== 'select') return;
+    // The pointer capture hides the real target.
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (!el || !viewport.contains(el) || el.closest('.focus-card, .edge-hit-wide, #minimap-box, .dock, button')) return;
+    addFocusAt(e.clientX, e.clientY);
+  });
   viewport.addEventListener('pointerup', endVp);
   viewport.addEventListener('pointercancel', endVp);
   viewport.addEventListener('lostpointercapture', endVp);
@@ -2673,20 +3029,20 @@
   }
 
   function renderGallery() {
-    const q = state.query.toLowerCase();
+    const q = fold(state.query);
     const lRow = document.getElementById('leaders-row');
     lRow.innerHTML = state.refData.leaders
-      .filter(tag => !q || tag.toLowerCase().includes(q))
+      .filter(tag => !q || fold(tag).includes(q))
       .map(tag => `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#94a3b8;"><img class="leader-img" style="width:48px;height:48px;" src="${assetUrl('leader', tag)}" alt="${tag}" /><span>${tag}</span></div>`)
       .join('');
 
     const filterBtns = [
-      { id: 'ALL', label: 'Tümü' },
-      { id: 'FAV', label: `⭐ Favori (${(state.favorites || []).length})` },
-      { id: 'UNUSED', label: 'Boşta' },
+      { id: 'ALL', label: T('Tümü') },
+      { id: 'FAV', label: T('⭐ Favori ({0})', (state.favorites || []).length) },
+      { id: 'UNUSED', label: T('Boşta') },
       ...iconGroups().map(t => ({ id: t, label: t })),
       ...(state.refData.goalIcons.some(n => /^GFX_100\d+$/i.test(n)) ? [{ id: 'NUM', label: '100xx' }] : []),
-      { id: 'OTHER', label: 'Diğer' },
+      { id: 'OTHER', label: T('Diğer') },
     ];
     const fWrap = document.getElementById('gallery-filters');
     fWrap.innerHTML = filterBtns.map(b =>
@@ -2698,16 +3054,16 @@
     }));
 
     const icons = state.refData.goalIcons.filter(name =>
-      iconMatchesPrefix(name, state.iconFilter) && (!q || name.toLowerCase().includes(q))
+      iconMatchesPrefix(name, state.iconFilter) && (!q || fold(name).includes(q))
     );
     const srcLabel = state.source === 'local' ? `🖥️ ${LOCAL}` : '🌐 GitHub';
-    document.getElementById('gallery-title').textContent = `${srcLabel} Özel Görseller (${icons.length}/${state.refData.goalIcons.length} ikon · ${state.refData.leaders.length} lider)`;
+    document.getElementById('gallery-title').textContent = T('{0} Özel Görseller ({1}/{2} ikon · {3} lider)', srcLabel, icons.length, state.refData.goalIcons.length, state.refData.leaders.length);
     const grid = document.getElementById('gallery-grid');
     grid.innerHTML = icons.map(name => {
       const isFav = (state.favorites || []).includes(name);
       return `
       <div class="gallery-card" data-icon="${escapeHtml(name)}">
-        <button type="button" class="fav-star ${isFav ? 'active' : ''}" data-fav="${escapeHtml(name)}" title="Favoriye ekle/çıkar">${isFav ? '★' : '☆'}</button>
+        <button type="button" class="fav-star ${isFav ? 'active' : ''}" data-fav="${escapeHtml(name)}" title="${T('Favoriye ekle/çıkar')}">${isFav ? '★' : '☆'}</button>
         <img style="width:76px;height:67px;object-fit:contain;background:#12161f;border-radius:6px;" decoding="async" loading="lazy" src="${assetUrl('icon', name)}" onerror="this.style.opacity='0.25';this.alt='!';" alt="" />
         <div style="font-size:10px;font-family:monospace;word-break:break-all;color:#cbd5e1;">${escapeHtml(name.replace(/^GFX_goal_/, ''))}</div>
       </div>`;
@@ -2739,12 +3095,33 @@
         }
         switchTab('edit', { preserveView: true });
         if (target) openEditDrawer(target.id);
-        toast(`İkon atandı: ${iconName}`);
+        toast(T('İkon atandı: {0}', iconName));
       } else {
         const ok = await copyText(iconName);
-        toast(ok ? `Kopyalandı: ${iconName}` : `İkon adı: ${iconName}`, !ok);
+        toast(ok ? T('Kopyalandı: {0}', iconName) : T('İkon adı: {0}', iconName), !ok);
       }
     }));
+  }
+
+  function setCountry(tab, tag) {
+    if (tab === 'edit') {
+      if (tag === state.draftTag) return;
+      state.draftTag = tag;
+      state.undoStack = [];
+      state.redoStack = [];
+    } else {
+      state.refTag = tag;
+      state.sourceCountry[state.source] = tag;
+    }
+  }
+
+  function openFocus(tab, tag, id) {
+    setCountry(tab, tag);
+    switchTab(tab);
+    const f = id && getActiveNodes().find(n => n.id === id);
+    if (!f) return;
+    if (tab === 'edit') openEditDrawer(id); else openRefDrawer(id);
+    panToNode(f);
   }
 
   function populateCountrySelect() {
@@ -2767,6 +3144,7 @@
 
   function switchTab(nextTab, opts = {}) {
     state.tab = nextTab;
+    rememberPlace();
     document.getElementById('tab-ref').className = nextTab === 'ref' ? 'btn btn-primary' : 'btn';
     document.getElementById('tab-edit').className = nextTab === 'edit' ? 'btn btn-primary' : 'btn';
     document.getElementById('tab-icons').className = nextTab === 'icons' ? 'btn btn-primary' : 'btn';
@@ -2787,7 +3165,8 @@
       renderEventsView();
     } else {
       renderTree();
-      if (!opts.preserveView) fitAll();
+      if (opts.fit) delete place.views[viewKey()];
+      if (opts.preserveView) shownView = viewKey(); else showView();
     }
   }
 
@@ -2802,7 +3181,7 @@
     const sel = document.getElementById('ev-tag-select');
     if (!sel) return;
     if (state.evSub === 'ref') {
-      sel.innerHTML = `<option value="ALL">🌐 Tüm Ülkeler</option>${countryOptions().replace(/<option value="__new__">.*$/, '')}`;
+      sel.innerHTML = `<option value="ALL">${T('🌐 Tüm Ülkeler')}</option>${countryOptions().replace(/<option value="__new__">.*$/, '')}`;
       sel.value = (state.evRefTag || 'ALL');
     } else {
       sel.innerHTML = countryOptions();
@@ -2856,7 +3235,7 @@
       lines.push(` ${ev.id}.d:0 "${esc(ev.desc || '')}"`);
       (ev.options || []).forEach((op, idx) => {
         const ch = String.fromCharCode(97 + idx);
-        lines.push(` ${ev.id}.${ch}:0 "${esc(op.label || 'Tamam')}"`);
+        lines.push(` ${ev.id}.${ch}:0 "${esc(op.label || T('Tamam'))}"`);
       });
     }
     return '\uFEFF' + lines.join('\n') + '\n';
@@ -2866,24 +3245,24 @@
     ensureEvTagSelect();
     const dCount = getEvDraft(state.evTag).events.length;
     document.getElementById('ev-sub-draft').className = state.evSub === 'draft' ? 'btn btn-primary btn-sm' : 'btn btn-sm';
-    document.getElementById('ev-sub-draft').textContent = `✏️ Event Taslağı (${dCount})`;
+    document.getElementById('ev-sub-draft').textContent = T('✏️ Event Taslağı ({0})', dCount);
     document.getElementById('ev-sub-ref').className = state.evSub === 'ref' ? 'btn btn-primary btn-sm' : 'btn btn-sm';
-    document.getElementById('ev-sub-ref').textContent = `👁️ Var Olan Eventler${state.evRefList.length ? ` (${state.evRefList.length})` : ''}`;
+    document.getElementById('ev-sub-ref').textContent = T('👁️ Var Olan Eventler{0}', state.evRefList.length ? ` (${state.evRefList.length})` : '');
     const wrap = document.getElementById('ev-list');
     const st = document.getElementById('ev-status');
-    const q = (state.evQuery || '').toLowerCase();
+    const q = fold(state.evQuery);
     const tf = state.evTypeFilter || 'ALL';
 
     if (state.evSub === 'ref') {
       if (!state.evRefList.length) {
-        st.textContent = 'Eventler yükleniyor...';
+        st.textContent = T('Eventler yükleniyor...');
         await loadEventsData();
         if (state.evRefError) {
-          st.textContent = '⚠️ Eventler sunucudan yüklenemedi';
+          st.textContent = T('⚠️ Eventler sunucudan yüklenemedi');
           wrap.innerHTML = '';
           return;
         }
-        document.getElementById('ev-sub-ref').textContent = `👁️ Var Olan Eventler (${state.evRefList.length})`;
+        document.getElementById('ev-sub-ref').textContent = T('👁️ Var Olan Eventler ({0})', state.evRefList.length);
       }
       const refTag = state.evRefTag || 'ALL';
       const list = state.evRefList.filter(ev => {
@@ -2891,25 +3270,25 @@
         if (tf === 'country_event' && ev.type !== 'country_event') return false;
         if (tf === 'news_event' && ev.type !== 'news_event') return false;
         if (tf === 'WITH_PIC' && !ev.hasPic) return false;
-        return !q || `${ev.id} ${ev.title} ${ev.desc} ${ev.file}`.toLowerCase().includes(q);
+        return !q || fold(`${ev.id} ${ev.title} ${ev.desc} ${ev.file}`).includes(q);
       });
       const shown = list;
-      st.textContent = `${state.ref} · ${shown.length} / ${state.evRefList.length} event listeleniyor (tümü açık)`;
+      st.textContent = T('{0} · {1} / {2} event listeleniyor (tümü açık)', state.ref, shown.length, state.evRefList.length);
       wrap.innerHTML = shown.map((ev, i) => {
         const isNews = ev.type === 'news_event';
         const tags = [ev.isTriggeredOnly ? 'trig' : '', ev.fireOnlyOnce ? 'once' : ''].filter(Boolean).join(' · ');
         const picHtml = ev.hasPic
           ? `<img class="hoi4-ev-pic" src="${assetUrl('event_pic', ev.picture)}" decoding="async" loading="lazy" onerror="this.style.display='none';" alt="" />`
           : (ev.picture
-              ? `<div style="padding:10px 8px;text-align:center;font-family:monospace;font-size:10px;border:1px dashed ${isNews ? 'rgba(61,49,33,0.4)' : 'rgba(140,116,72,0.45)'};background:${isNews ? 'rgba(61,49,33,0.08)' : 'rgba(0,0,0,0.22)'};opacity:.85;">🖼️ ${escapeHtml(ev.picture)} <span style="opacity:.65;">(vanilla)</span></div>`
+              ? `<div style="padding:10px 8px;text-align:center;font-family:monospace;font-size:10px;border:1px dashed ${isNews ? 'rgba(61,49,33,0.4)' : 'rgba(140,116,72,0.45)'};background:${isNews ? 'rgba(61,49,33,0.08)' : 'rgba(0,0,0,0.22)'};opacity:.85;">🖼️ ${escapeHtml(ev.picture)} <span style="opacity:.65;">${T('(vanilla)')}</span></div>`
               : '');
         return `
         <div class="${isNews ? 'hoi4-ev-news' : 'hoi4-ev-country'}">
           <div class="hoi4-ev-meta">
             <span style="font-family:monospace;font-weight:700;">${escapeHtml(ev.id)}${tags ? ` <span style="opacity:.7;">(${tags})</span>` : ''}</span>
             <div style="display:flex;align-items:center;gap:4px;">
-              <span>${isNews ? '📰 Haber' : '📜 Ülke'}</span>
-              <button type="button" class="btn btn-sm" data-ev-clone="${i}" title="Bu eventi taslağa kopyala" style="font-size:10px;padding:1px 5px;min-height:20px;">📋 Taslağa Al</button>
+              <span>${isNews ? T('📰 Haber') : T('📜 Ülke')}</span>
+              <button type="button" class="btn btn-sm" data-ev-clone="${i}" title="${T('Bu eventi taslağa kopyala')}" style="font-size:10px;padding:1px 5px;min-height:20px;">${T('📋 Taslağa Al')}</button>
             </div>
           </div>
           <div class="hoi4-ev-hdr">${escapeHtml(ev.title)}</div>
@@ -2917,11 +3296,11 @@
             ${picHtml}
             <div class="hoi4-ev-desc">${escapeHtml(ev.desc)}</div>
             <div class="hoi4-ev-opts">
-              ${(ev.options || []).map(o => `<div class="hoi4-ev-opt-btn">${escapeHtml(o.label)}</div>`).join('')}
+              ${(ev.options || []).map(o => `<div class="hoi4-ev-opt-btn">${escapeHtml(o.label || T('Seçenek'))}</div>`).join('')}
             </div>
           </div>
         </div>`;
-      }).join('') || '<div style="color:#94a3b8;">Eşleşen event bulunamadı.</div>';
+      }).join('') || `<div style="color:#94a3b8;">${T('Eşleşen event bulunamadı.')}</div>`;
       wrap.querySelectorAll('[data-ev-clone]').forEach(btn => btn.addEventListener('click', () => {
         const src = shown[Number(btn.dataset.evClone)];
         if (!src) return;
@@ -2931,7 +3310,7 @@
         if (dObj.events.some(ev => ev.id === src.id)) {
           state.evSub = 'draft';
           renderEventsView();
-          toast(`${src.id} zaten ${targetTag} taslağında`, true);
+          toast(T('{0} zaten {1} taslağında', src.id, targetTag), true);
           return;
         }
         dObj.events.unshift({
@@ -2939,13 +3318,13 @@
           title: src.title || '', desc: src.desc || '',
           picture: src.picture || '',
           isTriggeredOnly: Boolean(src.isTriggeredOnly), fireOnlyOnce: Boolean(src.fireOnlyOnce),
-          options: (src.options || []).map(o => ({ label: o.label || 'Tamam', effect: o.effect || '' })),
+          options: (src.options || []).map(o => ({ label: o.label || T('Tamam'), effect: o.effect || '' })),
           extra: src.extra || [],
         });
         saveEvDraft(targetTag);
         state.evSub = 'draft';
         renderEventsView();
-        toast(`${src.id} → ${targetTag} taslağına kopyalandı!`);
+        toast(T('{0} → {1} taslağına kopyalandı!', src.id, targetTag));
       }));
       return;
     }
@@ -2955,11 +3334,11 @@
       if (tf === 'country_event' && ev.type !== 'country_event') return false;
       if (tf === 'news_event' && ev.type !== 'news_event') return false;
       if (tf === 'WITH_PIC' && !ev.picture) return false;
-      return !q || `${ev.id} ${ev.title} ${ev.desc}`.toLowerCase().includes(q);
+      return !q || fold(`${ev.id} ${ev.title} ${ev.desc}`).includes(q);
     });
-    st.textContent = `${state.evTag} Event Taslağı · ${dObj.events.length} event`;
+    st.textContent = T('{0} Event Taslağı · {1} event', state.evTag, dObj.events.length);
     if (!list.length) {
-      wrap.innerHTML = `<div style="color:#94a3b8;padding:16px;">Bu ülke için henüz taslak event yok. Üstteki <strong>+ Country Event</strong> veya <strong>+ News Event</strong> butonuna tıkla.</div>`;
+      wrap.innerHTML = `<div style="color:#94a3b8;padding:16px;">${T('Bu ülke için henüz taslak event yok. Üstteki')} <strong>${T('+ Country Event')}</strong> veya <strong>${T('+ News Event')}</strong> ${T('butonuna tıkla.')}</div>`;
       return;
     }
     wrap.innerHTML = list.map((ev) => {
@@ -2968,10 +3347,10 @@
       const optsHtml = (ev.options || []).map((op, oi) => `
         <div style="display:flex;flex-direction:column;gap:2px;">
           <div class="hoi4-ev-opt-btn" style="display:flex;align-items:center;gap:4px;padding:3px 6px;">
-            <input data-ev-op-lbl="${idx}:${oi}" value="${escapeHtml(op.label || '')}" placeholder="Seçenek metni" style="flex:1;background:transparent;border:none;color:#f2e8cc;text-align:center;font-family:Georgia,serif;font-size:12px;font-weight:600;outline:none;" />
-            <button type="button" data-ev-op-del="${idx}:${oi}" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:11px;padding:0 3px;" title="Seçeneği sil">✕</button>
+            <input data-ev-op-lbl="${idx}:${oi}" value="${escapeHtml(op.label || '')}" placeholder="${T('Seçenek metni')}" style="flex:1;background:transparent;border:none;color:#f2e8cc;text-align:center;font-family:Georgia,serif;font-size:12px;font-weight:600;outline:none;" />
+            <button type="button" data-ev-op-del="${idx}:${oi}" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:11px;padding:0 3px;" title="${T('Seçeneği sil')}">✕</button>
           </div>
-          <textarea data-ev-op-eff="${idx}:${oi}" rows="${Math.min(8, String(op.effect || '').split('\n').length)}" placeholder="Etki / not (örn: add_political_power = 50)" style="font-size:10px;font-family:monospace;padding:2px 5px;background:${isNews ? 'rgba(255,250,235,0.55)' : 'rgba(0,0,0,0.28)'};border:1px solid ${isNews ? 'rgba(61,49,33,0.3)' : 'rgba(140,116,72,0.35)'};color:inherit;border-radius:2px;resize:vertical;">${escapeHtml(op.effect || '')}</textarea>
+          <textarea data-ev-op-eff="${idx}:${oi}" rows="${Math.min(8, String(op.effect || '').split('\n').length)}" placeholder="${T('Etki / not (örn: add_political_power = 50)')}" style="font-size:10px;font-family:monospace;padding:2px 5px;background:${isNews ? 'rgba(255,250,235,0.55)' : 'rgba(0,0,0,0.28)'};border:1px solid ${isNews ? 'rgba(61,49,33,0.3)' : 'rgba(140,116,72,0.35)'};color:inherit;border-radius:2px;resize:vertical;">${escapeHtml(op.effect || '')}</textarea>
         </div>`).join('');
       return `
       <div class="${isNews ? 'hoi4-ev-news' : 'hoi4-ev-country'}">
@@ -2979,27 +3358,27 @@
           <input data-ev-id="${idx}" value="${escapeHtml(ev.id)}" style="background:transparent;border:none;color:inherit;font-family:monospace;font-weight:700;font-size:10px;width:130px;outline:none;" />
           <div style="display:flex;align-items:center;gap:4px;">
             <select data-ev-type="${idx}" style="font-size:10px;background:#12161f;color:#e2e8f0;border:1px solid #4b5563;border-radius:3px;padding:1px 3px;">
-              <option value="country_event" ${!isNews ? 'selected' : ''}>📜 Ülke</option>
-              <option value="news_event" ${isNews ? 'selected' : ''}>📰 Haber</option>
+              <option value="country_event" ${!isNews ? 'selected' : ''}>${T('📜 Ülke')}</option>
+              <option value="news_event" ${isNews ? 'selected' : ''}>${T('📰 Haber')}</option>
             </select>
-            <button type="button" data-ev-del="${idx}" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:12px;" title="Eventi sil">🗑️</button>
+            <button type="button" data-ev-del="${idx}" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:12px;" title="${T('Eventi sil')}">🗑️</button>
           </div>
         </div>
         <div class="hoi4-ev-hdr">
-          <input class="hoi4-ev-input-hdr" data-ev-title="${idx}" value="${escapeHtml(ev.title || '')}" placeholder="Event başlığı" />
+          <input class="hoi4-ev-input-hdr" data-ev-title="${idx}" value="${escapeHtml(ev.title || '')}" placeholder="${T('Event başlığı')}" />
         </div>
         <div class="hoi4-ev-body">
           ${ev.picture ? `<img class="hoi4-ev-pic" src="${assetUrl('event_pic', ev.picture)}" alt="" />` : ''}
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-family:system-ui,sans-serif;">
-            <label class="btn btn-sm" style="margin:0;font-size:10px;padding:2px 7px;min-height:22px;background:${isNews ? '#4b4335' : '#3c3a32'};border-color:#7d6b47;color:#f2e8cc;">⬆️ Fotoğraf Yükle<input type="file" accept=".png,.jpg,.jpeg,.webp,.dds" data-ev-pic="${idx}" style="display:none;" /></label>
-            ${ev.picture ? `<button type="button" class="btn btn-sm" data-ev-pic-clr="${idx}" style="font-size:10px;padding:2px 6px;min-height:22px;">Kaldır</button>` : ''}
-            <label style="font-size:10px;display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" data-ev-trig="${idx}" ${ev.isTriggeredOnly ? 'checked' : ''} /> trig</label>
-            <label style="font-size:10px;display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" data-ev-once="${idx}" ${ev.fireOnlyOnce ? 'checked' : ''} /> once</label>
+            <label class="btn btn-sm" style="margin:0;font-size:10px;padding:2px 7px;min-height:22px;background:${isNews ? '#4b4335' : '#3c3a32'};border-color:#7d6b47;color:#f2e8cc;">${T('⬆️ Fotoğraf Yükle')}<input type="file" accept=".png,.jpg,.jpeg,.webp,.dds" data-ev-pic="${idx}" style="display:none;" /></label>
+            ${ev.picture ? `<button type="button" class="btn btn-sm" data-ev-pic-clr="${idx}" style="font-size:10px;padding:2px 6px;min-height:22px;">${T('Kaldır')}</button>` : ''}
+            <label style="font-size:10px;display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" data-ev-trig="${idx}" ${ev.isTriggeredOnly ? 'checked' : ''} /> ${T('trig')}</label>
+            <label style="font-size:10px;display:inline-flex;align-items:center;gap:3px;"><input type="checkbox" data-ev-once="${idx}" ${ev.fireOnlyOnce ? 'checked' : ''} /> ${T('once')}</label>
           </div>
-          <textarea class="hoi4-ev-input-desc" data-ev-desc="${idx}" rows="4" placeholder="Event açıklaması / gazete haberi...">${escapeHtml(ev.desc || '')}</textarea>
+          <textarea class="hoi4-ev-input-desc" data-ev-desc="${idx}" rows="4" placeholder="${T('Event açıklaması / gazete haberi...')}">${escapeHtml(ev.desc || '')}</textarea>
           <div class="hoi4-ev-opts">
             ${optsHtml}
-            <button type="button" class="btn btn-sm" data-ev-op-add="${idx}" style="font-size:10px;padding:3px;min-height:24px;margin-top:2px;">+ Seçenek Ekle</button>
+            <button type="button" class="btn btn-sm" data-ev-op-add="${idx}" style="font-size:10px;padding:3px;min-height:24px;margin-top:2px;">${T('+ Seçenek Ekle')}</button>
           </div>
         </div>
       </div>`;
@@ -3013,13 +3392,13 @@
     wrap.querySelectorAll('[data-ev-once]').forEach(el => el.addEventListener('change', () => { dObj.events[el.dataset.evOnce].fireOnlyOnce = el.checked; saveEvDraft(state.evTag); }));
     wrap.querySelectorAll('[data-ev-del]').forEach(el => el.addEventListener('click', async () => {
       const ev = dObj.events[Number(el.dataset.evDel)];
-      if (!await confirmAsk('Event taslaktan silinsin mi?', `${ev.id}\n${ev.title || ''}`, 'Eventi sil')) return;
+      if (!await confirmAsk(T('Event taslaktan silinsin mi?'), `${ev.id}\n${ev.title || ''}`, T('Eventi sil'))) return;
       dObj.events = dObj.events.filter(x => x !== ev);
       saveEvDraft(state.evTag); renderEventsView();
     }));
     wrap.querySelectorAll('[data-ev-op-add]').forEach(el => el.addEventListener('click', () => {
       const ev = dObj.events[Number(el.dataset.evOpAdd)];
-      ev.options = ev.options || []; ev.options.push({ label: 'Tamam', effect: '' });
+      ev.options = ev.options || []; ev.options.push({ label: T('Tamam'), effect: '' });
       saveEvDraft(state.evTag); renderEventsView();
     }));
     wrap.querySelectorAll('[data-ev-op-del]').forEach(el => el.addEventListener('click', () => {
@@ -3048,8 +3427,8 @@
       const dd = await r.json();
       if (dd.ok) {
         dObj.events[Number(el.dataset.evPic)].picture = dd.sprite;
-        saveEvDraft(state.evTag); renderEventsView(); toast(`Fotoğraf yüklendi: ${dd.sprite}`);
-      } else toast(dd.error || 'Yükleme başarısız', true);
+        saveEvDraft(state.evTag); renderEventsView(); toast(T('Fotoğraf yüklendi: {0}', dd.sprite));
+      } else toast(dd.error || T('Yükleme başarısız'), true);
     }));
   }
 
@@ -3076,9 +3455,9 @@
     }
     const num = maxN + 1;
     dObj.events.unshift({
-      id: `${state.evTag}_events.${num}`, type, title: type === 'news_event' ? 'Yeni Gazete Manşeti' : 'Yeni Event Başlığı',
+      id: `${state.evTag}_events.${num}`, type, title: type === 'news_event' ? T('Yeni Gazete Manşeti') : T('Yeni Event Başlığı'),
       desc: '', picture: '', isTriggeredOnly: true, fireOnlyOnce: false,
-      options: [{ label: 'Tamam', effect: '' }],
+      options: [{ label: T('Tamam'), effect: '' }],
     });
     state.evSub = 'draft';
     saveEvDraft(state.evTag); renderEventsView();
@@ -3087,15 +3466,15 @@
   document.getElementById('ev-new-news-btn').addEventListener('click', () => addNewEvent('news_event'));
   document.getElementById('ev-copy-btn').addEventListener('click', async () => {
     const txt = buildEventsTxt(state.evTag, getEvDraft(state.evTag).events);
-    const ok = await copyText(txt); toast(ok ? 'Event kodu kopyalandı!' : 'Kopyalanamadı', !ok);
+    const ok = await copyText(txt); toast(ok ? T('Event kodu kopyalandı!') : T('Kopyalanamadı'), !ok);
   });
   document.getElementById('ev-dl-txt-btn').addEventListener('click', () => dlFile(`${state.evTag}_events.txt`, buildEventsTxt(state.evTag, getEvDraft(state.evTag).events)));
   document.getElementById('ev-dl-yml-btn').addEventListener('click', () => dlFile(`${state.evTag}_events_l_english.yml`, buildEventsYml(getEvDraft(state.evTag).events), 'text/yaml;charset=utf-8'));
 
   // Smart Copy / Diff Generator
   function buildCopySummary() {
-    const rules = CFG.promptRules ? `${CFG.promptRules} kurallarına göre ` : '';
-    const rewardNote = (f) => (f.reward && f.reward.trim() ? ` | Ödül: ${f.reward.replace(/\s+/g, ' ').trim()}` : '');
+    const rules = CFG.promptRules ? T('{0} kurallarına göre ', CFG.promptRules) : '';
+    const rewardNote = (f) => (f.reward && f.reward.trim() ? T(' | Ödül: {0}', f.reward.replace(/\s+/g, ' ').trim()) : '');
     const dObj = getActiveDraftObj();
     const nodes = dObj.nodes;
     const base = dObj.baseSnapshot;
@@ -3107,24 +3486,24 @@
         const b = baseMap.get(f.id);
         if (!b) { added.push(f); continue; }
         const diffs = [];
-        if (b.title !== f.title) diffs.push(`Başlık: "${b.title}" -> "${f.title}"`);
-        if ((b.note || '') !== (f.note || '')) diffs.push(f.note ? `Not: ${f.note}` : 'Not: (temizlendi)');
-        if (b.x !== f.x || b.y !== f.y) diffs.push(`Konum: (${b.x},${b.y}) -> (${f.x},${f.y})`);
-        if (costOf(b) !== costOf(f)) diffs.push(`Süre: ${daysOf(b)}g -> ${daysOf(f)}g`);
-        if ((b.cat || 'pol1') !== (f.cat || 'pol1')) diffs.push(`Kategori: ${catObj(b.cat).label} -> ${catObj(f.cat).label}`);
-        if ((b.icon || '') !== (f.icon || '')) diffs.push(`İkon: ${b.icon || '-'} -> ${f.icon || '-'}`);
-        if ((b.leaderTag || '') !== (f.leaderTag || '')) diffs.push(`Portre: ${b.leaderTag || '-'} -> ${f.leaderTag || '-'}`);
+        if (b.title !== f.title) diffs.push(T('Başlık: "{0}" -> "{1}"', b.title, f.title));
+        if ((b.note || '') !== (f.note || '')) diffs.push(f.note ? T('Not: {0}', f.note) : T('Not: (temizlendi)'));
+        if (b.x !== f.x || b.y !== f.y) diffs.push(T('Konum: ({0},{1}) -> ({2},{3})', b.x, b.y, f.x, f.y));
+        if (costOf(b) !== costOf(f)) diffs.push(T('Süre: {0}g -> {1}g', daysOf(b), daysOf(f)));
+        if ((b.cat || 'pol1') !== (f.cat || 'pol1')) diffs.push(T('Kategori: {0} -> {1}', catObj(b.cat).label, catObj(f.cat).label));
+        if ((b.icon || '') !== (f.icon || '')) diffs.push(T('İkon: {0} -> {1}', b.icon || '-', f.icon || '-'));
+        if ((b.leaderTag || '') !== (f.leaderTag || '')) diffs.push(T('Portre: {0} -> {1}', b.leaderTag || '-', f.leaderTag || '-'));
         if (JSON.stringify(getPrereqGroups(b)) !== JSON.stringify(getPrereqGroups(f))) {
-          diffs.push(`Önkoşul: ${formatPrereqsText(f)}`);
+          diffs.push(T('Önkoşul: {0}', formatPrereqsText(f)));
         }
-        if ((b.available || '') !== (f.available || '')) diffs.push(f.available ? `Available: ${f.available.replace(/\n+/g, ' ')}` : 'Available: (temizlendi)');
-        if ((b.bypass || '') !== (f.bypass || '')) diffs.push(f.bypass ? `Bypass: ${f.bypass.replace(/\n+/g, ' ')}` : 'Bypass: (temizlendi)');
+        if ((b.available || '') !== (f.available || '')) diffs.push(f.available ? `Available: ${f.available.replace(/\n+/g, ' ')}` : T('Available: (temizlendi)'));
+        if ((b.bypass || '') !== (f.bypass || '')) diffs.push(f.bypass ? `Bypass: ${f.bypass.replace(/\n+/g, ' ')}` : T('Bypass: (temizlendi)'));
         const oneLine = (t) => String(t || '').replace(/\s+/g, ' ').trim();
-        if (oneLine(b.reward) !== oneLine(f.reward)) diffs.push(`Ödül: ${oneLine(f.reward) || '(temizlendi)'}`);
-        if ((b.aiWillDo ?? '') !== (f.aiWillDo ?? '')) diffs.push(`AI önceliği: ${b.aiWillDo ?? '-'} -> ${f.aiWillDo ?? '-'}`);
-        if (JSON.stringify(b.searchFilters || []) !== JSON.stringify(f.searchFilters || [])) diffs.push(`Filtreler: ${(f.searchFilters || []).join(' ') || '-'}`);
+        if (oneLine(b.reward) !== oneLine(f.reward)) diffs.push(T('Ödül: {0}', oneLine(f.reward) || '(temizlendi)'));
+        if ((b.aiWillDo ?? '') !== (f.aiWillDo ?? '')) diffs.push(T('AI önceliği: {0} -> {1}', b.aiWillDo ?? '-', f.aiWillDo ?? '-'));
+        if (JSON.stringify(b.searchFilters || []) !== JSON.stringify(f.searchFilters || [])) diffs.push(T('Filtreler: {0}', (f.searchFilters || []).join(' ') || '-'));
         if (JSON.stringify([...(b.mutually || [])].sort()) !== JSON.stringify([...(f.mutually || [])].sort())) {
-          diffs.push(`Dışlayıcı: ${(f.mutually || []).join(', ') || '-'}`);
+          diffs.push(T('Dışlayıcı: {0}', (f.mutually || []).join(', ') || '-'));
         }
         if (diffs.length) modified.push({ f, diffs });
       }
@@ -3132,28 +3511,28 @@
         if (!curMap.has(b.id)) deleted.push(b);
       }
       if (!added.length && !modified.length && !deleted.length) {
-        return `=== ${state.draftTag} (${dObj.baseRef || ''}) ===\nHenüz değişiklik yapılmadı.`;
+        return T('=== {0} ({1}) ===\nHenüz değişiklik yapılmadı.', state.draftTag, dObj.baseRef || '');
       }
       const srcTag = isLocalBase(dObj) ? `${LOCAL} · ` : (dObj.baseSource === 'github' ? 'GitHub · ' : '');
-      const lines = [`=== ${state.draftTag} AĞAÇ DEĞİŞİKLİKLERİ (${srcTag}${dObj.baseRef || ''} tabanlı) ===`, `Bu değişiklikleri ${rules}uygula:`, ''];
+      const lines = [T('=== {0} AĞAÇ DEĞİŞİKLİKLERİ ({1}{2} tabanlı) ===', state.draftTag, srcTag, dObj.baseRef || ''), T('Bu değişiklikleri {0}uygula:', rules), ''];
       if (added.length) {
-        lines.push('EKLENEN ODAKLAR:');
+        lines.push(T('EKLENEN ODAKLAR:'));
         for (const f of added) {
           const cat = catObj(f.cat).label;
-          const ic = f.icon ? ` | İkon: ${f.icon}` : (f.leaderTag ? ` | Portre: ${f.leaderTag}` : '');
-          const mx = f.mutually?.length ? ` | Dışlayıcı: ${f.mutually.join(',')}` : '';
-          const cond = (f.available || f.bypass) ? ` | Koşul: ${[f.available ? `avail(${f.available.replace(/\n+/g, ' ')})` : '', f.bypass ? `bypass(${f.bypass.replace(/\n+/g, ' ')})` : ''].filter(Boolean).join('; ')}` : '';
-          lines.push(`+ [${f.id}] (${f.x},${f.y}) [${daysOf(f)}g | ${cat}] "${f.title}" | Önkoşul: ${formatPrereqsText(f)}${mx}${ic}${cond}${rewardNote(f)} | Not: ${f.note || '-'}`);
+          const ic = f.icon ? T(' | İkon: {0}', f.icon) : (f.leaderTag ? T(' | Portre: {0}', f.leaderTag) : '');
+          const mx = f.mutually?.length ? T(' | Dışlayıcı: {0}', f.mutually.join(',')) : '';
+          const cond = (f.available || f.bypass) ? T(' | Koşul: {0}', [f.available ? T('avail({0})', f.available.replace(/\n+/g, ' ')) : '', f.bypass ? T('bypass({0})', f.bypass.replace(/\n+/g, ' ')) : ''].filter(Boolean).join('; ')) : '';
+          lines.push(T('+ [{0}] ({1},{2}) [{3}g | {4}] "{5}" | Önkoşul: {6}{7}{8}{9}{10} | Not: {11}', f.id, f.x, f.y, daysOf(f), cat, f.title, formatPrereqsText(f), mx, ic, cond, rewardNote(f), f.note || '-'));
         }
         lines.push('');
       }
       if (modified.length) {
-        lines.push('GÜNCELLENEN ODAKLAR:');
+        lines.push(T('GÜNCELLENEN ODAKLAR:'));
         for (const { f, diffs } of modified) lines.push(`~ [${f.id}] "${f.title}" -> ${diffs.join(' | ')}`);
         lines.push('');
       }
       if (deleted.length) {
-        lines.push('SİLİNEN ODAKLAR:');
+        lines.push(T('SİLİNEN ODAKLAR:'));
         for (const b of deleted) lines.push(`- [${b.id}] "${b.title}"`);
       }
       return lines.join('\n');
@@ -3161,19 +3540,19 @@
 
     const sorted = [...nodes].sort((a, b) => a.y - b.y || a.x - b.x);
     const lines = [
-      `=== ${state.draftTag} YENİ ODAK AĞACI TASLAĞI (${sorted.length} Odak) ===`,
-      `Bu taslağı ${rules}tam HOI4 koduna, eventlere ve özel ikonlara çevir:`,
+      T('=== {0} YENİ ODAK AĞACI TASLAĞI ({1} Odak) ===', state.draftTag, sorted.length),
+      T('Bu taslağı {0}tam HOI4 koduna, eventlere ve özel ikonlara çevir:', rules),
       '',
     ];
     for (const f of sorted) {
       const cat = catObj(f.cat).label;
       const prGroups = getPrereqGroups(f);
-      const pr = prGroups.length ? ` | Önkoşul: ${formatPrereqsText(f)}` : '';
-      const mx = f.mutually.length ? ` | Dışlayıcı: ${f.mutually.join(', ')}` : '';
-      const ic = f.icon ? ` | İkon: ${f.icon}` : (f.leaderTag ? ` | Portre: ${f.leaderTag}` : '');
-      const cond = (f.available || f.bypass) ? ` | Koşul: ${[f.available ? `avail(${f.available.replace(/\n+/g, ' ')})` : '', f.bypass ? `bypass(${f.bypass.replace(/\n+/g, ' ')})` : ''].filter(Boolean).join('; ')}` : '';
-      lines.push(`- [${f.id}] (${f.x},${f.y}) [${daysOf(f)}g | ${cat}] "${f.title}"${pr}${mx}${ic}${cond}${rewardNote(f)}`);
-      if (f.note) lines.push(`    Not: ${f.note.replace(/\n+/g, ' ')}`);
+      const pr = prGroups.length ? T(' | Önkoşul: {0}', formatPrereqsText(f)) : '';
+      const mx = f.mutually.length ? T(' | Dışlayıcı: {0}', f.mutually.join(', ')) : '';
+      const ic = f.icon ? T(' | İkon: {0}', f.icon) : (f.leaderTag ? T(' | Portre: {0}', f.leaderTag) : '');
+      const cond = (f.available || f.bypass) ? T(' | Koşul: {0}', [f.available ? T('avail({0})', f.available.replace(/\n+/g, ' ')) : '', f.bypass ? T('bypass({0})', f.bypass.replace(/\n+/g, ' ')) : ''].filter(Boolean).join('; ')) : '';
+      lines.push(T('- [{0}] ({1},{2}) [{3}g | {4}] "{5}"{6}{7}{8}{9}{10}', f.id, f.x, f.y, daysOf(f), cat, f.title, pr, mx, ic, cond, rewardNote(f)));
+      if (f.note) lines.push(T('    Not: {0}', f.note.replace(/\n+/g, ' ')));
     }
     return lines.join('\n');
   }
@@ -3193,7 +3572,7 @@
     for (const x of f.extra || []) lines.push(indent(x, '\t'));
     if (f.ai && f.ai.trim()) block('ai_will_do', f.ai);
     else if (f.aiWillDo !== undefined && f.aiWillDo !== null && f.aiWillDo !== '') lines.push(`${ind}\tai_will_do = { factor = ${Number(f.aiWillDo)} }`);
-    block('completion_reward', f.reward && f.reward.trim() ? f.reward : '# TODO: ödül yazılmadı');
+    block('completion_reward', f.reward && f.reward.trim() ? f.reward : T('# TODO: ödül yazılmadı'));
     lines.push(`${ind}}`);
     return lines.join('\n');
   }
@@ -3243,8 +3622,8 @@
     }
     const todo = nodes.filter(f => !(f.reward && f.reward.trim())).length;
     const notes = [];
-    if (filled) notes.push(`${filled} odağın eksik alanı moddan tamamlandı`);
-    if (todo) notes.push(`${todo} odağın ödülü boş (TODO)`);
+    if (filled) notes.push(T('{0} odağın eksik alanı moddan tamamlandı', filled));
+    if (todo) notes.push(T('{0} odağın ödülü boş (TODO)', todo));
     return { txt: buildHoi4Txt(state.draftTag, nodes, head), yml: buildHoi4Yml(nodes), note: notes.join(', ') };
   }
 
@@ -3258,13 +3637,20 @@
     localBtn.className = state.source === 'local' ? 'btn btn-local btn-sm' : 'btn btn-sm';
     if (state.source === 'local') {
       syncBtn.className = 'btn btn-local';
-      syncBtn.textContent = '🖥️ Diskten Yenile';
-      branchSelect.setAttribute('aria-label', `${LOCAL} dosyaları ve dalları`);
+      syncBtn.textContent = T('🖥️ Diskten Yenile');
+      branchSelect.setAttribute('aria-label', T('{0} dosyaları ve dalları', LOCAL));
     } else {
       syncBtn.className = 'btn btn-success';
-      syncBtn.textContent = "🔄 GitHub'dan Çek";
-      branchSelect.setAttribute('aria-label', 'GitHub Dalı');
+      syncBtn.textContent = T('🔄 GitHub\'dan Çek');
+      branchSelect.setAttribute('aria-label', T('GitHub Dalı'));
     }
+  }
+
+  function refLabel(b) {
+    if (b.source === 'github') return b.label;
+    if (b.ref !== 'WORKTREE') return T('🌿 {0} Dal: {1} ({2})', LOCAL, b.branch, b.commit);
+    const live = [T('Canlı'), b.branch, b.dirtyCount ? T('{0} değişiklik', b.dirtyCount) : ''].filter(Boolean).join(' · ');
+    return T('📂 {0} Disk ({1})', LOCAL, live);
   }
 
   function populateBranchSelect() {
@@ -3272,7 +3658,7 @@
     branchSelect.innerHTML = '';
     for (const b of list) {
       const o = document.createElement('option');
-      o.value = b.ref; o.textContent = b.label;
+      o.value = b.ref; o.textContent = refLabel(b);
       branchSelect.appendChild(o);
     }
     let desired = state.sourceRef[state.source];
@@ -3325,7 +3711,7 @@
     if (state.tab === 'icons') renderGallery();
     else {
       renderTree();
-      if (!preserveView) fitAll();
+      if (!preserveView) showView();
     }
   }
 
@@ -3338,31 +3724,26 @@
   branchSelect.addEventListener('change', () => {
     state.ref = branchSelect.value;
     state.sourceRef[state.source] = state.ref;
-    loadRefTrees(state.ref, state.tab === 'edit').catch(e => toast(`Dal okunamadı: ${e.message}`, true));
+    loadRefTrees(state.ref, state.tab === 'edit').catch(e => toast(T('Dal okunamadı: {0}', e.message), true));
   });
   countrySelect.addEventListener('change', () => {
     if (state.tab === 'edit') {
       const tag = countrySelect.value === NEW_TAG ? askNewTag() : countrySelect.value;
       if (!tag) { countrySelect.value = state.draftTag; return; }
-      state.draftTag = tag;
+      setCountry('edit', tag);
       populateCountrySelect();
-      state.undoStack = [];
-      state.redoStack = [];
-    } else {
-      state.refTag = countrySelect.value;
-      state.sourceCountry[state.source] = state.refTag;
-    }
+    } else setCountry('ref', countrySelect.value);
     state.searchIdx = -1;
     closeDrawer();
     renderTree();
-    fitAll();
+    showView();
   });
 
   document.getElementById('sync-btn').addEventListener('click', async () => {
     const btn = document.getElementById('sync-btn');
     const isLocal = state.source === 'local';
     btn.disabled = true;
-    btn.textContent = isLocal ? '⏳ Yenileniyor...' : '⏳ Çekiliyor...';
+    btn.textContent = isLocal ? T('⏳ Yenileniyor...') : T('⏳ Çekiliyor...');
     try {
       const endpoint = isLocal ? '/api/local/refresh' : '/api/sync';
       const res = await fetch(endpoint, { method: 'POST' });
@@ -3370,10 +3751,10 @@
       await Promise.all([draftStore.pull(), eventStore.pull()]);
       await loadBranchesAndTrees(true);
       if (state.tab === 'edit') renderTree();
-      if (isLocal) toast('Mod dosyaları ve taslaklar yenilendi!');
-      else toast(data.ok ? 'GitHub ve taslaklar eşitlendi!' : 'Fetch kısmi uyarı verdi', !data.ok);
+      if (isLocal) toast(T('Mod dosyaları ve taslaklar yenilendi!'));
+      else toast(data.ok ? T('GitHub ve taslaklar eşitlendi!') : T('Fetch kısmi uyarı verdi'), !data.ok);
     } catch (e) {
-      toast('Sunucu bağlantı hatası', true);
+      toast(T('Sunucu bağlantı hatası'), true);
     } finally {
       btn.disabled = false;
       updateSourceUi();
@@ -3386,6 +3767,7 @@
   document.getElementById('tool-link').addEventListener('click', () => setTool(state.tool === 'link' ? 'select' : 'link'));
   document.getElementById('tool-mutex').addEventListener('click', () => setTool(state.tool === 'mutex' ? 'select' : 'mutex'));
   document.getElementById('tool-delete').addEventListener('click', () => setTool(state.tool === 'delete' ? 'select' : 'delete'));
+  document.getElementById('tool-tidy').addEventListener('click', tidyDraft);
   document.getElementById('tool-undo').addEventListener('click', popUndo);
   document.getElementById('tool-redo').addEventListener('click', popRedo);
   document.getElementById('tool-cancel-btn').addEventListener('click', () => setTool('select'));
@@ -3428,13 +3810,6 @@
   document.getElementById('search-prev').addEventListener('click', () => stepSearch(-1));
   document.getElementById('search-next').addEventListener('click', () => stepSearch(1));
 
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (state.tool !== 'select') setTool('select');
-      else if (state.selectedId) closeDrawer();
-    }
-  });
-
   // Stats / Health Check Modal
   const statsModal = document.getElementById('stats-modal');
   const statsBody = document.getElementById('stats-body');
@@ -3464,28 +3839,25 @@
     const jumpChip = (n) => `<button type="button" class="btn btn-sm" data-st-jump="${escapeHtml(n.id)}" style="font-size:11px;padding:2px 6px;">${escapeHtml(n.title)} (${n.x},${n.y})</button>`;
     statsBody.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">
-        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;">${nodes.length}</div><div style="color:#94a3b8;">Toplam Odak</div></div>
-        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#4ade80;">${d35} (%${pct(d35)})</div><div style="color:#94a3b8;">35 Günlük</div></div>
-        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#60a5fa;">${d70} (%${pct(d70)})</div><div style="color:#94a3b8;">70 Günlük</div></div>
-        <div style="background:#12161f;border:1px solid ${dOther ? '#f59e0b' : '#2a3242'};border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:${dOther ? '#fbbf24' : '#94a3b8'};">${dOther}</div><div style="color:#94a3b8;">Diğer Süre</div></div>
-        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#fbbf24;">${condCount}</div><div style="color:#94a3b8;">Koşullu (⚖️)</div></div>
-        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#fbbf24;">${orCount}</div><div style="color:#94a3b8;">VEYA (OR) Bağlı</div></div>
+        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;">${nodes.length}</div><div style="color:#94a3b8;">${T('Toplam Odak')}</div></div>
+        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#4ade80;">${d35} (${T('%{0}', pct(d35))})</div><div style="color:#94a3b8;">${T('35 Günlük')}</div></div>
+        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#60a5fa;">${d70} (${T('%{0}', pct(d70))})</div><div style="color:#94a3b8;">${T('70 Günlük')}</div></div>
+        <div style="background:#12161f;border:1px solid ${dOther ? '#f59e0b' : '#2a3242'};border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:${dOther ? '#fbbf24' : '#94a3b8'};">${dOther}</div><div style="color:#94a3b8;">${T('Diğer Süre')}</div></div>
+        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#fbbf24;">${condCount}</div><div style="color:#94a3b8;">${T('Koşullu (⚖️)')}</div></div>
+        <div style="background:#12161f;border:1px solid #2a3242;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:18px;font-weight:800;color:#fbbf24;">${orCount}</div><div style="color:#94a3b8;">${T('VEYA (OR) Bağlı')}</div></div>
       </div>
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
-          <span style="font-weight:700;color:${overlaps.length ? '#f87171' : '#4ade80'};">${overlaps.length ? `⚠️ Koordinat Çakışması (${overlaps.length})` : '✅ Koordinat Çakışması Yok'}</span>
+          <span style="font-weight:700;color:${overlaps.length ? '#f87171' : '#4ade80'};">${overlaps.length ? T('⚠️ Koordinat Çakışması ({0})', overlaps.length) : T('✅ Koordinat Çakışması Yok')}</span>
           <div style="display:flex;gap:5px;">
-            ${(overlaps.length && state.tab === 'edit') ? `<button id="auto-fix-overlaps-btn" class="btn btn-sm btn-primary" type="button" style="font-size:11px;padding:2px 8px;">🧹 Çakışmaları Çöz</button>` : ''}
+            ${(overlaps.length && state.tab === 'edit') ? `<button id="auto-fix-overlaps-btn" class="btn btn-sm btn-primary" type="button" style="font-size:11px;padding:2px 8px;">${T('🧹 Çakışmaları Çöz')}</button>` : ''}
           </div>
         </div>
         ${overlaps.slice(0, 20).map(([k, arr]) => `<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><span style="font-family:monospace;color:#94a3b8;">(${k}):</span>${arr.map(jumpChip).join('')}</div>`).join('')}
       </div>
       <div>
-        <div style="font-weight:700;color:${broken.length ? '#f87171' : '#4ade80'};margin-bottom:4px;">${broken.length ? `⚠️ Kırık Önkoşul (${broken.length})` : '✅ Kırık Önkoşul Yok'}</div>
-        ${broken.slice(0, 20).map(({ n, pid }) => `<div style="margin-bottom:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${jumpChip(n)} <span style="color:#f87171;">→ ${escapeHtml(pid)} (yok)</span></div>`).join('')}
-      </div>
-      <div style="font-size:11px;color:#94a3b8;border-top:1px solid #2a3242;padding-top:6px;">
-        <strong>Klavye Kısayolları:</strong> <code>Ctrl+Z/Y</code> Geri/Yinele · <code>Ctrl+S</code> Kaydet · <code>Ctrl+F</code> Ara · <code>Ok Tuşları</code> Kaydır (<code>Shift+Ok</code> alt dal) · <code>Del</code> Sil · <code>Esc</code> Kapat
+        <div style="font-weight:700;color:${broken.length ? '#f87171' : '#4ade80'};margin-bottom:4px;">${broken.length ? T('⚠️ Kırık Önkoşul ({0})', broken.length) : T('✅ Kırık Önkoşul Yok')}</div>
+        ${broken.slice(0, 20).map(({ n, pid }) => `<div style="margin-bottom:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${jumpChip(n)} <span style="color:#f87171;">${T('→ {0} (yok)', escapeHtml(pid))}</span></div>`).join('')}
       </div>
     `;
     statsBody.querySelectorAll('[data-st-jump]').forEach(b => b.addEventListener('click', () => {
@@ -3509,7 +3881,7 @@
       persistDraft(state.draftTag);
       renderTree();
       statsModal.classList.add('hidden');
-      toast(`${moved} çakışan odak boş kareye kaydırıldı`);
+      toast(T('{0} çakışan odak boş kareye kaydırıldı', moved));
     });
     statsModal.classList.remove('hidden');
   });
@@ -3519,7 +3891,7 @@
     state.showDiff = !state.showDiff;
     e.currentTarget.className = state.showDiff ? 'btn btn-primary' : 'btn';
     renderCardsHighlight();
-    toast(state.showDiff ? 'Görsel Diff açıldı (yeşil=yeni, sarı=değişti)' : 'Görsel Diff kapatıldı');
+    toast(state.showDiff ? T('Görsel Diff açıldı (yeşil=yeni, sarı=değişti)') : T('Görsel Diff kapatıldı'));
   });
 
   // Multi-Select Bulk Actions
@@ -3583,24 +3955,24 @@
   // On the events tab the list shows the backups of the event draft.
   const snapTarget = () => (state.tab === 'events'
     ? { api: `/api/event_drafts/${state.evTag}/snapshots`, store: eventStore, tag: state.evTag, doc: () => getEvDraft(state.evTag), noun: 'event' }
-    : { api: `/api/drafts/${state.draftTag}/snapshots`, store: draftStore, tag: state.draftTag, doc: getActiveDraftObj, noun: 'odak' });
+    : { api: `/api/drafts/${state.draftTag}/snapshots`, store: draftStore, tag: state.draftTag, doc: getActiveDraftObj, noun: T('odak') });
   async function loadSnapshots() {
     const target = snapTarget();
-    snapList.innerHTML = '<div style="color:#94a3b8;">Yükleniyor...</div>';
+    snapList.innerHTML = `<div style="color:#94a3b8;">${T('Yükleniyor...')}</div>`;
     try {
       const r = await fetch(target.api);
       const data = await r.json();
       const arr = data.snapshots || [];
-      if (!arr.length) { snapList.innerHTML = '<div style="color:#94a3b8;">Henüz yedek alınmadı.</div>'; return; }
+      if (!arr.length) { snapList.innerHTML = `<div style="color:#94a3b8;">${T('Henüz yedek alınmadı.')}</div>`; return; }
       snapList.innerHTML = arr.map(s => `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#12161f;border:1px solid #2a3242;border-radius:8px;">
-          <div><div style="font-weight:700;">${s.auto ? '🤖 ' : ''}${escapeHtml(s.label)}</div><div style="font-size:10px;color:#94a3b8;">${new Date(s.createdAt).toLocaleString('tr-TR')} · ${s.nodeCount} ${target.noun}</div></div>
-          <button type="button" class="btn btn-sm btn-primary" data-snap-restore="${escapeHtml(s.id)}">Geri Yükle</button>
+          <div><div style="font-weight:700;">${s.auto ? '🤖 ' : ''}${escapeHtml(s.auto ? T(s.label) : s.label)}</div><div style="font-size:10px;color:#94a3b8;">${new Date(s.createdAt).toLocaleString(LOCALE)} · ${s.nodeCount} ${target.noun}</div></div>
+          <button type="button" class="btn btn-sm btn-primary" data-snap-restore="${escapeHtml(s.id)}">${T('Geri Yükle')}</button>
         </div>`).join('');
       snapList.querySelectorAll('[data-snap-restore]').forEach(b => b.addEventListener('click', async () => {
         if (target.store.status().dirty.includes(target.tag)) {
           target.store.saveNow();
-          toast('Son değişiklikler kaydediliyor, birazdan tekrar dene', true);
+          toast(T('Son değişiklikler kaydediliyor, birazdan tekrar dene'), true);
           return;
         }
         const rr = await fetch(`${target.api}/restore`, {
@@ -3613,10 +3985,10 @@
           target.store.adopt(dd.tag, dd.draft, dd.version);
           snapModal.classList.add('hidden');
           if (target.store === draftStore) { state.undoStack = [before]; switchTab('edit'); }
-          toast('Yedek geri yüklendi!');
-        } else toast('Geri yükleme başarısız', true);
+          toast(T('Yedek geri yüklendi!'));
+        } else toast(T('Geri yükleme başarısız'), true);
       }));
-    } catch (_) { snapList.innerHTML = '<div style="color:#f87171;">Yüklenemedi</div>'; }
+    } catch (_) { snapList.innerHTML = `<div style="color:#f87171;">${T('Yüklenemedi')}</div>`; }
   }
   document.getElementById('snap-btn').addEventListener('click', () => { snapModal.classList.remove('hidden'); loadSnapshots(); });
   document.getElementById('close-snap-btn').addEventListener('click', () => snapModal.classList.add('hidden'));
@@ -3628,8 +4000,8 @@
       body: JSON.stringify({ label: lbl || undefined, draft: target.doc() }),
     });
     const d = await r.json();
-    if (d.ok) { document.getElementById('snap-label-input').value = ''; toast('Yedek alındı!'); loadSnapshots(); }
-    else toast('Yedek alınamadı', true);
+    if (d.ok) { document.getElementById('snap-label-input').value = ''; toast(T('Yedek alındı!')); loadSnapshots(); }
+    else toast(T('Yedek alınamadı'), true);
   });
 
   // Safe Server Export (.txt + UTF-8 BOM .yml — always staged in drafts/exports/)
@@ -3642,9 +4014,97 @@
         body: JSON.stringify({ tag, focusTxt: out.txt, locYml: out.yml }),
       });
       const d = await r.json();
-      if (d.ok) toast(`Yazıldı: ${d.written.join(' + ')}${out.note ? ` — ${out.note}` : ''}`);
-      else toast(d.error || 'Dışa aktarma başarısız', true);
-    } catch (_) { toast('Sunucuya ulaşılamadı, dosya üretilmedi', true); }
+      if (d.ok) toast(T('Yazıldı: {0}{1}', d.written.join(' + '), out.note ? ` — ${out.note}` : ''));
+      else toast(d.error || T('Dışa aktarma başarısız'), true);
+    } catch (_) { toast(T('Sunucuya ulaşılamadı, dosya üretilmedi'), true); }
+  });
+
+  // === WINDOWS, QUICK FIND ===
+  const openModal = (id) => { closeModals(); document.getElementById(id).classList.remove('hidden'); };
+  function closeModals() {
+    const shown = document.querySelectorAll('.modal-backdrop:not(.hidden):not(#ask-modal)');
+    shown.forEach(m => m.classList.add('hidden'));
+    return shown.length > 0;
+  }
+  document.querySelectorAll('.modal-backdrop:not(#ask-modal)').forEach(m => m.addEventListener('pointerdown', (e) => {
+    if (e.target === m) m.classList.add('hidden');
+  }));
+  document.getElementById('help-btn').addEventListener('click', () => openModal('help-modal'));
+  document.getElementById('close-help-btn').addEventListener('click', closeModals);
+
+  // Commands press the button with that id, so their name and state are always the button's own.
+  const COMMANDS = [['tab-ref', '1'], ['tab-edit', '2'], ['tab-icons', '3'], ['tab-events', '4'], ['tool-add'], ['tool-tidy'],
+    ['tool-undo', 'Ctrl+Z'], ['tool-redo', 'Ctrl+Y'], ['zoom-fit', '0'], ['zoom-top'], ['sync-btn'], ['diff-btn'], ['snap-btn'],
+    ['stats-btn'], ['import-btn'], ['export-btn']];
+  const paletteInput = document.getElementById('palette-input');
+  const paletteList = document.getElementById('palette-list');
+  let paletteIndex = [], paletteShown = [], palettePick = 0;
+
+  function openPalette() {
+    const entry = (label, hint, run, id = '') => ({ label, hint, run, id: fold(id), title: fold(label), text: fold(`${label} ${id}`) });
+    const commands = COMMANDS.map(([id, key]) => [document.getElementById(id), key]).filter(([el]) => el.offsetParent)
+      .map(([el, key]) => ({ ...entry(el.textContent.trim(), key || '', () => el.click()), command: true }));
+    const draftTag = T('✏️ Taslak'), modTag = T('👁️ Mod');
+    const places = [], focuses = [];
+    for (const { tag, name } of countryList()) {
+      const label = name === tag ? tag : `${tag} — ${name}`;
+      const draft = state.drafts[tag], tree = state.refData.trees[tag];
+      if (draft) places.push(entry(label, draftTag, () => openFocus('edit', tag)));
+      if (tree) places.push(entry(label, modTag, () => openFocus('ref', tag)));
+      for (const f of (draft && draft.nodes) || []) focuses.push(entry(f.title || f.id, `${draftTag} · ${tag}`, () => openFocus('edit', tag, f.id), f.id));
+      for (const f of (tree && tree.focuses) || []) focuses.push(entry(f.title || f.id, `${modTag} · ${tag}`, () => openFocus('ref', tag, f.id), f.id));
+    }
+    paletteIndex = [...commands, ...places, ...focuses];
+    openModal('palette-modal');
+    paletteInput.value = '';
+    renderPalette();
+    paletteInput.focus();
+  }
+
+  function renderPalette() {
+    const words = fold(paletteInput.value).split(/\s+/).filter(Boolean);
+    const first = words.join(' ');
+    const rank = (x) => (x.title.startsWith(first) || x.id === first ? 0 : x.title.includes(first) ? 1 : 2);
+    paletteShown = (words.length ? paletteIndex.filter(x => words.every(w => x.text.includes(w))) : paletteIndex.filter(x => x.command));
+    if (words.length) paletteShown = paletteShown.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+    const total = paletteShown.length;
+    paletteShown = paletteShown.slice(0, 50);
+    palettePick = 0;
+    paletteList.innerHTML = paletteShown.map((x, i) =>
+      `<button type="button" class="palette-item" data-pick="${i}"><span>${escapeHtml(x.label)}</span><small>${escapeHtml(x.hint)}</small></button>`).join('')
+      + (total ? '' : `<div style="padding:10px;color:#94a3b8;">${T('Eşleşme yok')}</div>`)
+      + (total > 50 ? `<div style="padding:8px 10px;color:#94a3b8;font-size:12px;">${T('{0} eşleşme daha var, aramayı daralt', total - 50)}</div>` : '');
+    markPalette();
+  }
+
+  function markPalette() {
+    paletteList.querySelectorAll('.palette-item').forEach((el, i) => {
+      el.setAttribute('aria-selected', i === palettePick);
+      if (i === palettePick) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function runPalette(i) {
+    const item = paletteShown[i];
+    if (!item) return;
+    closeModals();
+    paletteInput.blur();
+    item.run();
+  }
+
+  document.getElementById('palette-btn').addEventListener('click', openPalette);
+  paletteInput.addEventListener('input', renderPalette);
+  paletteInput.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step && paletteShown.length) {
+      e.preventDefault();
+      palettePick = (palettePick + step + paletteShown.length) % paletteShown.length;
+      markPalette();
+    } else if (e.key === 'Enter') { e.preventDefault(); runPalette(palettePick); }
+  });
+  paletteList.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-pick]');
+    if (el) runPalette(Number(el.dataset.pick));
   });
 
   // Keyboard Shortcuts for Productivity
@@ -3652,10 +4112,13 @@
     if (closeAsk) { if (e.key === 'Escape') { e.preventDefault(); closeAsk(null); } return; }
     const tag = (e.target && e.target.tagName) || '';
     const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openPalette();
+      return;
+    }
     if (e.key === 'Escape') {
-      importModal.classList.add('hidden');
-      statsModal.classList.add('hidden');
-      exportModal.classList.add('hidden');
+      if (closeModals()) return;
       closeDrawer();
       setTool('select');
       return;
@@ -3670,11 +4133,15 @@
       if (state.tab === 'edit') {
         draftStore.saveNow();
         const st = draftStore.status();
-        toast(st.dirty.length ? 'Kaydediliyor...' : 'Taslak kayıtlı');
+        toast(st.dirty.length ? T('Kaydediliyor...') : T('Taslak kayıtlı'));
       }
       return;
     }
-    if (inInput) return;
+    if (inInput || document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      const button = { 1: 'tab-ref', 2: 'tab-edit', 3: 'tab-icons', 4: 'tab-events', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', 0: 'zoom-fit', '?': 'help-btn' }[e.key];
+      if (button) { e.preventDefault(); document.getElementById(button).click(); return; }
+    }
     if (state.tab !== 'edit') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault(); popUndo(); return;
@@ -3690,6 +4157,9 @@
       deleteDraftNode(f.id);
       return;
     }
+    const action = e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey ? 'qa-child'
+      : e.key.toLowerCase() === 'd' && (e.ctrlKey || e.metaKey) ? 'qa-dup' : '';
+    if (action) { e.preventDefault(); document.getElementById(action).click(); return; }
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (dir) {
       e.preventDefault();
@@ -3717,20 +4187,20 @@
       if (!res.ok || !data.ok) throw new Error(data.error);
       return applyImportedNodes(data.focuses.map(refToDraftNode), { head: data.head, format: 2 }, mode);
     } catch (e) {
-      toast(`Dosya okunamadı: ${e.message || 'sunucuya ulaşılamıyor'}`, true);
+      toast(T('Dosya okunamadı: {0}', e.message || T('sunucuya ulaşılamıyor')), true);
       return false;
     }
   }
 
   function importJson(text, mode) {
     let obj;
-    try { obj = JSON.parse(text); } catch (_) { toast('Geçersiz JSON', true); return false; }
+    try { obj = JSON.parse(text); } catch (_) { toast(T('Geçersiz JSON'), true); return false; }
     const nodes = Array.isArray(obj) ? obj : (obj && (obj.nodes || obj.focuses));
     return applyImportedNodes(nodes, Array.isArray(obj) ? null : obj, mode);
   }
 
   function applyImportedNodes(nodes, meta, mode) {
-    if (!Array.isArray(nodes) || !nodes.length) { toast('İçe aktarılacak odak bulunamadı', true); return false; }
+    if (!Array.isArray(nodes) || !nodes.length) { toast(T('İçe aktarılacak odak bulunamadı'), true); return false; }
     const cur = getActiveDraftObj();
     const old = new Map((mode === 'merge' ? cur.nodes : []).map(x => [x.id, x]));
     const fresh = new Map();
@@ -3756,7 +4226,7 @@
       setPrereqGroups(f, Array.isArray(n.prereqGroups) && n.prereqGroups.length ? n.prereqGroups : pre.map(p => (Array.isArray(p) ? p : [p])));
       fresh.set(id, f);
     }
-    if (!fresh.size) { toast('İçe aktarılacak odak bulunamadı', true); return false; }
+    if (!fresh.size) { toast(T('İçe aktarılacak odak bulunamadı'), true); return false; }
     pushUndo();
     if (mode === 'merge') {
       cur.nodes = [...new Map([...old, ...fresh]).values()];
@@ -3768,9 +4238,9 @@
     persistDraft(state.draftTag, { backup: true });
     document.getElementById('import-modal').classList.add('hidden');
     document.getElementById('export-modal').classList.add('hidden');
-    switchTab('edit');
+    switchTab('edit', { fit: true });
     const skipped = nodes.length - fresh.size;
-    toast(`${fresh.size} odak ${mode === 'merge' ? 'birleştirildi' : 'içe aktarıldı'}${skipped ? ` (${skipped} yinelenen ID atlandı)` : ''}`);
+    toast(T('{0} odak {1}{2}', fresh.size, mode === 'merge' ? T('birleştirildi') : T('içe aktarıldı'), skipped ? T(' ({0} yinelenen ID atlandı)', skipped) : ''));
     return true;
   }
 
@@ -3792,7 +4262,7 @@
   document.getElementById('import-paste-btn').addEventListener('click', async () => {
     const box = document.getElementById('import-paste-text');
     const text = box.value.trim();
-    if (!text) { toast('Önce JSON veya HOI4 .txt metni yapıştır', true); return; }
+    if (!text) { toast(T('Önce JSON veya HOI4 .txt metni yapıştır'), true); return; }
     const isJson = text.startsWith('{') || text.startsWith('[');
     if (isJson ? importJson(text, getImportMode()) : await importHoi4Txt(text, getImportMode())) box.value = '';
   });
@@ -3810,7 +4280,7 @@
     exportPreview.select();
     try { exportPreview.setSelectionRange(0, exportPreview.value.length); } catch (_) {}
     const ok = await copyText(exportPreview.value);
-    toast(ok ? 'Kopyalandı! Şimdi sohbete yapıştırabilirsin.' : 'Kopyalama başarısız — metni elle seç', !ok);
+    toast(ok ? T('Kopyalandı! Şimdi sohbete yapıştırabilirsin.') : T('Kopyalama başarısız — metni elle seç'), !ok);
   });
   const dlFile = (name, text, mime = 'text/plain;charset=utf-8') => {
     const a = document.createElement('a');
@@ -3847,15 +4317,17 @@
   });
   document.getElementById('reset-draft-btn').addEventListener('click', async () => {
     const n = getActiveDraftObj().nodes.length;
-    if (!await confirmAsk(`${state.draftTag} taslağı sıfırlansın mı?`,
-      `${n} odak silinip 4 odaklık başlangıç taslağı gelecek.\nEski taslak yedeklere eklenir; Geri Al ile de dönebilirsin.`, 'Taslağı sıfırla')) return;
+    if (!await confirmAsk(T('{0} taslağı sıfırlansın mı?', state.draftTag),
+      T('{0} odak silinip 4 odaklık başlangıç taslağı gelecek.\nEski taslak yedeklere eklenir; Geri Al ile de dönebilirsin.', n), T('Taslağı sıfırla'))) return;
     pushUndo(); state.drafts[state.draftTag] = makeStarterDraft(state.draftTag);
-    persistDraft(state.draftTag, { backup: true }); exportModal.classList.add('hidden'); switchTab('edit'); toast('Taslak sıfırlandı');
+    persistDraft(state.draftTag, { backup: true }); exportModal.classList.add('hidden'); switchTab('edit', { fit: true }); toast(T('Taslak sıfırlandı'));
   });
 
   (async function boot() {
+    restorePlace();
     draftStore.load();
     eventStore.load();
+    const firstVisit = !place.seenHelp && !Object.keys(state.drafts).length;
     try {
       const fr = await fetch('/api/favorites');
       const fd = await fr.json();
@@ -3867,12 +4339,21 @@
     // The tree must not wait for the drafts: a slow or failed read is retried in the background.
     draftStore.pull();
     eventStore.pull();
+    // The mod can take a while to read after a server start; a draft can be edited meanwhile.
+    const startTab = ['ref', 'edit', 'icons', 'events'].includes(place.tab) ? place.tab : 'ref';
+    if (startTab === 'edit') switchTab('edit');
     try {
-      await loadBranchesAndTrees(false);
+      await loadBranchesAndTrees(true);
     } catch (e) {
-      toast(`Mod okunamadı: ${e.message}`, true);
+      toast(T('Mod okunamadı: {0}', e.message), true);
     }
-    switchTab('ref');
+    if (state.tab === 'ref') {  // unless another tab was opened meanwhile
+      if (startTab === 'events') await loadEventsData();
+      switchTab(startTab === 'edit' ? 'ref' : startTab);
+    }
+    if (firstVisit) openModal('help-modal');
+    place.seenHelp = true;
+    rememberPlace();
   })();
 </script>
 </body>

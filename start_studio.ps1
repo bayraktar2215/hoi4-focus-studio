@@ -1,0 +1,13 @@
+# Starts Focus Studio once. Extra arguments go to server.py, for example: .\start_studio.ps1 --port 9000
+$ErrorActionPreference = "Stop"
+
+$py = Get-Command python -ErrorAction SilentlyContinue |
+    Where-Object { $_.Source -notlike "*\WindowsApps\*" } |
+    Select-Object -First 1
+if (-not $py) {
+    Write-Error "Python bulunamadi. https://www.python.org adresinden Python 3.10 veya ustunu kur."
+    exit 1
+}
+
+& $py.Source (Join-Path $PSScriptRoot "server.py") @args
+exit $LASTEXITCODE

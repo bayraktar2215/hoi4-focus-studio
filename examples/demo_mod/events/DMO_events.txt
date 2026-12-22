@@ -1,0 +1,32 @@
+add_namespace = DMO_events
+
+country_event = {
+	id = DMO_events.1
+	title = DMO_events.1.t
+	desc = DMO_events.1.d
+	is_triggered_only = yes
+
+	option = {
+		name = DMO_events.1.a
+		add_stability = 0.05
+	}
+	option = {
+		name = DMO_events.1.b
+		add_political_power = 50
+		hidden_effect = {
+			news_event = { id = DMO_events.2 hours = 6 }
+		}
+	}
+}
+
+news_event = {
+	id = DMO_events.2
+	title = DMO_events.2.t
+	desc = DMO_events.2.d
+	major = yes
+	is_triggered_only = yes
+
+	option = {
+		name = DMO_events.2.a
+	}
+}

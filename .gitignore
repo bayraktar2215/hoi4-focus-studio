@@ -1,0 +1,8 @@
+# Personal data: never commit
+/config.json
+/drafts/
+.studio_token
+
+__pycache__/
+*.py[cod]
+*.tmp

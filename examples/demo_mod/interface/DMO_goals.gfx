@@ -1,0 +1,10 @@
+spriteTypes = {
+	spriteType = {
+		name = "GFX_goal_DMO_law"
+		texturefile = "gfx/interface/goals/DMO_law.dds"
+	}
+	spriteType = {
+		name = "GFX_goal_DMO_gear"
+		texturefile = "gfx/interface/goals/DMO_gear.dds"
+	}
+}

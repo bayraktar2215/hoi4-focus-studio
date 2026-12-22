@@ -1,0 +1,9 @@
+{
+  "modPath": "C:/Users/ADIN/Documents/Paradox Interactive/Hearts of Iron IV/mod/modun",
+  "title": "HOI4 Focus Studio",
+  "localLabel": "Yerel",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "countries": {},
+  "defaultTag": ""
+}

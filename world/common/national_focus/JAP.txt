@@ -17,6 +17,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = JAP_national_mobilisation }
+		ai_will_do = { base = 3 }
 		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
 	}
 	focus = {
@@ -37,6 +38,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = JAP_national_mobilisation }
+		ai_will_do = { base = 3 }
 		completion_reward = { 5285 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = dockyard level = 3 instant_build = yes } } navy_experience = 25 }
 	}
 	focus = {
@@ -59,6 +61,7 @@ focus_tree = {
 		prerequisite = { focus = JAP_bridge_incident }
 		mutually_exclusive = { focus = JAP_southern_road }
 		available = { date > 1938.6.1 }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes } }
 		completion_reward = { create_wargoal = { type = annex_everything target = SOV } create_wargoal = { type = annex_everything target = MON } }
 	}
 	focus = {
@@ -71,6 +74,7 @@ focus_tree = {
 		prerequisite = { focus = JAP_great_fleet }
 		mutually_exclusive = { focus = JAP_northern_road }
 		available = { date > 1939.6.1 }
+		ai_will_do = { base = 3 }
 		completion_reward = { create_wargoal = { type = annex_everything target = INS } create_wargoal = { type = annex_everything target = HOL } create_wargoal = { type = annex_everything target = PHI } }
 	}
 	focus = {
@@ -81,6 +85,7 @@ focus_tree = {
 		cost = 5
 		prerequisite = { focus = JAP_southern_road }
 		available = { date > 1941.1.1 }
+		ai_will_do = { base = 3 }
 		completion_reward = { create_wargoal = { type = annex_everything target = USA } create_wargoal = { type = annex_everything target = ENG } army_experience = 25 navy_experience = 50 }
 	}
 }

@@ -195,6 +195,8 @@ def build(source: Path, lands: Path, places_more: dict[str, tuple[float, float]]
         inside = np.isin(unit, by_admin[admin]) & (lon_col >= west) & (lon_col <= east) & (lat_row >= south)[:, None] & (lat_row <= north)[:, None]
         zone[inside] = z
     zone[lake] = 0
+    # The two Diomede islands are one spot at this size: armies would walk from Asia to America.
+    zone[((lat_row > 65.5) & (lat_row < 66))[:, None] & (lon_col > -169.3) & (lon_col < -168.7)] = 0
     left = sorted({units[i - 1]["admin"] for i in np.unique(unit[(zone == 0) & ~lake]) if i})
     print("land of nobody:", ", ".join(left))
 

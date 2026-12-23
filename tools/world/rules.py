@@ -8,7 +8,9 @@ The files are called !studio because the studio reads a folder in the order of t
 under the same name comes later and counts."""
 from __future__ import annotations
 
+import math
 import re
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,6 +51,12 @@ CATEGORIES = {  # research categories, as the bonuses name them
 def table(name: str, split: str = "|") -> list[list[str]]:
     lines = (HERE / name).read_text(encoding="utf-8").splitlines()
     return [[p.strip() for p in line.split(split)] for line in lines if line.strip() and not line.startswith("#")]
+
+
+def on_map(lon: float, lat: float) -> tuple[float, float]:
+    """Where a point of the earth lies on the map, as parts of its width. geography.py draws it like this."""
+    miller = lambda v: 1.25 * math.log(math.tan(math.pi / 4 + 0.4 * math.radians(v)))
+    return (lon + 169.6) % 360 / 360, (miller(77.9) - miller(lat)) / (2 * math.pi)
 
 
 def write(rel: str, text: str) -> None:
@@ -96,7 +104,40 @@ def main() -> None:
             lines += [f" enable_equipments = {{ {' '.join(gives)} }}"] if gives else []
             lines += [f" enable_building = {{ building = {g} level = 1 }}" for g in t["gives"] if g in buildings]
             lines.append(" }\n")
+    # Doctrines are technologies that experience buys. Of the first steps of one kind only one can be taken.
+    ways, steps = [], []
+    for r in table("doctrines.txt"):
+        if r[0].startswith("= "):
+            ways.append((r[0][2:], r[1]))
+            names[r[0][2:]] = (r[2], r[3])
+            continue
+        name, after, price, mods, tr, en = r
+        steps.append((name, after, price, mods, *ways[-1]))
+        names[name] = (tr, en)
+    for name, after, price, mods, way, kind in steps:
+        rivals = [s[0] for s in steps if not s[1] and s[5] == kind and s[0] != name] if not after else []
+        lines.append(f"\t{name} = {{ doctrine = yes xp_research_type = {kind} xp_unlock_cost = {price} folder = {{ name = {way} position = {{ x = 0 y = 0 }} }} categories = {{ {'land' if kind == 'army' else 'naval' if kind == 'navy' else 'air'}_doctrine {way} }} {mods}"
+                     + "".join(f" path = {{ leads_to_tech = {s[0]} research_cost_coeff = 1 }}" for s in steps if s[1] == name)
+                     + (f" xor = {{ {' '.join(rivals)} }}" if rivals else "") + " }\n")
     write("common/technologies/!studio.txt", "".join(lines) + "}\n")
+
+    # The seas, as points on the map's picture
+    seas = []
+    for name, points, tr, en in table("seas.txt"):
+        names[f"WORLD_SEA_{name}"] = (tr, en)
+        seas.append(f"\t{name} = {{ {' '.join('{:.4f} {:.4f}'.format(*on_map(*map(float, p.split()))) for p in points.split(';'))} }}\n")
+    write("map/seas.txt", NOTE + "seas = {\n" + "".join(seas) + "}\n")
+
+    # Commanders
+    lines = [NOTE, "characters = {\n"]
+    for r in table("commanders.txt", "\n"):
+        tag, people = r[0].split(":", 1)
+        for text in people.split(";"):
+            name, role, skill, traits = (p.strip() for p in text.split("|"))
+            plain = unicodedata.normalize("NFKD", name.replace("ı", "i").replace("Ł", "L").replace("ł", "l")).encode("ascii", "ignore").decode()
+            kind = {"l": "corps_commander", "m": "field_marshal", "s": "navy_leader"}[role]
+            lines.append(f"\t{tag}_cmd_{re.sub(r'[^a-z]+', '_', plain.lower()).strip('_')} = {{ name = \"{name}\" {kind} = {{ skill = {skill} traits = {{ {traits} }} }} }}\n")
+    write("common/characters/!studio_commanders.txt", "".join(lines) + "}\n")
 
     # Weapons and battalions
     weapons, units, archetype, before, kind = ["equipments = {\n"], ["sub_units = {\n"], "", "", ""
@@ -142,10 +183,11 @@ def main() -> None:
         research = re.findall(r"\br (\w+) ([\d.]+)", what)
         mods = re.sub(r"\br \w+ [\d.]+", "", what).strip()
         job = category != "country"
+        against = "_drift" in mods and "NOT = { has_government" in when  # works for another kind of government
         wish = 0 if category in ("mobilization_laws", "economy", "trade_laws") else 1
         lists[category].append(f"\t\t{name} = {{" + (" default = yes" if usual else "") + (f" {when}" if when else "") + (f" cost = {100 if 'manufacturer' in category or 'concern' in category else 150}" if job else "")
                                + (" removal_cost = -1" if not wish else "") + (f" modifier = {{ {mods} }}" if mods else "")
-                               + (f" research_bonus = {{ {' '.join(f'{k} = {n}' for k, n in research)} }}" if research else "") + (LAW_WISH.get(name, "") if not wish else " ai_will_do = { factor = 1 }" if job else "") + " }\n")
+                               + (f" research_bonus = {{ {' '.join(f'{k} = {n}' for k, n in research)} }}" if research else "") + (LAW_WISH.get(name, "") if not wish else " ai_will_do = { factor = 0.1 modifier = { factor = 0 is_historical_focus_on = yes } }" if against else " ai_will_do = { factor = 1 }" if job else "") + " }\n")
         for k, _n in research:
             assert any(k in t["cats"].split() for t in techs.values()), f"{name}: no technology is of the kind {k}"
     write("common/ideas/!studio.txt", NOTE + "ideas = {\n" + "".join(f"\t{c} = {{\n{''.join(body)}\t}}\n" for c, body in lists.items()) + "}\n")
@@ -156,7 +198,7 @@ def main() -> None:
 	neutrality = { types = { despotism = { } oligarchism = { } moderatism = { } centrism = { } } color = { 130 130 130 } }
 }
 """)
-    write("common/bookmarks/!studio.txt", NOTE + "bookmarks = {\n" + "".join(f'\tbookmark = {{ name = "{name}" date = {date}.12 }}\n' for name, date in (("WORLD_1936", "1936.1.1"), ("WORLD_1939", "1939.8.14"))) + "}\n")
+    write("common/bookmarks/!studio.txt", NOTE + "bookmarks = {\n" + "".join(f'\tbookmark = {{ name = "{name}" date = {date}.12{more} }}\n' for name, date, more in (("WORLD_1936", "1936.1.1", ""), ("WORLD_1939", "1939.8.14", " threat = 22"))) + "}\n")
 
     # The focus trees: one that every country has, and a branch of their own for some
     trees, tag, ids = {}, "", {}
@@ -171,6 +213,14 @@ def main() -> None:
         ids[name] = tag
         names[name] = (tr, en)
         trees[tag].append((name, [p.split("/") for p in parents.split()], rivals.replace("x ", "").split(), x, y, int(days) / 7, icon, script(available), script(bypass), script(reward)))
+    # What the computer prefers among them
+    weights = {}
+    for who, base, when in table("weights.txt"):
+        changes = [c.partition("<") for c in when.split(" ; ") if c.strip()]
+        text = f"base = {base}" + "".join(f" modifier = {{ factor = {n.strip()} {script(c.strip()).replace('history', 'is_historical_focus_on = yes')} }}" for n, _lt, c in changes)
+        for name in who.split():
+            assert name in ids and name not in weights, name
+            weights[name] = text
     for tag, focuses in trees.items():
         lines = [NOTE, "focus_tree = {\n", f"\tid = {'world_tree' if tag == '*' else f'world_tree_{tag}'}\n", "\tcountry = { factor = 1 }\n" if tag == "*" else f"\tcountry = {{ factor = 0 modifier = {{ add = 10 tag = {tag} }} }}\n"]
         for name, parents, rivals, x, y, cost, icon, available, bypass, reward in focuses:
@@ -182,6 +232,7 @@ def main() -> None:
                          + "".join("\t\tprerequisite = { " + " ".join(f"focus = {p}" for p in group) + " }\n" for group in parents)
                          + (f"\t\tmutually_exclusive = {{ {' '.join(f'focus = {p}' for p in rivals)} }}\n" if rivals else "")
                          + (f"\t\tavailable = {{ {available} }}\n" if available else "") + (f"\t\tbypass = {{ {bypass} }}\n" if bypass else "")
+                         + (f"\t\tai_will_do = {{ {weights[name]} }}\n" if name in weights else "")
                          + f"\t\tcompletion_reward = {{ {reward} }}\n\t}}\n")
         write(f"common/national_focus/{'world' if tag == '*' else tag}.txt", "".join(lines) + "}\n")
 
@@ -189,17 +240,18 @@ def main() -> None:
     days, last = ["timeline = {\n"], 0
     for i, r in enumerate(table("timeline.txt")):
         date, who, what, only, tr, en = (r + [""] * 6)[:6]
+        full, date = " full = yes" if date.endswith("+") else "", date.rstrip("+")
         now = int("".join(p.zfill(2) for p in date.split(".")))
         assert now >= last, date
         last = now
         if re.fullmatch(r"\w+", what):
             assert ids.get(what) == who, what
-            days.append(f"\tday = {{ date = {date} tag = {who} focus = {what}" + (f" available = {{ {script(only)} }}" if only else "") + " }\n")
+            days.append(f"\tday = {{ date = {date} tag = {who}{full} focus = {what}" + (f" available = {{ {script(only)} }}" if only else "") + " }\n")
         else:
             key = f"WORLD_day_{date.replace('.', '_')}_{who}"
             assert key not in names, key
             names[key] = (tr, en)
-            days.append(f"\tday = {{ date = {date} tag = {who} name = {key} available = {{ {script(only)} }} effect = {{ {script(what)} }} }}\n")
+            days.append(f"\tday = {{ date = {date} tag = {who}{full} name = {key} available = {{ {script(only)} }} effect = {{ {script(what)} }} }}\n")
     write("history/timeline.txt", NOTE + "".join(days) + "}\n")
 
     for i, language in enumerate(("turkish", "english")):

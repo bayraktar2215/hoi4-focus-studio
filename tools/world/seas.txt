@@ -1,0 +1,57 @@
+# The seas of the ready-made world. A coast belongs to the sea whose nearest point is closest.
+# name | longitude latitude; ... | Turkish | English
+north | 3 56; 4 53.8; 7.5 54.8; 0 58; 0.3 54.3; -0.8 55.3 | Kuzey Denizi | North Sea
+norwegian | 5 65; 12 68.5; -5 62 | Norveç Denizi | Norwegian Sea
+barents | 32 71.5; 42 69; 38 66 | Barents Denizi | Barents Sea
+baltic | 18.5 56; 20.5 59; 14 55; 19 62.5; 26 60 | Baltık Denizi | Baltic Sea
+channel | -2 50; -5 49.5; 1.2 50.8 | Manş Denizi | English Channel
+irish | -5.3 53.6; -9.5 52; -8 55.8; -6 51 | İrlanda Denizi | Irish Sea
+biscay | -3 45.5; -6 44 | Biskay Körfezi | Bay of Biscay
+iceland | -18 63; -23 66; -30 62; -42 60 | İzlanda Suları | Icelandic Waters
+azores | -11 39; -10 34; -16 28; -26 38 | Doğu Atlantik | Eastern Atlantic
+dakar | -18.5 15; -17.5 21; -24 16 | Yeşil Burun Suları | Waters of Cape Verde
+west_med | 3.5 40; 5 42; 1 37.5; -3 36 | Batı Akdeniz | Western Mediterranean
+tyrrhenian | 12.5 40.6; 9.5 43.2; 14 40.3 | Tiren Denizi | Tyrrhenian Sea
+adriatic | 15.5 43; 18 41.5; 13 45 | Adriyatik Denizi | Adriatic Sea
+central_med | 17.5 36.5; 13 34.5; 19 33 | Orta Akdeniz | Central Mediterranean
+aegean | 25 38.5; 25 36; 27.8 40.6 | Ege Denizi | Aegean Sea
+east_med | 30 34; 33.5 35; 26 33 | Doğu Akdeniz | Eastern Mediterranean
+black | 31 43.5; 28.8 43.2; 37 43.5; 37 46.2 | Karadeniz | Black Sea
+caspian | 51 42; 51.5 38.5 | Hazar Denizi | Caspian Sea
+red | 38 20; 34.5 27; 42.5 14 | Kızıldeniz | Red Sea
+arabian | 60 18; 50 12.5; 66 22; 72 17 | Umman Denizi | Arabian Sea
+persian | 51 27; 49 29.5 | Basra Körfezi | Persian Gulf
+bengal | 86 17; 92 14; 81 11 | Bengal Körfezi | Bay of Bengal
+indian | 76 3; 56 -8; 46 -3; 54 -20 | Hint Okyanusu | Indian Ocean
+mozambique | 41 -17; 36 -22 | Mozambik Kanalı | Mozambique Channel
+malacca | 99.5 4.5; 101 8.5 | Malakka Boğazı | Strait of Malacca
+java | 109 -4.5; 116 -5.5; 104 -1 | Cava Denizi | Java Sea
+south_china | 113 13; 108.5 19; 110 6; 116 21 | Güney Çin Denizi | South China Sea
+philippine | 122 10; 126.5 12; 122 4; 130 20 | Filipin Denizi | Philippine Sea
+east_china | 123.5 29; 121 25; 127 28 | Doğu Çin Denizi | East China Sea
+yellow | 123 36; 120 38.5 | Sarı Deniz | Yellow Sea
+japan | 135 39.5; 131 41; 140 45 | Japon Denizi | Sea of Japan
+okhotsk | 148 55; 142 52; 156 57 | Ohotsk Denizi | Sea of Okhotsk
+kuroshio | 143 36; 136 33; 146 42; 152 46 | Kuzeybatı Pasifik | Northwest Pacific
+bering | 176 58; -168 58; 163 54; -165 53 | Bering Denizi | Bering Sea
+central_pacific | -158 21; 168 9; 150 9; 145 15; 175 1 | Orta Pasifik | Central Pacific
+coral | 152 -11; 149 -18; 160 -9; 166 -17 | Mercan Denizi | Coral Sea
+arafura | 132 -10; 124 -10; 138 -14; 130 -5 | Timor Denizi | Timor Sea
+tasman | 158 -36; 170 -42; 148 -42; 176 -36 | Tasman Denizi | Tasman Sea
+bight | 131 -34; 138 -36; 114 -31; 116 -20 | Avustralya Körfezi | Australian Bight
+south_pacific | 178 -17; -172 -14; -150 -17; -140 -9 | Güney Pasifik | South Pacific
+alaska | -146 58; -134 55 | Alaska Körfezi | Gulf of Alaska
+northeast_pacific | -126 45; -121 35; -115 29; -128 50 | Kuzeydoğu Pasifik | Northeast Pacific
+central_america | -92 12; -83 7; -106 19; -98 15 | Orta Amerika Pasifiği | Central American Pacific
+humboldt | -80 -4; -78 -14; -72 -24; -74 -36; -76 -46 | Peru ve Şili Suları | Waters of Peru and Chile
+mexico | -92 25; -86 27; -92 20 | Meksika Körfezi | Gulf of Mexico
+caribbean | -76 15; -66 17; -82 18; -65 13; -61 14; -76 21 | Karayip Denizi | Caribbean Sea
+east_coast | -73 38; -69 42; -79 31 | Batı Atlantik | Western Atlantic
+labrador | -61 46; -55 48; -58 54; -64 60 | Labrador Denizi | Labrador Sea
+hudson | -85 59; -80 54; -92 60 | Hudson Körfezi | Hudson Bay
+brazil | -36 -11; -40 -3; -48 2; -42 -23 | Brezilya Suları | Waters of Brazil
+plata | -54 -36; -62 -42; -65 -50; -59 -52; -37 -54 | Arjantin Denizi | Argentine Sea
+guinea | 0 4; -9 5; -14 9; 8 1 | Gine Körfezi | Gulf of Guinea
+angola | 11 -8; 12 -18; 13 -26; -6 -16 | Güney Atlantik | South Atlantic
+cape | 19 -35; 28 -34; 33 -28 | Ümit Burnu | Cape of Good Hope
+arctic | 60 71; 80 74; 110 76; 140 73; 165 70; -160 71; -130 71; -90 72; 15 78 | Kuzey Buz Denizi | Arctic Ocean

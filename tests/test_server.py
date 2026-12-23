@@ -4,6 +4,7 @@ import gzip
 import io
 import json
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -91,6 +92,20 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(army["t"], {"Royal Infantry": [["DMO_guards"] * 6, []]})
         self.assertEqual({k: play["units"]["DMO_guards"]["w"][k] for k in ("hp", "og", "wd")}, {"hp": 25, "og": 60, "wd": 2})
         self.assertEqual(play["equipment"]["DMO_rifle_equipment"]["w"]["de"], 20)
+
+    def test_who_only_watches_gets_every_country(self):
+        code, play, hdr = self.call("GET", "/api/play?ref=WORKTREE&tag=Z0Z")
+        self.assertEqual((code, play["tag"], play["tree"], {"DMO", "DMN"} <= set(play["nations"])), (200, "Z0Z", None, True))
+        self.assertIn("DMO_events.1", {ev["id"] for ev in play["events"]})
+        self.assertTrue(play["decisions"])
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=Z0Z", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        # A played country gets the same when the others play their trees too: another answer than without them.
+        full, plain = (self.call("GET", f"/api/play?ref=WORKTREE&tag=DMN{more}") for more in ("&full=1", ""))
+        self.assertIn("DMO_events.1", {ev["id"] for ev in full[1]["events"]})
+        self.assertGreater(len(full[1]["decisions"]), len(plain[1]["decisions"]))
+        self.assertNotEqual(full[2]["ETag"], plain[2]["ETag"])
+        self.assertEqual(self.call("GET", "/super.js")[0], 200)
+        self.assertEqual(self.call("GET", "/super.js", token=False)[0], 401)
 
     def test_the_map_is_packed_once_and_kept_by_the_browser(self):
         version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
@@ -530,11 +545,41 @@ class ReadyWorldTest(unittest.TestCase):
         ids = {f["id"] for f in play["tree"]["focuses"]}
         self.assertTrue(ids and all(p in ids for f in play["tree"]["focuses"] for group in f["prereqs"] for p in group))
         self.assertTrue(play["history"] and all(day["t"] != "TUR" for day in play["history"]))
+        full = server.build_play_data("WORKTREE", self.bundle(), "TUR", "tr", True)["history"]
+        self.assertGreater(len(full), len(play["history"]) + 5)  # some days are only for a world where all play their trees
         self.assertEqual(len({(f["x"], f["y"]) for f in play["tree"]["focuses"]}), len(ids))
         for section in ("techs", "equipment", "units", "ideas", "nations", "armies"):
             self.assertTrue(play[section], section)
         states = {str(s["id"]) for s in play["states"]}
         self.assertEqual(states, {str(s[0]) for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]})
+
+    def test_doctrines_commanders_ships_planes_and_seas_are_there(self):
+        play = self.play("GER")
+        doctrines = {k: t for k, t in play["techs"].items() if t.get("doc")}
+        self.assertEqual({t["doc"] for t in doctrines.values()}, {"army", "navy", "air"})
+        self.assertTrue(all(t["xp"] > 0 and play["loc"].get(k) for k, t in doctrines.items()))
+        roles = " ".join(play["characters"].values())
+        for role in ("corps_commander", "field_marshal", "navy_leader"):
+            self.assertIn(role, roles)
+        army = play["orders"]["GER_1936"]
+        for kind in ("ships", "planes"):
+            self.assertTrue(sum(army[kind].values()) > 20 and all(word in play["equipment"] for key in army[kind] for word in key.split()[-1:]), kind)
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        self.assertGreater(len(info["seas"]), 40)
+        self.assertTrue(all(name and len(points) >= 2 and len(points) % 2 == 0 and all(-0.01 < x < 1.01 for x in points) for name, *points in info["seas"]))
+        names = [name for name, *_points in server.map_info("WORKTREE", self.bundle(), "en")["seas"]]
+        self.assertFalse([n for n in names if n.startswith("WORLD_")])
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_only_a_doctrine_is_a_doctrine(self):
+        text = '''technologies = {
+            radar = { research_cost = 1.5 start_year = 1936 xp_research_type = navy xp_boost_cost = 25 xp_research_bonus = 1.0 }
+            free_way = { doctrine = yes xp_research_type = air xp_unlock_cost = 0 infantry = { supply_consumption = -0.1 } }
+            old_way = { doctrine = yes }
+        }'''
+        techs = server.parse_technologies(text, "")
+        self.assertEqual([(techs[k].get("doc"), techs[k].get("xp")) for k in ("radar", "free_way", "old_way")], [(None, None), ("air", 0), ("army", 100)])
+        self.assertIn("supply_consumption_factor = -0.1", techs["free_way"]["mods"])
 
     def test_the_names_follow_the_language(self):
         names = [next(c["name"] for c in server.ready_countries("WORKTREE", self.bundle(), lang)["countries"] if c["tag"] == "GER") for lang in ("tr", "en")]
@@ -567,6 +612,124 @@ class ReadyWorldTest(unittest.TestCase):
         server.configure({"gamePath": False, "readyWorld": False}, self.mod, data, data / ".studio_token")
         self.assertEqual(server.ready_countries("WORKTREE", self.bundle(), "tr"), {"dates": [], "countries": []})
         self.assertEqual((self.play()["states"], self.play().get("readyMade")), ([], None))
+
+
+class ModCheckTest(unittest.TestCase):
+    """What modcheck.py finds in the files of a mod, with its file and line."""
+    FOCUS = """focus_tree = {
+	id = tst_tree
+	focus = {
+		id = TST_one
+		x = 1
+		y = 0
+		cost = 5
+		completion_reward = { country_event = tst.1 }
+	}
+	focus = {
+		id = TST_two
+		x = 2
+		y = 0
+		cost = 5
+		prerequisite = { focus = TST_onee }
+	}
+}
+"""
+    EVENTS = """add_namespace = tst
+country_event = {
+	id = tst.1
+	title = tst.1.t
+	desc = tst.1.d
+	is_triggered_only = yes
+	option = { name = tst.1.a }
+}
+"""
+    TEXTS = 'l_english:\n TST_one: "One"\n TST_one_desc: "."\n TST_two: "Two"\n TST_two_desc: "."\n tst.1.t: "T"\n tst.1.d: "D"\n tst.1.a: "A"\n'
+
+    def check(self, *more, focus=FOCUS, events=EVENTS, texts=TEXTS, bom=True):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            mod = Path(tmp) / "mod"
+            for rel, text in [("common/national_focus/tst.txt", focus), ("events/tst.txt", events), *more]:
+                (mod / rel).parent.mkdir(parents=True, exist_ok=True)
+                (mod / rel).write_text(text, encoding="utf-8")
+            loc = mod / "localisation/english/tst_l_english.yml"
+            loc.parent.mkdir(parents=True)
+            loc.write_text(texts, encoding="utf-8-sig" if bom else "utf-8")
+            server.configure({"gamePath": False, "readyWorld": False}, mod, Path(tmp), Path(tmp) / ".studio_token")
+            return self.issues()
+
+    @staticmethod
+    def issues():
+        found = server.check_mod("WORKTREE", server.build_ref_bundle("WORKTREE", ""), server.file_versions("WORKTREE", server.CHECKED_FOLDERS))
+        return [tuple(i) for i in found["issues"]]
+
+    def test_a_wrong_name_is_found_with_its_line_and_the_right_one(self):
+        self.assertIn(("bad", "unknown", "common/national_focus/tst.txt", 15, "focus", "TST_onee", "TST_one"), self.check())
+
+    def test_a_good_mod_has_no_mistakes(self):
+        self.assertEqual([i for i in self.check(focus=self.FOCUS.replace("onee", "one")) if i[0] != "maybe"], [])
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            server.configure({"gamePath": False}, DEMO, Path(tmp), Path(tmp) / ".studio_token")
+            self.assertEqual([i for i in self.issues() if i[0] == "bad"], [])
+
+    def test_brackets_quotes_and_ids(self):
+        codes = lambda **more: {(i[1], i[3]) for i in self.check(**more) if i[0] == "bad"}
+        self.assertIn(("open", 2), codes(events=self.EVENTS.rstrip()[:-1]))
+        self.assertIn(("extra", 9), codes(events=self.EVENTS + "}\n"))
+        self.assertIn(("twice", 10), codes(events=self.EVENTS + self.EVENTS.split("\n", 1)[1]))
+        self.assertIn(("namespace", 3), codes(events=self.EVENTS.replace("= tst\n", "= other\n")))
+        self.assertIn(("bom", 1), codes(bom=False))
+        self.assertIn(("loc-quote", 9), codes(texts=self.TEXTS + ' TST_x: "open\n'))
+
+    def test_a_bracket_in_a_comment_or_a_text_counts_for_nothing(self):
+        got = self.check(events=self.EVENTS + "# } } {\n", focus=self.FOCUS.replace("onee", "one"))
+        self.assertEqual([i for i in got if i[0] == "bad"], [])
+
+    def test_the_page_asks_for_mistakes_lines_and_changes(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            mod = Path(tmp) / "mod"
+            shutil.copytree(DEMO, mod)
+            server.configure({"gamePath": False}, mod, Path(tmp), Path(tmp) / ".studio_token")
+            srv = server.QuietThreadingHTTPServer(("127.0.0.1", 0), server.StudioHandler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+            def get(path, token=True):
+                headers = {"X-Studio-Token": server.STUDIO_TOKEN} if token else {}
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}{path}", headers=headers), timeout=20) as res:
+                        return res.status, json.loads(res.read())
+                except urllib.error.HTTPError as exc:
+                    with exc:
+                        return exc.code, None
+            try:
+                focuses = mod / "common/national_focus/DMO_focus.txt"
+                version = get("/api/version?ref=WORKTREE")[1]["version"]
+                self.assertEqual(get("/api/trees?ref=WORKTREE")[1]["version"], version)
+                self.assertEqual(get("/api/version?ref=WORKTREE")[1]["version"], version)
+                self.assertEqual([i for i in get("/api/check?ref=WORKTREE")[1]["issues"] if i[0] == "bad"], [])
+                text = focuses.read_text(encoding="utf-8")
+                focuses.write_text(text.replace("add_political_power", "add_politcal_power", 1), encoding="utf-8")
+                self.assertNotEqual(get("/api/version?ref=WORKTREE")[1]["version"], version)
+                line = text[:text.index("add_political_power")].count("\n") + 1
+                found = get("/api/find?ref=WORKTREE&word=add_politcal_power&word=nowhere_to_be_seen&word=.*")[1]
+                self.assertEqual(found, {"add_politcal_power": [["common/national_focus/DMO_focus.txt", line]], "nowhere_to_be_seen": []})
+                for path in ("/api/version", "/api/check", "/api/find"):
+                    self.assertGreaterEqual(get(f"{path}?ref=WORKTREE", token=False)[0], 400, path)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_names_from_the_documentation_of_the_game(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            game = Path(tmp) / "game"
+            (game / "common").mkdir(parents=True)
+            (game / "documentation").mkdir()
+            (game / "documentation/effects_documentation.md").write_text("# Effects\n" + "".join(f"## made_up_effect_{n}\nText\n" for n in range(60)), encoding="utf-8")
+            (game / "documentation/triggers_documentation.md").write_text("# Too few\n## one_trigger\n", encoding="utf-8")
+            server.configure({"gamePath": str(game)}, DEMO, Path(tmp), Path(tmp) / ".studio_token")
+            words = server.game_words()
+            self.assertEqual((len(words["effect"]), "trigger" in words), (60, False))
+            server.configure({"gamePath": False}, DEMO, Path(tmp), Path(tmp) / ".studio_token")
+            self.assertEqual(server.game_words(), {})
 
 
 class DdsTest(unittest.TestCase):

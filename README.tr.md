@@ -7,6 +7,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
 - **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini, savaşlarını, diplomasisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
 - **Hazır dünya**: oyun kurulu olmasa da, hatta modun olmasa da 1936 veya 1939'dan başlayıp istediğin ülkeyi oynayabilirsin
+- **Gözlemci modu**: bütün ülkeleri yapay zekâ oynar, sen haritadan izlersin; büyük dönüm noktaları **süper event** olarak ekrana gelir
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -43,15 +44,38 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Üretim**: verimi ve eksik kaynaklarıyla üretim hatları, stok ve pazardan alınan kaynaklar.
 - **Ordu**: tümen şablonları, insan ve teçhizatla eğitim, eldeki tümenler. Teçhizat ve birlik veren ya da alan etkiler buraya işler, bunları soran koşullar da buradan cevaplanır.
 - **Savaş**: tümenler haritadaki eyaletlerde durur, ikmal alır, savaşır, geri çekilir ve toprak alır. Savaş görünümünde tümenlerine dokun, sonra **Emir ver** düğmesine ve hedefe bas (sağ tık da olur). İstersen işi generallere bırakıp yalnızca her cephenin nasıl davranacağını seç. Arazi, tahkimat, ikmal, teçhizat ve denizden çıkarma hesaba katılır. Çok toprak kaybeden ülke teslim olur, topraklarını barış masasında paylaşırsın.
+- **Hava ve deniz**: uçaklar bölgelerde uçar, gemiler denizlerde dolaşır. Orada kimin güçlü olduğu muharebelerin gidişini, konvoyların ulaşmasını ve çıkarma yapılıp yapılamayacağını belirler. Bombardıman uçakları fabrikaları vurur, denizaltılar konvoy avlar. Gücünü bilgisayar paylaştırır, istersen nereye ne kadar gideceğini sen söylersin. İki harita görünümü kimin üstün olduğunu gösterir.
+- **Yakıt, komutanlar, doktrinler**: tanklar, gemiler ve uçaklar petrolden üretilen yakıtı harcar. Generaller, mareşaller ve amiraller bir cepheyi veya donanmayı yönetir, savaştıkça beceri kazanır. Doktrinler savaşta ve tatbikatta kazanılan tecrübeyle alınır.
 - **Diplomasi**: her ülkenin gücünü, savaşlarını ve sana bakışını gösteren bir sayfası var. Savaş gerekçesi hazırla, savaş ilan et, ittifak kur veya katıl, garanti ver, pakt veya barış öner; yapılamayan şeyin nedeni yanında yazar. Öteki ülkeler de ittifak kurup savaşır ve sana mektup yazar. Bunu kapatabilirsin.
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
 - Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
-- **Dünya** düğmesinin **Deneme** sayfasında istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
+- **İç savaş**: `start_civil_war` ülkeyi ikiye böler; topraklar, ordu, uçaklar ve gemiler paylaşılır. Kazanan taraf ülkenin tamamını alır.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Deniz ve hava savaşı yalnızca güç dengesi olarak sayılır. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
+### Gözlemci modu ve süper eventler
 
-Hesaplanmayanlar: yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Ülke seçme ekranındaki **Gözlemci modu** kartı veya üstteki **Gözlemci** düğmesi hiçbir ülkeyi sana vermez. Bütün ülkeler odaklarını, eventlerini, kararlarını, yasalarını, danışmanlarını, üretimini ve savaşlarını yapay zekâyla yürütür.
+
+- **Kamera** (`C`) olayların ve cephelerin peşinden gider. Haritayı kendin oynatırsan bir süre bekler, sonra devam eder.
+- **Dünya** sayfasında güçlerin yıllara göre grafiği, savaşların iki tarafı ve ittifaklar vardır. Bir ülkeye dokununca odağı, danışmanları ve kararları açılır; **Ağacını aç** odak ağacının neresinde olduğunu gösterir. Haritanın **İttifaklar** görünümü blokları boyar.
+- **Süper eventler**: dünya savaşı, teslim olan büyük ülke, düşen başkent, iç savaş, yeni ittifak, büyük kuşatma, atom bombası, barış ve benzerleri kendi resmi ve müziğiyle ekrana gelir. `Boşluk` sıradakine geçer, `Esc` hepsini kapatır. **Süper** sayfasında hepsi birikir; hepsini mi, yalnızca en büyükleri mi göreceğini ve sesi oradan seçersin. Resimler ve sesler tarayıcıda çizilip çalınır, hiçbiri oyundan alınmadı.
+- **Modunun süper eventleri** de aynı pencerede açılır: ID'sinde, resminde veya başlık anahtarında `super_event` ya da `superevent` geçen eventler böyle sayılır.
+- **Atla** sıradaki süper evente, takvim ise seçtiğin güne kadar olabildiğince hızlı ilerler. `←` geri sarar.
+- Bir ülkeyi kendin oynarken ötekilerin de ağaçlarını oynamasını istersen ülke seçerken **Tam yapay zekâ**yı aç. **Taslaklarım da oynasın** açıkken yapay zekâ, taslağı olan ülkeleri senin taslağınla oynar.
+
+Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, bazen hiç yenilmez. Oyun kuruluysa odak ağacını yalnızca modunda ağacı olan ülkeler oynar.
+
+### Modunu dene
+### Modunu dene
+
+- **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Her şeyi dene**: her odak ödülünü, kararı ve event seçeneğini oyunun bir kopyasında birer kez çalıştırır, yanlış yazılmış komutları bulur. Süren oyunun değişmez.
+- **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
+- **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
+
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Uyum (compliance) ve direniş (resistance) değerleri tutulur ve koşullarda sorulabilir, ama kendiliğinden değişmez ve işgali etkilemez. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
+
+Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
 ### Hazır dünya
 
@@ -59,7 +83,7 @@ Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klas
 
 - 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
 - 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.
-- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
+- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. İspanya 1936'da ikiye bölünür. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
 - Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
 
 Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.

@@ -8,6 +8,7 @@ focus_tree = {
 		x = 36
 		y = 0
 		cost = 5
+		ai_will_do = { base = 3 }
 		completion_reward = { 219 = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } } }
 	}
 	focus = {
@@ -17,6 +18,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = SOV_second_plan }
+		ai_will_do = { base = 3 }
 		completion_reward = { random_owned_state = { limit = { is_core_of = SOV has_state_category = city } add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } random_owned_state = { limit = { is_core_of = SOV has_state_category = large_city } add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
 	}
 	focus = {
@@ -69,6 +71,7 @@ focus_tree = {
 		y = 3
 		cost = 10
 		prerequisite = { focus = SOV_karelian_question }
+		ai_will_do = { base = 3 }
 		completion_reward = { add_ideas = SOV_deep_defence_idea army_experience = 25 }
 	}
 	focus = {
@@ -80,6 +83,7 @@ focus_tree = {
 		prerequisite = { focus = SOV_second_plan }
 		available = { is_in_faction = no }
 		bypass = { is_in_faction = yes }
+		ai_will_do = { base = 3 }
 		completion_reward = { create_faction = WORLD_comintern add_to_faction = MON }
 	}
 }

@@ -15,13 +15,13 @@
 
 # Countries as they stand then: tag | ruling ideology | supporters | leader | kind of rule | stability, war support |
 # conscription, economy, trade | divisions | planes, capital ships, escorts, submarines | more
-GER | fascism | 1 2 93 4 | Adolf Hitler | nazism | 80 65 | extensive war export | 86 1 6 6 | 3600 7 34 57 | guard = SLO
-ITA | fascism | 3 5 80 12 | Benito Mussolini | fascism_ideology | 65 50 | extensive partial export | 58 3 5 3 | 1700 6 120 106 | at = Addis Ababa 8, Tripoli 8, Tirana 4, Asmara 3
-JAP | fascism | 8 1 65 26 | Hirohito | fascism_ideology | 70 75 | extensive war export | 46 4 2 2 | 1900 16 140 60 | war = CHI, at = Beijing 5, Nanjing 6, Wuhan 6, Taiyuan 4, Harbin 8, Guangzhou 3
-SOV | communism | 1 90 1 8 | Joseph Stalin | stalinism | 60 55 | extensive partial closed | 126 22 10 12 | 6500 4 56 150 | at = Chita 14, Vladivostok 8, Khabarovsk 6, Tbilisi 6
+GER | fascism | 1 2 93 4 | Adolf Hitler | nazism | 80 65 | extensive war export | 86 1 6 6 | 3600 7 34 57 | guard = SLO, cas = 0.13
+ITA | fascism | 3 5 80 12 | Benito Mussolini | fascism_ideology | 65 50 | extensive partial export | 58 3 5 3 | 1700 6 120 106 | at = Addis Ababa 8, Tripoli 8, Tirana 4, Asmara 3, cas = 0.05
+JAP | fascism | 8 1 65 26 | Hirohito | fascism_ideology | 70 75 | extensive war export | 46 4 2 2 | 1900 16 140 60 | war = CHI, at = Beijing 5, Nanjing 6, Wuhan 6, Taiyuan 4, Harbin 8, Guangzhou 3, cas = 0.14
+SOV | communism | 1 90 1 8 | Joseph Stalin | stalinism | 60 55 | extensive partial closed | 126 22 10 12 | 6500 4 56 150 | at = Chita 14, Vladivostok 8, Khabarovsk 6, Tbilisi 6, cas = 0.08
 ENG | democratic | 90 2 5 3 | Neville Chamberlain | conservatism | 75 40 | limited partial export | 28 1 4 3 | 2100 21 190 60 | guard = POL ROM GRE, at = Cairo 4, Jerusalem 2, Singapore 2, Hong Kong 1, Delhi 2, Valletta 1, Gibraltar 1
 FRA | democratic | 68 15 9 8 | Albert Lebrun | liberalism | 50 35 | extensive partial export | 78 5 6 5 | 1800 9 90 78 | guard = POL ROM GRE, at = Algiers 5, Casablanca 4, Tunis 4, Damascus 3, Hanoi 2
-USA | democratic | 93 1 3 3 | Franklin D. Roosevelt | liberalism | 70 10 | volunteer civilian export | 16 2 1 1 | 2300 20 250 95 | at = Manila 1, Hawaii 1
+USA | democratic | 93 1 3 3 | Franklin D. Roosevelt | liberalism | 70 10 | volunteer civilian export | 16 2 1 1 | 2300 20 250 95 | at = Manila 1, Hawaii 1, cas = 0.12
 POL | neutrality | 28 4 8 60 | Ignacy Mościcki | despotism | 65 75 | limited partial export | 39 11 1 0 | 450 0 6 5 | at = Lodz 4, Poznan 4, Krakow 4, Bydgoszcz 4
 SPR | fascism | 4 6 60 30 | Francisco Franco | falangism | 50 20 | limited civilian export | 30 2 0 0 | 420 1 18 4 | at = Tetouan 4
 CHI | neutrality | 12 14 8 66 | Chiang Kai-shek | despotism | 45 85 | extensive war export | 120 6 1 0 | 150 0 0 0 | faction = Chinese United Front, with = PRC SHX XSM GXC YUN, at = Changsha 12, Nanchang 10, Yichang 10, Xian 10, Zhengzhou 8

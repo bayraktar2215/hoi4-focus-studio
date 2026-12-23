@@ -1,13 +1,18 @@
 # What the other countries did, and when. Played day by day while "history" is on; never for the country you play.
 # date | who | focus whose reward is given, or an effect | only if | headline in Turkish | headline in English
+# A day with a + after its date counts only while every country plays its own tree: they are stronger then, and need more of a push.
 # With a focus its own conditions must hold too, and its name is the headline. Weeks later is still fine, for a while.
 1936.3.7 | GER | GER_rhineland
 1936.5.9 | ITA | annex_country = { target = ETH transfer_troops = no } add_named_threat = { threat = 3 name = WORLD_ethiopia } | has_war_with = ETH | İtalya, Etiyopya'yı ilhak etti | Italy annexes Ethiopia
+1936.7.18 | SPR | start_civil_war = { ideology = fascism ruling_party = democratic size = 0.55 capital = @Old_Castile states = { @Old_Castile @Galicia @Western_Andalusia @Aragon @Spanish_Morocco @Ceuta @Canary_Islands @Balearic_Islands @Saguia_el-Hamra @Rio_de_Oro } } random_other_country = { limit = { original_tag = SPR has_government = fascism } create_country_leader = { name = "Francisco Franco" ideology = falangism } PREV = { add_ai_strategy = { type = front_control id = PREV execute_order = no } } } | has_civil_war = no has_war = no has_government = democratic | İspanya ikiye bölündü | Spain breaks in two
 1936.8.1 | GER | GER_four_year_plan
 1936.10.25 | GER | create_faction = WORLD_axis diplomatic_relation = { country = ITA relation = non_aggression_pact } | is_in_faction = no ITA = { has_government = fascism is_in_faction = no } | Roma ile Berlin aynı safta | Rome and Berlin stand together
+1936.11.8 | SPR | random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = no } } add_manpower = 50000 | has_civil_war = yes | Madrid önünde cephe durdu | The front stops before Madrid
 1936.12.1 | USA | USA_second_new_deal
 1937.1.10 | SOV | SOV_second_plan
+1937.4.1 | SPR | random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = yes } add_manpower = 60000 } | has_civil_war = yes | Kuzey İspanya'da taarruz | Attack in the north of Spain
 1937.6.1 | JAP | JAP_national_mobilisation
+1937.6.20 | SPR | random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = no } } | has_civil_war = yes | İspanya'da cephe yeniden duruldu | The front in Spain is quiet again
 1937.7.7 | JAP | declare_war_on = { target = CHI type = annex_everything } | country_exists = CHI NOT = { has_war_with = CHI } | Köprüde silahlar patladı: Japonya Çin'e saldırdı | Shots at the bridge: Japan attacks China
 1937.7.8 | CHI | add_ideas = CHI_endless_land | has_war_with = JAP | Çin geri çekilerek zaman kazanıyor | China trades land for time
 1937.8.20 | CHI | CHI_united_front | has_war = yes
@@ -16,6 +21,7 @@
 1938.2.12 | JAP | add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } | has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 }
 1938.3.12 | GER | GER_anschluss
 1938.4.14 | JAP | add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } | has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 }
+1938.6.1 | SPR | random_other_country = { limit = { original_tag = SPR has_government = fascism } add_manpower = 150000 create_unit = { division = "division_template = \"Infantry Division\"" owner = THIS count = 10 } } create_unit = { division = "division_template = \"Infantry Division\"" owner = SPR count = 3 } | has_civil_war = yes | İspanya'da iki taraf da yeni tümenler kuruyor | Both sides in Spain raise new divisions
 1938.6.1 | ENG | ENG_shadow_factories
 1938.6.1 | FRA | FRA_new_arms
 1938.6.14 | JAP | add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } | has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 }
@@ -25,15 +31,19 @@
 1938.11.1 | SOV | SOV_factories_of_the_urals
 1938.11.5 | JAP | add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } | has_war_with = CHI CHI = { has_capitulated = no } | Çin cephesi dondu: Japon ordusu ilerlemeyi bıraktı | Stalemate in China: the Japanese advance halts
 1938.11.6 | CHI | add_ai_strategy = { type = front_control id = JAP execute_order = no } add_ai_strategy = { type = front_control id = MAN execute_order = no } add_ai_strategy = { type = front_control id = MEN execute_order = no } | has_war_with = JAP | Çin derinliklere çekilip bekliyor | China withdraws inland and waits
+1938.12.23 | SPR | add_ideas = SPR_empty_depots random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ideas = SPR_help_from_abroad add_ai_strategy = { type = front_control id = SPR execute_order = yes } } | has_civil_war = yes | İspanya'da son taarruz: Katalonya | The last attack in Spain: Catalonia
 1939.1.1 | SOV | SOV_end_of_the_purge
 1939.3.15 | GER | GER_end_of_czechoslovakia
 1939.3.16 | HUN | transfer_state = 73 73 = { add_core_of = HUN } | SLO = { owns_state = 73 } | Macaristan, Karpat Rutenyası'nı aldı | Hungary takes Carpathian Ruthenia
 1939.3.23 | GER | GER_memel
+1939.3.28 | SPR | random_other_country = { limit = { original_tag = SPR has_government = fascism } annex_country = { target = SPR transfer_troops = no } } | has_civil_war = yes | Madrid düştü: İspanya İç Savaşı bitti | Madrid falls: the war in Spain is over
 1939.3.31 | ENG | swap_ideas = { remove_idea = ENG_memory_of_the_trenches add_idea = ENG_steady_resolve } add_war_support = 0.15 give_guarantee = POL give_guarantee = ROM give_guarantee = GRE | country_exists = POL has_war = no | Londra'dan Varşova'ya söz | London gives Warsaw its word
 1939.3.31 | FRA | give_guarantee = POL give_guarantee = ROM give_guarantee = GRE | country_exists = POL has_war = no | Paris de Varşova'nın yanında | Paris stands by Warsaw too
 1939.4.7 | ITA | ITA_albania
 1939.7.23 | TUR | TUR_hatay
 1939.8.23 | GER | GER_pact_with_moscow
+1939.8.31 | ENG | add_ai_strategy = { type = front_control id = GER execute_order = no } FRA = { add_ai_strategy = { type = front_control id = GER execute_order = no } } | country_exists = GER NOT = { has_war_with = GER } | Londra ve Paris savunma planlarını seçti | London and Paris choose to stay on the defensive
+1939.9.1+ | POL | add_timed_idea = { idea = WORLD_taken_by_surprise days = 60 } | has_war_with = GER | Polonya hazırlıksız yakalandı | Poland is caught off guard
 1939.9.1 | GER | add_ideas = WORLD_lightning_war declare_war_on = { target = POL type = annex_everything } | country_exists = POL NOT = { has_war_with = POL } | Almanya Polonya'ya saldırdı | Germany attacks Poland
 1939.9.3 | ENG | declare_war_on = { target = GER type = puppet_wargoal_focus } | POL = { has_war_with = GER } NOT = { has_war_with = GER } | Birleşik Krallık savaş ilan etti | The United Kingdom declares war
 1939.9.3 | FRA | declare_war_on = { target = GER type = puppet_wargoal_focus } | POL = { has_war_with = GER } NOT = { has_war_with = GER } | Fransa savaş ilan etti | France declares war
@@ -43,22 +53,34 @@
 1939.10.10 | GER | add_ai_strategy = { type = front_control id = FRA execute_order = no } | has_war_with = FRA FRA = { has_capitulated = no } | Batıda oturma savaşı | The phoney war in the west
 1939.11.30 | SOV | declare_war_on = { target = FIN type = annex_everything } | country_exists = FIN NOT = { has_war_with = FIN } has_war = no FIN = { is_in_faction = no } | Kış Savaşı başladı | The Winter War begins
 1940.4.9 | GER | declare_war_on = { target = DEN type = puppet_wargoal_focus } declare_war_on = { target = NOR type = puppet_wargoal_focus } | has_war_with = ENG country_exists = DEN country_exists = NOR NOT = { has_war_with = DEN } | Almanya Danimarka ve Norveç'e saldırdı | Germany attacks Denmark and Norway
-1940.5.10 | GER | add_ai_strategy = { type = front_control id = FRA execute_order = yes } declare_war_on = { target = BEL type = annex_everything } declare_war_on = { target = HOL type = annex_everything } declare_war_on = { target = LUX type = annex_everything } | has_war_with = FRA country_exists = BEL country_exists = HOL NOT = { has_war_with = BEL } | Batıda taarruz: Almanya Benelüks'te | The attack in the west: Germany enters the Low Countries
+1940.5.10+ | HOL | add_timed_idea = { idea = WORLD_taken_by_surprise days = 60 } | has_war_with = GER
+1940.5.10+ | BEL | add_timed_idea = { idea = WORLD_taken_by_surprise days = 60 } | has_war_with = GER
+1940.5.10 | GER | FRA = { add_ai_strategy = { type = front_control id = GER execution_type = balanced } } ENG = { add_ai_strategy = { type = front_control id = GER execution_type = balanced } } add_ai_strategy = { type = front_control id = FRA execute_order = yes } declare_war_on = { target = BEL type = annex_everything } declare_war_on = { target = HOL type = annex_everything } declare_war_on = { target = LUX type = annex_everything } | has_war_with = FRA country_exists = BEL country_exists = HOL NOT = { has_war_with = BEL } | Batıda taarruz: Almanya Benelüks'te | The attack in the west: Germany enters the Low Countries
 1940.5.14 | FRA | swap_ideas = { remove_idea = WORLD_waiting_behind_the_line add_idea = WORLD_broken_line } | has_idea = WORLD_waiting_behind_the_line has_war_with = GER | Sedan'da cephe yarıldı | The front is broken at Sedan
+1940.5.20+ | ENG | add_timed_idea = { idea = WORLD_taken_by_surprise days = 60 } | has_war_with = GER FRA = { has_idea = WORLD_broken_line } | İngiliz birlikleri kıyıya çekiliyor | The British troops fall back to the coast
 1940.6.10 | ITA | GER = { add_to_faction = ITA } declare_war_on = { target = FRA type = annex_everything } declare_war_on = { target = ENG type = annex_everything } | has_war = no GER = { has_war_with = FRA } FRA = { surrender_progress > 0.15 } | İtalya savaşa girdi | Italy enters the war
 1940.6.17 | SOV | annex_country = { target = EST transfer_troops = no } annex_country = { target = LAT transfer_troops = no } annex_country = { target = LIT transfer_troops = no } | country_exists = EST country_exists = LAT country_exists = LIT EST = { is_in_faction = no has_war = no } LAT = { is_in_faction = no has_war = no } LIT = { is_in_faction = no has_war = no } | Baltık ülkeleri Sovyetlere katıldı | The Baltic states are taken into the Soviet Union
 1940.6.28 | SOV | SOV_bessarabia
 1940.9.27 | JAP | JAP_three_power_pact
-1940.10.28 | ITA | declare_war_on = { target = GRE type = annex_everything } | country_exists = GRE NOT = { has_war_with = GRE } has_war_with = ENG | İtalya Yunanistan'a saldırdı | Italy attacks Greece
+1940.10.28 | ITA | declare_war_on = { target = GRE type = annex_everything } | country_exists = GRE GRE = { is_subject = no } NOT = { has_war_with = GRE } has_war_with = ENG | İtalya Yunanistan'a saldırdı | Italy attacks Greece
 1940.11.20 | GER | add_to_faction = HUN | HUN = { is_in_faction = no NOT = { has_war_with = GER } } is_faction_leader = yes has_war = yes | Macaristan Mihver'e katıldı | Hungary joins the Axis
 1940.11.23 | GER | add_to_faction = ROM | ROM = { is_in_faction = no NOT = { has_war_with = GER } } is_faction_leader = yes has_war = yes | Romanya Mihver'e katıldı | Romania joins the Axis
 1941.3.1 | GER | add_to_faction = BUL | BUL = { is_in_faction = no NOT = { has_war_with = GER } } is_faction_leader = yes has_war = yes | Bulgaristan Mihver'e katıldı | Bulgaria joins the Axis
-1941.4.6 | GER | declare_war_on = { target = YUG type = annex_everything } declare_war_on = { target = GRE type = annex_everything } | country_exists = YUG YUG = { is_in_faction = no } NOT = { has_war_with = YUG } is_faction_leader = yes | Balkan seferi başladı | The Balkan campaign begins
+1941.4.6 | GER | declare_war_on = { target = YUG type = annex_everything } if = { limit = { country_exists = GRE GRE = { is_subject = no } NOT = { has_war_with = GRE } } declare_war_on = { target = GRE type = annex_everything } } | country_exists = YUG YUG = { is_in_faction = no is_subject = no } NOT = { has_war_with = YUG } is_faction_leader = yes has_war_with = ENG | Balkan seferi başladı | The Balkan campaign begins
 1941.6.22 | GER | declare_war_on = { target = SOV type = annex_everything } | NOT = { has_war_with = SOV } OR = { NOT = { country_exists = FRA } FRA = { has_capitulated = yes } NOT = { has_war_with = FRA } } | Doğuda taarruz: Almanya Sovyetlere saldırdı | The attack in the east: Germany invades the Soviet Union
 1941.6.23 | SOV | add_timed_idea = { idea = WORLD_taken_by_surprise days = 90 } | has_war_with = GER | Kızıl Ordu sınırda gafil avlandı | The Red Army is taken by surprise at the border
 1941.7.3 | SOV | add_ideas = SOV_war_of_the_fatherland | has_war_with = GER | Moskova halkı vatan savunmasına çağırdı | Moscow calls the people to defend the fatherland
 1941.12.5 | GER | add_timed_idea = { idea = WORLD_frozen_army days = 100 } | has_war_with = SOV | Alman ordusu Rus kışında dondu | The German army freezes in the Russian winter
+1941.12.6 | SOV | add_ideas = SOV_fresh_divisions | has_war_with = GER | Doğudan gelen tümenler cepheye ulaştı | Divisions from the east reach the front
 1941.12.7 | JAP | declare_war_on = { target = USA type = annex_everything } declare_war_on = { target = ENG type = annex_everything } declare_war_on = { target = HOL type = annex_everything } | NOT = { has_war_with = USA } country_exists = USA | Pasifik'te ani baskın: Japonya ABD'ye saldırdı | A sudden blow in the Pacific: Japan attacks the United States
 1941.12.11 | ENG | add_to_faction = USA | USA = { is_in_faction = no has_war = yes } is_faction_leader = yes has_war = yes | ABD Müttefikler'e katıldı | The United States joins the Allies
+1942.5.8+ | GER | declare_war_on = { target = SOV type = annex_everything } | NOT = { has_war_with = SOV } has_war_with = ENG OR = { NOT = { country_exists = FRA } FRA = { has_capitulated = yes } NOT = { has_war_with = FRA } } | Doğuda taarruz: Almanya Sovyetlere saldırdı | The attack in the east: Germany invades the Soviet Union
 1942.11.8 | ENG | remove_ideas = WORLD_waiting_behind_the_line | has_idea = WORLD_waiting_behind_the_line has_war = yes | Müttefikler taarruza geçiyor | The Allies go on the attack
 1942.11.19 | GER | swap_ideas = { remove_idea = WORLD_lightning_war add_idea = WORLD_stretched_too_far } | has_idea = WORLD_lightning_war has_war_with = SOV | Doğuda Alman taarruzu durdu | The German attack in the east has stopped
+1943.1.18+ | SOV | add_ideas = WORLD_marching_west | has_war_with = GER | Kızıl Ordu batıya yürüyor | The Red Army marches west
+1943.2.2+ | GER | swap_ideas = { remove_idea = WORLD_lightning_war add_idea = WORLD_stretched_too_far } | has_idea = WORLD_lightning_war has_war_with = ENG | Alman taarruzlarının hızı kesildi | The German attacks lose their force
+1943.7.25+ | ITA | add_ideas = WORLD_tired_of_war | has_war_with = ENG | Roma'da halk barış istiyor | Rome asks for peace
+1944.6.6 | USA | add_ideas = WORLD_second_front | has_war_with = GER | Batıda ikinci cephe | A second front in the west
+1944.6.6 | ENG | add_ideas = WORLD_second_front | has_war_with = GER | İngiliz birlikleri taarruza kalktı | The British troops go on the attack
+1944.6.22 | GER | swap_ideas = { remove_idea = WORLD_stretched_too_far add_idea = WORLD_out_of_reserves } | has_idea = WORLD_stretched_too_far has_war = yes | Alman ordusu son yedeklerini cepheye sürdü | The German army sends its last reserves to the front
+1944.10.20 | JAP | add_ideas = WORLD_out_of_reserves | has_war_with = USA | Japonya'nın adalarla bağı kopuyor | Japan is cut off from its islands

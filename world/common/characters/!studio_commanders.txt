@@ -1,0 +1,94 @@
+# Made by tools/world/rules.py.
+characters = {
+	GER_cmd_gerd_von_rundstedt = { name = "Gerd von Rundstedt" field_marshal = { skill = 4 traits = { offensive_doctrine } } }
+	GER_cmd_erwin_rommel = { name = "Erwin Rommel" corps_commander = { skill = 4 traits = { panzer_leader desert_fox } } }
+	GER_cmd_heinz_guderian = { name = "Heinz Guderian" corps_commander = { skill = 4 traits = { panzer_leader } } }
+	GER_cmd_erich_von_manstein = { name = "Erich von Manstein" corps_commander = { skill = 5 traits = { trickster panzer_leader } } }
+	GER_cmd_fedor_von_bock = { name = "Fedor von Bock" field_marshal = { skill = 3 traits = { offensive_doctrine } } }
+	GER_cmd_walter_model = { name = "Walter Model" corps_commander = { skill = 3 traits = { defensive_doctrine } } }
+	GER_cmd_karl_donitz = { name = "Karl Dönitz" navy_leader = { skill = 4 traits = { seawolf } } }
+	GER_cmd_erich_raeder = { name = "Erich Raeder" navy_leader = { skill = 3 traits = { superior_tactician } } }
+	ITA_cmd_pietro_badoglio = { name = "Pietro Badoglio" field_marshal = { skill = 2 traits = { old_guard } } }
+	ITA_cmd_rodolfo_graziani = { name = "Rodolfo Graziani" corps_commander = { skill = 2 traits = { desert_fox } } }
+	ITA_cmd_giovanni_messe = { name = "Giovanni Messe" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	ITA_cmd_ettore_bastico = { name = "Ettore Bastico" corps_commander = { skill = 2 traits = {  } } }
+	ITA_cmd_italo_gariboldi = { name = "Italo Gariboldi" corps_commander = { skill = 2 traits = {  } } }
+	ITA_cmd_inigo_campioni = { name = "Inigo Campioni" navy_leader = { skill = 2 traits = {  } } }
+	JAP_cmd_hajime_sugiyama = { name = "Hajime Sugiyama" field_marshal = { skill = 3 traits = { offensive_doctrine } } }
+	JAP_cmd_tomoyuki_yamashita = { name = "Tomoyuki Yamashita" corps_commander = { skill = 4 traits = { jungle_rat trickster } } }
+	JAP_cmd_yasuji_okamura = { name = "Yasuji Okamura" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	JAP_cmd_hisaichi_terauchi = { name = "Hisaichi Terauchi" field_marshal = { skill = 2 traits = {  } } }
+	JAP_cmd_isoroku_yamamoto = { name = "Isoroku Yamamoto" navy_leader = { skill = 4 traits = { superior_tactician } } }
+	JAP_cmd_chuichi_nagumo = { name = "Chūichi Nagumo" navy_leader = { skill = 3 traits = {  } } }
+	SOV_cmd_georgy_zhukov = { name = "Georgy Zhukov" field_marshal = { skill = 4 traits = { offensive_doctrine } } }
+	SOV_cmd_konstantin_rokossovsky = { name = "Konstantin Rokossovsky" corps_commander = { skill = 4 traits = { panzer_leader } } }
+	SOV_cmd_ivan_konev = { name = "Ivan Konev" corps_commander = { skill = 3 traits = { infantry_leader winter_specialist } } }
+	SOV_cmd_semyon_timoshenko = { name = "Semyon Timoshenko" field_marshal = { skill = 2 traits = { defensive_doctrine } } }
+	SOV_cmd_aleksandr_vasilevsky = { name = "Aleksandr Vasilevsky" corps_commander = { skill = 4 traits = { organisational_leader } } }
+	SOV_cmd_vasily_chuikov = { name = "Vasily Chuikov" corps_commander = { skill = 3 traits = { defensive_doctrine } } }
+	SOV_cmd_nikolai_kuznetsov = { name = "Nikolai Kuznetsov" navy_leader = { skill = 2 traits = {  } } }
+	ENG_cmd_alan_brooke = { name = "Alan Brooke" field_marshal = { skill = 3 traits = { organisational_leader } } }
+	ENG_cmd_bernard_montgomery = { name = "Bernard Montgomery" corps_commander = { skill = 4 traits = { infantry_leader desert_fox } } }
+	ENG_cmd_archibald_wavell = { name = "Archibald Wavell" corps_commander = { skill = 3 traits = { desert_fox } } }
+	ENG_cmd_william_slim = { name = "William Slim" corps_commander = { skill = 4 traits = { jungle_rat logistics_wizard } } }
+	ENG_cmd_harold_alexander = { name = "Harold Alexander" field_marshal = { skill = 3 traits = { defensive_doctrine } } }
+	ENG_cmd_andrew_cunningham = { name = "Andrew Cunningham" navy_leader = { skill = 4 traits = { superior_tactician } } }
+	ENG_cmd_john_tovey = { name = "John Tovey" navy_leader = { skill = 3 traits = { ironside } } }
+	FRA_cmd_maurice_gamelin = { name = "Maurice Gamelin" field_marshal = { skill = 2 traits = { defensive_doctrine } } }
+	FRA_cmd_maxime_weygand = { name = "Maxime Weygand" corps_commander = { skill = 2 traits = { old_guard } } }
+	FRA_cmd_charles_de_gaulle = { name = "Charles de Gaulle" corps_commander = { skill = 3 traits = { panzer_leader } } }
+	FRA_cmd_alphonse_juin = { name = "Alphonse Juin" corps_commander = { skill = 3 traits = { trait_mountaineer } } }
+	FRA_cmd_henri_giraud = { name = "Henri Giraud" corps_commander = { skill = 2 traits = { infantry_leader } } }
+	FRA_cmd_francois_darlan = { name = "François Darlan" navy_leader = { skill = 3 traits = {  } } }
+	USA_cmd_george_marshall = { name = "George Marshall" field_marshal = { skill = 3 traits = { organisational_leader } } }
+	USA_cmd_dwight_d_eisenhower = { name = "Dwight D. Eisenhower" field_marshal = { skill = 4 traits = { logistics_wizard } } }
+	USA_cmd_george_s_patton = { name = "George S. Patton" corps_commander = { skill = 4 traits = { panzer_leader } } }
+	USA_cmd_omar_bradley = { name = "Omar Bradley" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	USA_cmd_douglas_macarthur = { name = "Douglas MacArthur" corps_commander = { skill = 3 traits = { jungle_rat } } }
+	USA_cmd_chester_nimitz = { name = "Chester Nimitz" navy_leader = { skill = 4 traits = { superior_tactician } } }
+	USA_cmd_ernest_king = { name = "Ernest King" navy_leader = { skill = 3 traits = { ironside } } }
+	TUR_cmd_fevzi_cakmak = { name = "Fevzi Çakmak" field_marshal = { skill = 3 traits = { defensive_doctrine old_guard } } }
+	TUR_cmd_kazim_orbay = { name = "Kâzım Orbay" corps_commander = { skill = 2 traits = { trait_mountaineer } } }
+	TUR_cmd_fahrettin_altay = { name = "Fahrettin Altay" corps_commander = { skill = 3 traits = { offensive_doctrine } } }
+	TUR_cmd_asim_gunduz = { name = "Asım Gündüz" corps_commander = { skill = 2 traits = { organisational_leader } } }
+	TUR_cmd_mehmet_ali_ulgen = { name = "Mehmet Ali Ülgen" navy_leader = { skill = 2 traits = {  } } }
+	POL_cmd_edward_rydz_smigly = { name = "Edward Rydz-Śmigły" field_marshal = { skill = 2 traits = { defensive_doctrine } } }
+	POL_cmd_wladyslaw_sikorski = { name = "Władysław Sikorski" corps_commander = { skill = 3 traits = { organisational_leader } } }
+	POL_cmd_wladyslaw_anders = { name = "Władysław Anders" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	POL_cmd_stanislaw_maczek = { name = "Stanisław Maczek" corps_commander = { skill = 3 traits = { panzer_leader } } }
+	POL_cmd_jozef_unrug = { name = "Józef Unrug" navy_leader = { skill = 2 traits = {  } } }
+	CHI_cmd_bai_chongxi = { name = "Bai Chongxi" corps_commander = { skill = 3 traits = { trickster } } }
+	CHI_cmd_chen_cheng = { name = "Chen Cheng" corps_commander = { skill = 2 traits = { infantry_leader } } }
+	CHI_cmd_xue_yue = { name = "Xue Yue" corps_commander = { skill = 3 traits = { defensive_doctrine } } }
+	CHI_cmd_du_yuming = { name = "Du Yuming" corps_commander = { skill = 2 traits = { panzer_leader } } }
+	CHI_cmd_he_yingqin = { name = "He Yingqin" field_marshal = { skill = 2 traits = {  } } }
+	PRC_cmd_zhu_de = { name = "Zhu De" field_marshal = { skill = 3 traits = { offensive_doctrine } } }
+	PRC_cmd_peng_dehuai = { name = "Peng Dehuai" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	PRC_cmd_lin_biao = { name = "Lin Biao" corps_commander = { skill = 4 traits = { trickster } } }
+	GXC_cmd_li_zongren = { name = "Li Zongren" corps_commander = { skill = 3 traits = { defensive_doctrine } } }
+	FIN_cmd_carl_gustaf_mannerheim = { name = "Carl Gustaf Mannerheim" field_marshal = { skill = 4 traits = { winter_specialist defensive_doctrine } } }
+	FIN_cmd_paavo_talvela = { name = "Paavo Talvela" corps_commander = { skill = 3 traits = { winter_specialist } } }
+	YUG_cmd_dusan_simovic = { name = "Dušan Simović" corps_commander = { skill = 2 traits = {  } } }
+	YUG_cmd_danilo_kalafatovic = { name = "Danilo Kalafatović" corps_commander = { skill = 2 traits = {  } } }
+	GRE_cmd_alexandros_papagos = { name = "Alexandros Papagos" field_marshal = { skill = 3 traits = { trait_mountaineer defensive_doctrine } } }
+	ROM_cmd_ion_antonescu = { name = "Ion Antonescu" field_marshal = { skill = 2 traits = {  } } }
+	ROM_cmd_petre_dumitrescu = { name = "Petre Dumitrescu" corps_commander = { skill = 2 traits = { infantry_leader } } }
+	HUN_cmd_gusztav_jany = { name = "Gusztáv Jány" corps_commander = { skill = 2 traits = {  } } }
+	BUL_cmd_nikola_mihov = { name = "Nikola Mihov" corps_commander = { skill = 2 traits = {  } } }
+	CZE_cmd_ludvik_krejci = { name = "Ludvík Krejčí" corps_commander = { skill = 2 traits = { defensive_doctrine } } }
+	SPR_cmd_jose_miaja = { name = "José Miaja" corps_commander = { skill = 2 traits = { defensive_doctrine } } }
+	SPR_cmd_vicente_rojo = { name = "Vicente Rojo" corps_commander = { skill = 3 traits = { organisational_leader } } }
+	SWE_cmd_olof_thornell = { name = "Olof Thörnell" corps_commander = { skill = 2 traits = { defensive_doctrine } } }
+	NOR_cmd_otto_ruge = { name = "Otto Ruge" corps_commander = { skill = 2 traits = { trait_mountaineer } } }
+	HOL_cmd_henri_winkelman = { name = "Henri Winkelman" corps_commander = { skill = 2 traits = { defensive_doctrine } } }
+	HOL_cmd_conrad_helfrich = { name = "Conrad Helfrich" navy_leader = { skill = 2 traits = {  } } }
+	BEL_cmd_raoul_van_overstraeten = { name = "Raoul Van Overstraeten" corps_commander = { skill = 2 traits = { defensive_doctrine } } }
+	SWI_cmd_henri_guisan = { name = "Henri Guisan" corps_commander = { skill = 3 traits = { trait_mountaineer defensive_doctrine } } }
+	CAN_cmd_harry_crerar = { name = "Harry Crerar" corps_commander = { skill = 2 traits = { infantry_leader } } }
+	AST_cmd_thomas_blamey = { name = "Thomas Blamey" corps_commander = { skill = 2 traits = { jungle_rat } } }
+	AST_cmd_leslie_morshead = { name = "Leslie Morshead" corps_commander = { skill = 3 traits = { desert_fox } } }
+	NZL_cmd_bernard_freyberg = { name = "Bernard Freyberg" corps_commander = { skill = 3 traits = { infantry_leader } } }
+	SAF_cmd_george_brink = { name = "George Brink" corps_commander = { skill = 2 traits = { desert_fox } } }
+	BRA_cmd_mascarenhas_de_morais = { name = "Mascarenhas de Morais" corps_commander = { skill = 2 traits = { infantry_leader } } }
+	SIA_cmd_plaek_phibunsongkhram = { name = "Plaek Phibunsongkhram" corps_commander = { skill = 2 traits = { jungle_rat } } }
+}

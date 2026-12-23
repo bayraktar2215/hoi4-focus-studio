@@ -304,7 +304,7 @@ def main(source: Path) -> None:
             touch[p - 1].add(q - 1)
             touch[q - 1].add(p - 1)
 
-    def army(tag: str, divisions: list[int], fleet: list[int], abroad: list[tuple[int, int]], owner: list[str]) -> str:
+    def army(tag: str, divisions: list[int], fleet: list[int], abroad: list[tuple[int, int]], owner: list[str], support: float = 0) -> str:
         own = [i for i in range(len(states)) if owner[i] == tag]
         home = [i for i in own if tag in states[i]["cores"]] or own
         out = {j: 1 for j, _n in abroad}
@@ -330,7 +330,9 @@ def main(source: Path) -> None:
             lines.append("\t} }")
         lines.append("}")
         if planes:
-            lines.append(f"air_wings = {{ {states[capital[tag]]['id']} = {{ fighter_equipment_0 = {{ owner = {tag} amount = {round(planes * 0.6)} }} tac_bomber_equipment_0 = {{ owner = {tag} amount = {planes - round(planes * 0.6)} }} }} }}")
+            wings = {"fighter_equipment_0": round(planes * 0.6), "CAS_equipment_1": round(planes * support)}
+            wings["tac_bomber_equipment_0"] = planes - sum(wings.values())
+            lines.append(f"air_wings = {{ {states[capital[tag]]['id']} = {{ {' '.join(f'{k} = {{ owner = {tag} amount = {n} }}' for k, n in wings.items() if n)} }} }}")
         n = len(kinds_)
         lines.append("instant_effect = {\n" + "\n".join(f"\tadd_equipment_to_stockpile = {{ type = {k} amount = {round(v * n)} producer = {tag} }}" for k, v in
                      (("infantry_equipment_0", 90), ("artillery_equipment_1", 3), ("support_equipment_1", 3))) + "\n}")
@@ -382,7 +384,7 @@ def main(source: Path) -> None:
             lines += ties(tag, {**extra, "faction": extra.get("faction", "") if tag == "ENG" else ""} if extra.get("faction") and tag != "ENG" else extra)
             lines += ["add_to_faction = " + t for t, o in known.items() if tag == "ENG" and t != "ENG" and more(o[14]).get("faction") == extra.get("faction")]
             lines += [f"set_autonomy = {{ target = {t} autonomy_state = autonomy_{kind} }}" for t, (lord, kind) in lords.items() if lord == tag]
-            write(f"history/units/{tag}_1936.txt", army(tag, numbers(r[12]), numbers(r[13]), places_of(extra.get("at", "")), [s["owner"] for s in states]))
+            write(f"history/units/{tag}_1936.txt", army(tag, numbers(r[12]), numbers(r[13]), places_of(extra.get("at", "")), [s["owner"] for s in states], float(extra.get("cas", 0))))
         if tag in second:
             q = second[tag]
             extra = more(q[9])
@@ -392,7 +394,7 @@ def main(source: Path) -> None:
                 block += [f"remove_ideas = {SPIRITS[tag]}"] + ([f"add_ideas = {SPIRITS_1939[tag]}"] if SPIRITS_1939[tag] else [])
             block += [f"set_autonomy = {{ target = {t} autonomy_state = autonomy_{more(o[9])['lord'].split()[1]} }}" for t, o in second.items() if more(o[9]).get("lord", "").startswith(tag)]
             lines += ["1939.8.14 = {", *(f"\t{x}" for x in block), "}"]
-            write(f"history/units/{tag}_1939.txt", army(tag, numbers(q[7]), numbers(q[8]), places_of(extra.get("at", "")), then))
+            write(f"history/units/{tag}_1939.txt", army(tag, numbers(q[7]), numbers(q[8]), places_of(extra.get("at", "")), then, float(extra.get("cas", 0))))
         write(f"history/countries/{tag} - {r[2]}.txt", "\n".join(lines) + "\n")
 
     check()

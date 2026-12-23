@@ -1,0 +1,60 @@
+# The doctrines: name in the scripts | after | experience | what it changes | Turkish | English
+# `= name | kind | Turkish | English` opens a way of fighting. Of the first steps of one kind only one can be taken.
+# Kinds: army, navy, air. The names and the numbers are the studio's own.
+
+= rapid_operations | army | Hızlı Harekât | Rapid Operations
+rapid_operations_1 | | 100 | army_speed_factor = 0.1 army_armor_attack_factor = 0.05 | Hareketli Birlikler | Units on the Move
+rapid_operations_2 | rapid_operations_1 | 100 | army_org_factor = 0.08 army_armor_attack_factor = 0.05 | Yarma ve Kuşatma | Break In, Close Round
+rapid_operations_3 | rapid_operations_2 | 125 | army_morale_factor = 0.15 army_speed_factor = 0.05 | Derin Akın | The Long Drive
+rapid_operations_4 | rapid_operations_3 | 125 | army_armor_attack_factor = 0.1 army_armor_defence_factor = 0.05 army_fuel_consumption_factor = -0.1 | Zırhlı Yumruk | The Armoured Fist
+rapid_operations_5 | rapid_operations_4 | 150 | army_attack_factor = 0.05 army_org_factor = 0.07 | Durmayan Taarruz | No Pause in the Attack
+= weight_of_fire | army | Ağır Ateş | Weight of Fire
+weight_of_fire_1 | | 100 | army_attack_factor = 0.04 | Toplu Topçu Ateşi | Massed Guns
+weight_of_fire_2 | weight_of_fire_1 | 100 | army_attack_factor = 0.03 army_defence_factor = 0.03 | İleri Gözlemciler | Forward Observers
+weight_of_fire_3 | weight_of_fire_2 | 125 | army_attack_factor = 0.05 | Yürüyen Ateş Perdesi | The Moving Curtain
+weight_of_fire_4 | weight_of_fire_3 | 125 | army_infantry_defence_factor = 0.06 air_cas_efficiency = 0.1 | Havadan Topçuluk | Guns from the Air
+weight_of_fire_5 | weight_of_fire_4 | 150 | army_attack_factor = 0.06 army_org_factor = 0.03 | Ezici Üstünlük | Crushing Superiority
+= prepared_offensive | army | Hazırlıklı Taarruz | Prepared Offensive
+prepared_offensive_1 | | 100 | max_planning = 0.1 army_infantry_defence_factor = 0.03 | Ayrıntılı Planlar | Plans to the Last Detail
+prepared_offensive_2 | prepared_offensive_1 | 100 | dig_in_speed_factor = 0.2 max_dig_in = 3 | Derin Siperler | Deep Trenches
+prepared_offensive_3 | prepared_offensive_2 | 125 | planning_speed = 0.25 army_org_factor = 0.05 | Prova Edilmiş Hücum | Rehearsed Assault
+prepared_offensive_4 | prepared_offensive_3 | 125 | army_infantry_attack_factor = 0.06 army_infantry_defence_factor = 0.04 | Sızma Birlikleri | Infiltration Troops
+prepared_offensive_5 | prepared_offensive_4 | 150 | max_planning = 0.15 army_attack_factor = 0.04 | Büyük Gün | The Great Day
+= broad_front | army | Geniş Cephe | Broad Front
+broad_front_1 | | 100 | supply_consumption_factor = -0.08 army_core_defence_factor = 0.04 | Az ile Yetinen Ordu | An Army That Needs Little
+broad_front_2 | broad_front_1 | 100 | army_org_factor = 0.06 conscription_factor = 0.05 | Yedek Dalgalar | Waves of Reserves
+broad_front_3 | broad_front_2 | 125 | army_infantry_attack_factor = 0.05 army_morale_factor = 0.1 | Kesintisiz Baskı | Unbroken Pressure
+broad_front_4 | broad_front_3 | 125 | supply_consumption_factor = -0.07 army_core_attack_factor = 0.05 army_core_defence_factor = 0.04 | Partizan Bağları | Ties to the Partisans
+broad_front_5 | broad_front_4 | 150 | army_attack_factor = 0.04 army_org_factor = 0.08 | Bütün Cephede Taarruz | Attack Along the Whole Front
+
+= battle_line | navy | Savaş Hattı | Battle Line
+battle_line_1 | | 100 | navy_capital_ship_attack_factor = 0.1 | Ağır Topların Üstünlüğü | The Heavy Guns Decide
+battle_line_2 | battle_line_1 | 100 | navy_screen_defence_factor = 0.1 | Sıkı Koruma | Close Screen
+battle_line_3 | battle_line_2 | 125 | navy_capital_ship_attack_factor = 0.1 naval_coordination = 0.1 | Toplu Donanma | The Fleet Together
+battle_line_4 | battle_line_3 | 150 | navy_capital_ship_defence_factor = 0.15 | Yüzen Kaleler | Floating Fortresses
+= sea_lanes | navy | Deniz Yolları | Sea Lanes
+sea_lanes_1 | | 100 | convoy_escort_efficiency = 0.15 | Kafile Düzeni | Ships in Company
+sea_lanes_2 | sea_lanes_1 | 100 | navy_screen_attack_factor = 0.1 | Avcı Grupları | Hunting Groups
+sea_lanes_3 | sea_lanes_2 | 125 | convoy_escort_efficiency = 0.2 navy_fuel_consumption_factor = -0.1 | Kesintisiz Devriye | Unbroken Patrol
+sea_lanes_4 | sea_lanes_3 | 150 | navy_screen_attack_factor = 0.1 navy_capital_ship_attack_factor = 0.05 | Okyanus Hâkimiyeti | Mastery of the Ocean
+= under_water | navy | Su Altı | Under Water
+under_water_1 | | 100 | navy_submarine_attack_factor = 0.15 | Tek Başına Av | The Lone Hunter
+under_water_2 | under_water_1 | 100 | navy_submarine_defence_factor = 0.15 | Sessiz Seyir | Running Silent
+under_water_3 | under_water_2 | 125 | convoy_raiding_efficiency_factor = 0.2 | Birlikte Av | Hunting Together
+under_water_4 | under_water_3 | 150 | navy_submarine_attack_factor = 0.15 convoy_raiding_efficiency_factor = 0.1 | Açık Denizde İkmal | Supply at Sea
+
+= rule_the_sky | air | Göğün Hâkimi | Rule the Sky
+rule_the_sky_1 | | 100 | air_superiority_efficiency = 0.08 | İkili Uçuş | Flying in Pairs
+rule_the_sky_2 | rule_the_sky_1 | 100 | air_attack_factor = 0.05 | Yüksekten Dalış | Down from Above
+rule_the_sky_3 | rule_the_sky_2 | 125 | air_superiority_efficiency = 0.1 | Serbest Av | Free Hunt
+rule_the_sky_4 | rule_the_sky_3 | 150 | air_attack_factor = 0.05 air_defence_factor = 0.1 | Kesintisiz Üstünlük | Lasting Superiority
+= troops_first | air | Önce Birlikler | Troops First
+troops_first_1 | | 100 | air_cas_efficiency = 0.12 | Telsizle Yönlendirme | Guided by Radio
+troops_first_2 | troops_first_1 | 100 | air_cas_efficiency = 0.1 air_superiority_efficiency = 0.03 | Cephe Havaalanları | Airfields at the Front
+troops_first_3 | troops_first_2 | 125 | air_defence_factor = 0.1 | Alçak Uçuş | Low Flying
+troops_first_4 | troops_first_3 | 150 | air_cas_efficiency = 0.15 air_attack_factor = 0.03 | Kara ile Tek Yumruk | One Fist with the Ground
+= far_strike | air | Uzak Vuruş | Far Strike
+far_strike_1 | | 100 | air_strategic_bomber_bombing_factor = 0.12 | Gece Akınları | Raids by Night
+far_strike_2 | far_strike_1 | 100 | air_defence_factor = 0.1 | Kutu Düzeni | Tight Formation
+far_strike_3 | far_strike_2 | 125 | air_strategic_bomber_bombing_factor = 0.15 | Hedef Zinciri | A Chain of Targets
+far_strike_4 | far_strike_3 | 150 | air_strategic_bomber_bombing_factor = 0.15 air_superiority_efficiency = 0.03 | Uzun Yol Arkadaşları | Company All the Way

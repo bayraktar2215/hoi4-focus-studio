@@ -7,6 +7,7 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
 - **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
 - **Ready-made world**: play any country from 1936 or 1939 without the game installed, even without a mod
+- **Observer mode**: the AI plays every country and you watch on the map; the great turning points come on screen as **super events**
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -43,15 +44,38 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **Production**: lines with their efficiency and missing resources, the stockpile, and resources bought on the market.
 - **Army**: division templates, training with men and equipment, and the divisions you have. Effects that give or take equipment and units count here, and so do conditions that ask about them.
 - **War**: divisions stand in the states of the map, get their supplies, fight, fall back and take ground. In the war view, pick your troops, then **Give an order** and the target (or right-click it), or leave it to the generals and only choose how each front behaves. Terrain, forts, supply, equipment and sea landings count. A country that has lost too much gives up, and you divide its land at the peace table.
+- **Air and sea**: planes fly over regions and ships sail on seas. Who is stronger there decides how battles go, whether convoys arrive and whether a landing is possible. Bombers hit factories, submarines hunt convoys. The computer spreads your forces, or you say how much goes where. Two map views show who is ahead.
+- **Fuel, commanders, doctrines**: tanks, ships and planes burn fuel, which is made from oil. Generals, field marshals and admirals lead a front or the fleet and learn as they fight. Doctrines are bought with the experience of wars and exercises.
 - **Diplomacy**: a page for every country with its strength, wars and opinion of you. Justify and declare wars, form or join factions, guarantee, offer pacts and peace; what cannot be done says why. Other countries form factions and fight each other too, and write you letters. This can be switched off.
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
-- **World**, page **Testing**, lets you run any script or fire any event to test it.
+- **Civil war**: `start_civil_war` breaks a country in two; land, army, planes and ships are shared out. The winner gets the whole country.
 
-Simplified: fights are computed for whole states, not for provinces. Sea and air war only count as a balance of power. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
+### Observer mode and super events
 
-Not simulated: fuel, commanders, doctrines, special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+The **Observer mode** card where you choose a country, or the **Observer** button at the top, gives you no country at all. Every country runs its focuses, events, decisions, laws, advisors, production and wars with the AI.
+
+- **Camera** (`C`) follows the events and the fronts. If you move the map yourself, it waits a while and then goes on.
+- The **World** page has a chart of the powers over the years, both sides of every war, and the alliances. Touch a country to see its focus, advisors and decisions; **Open its tree** shows how far it is in its focus tree. The **Alliances** view of the map colours the blocs.
+- **Super events**: a world war, the fall of a great country or a capital, a civil war, a new alliance, a great encirclement, an atomic bomb, peace and the like come on screen with a picture and music of their own. `Space` goes on to the next one, `Esc` closes them all. The **Super** page keeps them; there you choose whether all of them or only the greatest come on screen, and turn the sound off. Pictures and sounds are made in the browser, none is taken from the game.
+- **The super events of your mod** open in the same window: events with `super_event` or `superevent` in their id, picture or title key count as such.
+- **Skip** runs to the next super event and the calendar to a day you choose, as fast as the computer can. `←` goes back.
+- To have the others play their trees while you play a country yourself, turn on **Full AI** when you choose it. With **Play my drafts too** the AI plays the countries that have a draft with your draft.
+
+Even with the historical course every game ends differently: Germany is sometimes beaten in 1944 and sometimes never. With the game installed, only countries that have a tree in your mod play one.
+
+### Try your mod
+### Try your mod
+
+- **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
+- **Try everything**: runs every focus reward, decision and event option once on a copy of the game and finds misspelt commands. Your running game stays as it is.
+- **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
+- **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
+
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Compliance and resistance are kept and can be asked for in conditions, but they do not change by themselves or affect an occupation. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
+
+Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
 ### The ready-made world
 
@@ -59,7 +83,7 @@ When the game's files are not found, the studio uses a world of its own (the fol
 
 - 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
 - 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.
-- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
+- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. Spain breaks in two in 1936. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
 - Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
 
 It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.

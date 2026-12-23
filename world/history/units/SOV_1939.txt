@@ -108,8 +108,6 @@ units = {
 	division = { location = 608 division_template = "Infantry Division" }
 	division = { location = 613 division_template = "Infantry Division" }
 	division = { location = 618 division_template = "Infantry Division" }
-	division = { location = 618 division_template = "Infantry Division" }
-	division = { location = 618 division_template = "Infantry Division" }
 	division = { location = 623 division_template = "Infantry Division" }
 	division = { location = 633 division_template = "Infantry Division" }
 	division = { location = 633 division_template = "Infantry Division" }
@@ -124,12 +122,13 @@ units = {
 	division = { location = 649 division_template = "Infantry Division" }
 	division = { location = 650 division_template = "Infantry Division" }
 	division = { location = 650 division_template = "Infantry Division" }
+	division = { location = 650 division_template = "Infantry Division" }
 	division = { location = 652 division_template = "Infantry Division" }
 	division = { location = 654 division_template = "Infantry Division" }
 	division = { location = 654 division_template = "Infantry Division" }
 	division = { location = 656 division_template = "Infantry Division" }
 	division = { location = 656 division_template = "Infantry Division" }
-	division = { location = 656 division_template = "Cavalry Division" }
+	division = { location = 656 division_template = "Infantry Division" }
 	division = { location = 658 division_template = "Cavalry Division" }
 	division = { location = 658 division_template = "Cavalry Division" }
 	division = { location = 658 division_template = "Cavalry Division" }
@@ -151,13 +150,14 @@ units = {
 	division = { location = 678 division_template = "Cavalry Division" }
 	division = { location = 682 division_template = "Cavalry Division" }
 	division = { location = 682 division_template = "Cavalry Division" }
-	division = { location = 688 division_template = "Motorized Division" }
+	division = { location = 688 division_template = "Cavalry Division" }
 	division = { location = 693 division_template = "Motorized Division" }
 	division = { location = 696 division_template = "Motorized Division" }
 	division = { location = 696 division_template = "Motorized Division" }
 	division = { location = 700 division_template = "Motorized Division" }
 	division = { location = 705 division_template = "Motorized Division" }
 	division = { location = 709 division_template = "Motorized Division" }
+	division = { location = 711 division_template = "Motorized Division" }
 	division = { location = 714 division_template = "Motorized Division" }
 	division = { location = 716 division_template = "Motorized Division" }
 	division = { location = 718 division_template = "Motorized Division" }
@@ -181,7 +181,7 @@ units = {
 		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
 	} }
 }
-air_wings = { 219 = { fighter_equipment_0 = { owner = SOV amount = 3900 } tac_bomber_equipment_0 = { owner = SOV amount = 2600 } } }
+air_wings = { 219 = { fighter_equipment_0 = { owner = SOV amount = 3900 } CAS_equipment_1 = { owner = SOV amount = 520 } tac_bomber_equipment_0 = { owner = SOV amount = 2080 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 15300 producer = SOV }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 510 producer = SOV }

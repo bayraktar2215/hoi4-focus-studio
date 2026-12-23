@@ -599,6 +599,7 @@ check('the graphics card and the worker draw the same map', async (p) => {
 
 check('the map asks the server for nothing while it is used', async (p) => {
   await openMapOf(p);
+  await p.waitForFunction(() => play.trial && play.check);  // the mod is checked in the background; that is not the map
   const asked = [];
   p.on('request', (r) => asked.push(r.url()));
   await p.mouse.move(640, 400);

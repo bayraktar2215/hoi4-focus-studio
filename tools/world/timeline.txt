@@ -71,7 +71,7 @@
 1941.6.23 | SOV | add_timed_idea = { idea = WORLD_taken_by_surprise days = 90 } | has_war_with = GER | Kızıl Ordu sınırda gafil avlandı | The Red Army is taken by surprise at the border
 1941.7.3 | SOV | add_ideas = SOV_war_of_the_fatherland | has_war_with = GER | Moskova halkı vatan savunmasına çağırdı | Moscow calls the people to defend the fatherland
 1941.12.5 | GER | add_timed_idea = { idea = WORLD_frozen_army days = 100 } | has_war_with = SOV | Alman ordusu Rus kışında dondu | The German army freezes in the Russian winter
-1941.12.6+ | SOV | add_ideas = SOV_fresh_divisions | has_war_with = GER | Doğudan gelen tümenler cepheye ulaştı | Divisions from the east reach the front
+1941.12.6 | SOV | add_ideas = SOV_fresh_divisions | has_war_with = GER | Doğudan gelen tümenler cepheye ulaştı | Divisions from the east reach the front
 1941.12.7 | JAP | declare_war_on = { target = USA type = annex_everything } declare_war_on = { target = ENG type = annex_everything } declare_war_on = { target = HOL type = annex_everything } | NOT = { has_war_with = USA } country_exists = USA | Pasifik'te ani baskın: Japonya ABD'ye saldırdı | A sudden blow in the Pacific: Japan attacks the United States
 1941.12.11 | ENG | add_to_faction = USA | USA = { is_in_faction = no has_war = yes } is_faction_leader = yes has_war = yes | ABD Müttefikler'e katıldı | The United States joins the Allies
 1942.5.8+ | GER | declare_war_on = { target = SOV type = annex_everything } | NOT = { has_war_with = SOV } has_war_with = ENG OR = { NOT = { country_exists = FRA } FRA = { has_capitulated = yes } NOT = { has_war_with = FRA } } | Doğuda taarruz: Almanya Sovyetlere saldırdı | The attack in the east: Germany invades the Soviet Union
@@ -80,7 +80,7 @@
 1943.1.18+ | SOV | add_ideas = WORLD_marching_west | has_war_with = GER | Kızıl Ordu batıya yürüyor | The Red Army marches west
 1943.2.2+ | GER | swap_ideas = { remove_idea = WORLD_lightning_war add_idea = WORLD_stretched_too_far } | has_idea = WORLD_lightning_war has_war_with = ENG | Alman taarruzlarının hızı kesildi | The German attacks lose their force
 1943.7.25+ | ITA | add_ideas = WORLD_tired_of_war | has_war_with = ENG | Roma'da halk barış istiyor | Rome asks for peace
-1944.6.6+ | USA | add_ideas = WORLD_second_front | has_war_with = GER | Batıda ikinci cephe | A second front in the west
-1944.6.6+ | ENG | add_ideas = WORLD_second_front | has_war_with = GER | İngiliz birlikleri taarruza kalktı | The British troops go on the attack
-1944.6.22+ | GER | swap_ideas = { remove_idea = WORLD_stretched_too_far add_idea = WORLD_out_of_reserves } | has_idea = WORLD_stretched_too_far has_war = yes | Alman ordusu son yedeklerini cepheye sürdü | The German army sends its last reserves to the front
-1944.10.20+ | JAP | add_ideas = WORLD_out_of_reserves | has_war_with = USA | Japonya'nın adalarla bağı kopuyor | Japan is cut off from its islands
+1944.6.6 | USA | add_ideas = WORLD_second_front | has_war_with = GER | Batıda ikinci cephe | A second front in the west
+1944.6.6 | ENG | add_ideas = WORLD_second_front | has_war_with = GER | İngiliz birlikleri taarruza kalktı | The British troops go on the attack
+1944.6.22 | GER | swap_ideas = { remove_idea = WORLD_stretched_too_far add_idea = WORLD_out_of_reserves } | has_idea = WORLD_stretched_too_far has_war = yes | Alman ordusu son yedeklerini cepheye sürdü | The German army sends its last reserves to the front
+1944.10.20 | JAP | add_ideas = WORLD_out_of_reserves | has_war_with = USA | Japonya'nın adalarla bağı kopuyor | Japan is cut off from its islands

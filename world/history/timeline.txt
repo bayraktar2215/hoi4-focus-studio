@@ -69,7 +69,7 @@ timeline = {
 	day = { date = 1941.6.23 tag = SOV name = WORLD_day_1941_6_23_SOV available = { has_war_with = GER } effect = { add_timed_idea = { idea = WORLD_taken_by_surprise days = 90 } } }
 	day = { date = 1941.7.3 tag = SOV name = WORLD_day_1941_7_3_SOV available = { has_war_with = GER } effect = { add_ideas = SOV_war_of_the_fatherland } }
 	day = { date = 1941.12.5 tag = GER name = WORLD_day_1941_12_5_GER available = { has_war_with = SOV } effect = { add_timed_idea = { idea = WORLD_frozen_army days = 100 } } }
-	day = { date = 1941.12.6 tag = SOV full = yes name = WORLD_day_1941_12_6_SOV available = { has_war_with = GER } effect = { add_ideas = SOV_fresh_divisions } }
+	day = { date = 1941.12.6 tag = SOV name = WORLD_day_1941_12_6_SOV available = { has_war_with = GER } effect = { add_ideas = SOV_fresh_divisions } }
 	day = { date = 1941.12.7 tag = JAP name = WORLD_day_1941_12_7_JAP available = { NOT = { has_war_with = USA } country_exists = USA } effect = { declare_war_on = { target = USA type = annex_everything } declare_war_on = { target = ENG type = annex_everything } declare_war_on = { target = HOL type = annex_everything } } }
 	day = { date = 1941.12.11 tag = ENG name = WORLD_day_1941_12_11_ENG available = { USA = { is_in_faction = no has_war = yes } is_faction_leader = yes has_war = yes } effect = { add_to_faction = USA } }
 	day = { date = 1942.5.8 tag = GER full = yes name = WORLD_day_1942_5_8_GER available = { NOT = { has_war_with = SOV } has_war_with = ENG OR = { NOT = { country_exists = FRA } FRA = { has_capitulated = yes } NOT = { has_war_with = FRA } } } effect = { declare_war_on = { target = SOV type = annex_everything } } }
@@ -78,8 +78,8 @@ timeline = {
 	day = { date = 1943.1.18 tag = SOV full = yes name = WORLD_day_1943_1_18_SOV available = { has_war_with = GER } effect = { add_ideas = WORLD_marching_west } }
 	day = { date = 1943.2.2 tag = GER full = yes name = WORLD_day_1943_2_2_GER available = { has_idea = WORLD_lightning_war has_war_with = ENG } effect = { swap_ideas = { remove_idea = WORLD_lightning_war add_idea = WORLD_stretched_too_far } } }
 	day = { date = 1943.7.25 tag = ITA full = yes name = WORLD_day_1943_7_25_ITA available = { has_war_with = ENG } effect = { add_ideas = WORLD_tired_of_war } }
-	day = { date = 1944.6.6 tag = USA full = yes name = WORLD_day_1944_6_6_USA available = { has_war_with = GER } effect = { add_ideas = WORLD_second_front } }
-	day = { date = 1944.6.6 tag = ENG full = yes name = WORLD_day_1944_6_6_ENG available = { has_war_with = GER } effect = { add_ideas = WORLD_second_front } }
-	day = { date = 1944.6.22 tag = GER full = yes name = WORLD_day_1944_6_22_GER available = { has_idea = WORLD_stretched_too_far has_war = yes } effect = { swap_ideas = { remove_idea = WORLD_stretched_too_far add_idea = WORLD_out_of_reserves } } }
-	day = { date = 1944.10.20 tag = JAP full = yes name = WORLD_day_1944_10_20_JAP available = { has_war_with = USA } effect = { add_ideas = WORLD_out_of_reserves } }
+	day = { date = 1944.6.6 tag = USA name = WORLD_day_1944_6_6_USA available = { has_war_with = GER } effect = { add_ideas = WORLD_second_front } }
+	day = { date = 1944.6.6 tag = ENG name = WORLD_day_1944_6_6_ENG available = { has_war_with = GER } effect = { add_ideas = WORLD_second_front } }
+	day = { date = 1944.6.22 tag = GER name = WORLD_day_1944_6_22_GER available = { has_idea = WORLD_stretched_too_far has_war = yes } effect = { swap_ideas = { remove_idea = WORLD_stretched_too_far add_idea = WORLD_out_of_reserves } } }
+	day = { date = 1944.10.20 tag = JAP name = WORLD_day_1944_10_20_JAP available = { has_war_with = USA } effect = { add_ideas = WORLD_out_of_reserves } }
 }

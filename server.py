@@ -1731,6 +1731,9 @@ def parse_units(text: str, _rel: str) -> dict[str, dict]:
                        "need": {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top.get("need", "")) if not sub}}
         if fight:
             units[name]["w"] = fight
+        kinds = [w for key in ("categories", "type", "group") for w in re.findall(r"\w+", top.get(key, ""))]
+        if kinds:
+            units[name]["cat"] = list(dict.fromkeys(kinds))
         if any(any(pair) for pair in ground.values()):
             units[name]["on"] = {k: pair for k, pair in ground.items() if any(pair)}
     return units

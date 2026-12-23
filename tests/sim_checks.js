@@ -1156,6 +1156,41 @@ check('a super event for every country is shown once, its title with the names f
   eq([seen.length, seen[0] && seen[0].title.includes('[')], [1, false]);
 });
 
+check('taken land settles down or rises up, and gives accordingly', () => {
+  const g = atWar({ mine: 8, theirs: 1 });
+  const mood = (id) => { const v = g.stateView(id); return v.rule && [v.rule.cmp, v.rule.rst]; };
+  eq(mood(2), null, 'own land');
+  // Annexed, with nobody left to hope for: it goes along in time.
+  g.run('transfer_state = 7', 'AAA');
+  eq(mood(7), [0, 10], 'the first day');
+  eq([g.test('7 = { compliance < 1 }'), g.test('7 = { resistance > 9 }')], [true, true]);
+  g.play(300);
+  const [along, against] = mood(7);
+  eq([along > 25, against < 45], [true, true], 'after a year');
+  eq(g.save(), (() => { const s = g.save(); g.load(s); return g.save(); })(), 'kept');
+  // Its own people are not foreign.
+  g.run('transfer_state = 7', 'CCC');
+  eq(mood(7), null, 'back home');
+});
+
+check('land that is left without troops while its country fights on rises up', () => {
+  const seen = { up: 0, calm: 0 };
+  for (let seed = 1; seed <= 12; seed++) for (const guard of [false, true]) {
+    const g = atWar({ mine: 4, theirs: 4, seed: seed * 123456789 });
+    g.setWar('BBB', true);
+    const { world } = g;
+    // State 4 belongs to BBB and is held by AAA. BBB has no troops left that could take it back within a month.
+    g.setHand(true);
+    world.s[4] = { ...g.stateOf(4), con: 'AAA', cmp: 0, rst: 90 };
+    g.country('AAA').arm = guard ? { 4: { d: { Guard: 2 }, o: 1, h: 1, g: 0 } } : { 1: { d: { Guard: 2 }, o: 1, h: 1, g: 0 } };
+    g.country('BBB').arm = {};
+    g.load(g.save());
+    g.play(28);
+    if (g.log.some(x => /^Ayaklanma: /.test(x.text) && !x.s)) seen[guard ? 'calm' : 'up']++;
+  }
+  eq([seen.up > 0 && seen.up < 12, seen.calm], [true, 0]);
+});
+
 check('a country can be pushed from outside, and what was done can be taken back', () => {
   const g = atWar({ mine: 6, theirs: 6 });
   const was = g.save(), figures = () => { const c = g.countryView('BBB'); return [c.factories.all, c.divisions]; }, [works, troops] = figures();

@@ -182,6 +182,10 @@
   function createGame(data, options = {}) {
     const { play } = data;
     const T = options.T || speaker();
+    const SIZES = {  // where the mod has no words of its own
+      wasteland: T('Issız arazi'), enclave: T('Küçük bölge'), tiny_island: T('Küçücük ada'), small_island: T('Küçük ada'), pastoral: T('Otlak'), rural: T('Kırsal'),
+      town: T('Kasaba'), large_town: T('Büyük kasaba'), city: T('Kent'), large_city: T('Büyük kent'), metropolis: T('Metropol'), megalopolis: T('Dev metropol'),
+    };
     const tag = play.tag, loc = play.loc || {};
     // Whether every country plays its own tree, decisions and laws, and whether nobody is played at all: then `tag`
     // is a country without land, and the player only watches.
@@ -313,7 +317,11 @@
     const held = new Map();  // who holds the seats of the played country, by seat
     const riches = new Map();  // resources of a country, until a state or a modifier changes
     const touch = (t) => { modifiers.delete(t); riches.delete(t); };
-    const OCCUPIED = 0.25;  // what an occupied state gives
+    const OCCUPIED = 0.25;  // what an occupied state gives, before its people have settled down or risen up
+    // Land that was taken and whose people belong to somebody else has cmp, how far they go along, and rst, how far they resist.
+    const taken = (s) => s.cmp !== undefined || s.rst !== undefined;
+    const underForce = (s) => OCCUPIED * (1 + 0.8 * (s.cmp || 0) / 100) * (1 - (s.rst || 0) / 125);
+    const underRule = (s, t) => (taken(s) && !s.cores.includes(t) ? clamp(0.7 + 0.3 * (s.cmp || 0) / 100 - (s.rst || 0) / 250, 0.1, 1) : 1);
     // What the known technologies give together; only a new technology changes it.
     const techSums = new Map();
     let techFrontier = null;  // technologies whose predecessors are known, in the order of the files
@@ -354,16 +362,19 @@
       if (f) return f;
       f = { civ: 0, mil: 0, nav: 0 };
       let away = 0;
+      const part = { civ: 0, mil: 0, nav: 0 };
       for (const id of ownedBy(t)) {
-        const { b, con } = stateOf(id);
-        if (con) { away++; continue; }  // somebody else holds it
-        for (const k in FACTORIES) f[FACTORIES[k]] += b[k] || 0;
+        const s = stateOf(id), { b } = s;
+        if (s.con) { away++; continue; }  // somebody else holds it
+        const share = underRule(s, t), to = share === 1 ? f : part;
+        for (const k in FACTORIES) to[FACTORIES[k]] += (b[k] || 0) * share;
       }
+      for (const k in part) f[k] += Math.floor(part[k]);
       // An occupied state works for the occupier, but badly.
       const all = heldBy(t);
       if (all.length > ownedBy(t).length - away) {
         const some = { civ: 0, mil: 0, nav: 0 };
-        for (const id of all) { const { b, owner, cores } = stateOf(id); if (owner !== t) for (const k in FACTORIES) some[FACTORIES[k]] += (b[k] || 0) * (cores.includes(t) ? 0.9 : OCCUPIED); }
+        for (const id of all) { const s = stateOf(id), { b, owner, cores } = s; if (owner !== t) { const share = cores.includes(t) ? 0.9 : underForce(s); for (const k in FACTORIES) some[FACTORIES[k]] += (b[k] || 0) * share; } }
         for (const k in some) f[k] += Math.floor(some[k]);
       }
       const c = peek(t);
@@ -422,7 +433,7 @@
     }
     function manpower(t) {
       let people = 0;
-      for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += s.mp || 0; }
+      for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += (s.mp || 0) * (taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1); }
       return Math.max(0, Math.round(people * mod(t, 'conscription') * (1 + mod(t, 'conscription_factor')) + country(t).mp));
     }
 
@@ -655,7 +666,7 @@
     const losing = (c) => { const t = landlord(c); return warKnown && (sure(t) || country(t).wars.length) ? clamp(country(t).out ? 1 : lostShare(t) / limitOf(t), 0, 1) : t === tag ? 0 : null; };
     const gaveUp = (c) => { const t = landlord(c); return country(t).out ? true : sure(t) ? false : null; };
     // Compliance and resistance of a state: none at home, unknown under foreign rule until a script sets it.
-    const temper = (id, key) => { const s = stateOf(id); if (!s || s.made) return null; return s[key] ?? (s.cores.includes(holder(id)) ? 0 : null); };
+    const temper = (id, key) => { const s = stateOf(id); if (!s || s.made) return null; return s[key] ?? (taken(s) || s.cores.includes(holder(id)) ? 0 : null); };
     const truce = (a, b) => [[a, b], [b, a]].some(([x, y]) => { const until = (peek(x) || { v: {} }).v[`truce@${y}`]; return until !== undefined && until > W.day; });
     // The other side of a civil war.
     const rivalOf = (t) => { const c = peek(t); if (!c) return ''; if (c.was) return atWar(t, c.was) ? c.was : ''; return c.wars.find(x => (peek(x) || {}).was === t) || ''; };
@@ -833,7 +844,7 @@
       num_of_nukes: (v, op) => check(op, c => here(c).nuk || 0, v),
       has_tech_bonus: v => { const wants = [...all(v, 'technology'), ...all(v, 'category')].flatMap(e => words(e.v)); return c => minded(c, x => x.bon.some(b => wants.some(w => b.cats.includes(w) || b.techs.includes(w)))); },
       num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(Number); return find(v, 'types') ? () => null : check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id).reduce((m, [t, a]) => m + (t === landlord(c) ? sizeOf(a) : 0), 0), 0) : null), e.v); },
-      // Of a state. Compliance and resistance do not move by themselves here: under foreign rule they are known once a script has set them.
+      // Of a state. How far a colony of the first day goes along is known once a script has said so.
       state_population: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? s.mp || 0 : null; }, v), state_population_k: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? (s.mp || 0) / 1000 : null; }, v),
       has_state_category: v => (c) => { const s = stateOf(c.s); return s && s.cat ? s.cat === v : null; },
       non_damaged_building_level: v => { const e = find(v, 'level') || { op: '>', v: '0' }, b = get(v, 'building', ''); return check(e.op, c => { const s = stateOf(c.s); return s ? s.b[b] || 0 : null; }, e.v); },
@@ -1036,7 +1047,7 @@
       pacts++;
       if (warKnown) goHome();  // nobody stays with a friend of yesterday
     }
-    function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { s.owner = t; delete s.con; owned = heldLists = swaps = null; worked = null; moves++; } }
+    function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { if (holder(id) !== t) settleIn(s, id, t); s.owner = t; delete s.con; owned = heldLists = swaps = null; worked = null; moves++; } }
     // A state that a script gives away. Who is at war and has nothing left is gone, and no troops stay behind.
     function cede(id, t) {
       const old = (stateOf(id) || {}).owner;
@@ -2007,7 +2018,7 @@
       const known = riches.get(t);
       if (known) return known;
       const sum = {}, c = country(t), m = 1 + mod(t, 'local_resources_factor');
-      for (const id of heldBy(t)) { const { r, owner } = stateOf(id); for (const k in r) sum[k] = (sum[k] || 0) + r[k] * (owner === t ? 1 : OCCUPIED * 2); }
+      for (const id of heldBy(t)) { const s = stateOf(id), { r, owner } = s, share = owner === t ? underRule(s, t) : underForce(s) * 2; for (const k in r) sum[k] = (sum[k] || 0) + r[k] * share; }
       for (const k in sum) sum[k] = Math.floor(sum[k] * Math.max(0, m + mod(t, `local_resources_${k}_factor`)));
       for (const k in c.res) sum[k] = (sum[k] || 0) + c.res[k];
       riches.set(t, sum);
@@ -3432,6 +3443,47 @@
       W.dice = (Math.imul(W.dice || W.seed ^ 0x5bd1e995, 1664525) + 1013904223) | 0;
       return (W.dice >>> 0) / 4294967296;
     }
+    /* occupation: whose people belong to somebody else, goes along with the new masters over the years, or against them */
+    // Somebody else moves in: it begins anew. Its own people and the country that had it on the first day are at home.
+    function settleIn(s, id, t) {
+      if (!W.running) return;
+      if (!s.cores.length || s.cores.includes(t) || (baseStates.get(id) || {}).owner === t) { delete s.cmp; delete s.rst; } else { s.cmp = 0; s.rst = 10; }
+    }
+    // Who could free it: the country it belongs to while that fights, or a friend at its side.
+    function hopeOf(s, h) {
+      const own = s.con ? s.owner : s.cores.find(x => peek(x) && atWar(x, h));
+      if (!own || !atWar(own, h)) return '';
+      return !country(own).out ? own : country(h).wars.find(x => !country(x).out && friends(x, own)) || '';
+    }
+    const RESTLESS = 65, placed = [...baseStates.keys()];
+    // Every state once in four weeks.
+    function occupation() {
+      for (let i = W.day % 28; i < placed.length; i += 28) {
+        const id = placed[i], s = W.s[id];
+        if (!s || !taken(s)) continue;
+        const h = holder(id);
+        if (!h || s.cores.includes(h)) continue;
+        const c = country(h), hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h)), nature = natureOf(h);
+        const cmp = s.cmp || 0, rst = s.rst || 0, most = s.owner === h ? 85 : 55, w = writeState(id);
+        const gain = (most - cmp) * 0.045 * Math.max(0, 1 + mod(h, 'compliance_growth') + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + 28 * mod(h, 'compliance_gain');
+        const goal = clamp(42 + (hope ? 30 : 0) + (nature === 'f' || nature === 'c' ? 10 : 0) + (c.st < 0.4 ? 10 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + 100 * (mod(h, 'resistance_target') + (home ? mod(home, 'resistance_target_on_our_occupied_states') : 0)), 0, 100);
+        const step = goal > rst ? 6 * Math.max(0, 1 + mod(h, 'resistance_growth')) : 5;
+        w.cmp = round2(clamp(cmp + gain, 0, 100));
+        w.rst = round2(goal > rst ? Math.min(goal, rst + step) : Math.max(goal, rst - step));
+        if (w.rst > 25) {  // guards that do not come home
+          const men = Math.round((w.rst - 25) * (s.mp || 0) / 1e6);
+          c.mp -= men; c.dead = (c.dead || 0) + men;
+        }
+        if (w.rst >= RESTLESS && hope && !guarded && warKnown && luck() < 0.25) rise(id, h, hope);
+      }
+    }
+    function rise(id, h, by) {
+      const c = country(h);
+      if (!setHolder(id, by)) return;
+      note(h === tag || by === tag ? 'war' : 'world', T('Ayaklanma: {0}. Eyalet artık {1} elinde.', plain(stateName(id)), countryName(by)), h === tag ? { bad: 1 } : by === tag ? { good: 1 } : {});
+      if (W.day - (c.riot || -999) > 200) { c.riot = W.day; tell({ k: 'rising', a: stateOf(id).cores.find(x => countryName(x) !== x) || by, b: h, id }); }
+    }
+
     // Goes for a state: marches in where nobody stands, or fights.
     // Takes a stack out of its attack; without anybody left there is no battle.
     function callOff(target, key) { const { from } = W.bat[target]; delete from[key]; if (!Object.keys(from).length) delete W.bat[target]; }
@@ -3572,6 +3624,7 @@
       if (!s || (s.con || s.owner) === t) return false;
       const w = writeState(id);
       if (w.owner === t) delete w.con; else w.con = t;
+      settleIn(w, id, t);
       took(id, t);
       if (warKnown) for (const [x] of [...postedAt(id)]) stepBack(x, id);
       return true;
@@ -3814,7 +3867,7 @@
       if (big.length) tell({ k: 'peace', a: big[0], b: strongest(turns), names: names.join(', '), by: [...turns].sort((x, y) => factoriesOf(y).all - factoriesOf(x).all).slice(0, 3).map(countryName).join(', '), n: big.reduce((n, x) => n + before.get(x) - ownedBy(x).length, 0), lord: country(big[0]).lord || '' });
       looseEnds();
     }
-    function hand(id, t) { const s = writeState(id); if (!s) return; s.owner = t; delete s.con; owned = null; took(id, t); }
+    function hand(id, t) { const s = writeState(id); if (!s) return; if (holder(id) !== t) settleIn(s, id, t); s.owner = t; delete s.con; owned = null; took(id, t); }
     function vanish(t, by, said) {
       const c = country(t);
       for (const w of [...c.wars]) peace(t, w);
@@ -4436,6 +4489,7 @@
       joins: (s, a) => [T('{0} tarafını seçti', a), T('{0} artık bir büyük güç daha kalabalık. Denge değişti.', s.f)],
       turn: (s, a) => [T('{0}: yönetim değişti', a), T('Yeni yönetim: {0}. Komşular haritaya artık başka gözle bakıyor.', ideologyName(s.g))],
       annex: (s, a, b) => [T('{0} haritadan silindi', b), T('{0} yeni sınırlarını savaşmadan çizdi.', a)],
+      rising: (s, a, b, at) => [T('Ayaklanma: {0}', at), T('{0} halkı silaha sarıldı, {1} bayrağı indirildi. Dağlar ve sokaklar artık direnişin.', a, b)],
       pocket: (s, a, b, at) => [T('Büyük kuşatma: {0}', at), T('{0} tümen çemberde kaldı ve teslim oldu. Cephede koca bir boşluk var: {1}.', s.n, a)],
       tense: s => (s.n < 100 ? [T('Barut fıçısı'), T('Dünya gerginliği yarıyı geçti. Elçiler bavul topluyor, fabrikalar gece de çalışıyor.')] : [T('Geri dönüş yok'), T('Dünya gerginliği en üst noktada. Artık kimse barıştan söz etmiyor.')]),
       dead: s => [T('{0} milyon kayıp', s.n), T('Savaşlardaki asker kaybı {0} milyonu geçti. Sayılar büyüdükçe isimler kayboluyor.', s.n)],
@@ -5064,6 +5118,7 @@
       const end = W.day * 24 + 24;
       while (W.q.length && W.q[0].at < end) { const job = W.q.shift(); W.hour = Math.max(0, job.at - W.day * 24); fire(job); }
       W.hour = 0;
+      occupation();
       if (watched) {
         if (W.day >= W.due) expire();
         warDay();
@@ -5744,6 +5799,7 @@
           ...api.countryView(t), pp: c.pp, manpower: manpower(t), dead: Math.round(c.dead || 0), leader: lead ? plain(lead.name || '') : '', pop: c.pop, focus: f ? { id: f.id, title: plain(f.title), p: m.focus.p, need: m.focus.need } : null,
           done: Object.keys(c.done).filter(id => g.byId.has(id)).map(id => ({ id, title: plain(g.byId.get(id).title), day: c.done[id], skipped: Boolean(m.byp[id]) })).sort((a, b) => b.day - a.day), size: g.focuses.length,
           jobs, spirits: Object.keys(c.ideas).filter(id => { const i = ideaOf(id); return i && !i.job && !/^hidden/.test(i.cat); }).map(id => ({ ...named(id), lines: describeModifiers(get(ideaOf(id).ast, 'modifier', [])) })),
+          foreign: (() => { const list = heldBy(t).map(stateOf).filter(s => taken(s) && !s.cores.includes(t)); return { n: list.length, cmp: list.reduce((n, s) => n + (s.cmp || 0), 0) / (list.length || 1), rst: list.reduce((n, s) => n + (s.rst || 0), 0) / (list.length || 1) }; })(),
           building: c.que.map(q => ({ name: buildingName(q.b), state: plain(stateName(q.s)), n: q.n })), decisions: Object.keys(m.dec).filter(id => decisions.has(id)).map(id => plain(decisionName(decisions.get(id), t))), exists: exists(t) !== false && !c.gone, at: warKnown ? chief(t) : 0,
         };
       },
@@ -5755,7 +5811,8 @@
         if (!s) return null;
         const own = s.owner === tag && !s.con, used = usedSlots(s);
         return {
-          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: plain(text(s.cat) || s.cat.replace(/_/g, ' ')), slots: own ? slotsOf(s) : s.slots, used,
+          rule: taken(s) && !s.cores.includes(holder(id)) ? { cmp: s.cmp || 0, rst: s.rst || 0, restless: (s.rst || 0) >= RESTLESS } : null,
+          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: plain(text(s.cat) || SIZES[s.cat] || s.cat.replace(/_/g, ' ')), slots: own ? slotsOf(s) : s.slots, used,
           buildings: Object.entries(s.b).filter(([, n]) => n).map(([b, n]) => ({ id: b, name: buildingName(b), n })), resources: Object.entries(s.r || {}).filter(([, n]) => n).map(([r, n]) => ({ id: r, name: resourceName(r), n })),
           sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
           queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),

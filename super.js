@@ -283,6 +283,20 @@
       for (let i = 0; i < 12; i++) p.soldier(40 + i * 52, 482, 96, 1, { gun: 'march' });
       p.tank(760, 484, 150);
     },
+    rising(p, { a, b }) {
+      // Barricades in a street at night, the old flag above them, the other one on the ground.
+      p.sky([22, 26, 38], [58, 44, 44], [168, 84, 44]);
+      p.glow(560, 400, 430, [255, 140, 60], 0.5);
+      p.city(430, 170, [38, 32, 34], { broken: 0.35, lit: 0.06 });
+      p.smoke(210, 250, 240, 230, [54, 46, 46], [150, 82, 48]); p.smoke(900, 230, 260, 250, [54, 46, 46], [150, 82, 48]);
+      for (let i = 0; i < 46; i++) { const x = p.rnd(150, 970), y = 462 - Math.max(0, 74 - Math.abs(x - 560) * 0.17) * p.rnd(0.2, 1), w = p.rnd(26, 74), t = p.rnd(-0.5, 0.5); p.line([[x - Math.cos(t) * w / 2, y - Math.sin(t) * w / 2], [x + Math.cos(t) * w / 2, y + Math.sin(t) * w / 2]], p.rnd(7, 15), i % 3 ? '#17130f' : '#241c15'); }
+      p.fire(300, 446, 44); p.fire(838, 446, 52);
+      p.pole(560, 404, 210, a, 1, 1.5);
+      p.soldier(500, 410, 92, 1, { gun: 'march' }); p.soldier(626, 412, 88, -1, { gun: 'march' });
+      p.crowd(476, 60, INK, 0.7); p.crowd(492, 70, '#0c0a0b', 0.5);
+      p.flag(120, 452, 130, 44, b, 1, 0.3);
+      p.sparks(90, [255, 170, 80], 60, 420);
+    },
     pocket(p, { a, b }) {
       // A map on the table of a staff: lines of height, a ring that closes, arrows from all sides.
       p.sky([72, 66, 50], [96, 88, 66], [66, 60, 46]);
@@ -445,6 +459,7 @@
     bloc(t) { band.roll(t, 0.7, 0.02, 0.14); band.drum(t + 0.7, 0.8); band.brass(t + 0.7, [46, 58, 62, 65], 0.8, 0.1); band.brass(t + 1.5, [51, 58, 63, 67], 0.8, 0.1); band.brass(t + 2.3, [53, 60, 65, 69], 1, 0.1); band.brass(t + 3.4, [46, 58, 62, 65, 70], 2.4, 0.11); band.drum(t + 3.4, 0.9); band.drum(t + 2.3, 0.5); },
     turn(t) { band.roll(t, 1.1, 0.02, 0.18); for (const d of [1.1, 2.3, 3.5]) band.drum(t + d, 0.9); band.brass(t + 1.1, [43, 50, 55], 1.1); band.brass(t + 2.3, [44, 51, 56], 1.1); band.brass(t + 3.5, [43, 50, 55, 58, 62], 2.2); },
     annex(t) { for (let i = 0; i < 12; i++) band.snare(t + i * 0.36 + (i % 4 === 3 ? -0.09 : 0), i % 4 ? 0.1 : 0.2); band.brass(t + 0.2, [43, 50, 55], 1.4, 0.09); band.brass(t + 1.64, [41, 48, 56], 1.4, 0.09); band.brass(t + 3.1, [43, 50, 55, 58], 2, 0.1); },
+    rising(t) { for (let i = 0; i < 12; i++) band.drum(t + i * 0.42, i % 4 ? 0.45 : 0.9, i % 4 ? 90 : 52); band.strings(t, [45, 52, 57], 5, 0.07, 0.5); [57, 60, 64, 69].forEach((n, i) => band.brass(t + 1.2 + i * 0.84, [n], 0.8, 0.12)); band.brass(t + 4.6, [57, 64, 69, 73], 2.2, 0.13); band.drum(t + 4.6, 1, 44); },
     pocket(t) { for (let i = 0; i < 16; i++) band.drum(t + i * 0.24, 0.35 + i * 0.035, 54); band.strings(t, [38, 45, 46], 4, 0.07, 0.9); band.brass(t + 3.9, [38, 45, 50, 57], 2, 0.13); band.drum(t + 3.9, 1, 40); },
     tense(t) { for (let i = 0; i < 12; i++) band.tick(t + i * 0.5, i % 2 ? 0.1 : 0.17); band.strings(t + 0.5, [38, 39, 45], 5.4, 0.07, 0.85); band.brass(t + 5.7, [38, 45, 51], 1.8, 0.12); band.drum(t + 5.7, 1, 40); },
     dead(t) { [[0.2, 57, 1], [1.2, 60, 0.7], [1.9, 59, 0.7], [2.6, 57, 1.2], [3.8, 55, 0.7], [4.5, 53, 0.7], [5.2, 52, 2.2]].forEach(([d, n, l]) => band.horn(t + d, n, l)); band.strings(t, [45, 52], 7.4, 0.035, 0.4); band.bell(t, 45, 0.14); band.bell(t + 5.2, 40, 0.14); },

@@ -5425,6 +5425,7 @@
         <div class="row" style="justify-content:space-between;">${s.owner ? `<button class="owner-go" type="button" data-p="map-go" data-v="c:${escapeHtml(s.owner)}" title="${T('Ülkeyi haritada göster')}">${owner(s.owner, s.ownerName)}</button>` : T('Sahipsiz')}<span class="pill">${escapeHtml(s.category)}</span></div>
         ${groundHtml(s, g)}
         ${figuresHtml([[T('Nüfus'), short(s.manpower)], [T('Yapı yeri'), `${s.used}/${s.slots}`], ...(g && g.worth ? [[T('Zafer puanı'), g.worth]] : [])])}
+        ${s.rule ? block(T('Halkın tutumu'), `<div class="col"><div><div class="row" style="justify-content:space-between;"><span>${T('Uyum')}</span><b>${T('%{0}', Math.round(s.rule.cmp))}</b></div><span class="meter green"><i style="width:${s.rule.cmp}%"></i></span></div><div><div class="row" style="justify-content:space-between;"><span>${T('Direniş')}</span><b>${T('%{0}', Math.round(s.rule.rst))}</b></div><span class="meter red"><i style="width:${s.rule.rst}%"></i></span></div><small class="${s.rule.restless ? 'short' : 'muted'}">${s.rule.restless ? T('Burada asker yoksa her an ayaklanma çıkabilir.') : T('Uyum fabrikaları çalıştırır, direniş durdurur. Eyaletteki birlikler direnişi bastırır.')}</small></div>`) : ''}
         ${s.queue.length ? block(T('Yapılıyor'), effectsHtml(s.queue.map(q => ({ t: `${q.name}${q.n > 1 ? ` ×${q.n}` : ''}`, tone: 'good' })))) : ''}
         ${block(T('Yapılar'), s.buildings.length ? `<div class="stock">${s.buildings.map(b => `<span>${escapeHtml(b.name)}</span><b>${b.n}</b>`).join('')}</div>` : none())}
         ${s.resources.length ? block(T('Kaynaklar'), `<div class="stock">${s.resources.map(r => `<span>${escapeHtml(r.name)}</span><b>${number.format(r.n)}</b>`).join('')}</div>`) : ''}
@@ -5670,8 +5671,8 @@
   const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), [mapGl, mapCanvas] = mapStage.children, mapCtx = mapCanvas.getContext('2d'), mapTip = mapView.querySelector('.map-tip'), mapNote = mapView.querySelector('.map-note'), mapFind = $('map-find');
   const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, colours: {}, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
   const CELL = 0x7fff, VOID = '#121a23';  // the lower bits of a point are its state
-  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), sky: T('Hava'), sea: T('Deniz'), relation: T('İlişkiler'), bloc: T('İttifaklar'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
-  const WATCH_MODES = ['owner', 'war', 'bloc', 'ideology', 'industry', 'resources', 'people'];  // what does not need a player
+  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), sky: T('Hava'), sea: T('Deniz'), unrest: T('Direniş'), relation: T('İlişkiler'), bloc: T('İttifaklar'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const WATCH_MODES = ['owner', 'war', 'unrest', 'bloc', 'ideology', 'industry', 'resources', 'people'];  // what does not need a player
   const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
   const LEAD_COLOURS = [[190, 70, 62], [150, 132, 92], [70, 140, 190]], EMPTY_COLOUR = [58, 65, 75];  // the enemy ahead, even, we ahead; nobody
   const leadColour = (v) => (v === null ? EMPTY_COLOUR : v < 0 ? blend(LEAD_COLOURS[1], LEAD_COLOURS[0], Math.min(1, -v * 1.4)) : blend(LEAD_COLOURS[1], LEAD_COLOURS[2], Math.min(1, v * 1.4)));
@@ -5801,6 +5802,13 @@
     people: (s) => s.mp || 0,
   };
   const LEAD_MODES = { sky: 'sky', sea: 'wet' };
+  // Taken land: green where its people go along, red where they resist, grey where nothing is known yet.
+  const CALM = [[196, 66, 54], [176, 150, 88], [78, 156, 98]];
+  function moodColour(s, holder) {
+    if (!s || (s.cmp === undefined && s.rst === undefined) || s.cores.includes(holder)) return EMPTY_COLOUR;
+    const v = Math.max(-1, Math.min(1, ((s.cmp || 0) - (s.rst || 0)) / 45));
+    return blend(CALM[1], CALM[v < 0 ? 0 : 2], Math.abs(v));
+  }
   function tintMap() {
     const m = atlas.data, { game } = play;
     if (!m || !game || !atlas.open) return;
@@ -5818,6 +5826,7 @@
       let c;
       if (table) c = wanted.has(m.ids[i - 1]) ? [226, 184, 92] : blend(ofOwner(real), [24, 30, 37], table.includes(real) ? 0.15 : 0.7);
       else if (lead) c = leadColour(lead(m.ids[i - 1]));
+      else if (mode === 'unrest') c = moodColour(s, holder);
       else if (mode === 'core') { const core = Boolean(s) && s.cores.includes(tag); c = CORE_COLOURS[core ? (owner === tag ? 'both' : 'lost') : owner === tag ? 'held' : 'other']; }
       else c = value ? blend(...RAMP, s ? Math.sqrt(value(s) / top) : 0) : ofOwner(owner);
       // Occupied land: the colour of who holds it, mixed with that of who it belongs to.
@@ -6346,6 +6355,7 @@
       : atlas.mode === 'bloc' || (atlas.mode === 'war' && watching()) ? blocKey(swatch)
       : atlas.mode === 'relation' || atlas.mode === 'war' ? Object.values(RELATIONS).map(r => swatch(...r)).join('')
       : LEAD_MODES[atlas.mode] ? (game && game.country(game.tag).wars.length ? [[1, leadText(1)], [0, leadText(0)], [-1, leadText(-1)], [null, leadText(null)]].map(([v, text]) => swatch(leadColour(v), text)).join('') : `<span>${T('Savaş başlayınca dolar')}</span>`)
+      : atlas.mode === 'unrest' ? [[CALM[0], T('Direniyor')], [CALM[1], T('Kararsız')], [CALM[2], T('Uyum sağlıyor')], [EMPTY_COLOUR, T('Kendi toprağı')]].map(x => swatch(...x)).join('')
       : atlas.mode === 'ideology' ? game.ideologies.map(g => swatch(game.ideologyColour(g), escapeHtml(game.ideologyName(g)))).join('')
       : atlas.mode === 'owner' ? '' : `<span>0<i class="ramp" style="background:linear-gradient(90deg,rgb(${RAMP[0].join(',')}),rgb(${blend(...RAMP, 0.5).join(',')}) 25%,rgb(${RAMP[1].join(',')}))"></i>${short(atlas.top || 0)}</span>`;
     const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus, seen())))}${ic('close')}</button>` : ''}${legend}`;
@@ -6791,7 +6801,7 @@
     const facts = [
       [T('Lider'), escapeHtml(v.leader)], [T('Yönetim'), escapeHtml(v.ideology)], [T('İttifak'), v.faction ? `${escapeHtml(game.plain(v.faction))}${v.lead ? ` (${T('lider')})` : ''}` : ''], [T('Bağlı olduğu ülke'), escapeHtml(v.lord)], [T('Savaşta oldukları'), escapeHtml(v.wars.join(', '))],
       [T('Savaş gerekçesi hazırladığı'), escapeHtml(v.just)], [T('Bağımsızlığını garanti edenler'), escapeHtml(v.guards.join(', '))], [T('Eyalet'), v.held !== v.states ? T('{0} ({1} elinde)', v.states, v.held) : v.states], [T('Fabrika'), `${f.all} <small class="muted">(${T('{0} sivil, {1} askerî, {2} tersane', f.civ, f.mil, f.nav)})</small>`],
-      [T('Tümen'), number.format(v.divisions)], [T('İnsan Gücü'), short(v.manpower)], [T('Kayıp'), v.dead ? short(v.dead) : ''], [T('İstikrar'), percent(v.stability)], [T('Savaş Desteği'), percent(v.warSupport)], [T('Politik Güç'), number.format(Math.floor(v.pp))],
+      [T('Yabancı topraklar'), v.foreign.n ? T('{0} eyalet, direniş %{1}', v.foreign.n, Math.round(v.foreign.rst)) : ''], [T('Tümen'), number.format(v.divisions)], [T('İnsan Gücü'), short(v.manpower)], [T('Kayıp'), v.dead ? short(v.dead) : ''], [T('İstikrar'), percent(v.stability)], [T('Savaş Desteği'), percent(v.warSupport)], [T('Politik Güç'), number.format(Math.floor(v.pp))],
     ].filter(x => x[1] !== '' && x[1] !== null);
     const pop = Object.entries(v.pop).filter(x => x[1] > 0.5).sort((a, b) => b[1] - a[1]), colour = (g) => `rgb(${game.ideologyColour(g).join(',')})`;
     return [v.name, `

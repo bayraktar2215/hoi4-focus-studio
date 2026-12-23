@@ -1,0 +1,60 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_FRA
+	country = { factor = 0 modifier = { add = 10 tag = FRA } }
+	focus = {
+		id = FRA_heal_the_rift
+		icon = GFX_goal_generic_national_unity
+		x = 36
+		y = 0
+		cost = 10
+		completion_reward = { remove_ideas = FRA_divided_republic add_stability = 0.1 }
+	}
+	focus = {
+		id = FRA_longer_wall
+		icon = GFX_goal_generic_fortify_city
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = FRA_heal_the_rift }
+		completion_reward = { 28 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } 5077 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } 5085 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } }
+	}
+	focus = {
+		id = FRA_new_arms
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 36
+		y = 1
+		cost = 10
+		prerequisite = { focus = FRA_heal_the_rift }
+		completion_reward = { 16 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
+	}
+	focus = {
+		id = FRA_friends_in_the_east
+		icon = GFX_goal_generic_alliance
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = FRA_heal_the_rift }
+		completion_reward = { give_guarantee = CZE give_guarantee = ROM give_guarantee = YUG give_guarantee = POL }
+	}
+	focus = {
+		id = FRA_armoured_reserve
+		icon = GFX_goal_generic_build_tank
+		x = 36
+		y = 2
+		cost = 10
+		prerequisite = { focus = FRA_new_arms }
+		completion_reward = { army_experience = 25 add_tech_bonus = { name = FRA_armoured_reserve bonus = 1 uses = 2 category = armor } }
+	}
+	focus = {
+		id = FRA_spirit_of_verdun
+		icon = GFX_goal_generic_propaganda
+		x = 37
+		y = 3
+		cost = 10
+		prerequisite = { focus = FRA_new_arms }
+		prerequisite = { focus = FRA_friends_in_the_east }
+		available = { threat > 0.15 }
+		completion_reward = { add_war_support = 0.15 }
+	}
+}

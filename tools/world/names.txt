@@ -1,0 +1,102 @@
+# Towns under the name of 1936: name in Natural Earth | Turkish | English
+St. Petersburg | Leningrad | Leningrad
+Volgograd | Stalingrad | Stalingrad
+Nizhny Novgorod | Gorki | Gorky
+Samara | Kuybışev | Kuybyshev
+Tver | Kalinin | Kalinin
+Yekaterinburg | Sverdlovsk | Sverdlovsk
+Orenburg | Orenburg | Orenburg
+Krasnodar | Krasnodar | Krasnodar
+Vladikavkaz | Orconikidze | Ordzhonikidze
+Kaliningrad | Königsberg | Königsberg
+Wroclaw | Breslau | Breslau
+Szczecin | Stettin | Stettin
+Gdansk | Danzig | Danzig
+Koszalin | Köslin | Köslin
+Olsztyn | Allenstein | Allenstein
+Zielona Gora | Grünberg | Grünberg
+Opole | Oppeln | Oppeln
+Gorzow Wielkopolski | Landsberg | Landsberg
+Legnica | Liegnitz | Liegnitz
+Walbrzych | Waldenburg | Waldenburg
+Elblag | Elbing | Elbing
+Slupsk | Stolp | Stolp
+Lvov | Lwow | Lwow
+Ivano-Frankivsk | Stanislawow | Stanislawow
+Ternopil | Tarnopol | Tarnopol
+Rivne | Rowne | Rowne
+Lutsk | Luck | Luck
+Vilnius | Vilno | Wilno
+Hrodna | Grodno | Grodno
+Klaipeda | Memel | Memel
+Karlovy Vary | Karlsbad | Karlsbad
+Uzhgorod | Ujgorod | Uzhhorod
+Vyborg | Viipuri | Viipuri
+Petrozavodsk | Petrozavodsk | Petrozavodsk
+Donetsk | Stalino | Stalino
+Luhansk | Voroşilovgrad | Voroshilovgrad
+Mykolayiv | Nikolayev | Nikolaev
+Kirovohrad | Kirovo | Kirovo
+Chisinau | Kişinev | Kishinev
+Dushanbe | Stalinabad | Stalinabad
+Bishkek | Frunze | Frunze
+Almaty | Alma-Ata | Alma-Ata
+Astana | Akmolinsk | Akmolinsk
+Podgorica | Podgoriça | Podgorica
+Rijeka | Fiume | Fiume
+Koper | Capodistria | Capodistria
+Oslo | Oslo | Oslo
+Trondheim | Trondheim | Trondheim
+Istanbul | İstanbul | Istanbul
+Izmir | İzmir | Izmir
+Antioch | Antakya | Antioch
+Yuzhno Sakhalinsk | Toyohara | Toyohara
+Severo Kurilsk | Kashiwabara | Kashiwabara
+Seoul | Keijo | Seoul
+Changchun | Hsinking | Hsinking
+Shenyang | Mukden | Mukden
+Dandong | Antung | Antung
+Qiqihar | Tsitsihar | Tsitsihar
+Dalian | Dairen | Dairen
+Beijing | Peiping | Peiping
+Nanjing | Nanking | Nanking
+Tianjin | Tientsin | Tientsin
+Qingdao | Tsingtao | Tsingtao
+Chongqing | Chungking | Chungking
+Guangzhou | Kanton | Canton
+Shantou | Swatow | Swatow
+Xian | Sian | Sian
+Hohhot | Kueisui | Kueisui
+Urumqi | Dihua | Tihwa
+Jakarta | Batavia | Batavia
+Jayapura | Hollandia | Hollandia
+Makassar | Makassar | Makassar
+Ho Chi Minh City | Saygon | Saigon
+Rangoon | Rangun | Rangoon
+George Town | Penang | Penang
+Kota Kinabalu | Jesselton | Jesselton
+Mumbai | Bombay | Bombay
+Kolkata | Kalküta | Calcutta
+Chennai | Madras | Madras
+Bangalore | Bangalor | Bangalore
+Dhaka | Dakka | Dacca
+Kinshasa | Léopoldville | Léopoldville
+Kisangani | Stanleyville | Stanleyville
+Lubumbashi | Élisabethville | Élisabethville
+Mbandaka | Coquilhatville | Coquilhatville
+Kananga | Luluabourg | Luluabourg
+Bukavu | Costermansville | Costermansville
+Bujumbura | Usumbura | Usumbura
+Harare | Salisbury | Salisbury
+Maputo | Lourenço Marques | Lourenço Marques
+Huambo | Nova Lisboa | Nova Lisboa
+Banjul | Bathurst | Bathurst
+Malabo | Santa Isabel | Santa Isabel
+N'Djamena | Fort-Lamy | Fort-Lamy
+Ndjamena | Fort-Lamy | Fort-Lamy
+Sebha | Sebha | Sabha
+Hue | Hue | Hue
+Santo Domingo | Ciudad Trujillo | Ciudad Trujillo
+Saint John's | St. John's | St. John's
+Ulaanbaatar | Ulan Batur | Ulaanbaatar
+Tehran | Tahran | Tehran

@@ -1,0 +1,20 @@
+capital = 110
+oob = "NOR_1936"
+set_stability = 0.75
+set_war_support = 0.05
+set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+set_popularities = { democratic = 91 communism = 3 fascism = 3 neutrality = 3 }
+add_ideas = { volunteer_only undisturbed_isolation export_focus }
+recruit_character = NOR_johan_nygaardsvold
+set_research_slots = 3
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 infantry_weapons1 = 1 tech_recon = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 tech_mountaineers = 1 early_destroyer = 1 early_bomber = 1 concentrated_industry = 1 construction1 = 1 }
+1939.8.14 = {
+	oob = "NOR_1939"
+	set_stability = 0.8
+	set_war_support = 0.1
+	set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+	set_popularities = { democratic = 92 communism = 2 fascism = 4 neutrality = 2 }
+	add_ideas = { volunteer_only civilian_economy export_focus }
+	recruit_character = NOR_johan_nygaardsvold
+	set_technology = { infantry_weapons1 = 1 infantry_weapons2 = 1 support_weapons = 1 interwar_artillery = 1 artillery1 = 1 basic_light_tank = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 improved_machine_tools = 1 construction1 = 1 concentrated_industry = 1 concentrated_industry2 = 1 fighter1 = 1 early_bomber = 1 mechanical_computing = 1 tech_recon = 1 }
+}

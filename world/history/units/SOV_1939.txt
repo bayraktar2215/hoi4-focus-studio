@@ -1,0 +1,189 @@
+division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
+division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
+division_template = { name = "Motorized Division" regiments = { motorized = { x = 0 y = 0 } motorized = { x = 0 y = 1 } motorized = { x = 0 y = 2 } motorized = { x = 0 y = 3 } motorized = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
+division_template = { name = "Armoured Division" regiments = { light_armor = { x = 0 y = 0 } light_armor = { x = 0 y = 1 } light_armor = { x = 0 y = 2 } light_armor = { x = 0 y = 3 } light_armor = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } motorized = { x = 1 y = 2 } motorized = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
+units = {
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 598 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 636 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 628 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 674 division_template = "Infantry Division" }
+	division = { location = 424 division_template = "Infantry Division" }
+	division = { location = 424 division_template = "Infantry Division" }
+	division = { location = 424 division_template = "Infantry Division" }
+	division = { location = 427 division_template = "Infantry Division" }
+	division = { location = 427 division_template = "Infantry Division" }
+	division = { location = 427 division_template = "Infantry Division" }
+	division = { location = 431 division_template = "Infantry Division" }
+	division = { location = 435 division_template = "Infantry Division" }
+	division = { location = 436 division_template = "Infantry Division" }
+	division = { location = 436 division_template = "Infantry Division" }
+	division = { location = 438 division_template = "Infantry Division" }
+	division = { location = 438 division_template = "Infantry Division" }
+	division = { location = 440 division_template = "Infantry Division" }
+	division = { location = 444 division_template = "Infantry Division" }
+	division = { location = 447 division_template = "Infantry Division" }
+	division = { location = 447 division_template = "Infantry Division" }
+	division = { location = 449 division_template = "Infantry Division" }
+	division = { location = 452 division_template = "Infantry Division" }
+	division = { location = 456 division_template = "Infantry Division" }
+	division = { location = 458 division_template = "Infantry Division" }
+	division = { location = 460 division_template = "Infantry Division" }
+	division = { location = 463 division_template = "Infantry Division" }
+	division = { location = 466 division_template = "Infantry Division" }
+	division = { location = 470 division_template = "Infantry Division" }
+	division = { location = 472 division_template = "Infantry Division" }
+	division = { location = 474 division_template = "Infantry Division" }
+	division = { location = 478 division_template = "Infantry Division" }
+	division = { location = 482 division_template = "Infantry Division" }
+	division = { location = 486 division_template = "Infantry Division" }
+	division = { location = 490 division_template = "Infantry Division" }
+	division = { location = 493 division_template = "Infantry Division" }
+	division = { location = 498 division_template = "Infantry Division" }
+	division = { location = 502 division_template = "Infantry Division" }
+	division = { location = 506 division_template = "Infantry Division" }
+	division = { location = 508 division_template = "Infantry Division" }
+	division = { location = 510 division_template = "Infantry Division" }
+	division = { location = 514 division_template = "Infantry Division" }
+	division = { location = 518 division_template = "Infantry Division" }
+	division = { location = 521 division_template = "Infantry Division" }
+	division = { location = 523 division_template = "Infantry Division" }
+	division = { location = 527 division_template = "Infantry Division" }
+	division = { location = 530 division_template = "Infantry Division" }
+	division = { location = 534 division_template = "Infantry Division" }
+	division = { location = 537 division_template = "Infantry Division" }
+	division = { location = 542 division_template = "Infantry Division" }
+	division = { location = 544 division_template = "Infantry Division" }
+	division = { location = 549 division_template = "Infantry Division" }
+	division = { location = 554 division_template = "Infantry Division" }
+	division = { location = 559 division_template = "Infantry Division" }
+	division = { location = 563 division_template = "Infantry Division" }
+	division = { location = 567 division_template = "Infantry Division" }
+	division = { location = 569 division_template = "Infantry Division" }
+	division = { location = 569 division_template = "Infantry Division" }
+	division = { location = 569 division_template = "Infantry Division" }
+	division = { location = 573 division_template = "Infantry Division" }
+	division = { location = 573 division_template = "Infantry Division" }
+	division = { location = 573 division_template = "Infantry Division" }
+	division = { location = 577 division_template = "Infantry Division" }
+	division = { location = 577 division_template = "Infantry Division" }
+	division = { location = 577 division_template = "Infantry Division" }
+	division = { location = 580 division_template = "Infantry Division" }
+	division = { location = 585 division_template = "Infantry Division" }
+	division = { location = 589 division_template = "Infantry Division" }
+	division = { location = 589 division_template = "Infantry Division" }
+	division = { location = 589 division_template = "Infantry Division" }
+	division = { location = 594 division_template = "Infantry Division" }
+	division = { location = 594 division_template = "Infantry Division" }
+	division = { location = 603 division_template = "Infantry Division" }
+	division = { location = 608 division_template = "Infantry Division" }
+	division = { location = 613 division_template = "Infantry Division" }
+	division = { location = 618 division_template = "Infantry Division" }
+	division = { location = 618 division_template = "Infantry Division" }
+	division = { location = 618 division_template = "Infantry Division" }
+	division = { location = 623 division_template = "Infantry Division" }
+	division = { location = 633 division_template = "Infantry Division" }
+	division = { location = 633 division_template = "Infantry Division" }
+	division = { location = 633 division_template = "Infantry Division" }
+	division = { location = 640 division_template = "Infantry Division" }
+	division = { location = 640 division_template = "Infantry Division" }
+	division = { location = 645 division_template = "Infantry Division" }
+	division = { location = 645 division_template = "Infantry Division" }
+	division = { location = 645 division_template = "Infantry Division" }
+	division = { location = 647 division_template = "Infantry Division" }
+	division = { location = 647 division_template = "Infantry Division" }
+	division = { location = 649 division_template = "Infantry Division" }
+	division = { location = 650 division_template = "Infantry Division" }
+	division = { location = 650 division_template = "Infantry Division" }
+	division = { location = 652 division_template = "Infantry Division" }
+	division = { location = 654 division_template = "Infantry Division" }
+	division = { location = 654 division_template = "Infantry Division" }
+	division = { location = 656 division_template = "Infantry Division" }
+	division = { location = 656 division_template = "Infantry Division" }
+	division = { location = 656 division_template = "Cavalry Division" }
+	division = { location = 658 division_template = "Cavalry Division" }
+	division = { location = 658 division_template = "Cavalry Division" }
+	division = { location = 658 division_template = "Cavalry Division" }
+	division = { location = 659 division_template = "Cavalry Division" }
+	division = { location = 661 division_template = "Cavalry Division" }
+	division = { location = 663 division_template = "Cavalry Division" }
+	division = { location = 664 division_template = "Cavalry Division" }
+	division = { location = 665 division_template = "Cavalry Division" }
+	division = { location = 668 division_template = "Cavalry Division" }
+	division = { location = 670 division_template = "Cavalry Division" }
+	division = { location = 672 division_template = "Cavalry Division" }
+	division = { location = 676 division_template = "Cavalry Division" }
+	division = { location = 676 division_template = "Cavalry Division" }
+	division = { location = 676 division_template = "Cavalry Division" }
+	division = { location = 677 division_template = "Cavalry Division" }
+	division = { location = 677 division_template = "Cavalry Division" }
+	division = { location = 678 division_template = "Cavalry Division" }
+	division = { location = 678 division_template = "Cavalry Division" }
+	division = { location = 678 division_template = "Cavalry Division" }
+	division = { location = 682 division_template = "Cavalry Division" }
+	division = { location = 682 division_template = "Cavalry Division" }
+	division = { location = 688 division_template = "Motorized Division" }
+	division = { location = 693 division_template = "Motorized Division" }
+	division = { location = 696 division_template = "Motorized Division" }
+	division = { location = 696 division_template = "Motorized Division" }
+	division = { location = 700 division_template = "Motorized Division" }
+	division = { location = 705 division_template = "Motorized Division" }
+	division = { location = 709 division_template = "Motorized Division" }
+	division = { location = 714 division_template = "Motorized Division" }
+	division = { location = 716 division_template = "Motorized Division" }
+	division = { location = 718 division_template = "Motorized Division" }
+	division = { location = 718 division_template = "Armoured Division" }
+	division = { location = 718 division_template = "Armoured Division" }
+	division = { location = 722 division_template = "Armoured Division" }
+	division = { location = 722 division_template = "Armoured Division" }
+	division = { location = 726 division_template = "Armoured Division" }
+	division = { location = 726 division_template = "Armoured Division" }
+	division = { location = 730 division_template = "Armoured Division" }
+	division = { location = 730 division_template = "Armoured Division" }
+	division = { location = 730 division_template = "Armoured Division" }
+	division = { location = 734 division_template = "Armoured Division" }
+	division = { location = 734 division_template = "Armoured Division" }
+	division = { location = 734 division_template = "Armoured Division" }
+	fleet = { task_force = {
+		ship = { definition = battleship } ship = { definition = battleship }
+		ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser }
+		ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser }
+		ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer }
+		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
+	} }
+}
+air_wings = { 219 = { fighter_equipment_0 = { owner = SOV amount = 3900 } tac_bomber_equipment_0 = { owner = SOV amount = 2600 } } }
+instant_effect = {
+	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 15300 producer = SOV }
+	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 510 producer = SOV }
+	add_equipment_to_stockpile = { type = support_equipment_1 amount = 510 producer = SOV }
+}

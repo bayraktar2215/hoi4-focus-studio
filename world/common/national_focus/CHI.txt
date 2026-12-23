@@ -1,0 +1,63 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_CHI
+	country = { factor = 0 modifier = { add = 10 tag = CHI } }
+	focus = {
+		id = CHI_new_life
+		icon = GFX_goal_generic_national_unity
+		x = 36
+		y = 0
+		cost = 10
+		completion_reward = { add_stability = 0.1 add_political_power = 60 }
+	}
+	focus = {
+		id = CHI_army_reform
+		icon = GFX_goal_generic_army_doctrines
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = CHI_new_life }
+		completion_reward = { swap_ideas = { remove_idea = CHI_army_of_warlords add_idea = CHI_reformed_army } }
+	}
+	focus = {
+		id = CHI_one_china
+		icon = GFX_goal_generic_territory_or_war
+		x = 36
+		y = 1
+		cost = 10
+		prerequisite = { focus = CHI_new_life }
+		mutually_exclusive = { focus = CHI_united_front }
+		available = { has_war = no }
+		completion_reward = { create_wargoal = { type = annex_everything target = PRC } create_wargoal = { type = annex_everything target = SHX } create_wargoal = { type = annex_everything target = GXC } create_wargoal = { type = annex_everything target = YUN } }
+	}
+	focus = {
+		id = CHI_united_front
+		icon = GFX_goal_generic_alliance
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = CHI_new_life }
+		mutually_exclusive = { focus = CHI_one_china }
+		available = { is_in_faction = no }
+		completion_reward = { create_faction = WORLD_united_front add_to_faction = PRC add_to_faction = SHX add_to_faction = XSM add_to_faction = GXC add_to_faction = YUN }
+	}
+	focus = {
+		id = CHI_move_inland
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 34
+		y = 2
+		cost = 10
+		prerequisite = { focus = CHI_army_reform }
+		completion_reward = { 5339 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 2 instant_build = yes } add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = CHI_scorched_land
+		icon = GFX_goal_generic_attack_allies
+		x = 38
+		y = 2
+		cost = 10
+		prerequisite = { focus = CHI_united_front }
+		available = { has_war = yes }
+		completion_reward = { add_ideas = CHI_scorched_land_idea }
+	}
+}

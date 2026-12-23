@@ -1,0 +1,10 @@
+capital = 5678
+oob = "ECU_1936"
+set_stability = 0.35
+set_war_support = 0.1
+set_politics = { ruling_party = neutrality elections_allowed = no }
+set_popularities = { democratic = 38 communism = 8 fascism = 4 neutrality = 50 }
+add_ideas = { volunteer_only undisturbed_isolation export_focus }
+recruit_character = ECU_federico_paez
+set_research_slots = 2
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 }

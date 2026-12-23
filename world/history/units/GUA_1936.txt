@@ -1,0 +1,11 @@
+division_template = { name = "Brigade" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } } }
+units = {
+	division = { location = 1837 division_template = "Brigade" }
+	division = { location = 1837 division_template = "Brigade" }
+}
+air_wings = { 5648 = { fighter_equipment_0 = { owner = GUA amount = 3 } tac_bomber_equipment_0 = { owner = GUA amount = 2 } } }
+instant_effect = {
+	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 180 producer = GUA }
+	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 6 producer = GUA }
+	add_equipment_to_stockpile = { type = support_equipment_1 amount = 6 producer = GUA }
+}

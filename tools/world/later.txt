@@ -1,0 +1,32 @@
+# What changed hands before 14 August 1939, for games that start then: date | new owner | cities of lands.txt | cores
+1936.5.9 | ITA | Addis Ababa, Mekele, Gondar, Dese, Harar, Jima, Goba |
+1938.3.13 | GER | Vienna, Linz, Innsbruck | GER
+1938.10.1 | GER | Karlovy Vary, Opava | GER
+1938.10.2 | POL | Ostrava | POL
+1939.3.14 | SLO | Bratislava, Kosice | SLO
+1939.3.15 | GER | Prague, Brno |
+1939.3.16 | HUN | Uzhgorod | HUN
+1939.3.23 | GER | Klaipeda | GER
+1939.4.7 | ITA | Tirana |
+1939.7.23 | TUR | Antioch | TUR
+1937.12.13 | JAP | Beijing, Tianjin, Shijiazhuang, Taiyuan, Datong, Jinan, Qingdao, Xuzhou, Nanjing, Shanghai, Hangzhou, Hefei |
+1938.10.27 | JAP | Wuhan, Guangzhou, Haikou |
+1937.12.13 | MEN | Hohhot |
+
+# Countries as they stand then: tag | ruling ideology | supporters | leader | kind of rule | stability, war support |
+# conscription, economy, trade | divisions | planes, capital ships, escorts, submarines | more
+GER | fascism | 1 2 93 4 | Adolf Hitler | nazism | 80 65 | extensive war export | 86 1 6 6 | 3600 7 34 57 | guard = SLO
+ITA | fascism | 3 5 80 12 | Benito Mussolini | fascism_ideology | 65 50 | extensive partial export | 58 3 5 3 | 1700 6 120 106 | at = Addis Ababa 8, Tripoli 8, Tirana 4, Asmara 3
+JAP | fascism | 8 1 65 26 | Hirohito | fascism_ideology | 70 75 | extensive war export | 46 4 2 2 | 1900 16 140 60 | war = CHI, at = Beijing 5, Nanjing 6, Wuhan 6, Taiyuan 4, Harbin 8, Guangzhou 3
+SOV | communism | 1 90 1 8 | Joseph Stalin | stalinism | 60 55 | extensive partial closed | 126 22 10 12 | 6500 4 56 150 | at = Chita 14, Vladivostok 8, Khabarovsk 6, Tbilisi 6
+ENG | democratic | 90 2 5 3 | Neville Chamberlain | conservatism | 75 40 | limited partial export | 28 1 4 3 | 2100 21 190 60 | guard = POL ROM GRE, at = Cairo 4, Jerusalem 2, Singapore 2, Hong Kong 1, Delhi 2, Valletta 1, Gibraltar 1
+FRA | democratic | 68 15 9 8 | Albert Lebrun | liberalism | 50 35 | extensive partial export | 78 5 6 5 | 1800 9 90 78 | guard = POL ROM GRE, at = Algiers 5, Casablanca 4, Tunis 4, Damascus 3, Hanoi 2
+USA | democratic | 93 1 3 3 | Franklin D. Roosevelt | liberalism | 70 10 | volunteer civilian export | 16 2 1 1 | 2300 20 250 95 | at = Manila 1, Hawaii 1
+POL | neutrality | 28 4 8 60 | Ignacy Mościcki | despotism | 65 75 | limited partial export | 39 11 1 0 | 450 0 6 5 | at = Lodz 4, Poznan 4, Krakow 4, Bydgoszcz 4
+SPR | fascism | 4 6 60 30 | Francisco Franco | falangism | 50 20 | limited civilian export | 30 2 0 0 | 420 1 18 4 | at = Tetouan 4
+CHI | neutrality | 12 14 8 66 | Chiang Kai-shek | despotism | 45 85 | extensive war export | 120 6 1 0 | 150 0 0 0 | faction = Chinese United Front, with = PRC SHX XSM GXC YUN, at = Changsha 12, Nanchang 10, Yichang 10, Xian 10, Zhengzhou 8
+HUN | neutrality | 10 3 32 55 | Miklós Horthy | despotism | 65 35 | limited partial export | 12 3 1 0 | 180 0 0 0 |
+ROM | neutrality | 24 3 27 46 | Carol II | despotism | 45 30 | extensive partial export | 32 4 0 0 | 420 0 9 1 |
+FIN | democratic | 80 5 9 6 | Kyösti Kallio | liberalism | 75 45 | extensive civilian export | 12 1 0 0 | 160 0 2 5 |
+NOR | democratic | 92 2 4 2 | Johan Nygaardsvold | socialism | 80 10 | volunteer civilian export | 6 0 0 0 | 90 0 12 9 |
+SLO | fascism | 6 3 66 25 | Jozef Tiso | despotism | 55 20 | limited civilian export | 5 0 0 0 | 40 0 0 0 | capital = Bratislava, lord = GER puppet

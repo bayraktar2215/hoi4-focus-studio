@@ -6,6 +6,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
 - **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini, savaşlarını, diplomasisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
+- **Hazır dünya**: oyun kurulu olmasa da, hatta modun olmasa da 1936 veya 1939'dan başlayıp istediğin ülkeyi oynayabilirsin
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -31,7 +32,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 ## Oyunu açmadan oyna
 
-**Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır.
+**Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır. Modun yoksa **Hazır** düğmesi, seçtiğin ülkeyi stüdyonun kendi odak ağacıyla oynatır.
 
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
@@ -52,7 +53,16 @@ Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesapla
 
 Hesaplanmayanlar: yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
-Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, teçhizat, ordular, harita, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
+### Hazır dünya
+
+Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klasörü). Modunun dosyaları bunun üstüne biner; mod hangi eyaleti, ülkeyi, teknolojiyi veya yasayı değiştiriyorsa onunki geçerli olur. Oyun kuruluysa onun dosyaları okunur ve hazır dünya kullanılmaz (bkz. `gamePath`).
+
+- 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
+- 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.
+- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
+- Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
+
+Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.
 
 <details>
 <summary>Kullanılan kurallar</summary>
@@ -86,6 +96,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | --- | --- |
 | `modPath` | Mod klasörü. `common/national_focus` bunun içinde olmalı. Windows'ta `/` kullan ya da `\\` yaz. |
 | `gamePath` | Kurulu oyunun klasörü, **Oyna** sekmesi kullanır. Boşsa Steam klasörlerinde aranır. `false` ise oyunun dosyaları okunmaz. Hiçbiri değiştirilmez. |
+| `readyWorld` | `false` yaparsan oyun bulunmadığında hazır dünya kullanılmaz, stüdyo yalnızca modunun içindekileri bilir. |
 | `language` | `auto` (tarayıcının dili), `tr` veya `en`. Herkes sağ üstten kendi dilini seçebilir. |
 | `openBrowser` | `false` yaparsan `run_studio.cmd` açılışta tarayıcı açmaz. |
 | `host`, `port` | Dinlenecek adres. Yerel ağdan bağlanmak için `host` değerini `0.0.0.0` yap. |
@@ -97,7 +108,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | `promptRules` | **Dışa Aktar** penceresindeki değişiklik özetinde anılacak kural dosyası |
 | `storageKey` | Taslakların tarayıcıda tutulduğu ad. Sonradan değiştirme. |
 
-Komut satırından `--mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
+Komut satırından `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
 
 ## Güvenlik
 

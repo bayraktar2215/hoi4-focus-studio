@@ -1,0 +1,49 @@
+division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
+division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
+units = {
+	division = { location = 378 division_template = "Infantry Division" }
+	division = { location = 378 division_template = "Infantry Division" }
+	division = { location = 378 division_template = "Infantry Division" }
+	division = { location = 378 division_template = "Infantry Division" }
+	division = { location = 355 division_template = "Infantry Division" }
+	division = { location = 355 division_template = "Infantry Division" }
+	division = { location = 357 division_template = "Infantry Division" }
+	division = { location = 357 division_template = "Infantry Division" }
+	division = { location = 358 division_template = "Infantry Division" }
+	division = { location = 359 division_template = "Infantry Division" }
+	division = { location = 359 division_template = "Infantry Division" }
+	division = { location = 361 division_template = "Infantry Division" }
+	division = { location = 363 division_template = "Infantry Division" }
+	division = { location = 363 division_template = "Infantry Division" }
+	division = { location = 365 division_template = "Infantry Division" }
+	division = { location = 365 division_template = "Infantry Division" }
+	division = { location = 366 division_template = "Infantry Division" }
+	division = { location = 367 division_template = "Infantry Division" }
+	division = { location = 367 division_template = "Infantry Division" }
+	division = { location = 369 division_template = "Infantry Division" }
+	division = { location = 369 division_template = "Infantry Division" }
+	division = { location = 372 division_template = "Infantry Division" }
+	division = { location = 372 division_template = "Infantry Division" }
+	division = { location = 373 division_template = "Infantry Division" }
+	division = { location = 377 division_template = "Infantry Division" }
+	division = { location = 377 division_template = "Infantry Division" }
+	division = { location = 379 division_template = "Infantry Division" }
+	division = { location = 379 division_template = "Infantry Division" }
+	division = { location = 381 division_template = "Infantry Division" }
+	division = { location = 381 division_template = "Infantry Division" }
+	division = { location = 383 division_template = "Cavalry Division" }
+	division = { location = 383 division_template = "Cavalry Division" }
+	fleet = { task_force = {
+		ship = { definition = battleship }
+		ship = { definition = heavy_cruiser }
+		ship = { definition = light_cruiser } ship = { definition = light_cruiser } ship = { definition = light_cruiser }
+		ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer }
+		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
+	} }
+}
+air_wings = { 5147 = { fighter_equipment_0 = { owner = SPR amount = 252 } tac_bomber_equipment_0 = { owner = SPR amount = 168 } } }
+instant_effect = {
+	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 2880 producer = SPR }
+	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 96 producer = SPR }
+	add_equipment_to_stockpile = { type = support_equipment_1 amount = 96 producer = SPR }
+}

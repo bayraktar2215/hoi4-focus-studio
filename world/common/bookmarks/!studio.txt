@@ -1,0 +1,5 @@
+# Made by tools/world/rules.py.
+bookmarks = {
+	bookmark = { name = "WORLD_1936" date = 1936.1.1.12 }
+	bookmark = { name = "WORLD_1939" date = 1939.8.14.12 }
+}

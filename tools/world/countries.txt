@@ -1,0 +1,156 @@
+# The countries of the ready-made world on 1 January 1936. Numbers are the studio's own estimates.
+#
+#   tag | Turkish name | English name | colour | capital, a city of lands.txt | ruling ideology | supporters: democracy, communism, fascism, others |
+#   leader | kind of rule | stability, war support | conscription, economy, trade | research slots |
+#   divisions: infantry, cavalry, motorized, tanks | planes, capital ships, escorts, submarines | more
+#
+# more: `lord = TAG autonomy`, `faction = name`, `war = TAG`, `guard = TAG`, `at = city number, ...` (divisions abroad).
+# Names without the rest are countries that do not exist yet: they can be freed.
+
+GER | Almanya | Germany | 84 88 84 | Berlin | fascism | 2 4 88 6 | Adolf Hitler | nazism | 65 50 | limited partial export | 4 | 36 3 3 3 | 620 6 22 28 |
+ITA | İtalya | Italy | 62 122 66 | Rome | fascism | 5 6 76 13 | Benito Mussolini | fascism_ideology | 60 45 | extensive partial export | 3 | 34 3 3 2 | 580 6 62 50 | war = ETH, at = Asmara 13, Mogadishu 6, Tripoli 4
+JAP | Japonya | Japan | 196 160 96 | Tokyo | fascism | 14 2 56 28 | Hirohito | fascism_ideology | 65 55 | extensive partial export | 4 | 28 3 1 1 | 640 14 88 52 | at = Harbin 4, Shenyang 4, Seoul 2, Tianjin 1
+SOV | Sovyetler Birliği | Soviet Union | 128 26 22 | Moscow | communism | 2 86 1 11 | Joseph Stalin | stalinism | 50 40 | limited partial closed | 4 | 88 15 5 6 | 2400 4 26 80 | at = Khabarovsk 6, Vladivostok 6, Chita 4, Tbilisi 4
+ENG | Birleşik Krallık | United Kingdom | 178 62 74 | London | democratic | 92 1 4 3 | Stanley Baldwin | conservatism | 70 15 | volunteer civilian export | 4 | 16 1 2 1 | 940 21 170 50 | faction = Allies, at = Cairo 2, Jerusalem 1, Singapore 1, Hong Kong 1, Delhi 2, Valletta 1, Gibraltar 1
+FRA | Fransa | France | 58 86 152 | Paris | democratic | 66 18 8 8 | Albert Lebrun | liberalism | 45 15 | limited civilian export | 4 | 44 4 3 3 | 980 9 78 76 | faction = Allies, at = Algiers 4, Casablanca 3, Tunis 2, Damascus 2, Hanoi 2
+USA | Amerika Birleşik Devletleri | United States | 60 108 190 | Maryland | democratic | 94 1 2 3 | Franklin D. Roosevelt | liberalism | 60 5 | disarmed undisturbed export | 4 | 12 2 1 1 | 1100 19 190 82 | at = Manila 1, Hawaii 1
+
+AUS | Avusturya | Austria | 220 220 214 | Vienna | neutrality | 30 4 28 38 | Kurt Schuschnigg | despotism | 40 15 | volunteer civilian export | 2 | 7 1 1 0 | 40 0 0 0 |
+CZE | Çekoslovakya | Czechoslovakia | 54 146 156 | Prague | democratic | 74 10 12 4 | Edvard Beneš | liberalism | 60 35 | limited civilian export | 3 | 17 3 0 1 | 380 0 0 0 | guard = none
+POL | Polonya | Poland | 206 102 124 | Warsaw | neutrality | 26 5 9 60 | Ignacy Mościcki | despotism | 55 45 | limited civilian export | 3 | 30 9 0 0 | 380 0 5 3 |
+HUN | Macaristan | Hungary | 118 92 66 | Budapest | neutrality | 14 3 22 61 | Miklós Horthy | despotism | 60 25 | volunteer civilian export | 2 | 8 2 0 0 | 70 0 0 0 |
+ROM | Romanya | Romania | 206 184 60 | Bucharest | neutrality | 30 3 19 48 | Carol II | despotism | 45 20 | limited civilian export | 2 | 22 3 0 0 | 200 0 8 1 |
+BUL | Bulgaristan | Bulgaria | 86 144 90 | Sofia | neutrality | 25 12 15 48 | Boris III | despotism | 50 20 | volunteer civilian export | 2 | 10 1 0 0 | 60 0 4 0 |
+YUG | Yugoslavya | Yugoslavia | 98 112 166 | Belgrade | neutrality | 32 8 10 50 | Milan Stojadinović | despotism | 40 20 | limited civilian export | 2 | 18 2 0 0 | 220 0 5 4 |
+GRE | Yunanistan | Greece | 108 166 206 | Athens | neutrality | 40 9 6 45 | George II | despotism | 45 25 | limited civilian export | 2 | 13 1 0 0 | 90 1 14 6 |
+ALB | Arnavutluk | Albania | 156 76 92 | Tirana | neutrality | 10 5 15 70 | Zog I | despotism | 45 20 | volunteer civilian export | 2 | 2 0 0 0 | 0 0 0 0 |
+TUR | Türkiye | Turkey | 168 60 46 | Ankara | neutrality | 25 3 4 68 | Mustafa Kemal Atatürk | moderatism | 70 30 | extensive civilian export | 2 | 21 4 0 0 | 130 1 6 5 |
+SWI | İsviçre | Switzerland | 150 44 50 | Bern | democratic | 90 3 3 4 | Albert Meyer | liberalism | 85 20 | limited civilian export | 3 | 7 1 0 0 | 110 0 0 0 |
+BEL | Belçika | Belgium | 196 170 72 | Brussels | democratic | 80 6 11 3 | Paul van Zeeland | conservatism | 60 15 | limited civilian export | 3 | 10 1 1 0 | 180 0 0 0 | at = Kinshasa 1
+LUX | Lüksemburg | Luxembourg | 128 190 204 | Luxembourg | democratic | 90 4 3 3 | Joseph Bech | conservatism | 75 10 | disarmed undisturbed export | 2 | 1 0 0 0 | 0 0 0 0 |
+HOL | Hollanda | Netherlands | 214 132 60 | Amsterdam | democratic | 85 4 8 3 | Hendrikus Colijn | conservatism | 70 10 | volunteer civilian export | 3 | 7 1 0 0 | 150 1 14 18 |
+DEN | Danimarka | Denmark | 176 104 96 | Copenhagen | democratic | 93 3 2 2 | Thorvald Stauning | socialism | 80 5 | volunteer undisturbed export | 3 | 3 0 0 0 | 60 1 6 8 |
+NOR | Norveç | Norway | 128 92 116 | Oslo | democratic | 91 3 3 3 | Johan Nygaardsvold | socialism | 75 5 | volunteer undisturbed export | 3 | 6 0 0 0 | 60 0 10 9 |
+SWE | İsveç | Sweden | 74 124 176 | Stockholm | democratic | 91 4 2 3 | Per Albin Hansson | socialism | 80 10 | volunteer civilian export | 3 | 9 1 0 0 | 130 3 14 15 |
+FIN | Finlandiya | Finland | 206 212 224 | Helsinki | democratic | 78 6 10 6 | Pehr Evind Svinhufvud | conservatism | 65 25 | limited civilian export | 2 | 9 1 0 0 | 90 0 2 5 |
+EST | Estonya | Estonia | 70 130 150 | Tallinn | neutrality | 35 6 9 50 | Konstantin Päts | despotism | 60 20 | limited civilian export | 2 | 3 0 0 0 | 30 0 1 1 |
+LAT | Letonya | Latvia | 122 70 84 | Riga | neutrality | 35 7 8 50 | Kārlis Ulmanis | despotism | 60 20 | limited civilian export | 2 | 4 0 0 0 | 40 0 0 2 |
+LIT | Litvanya | Lithuania | 196 184 84 | Kaunas | neutrality | 30 5 12 53 | Antanas Smetona | despotism | 55 20 | limited civilian export | 2 | 4 1 0 0 | 50 0 0 0 |
+IRE | İrlanda | Ireland | 80 158 92 | Dublin | democratic | 92 1 3 4 | Éamon de Valera | conservatism | 75 5 | volunteer undisturbed export | 2 | 2 0 0 0 | 10 0 0 0 |
+SPR | İspanya | Spain | 204 176 74 | Madrid | democratic | 52 14 14 20 | Niceto Alcalá-Zamora | liberalism | 25 15 | limited civilian export | 2 | 15 1 0 0 | 200 3 24 12 | at = Tetouan 4
+POR | Portekiz | Portugal | 58 126 82 | Lisbon | neutrality | 14 4 16 66 | António de Oliveira Salazar | despotism | 70 15 | limited civilian export | 2 | 6 1 0 0 | 60 0 12 3 | at = Luanda 1
+TAN | Tannu Tuva | Tannu Tuva | 150 92 60 | Kyzyl | communism | 2 85 1 12 | Salchak Toka | marxism | 60 30 | limited civilian closed | 2 | 1 0 0 0 | 0 0 0 0 | lord = SOV puppet
+MON | Moğolistan | Mongolia | 110 122 74 | Ulaanbaatar | communism | 2 74 1 23 | Peljidiin Genden | marxism | 50 35 | limited civilian closed | 2 | 1 6 0 0 | 20 0 0 0 | lord = SOV puppet
+MAN | Mançukuo | Manchukuo | 176 128 84 | Changchun | fascism | 4 10 60 26 | Puyi | despotism | 45 20 | limited civilian export | 2 | 9 3 0 0 | 20 0 2 0 | lord = JAP puppet
+MEN | Mengjiang | Mengkukuo | 132 126 80 | Xilinhot | fascism | 5 5 55 35 | Demchugdongrub | despotism | 40 20 | limited civilian export | 2 | 1 3 0 0 | 0 0 0 0 | lord = JAP puppet
+CHI | Çin | China | 92 128 158 | Nanjing | neutrality | 14 12 12 62 | Chiang Kai-shek | despotism | 30 45 | limited civilian export | 3 | 56 5 1 0 | 230 0 10 0 |
+PRC | Komünist Çin | Communist China | 172 64 46 | Yanan | communism | 4 90 1 5 | Mao Zedong | marxism | 60 60 | extensive partial closed | 2 | 7 1 0 0 | 0 0 0 0 |
+SHX | Şansi | Shanxi | 122 92 128 | Taiyuan | neutrality | 12 12 14 62 | Yan Xishan | despotism | 45 35 | limited civilian export | 2 | 11 1 0 0 | 10 0 0 0 |
+XSM | Xibei San Ma | Xibei San Ma | 100 144 112 | Xining | neutrality | 6 6 12 76 | Ma Bufang | despotism | 45 35 | limited civilian export | 2 | 6 7 0 0 | 0 0 0 0 |
+GXC | Guangxi | Guangxi | 96 150 146 | Nanning | neutrality | 16 8 14 62 | Li Zongren | despotism | 50 40 | limited civilian export | 2 | 12 0 0 0 | 30 0 0 0 |
+YUN | Yunnan | Yunnan | 150 128 172 | Kunming | neutrality | 14 6 10 70 | Long Yun | despotism | 50 30 | limited civilian export | 2 | 8 0 0 0 | 10 0 0 0 |
+SIK | Sinkiang | Sinkiang | 104 132 96 | Urumqi | communism | 4 58 4 34 | Sheng Shicai | marxism | 35 30 | limited civilian export | 2 | 3 3 0 0 | 10 0 0 0 |
+TIB | Tibet | Tibet | 160 124 72 | Lhasa | neutrality | 2 1 2 95 | Jamphel Yeshe Gyaltsen | despotism | 65 10 | volunteer undisturbed closed | 2 | 3 0 0 0 | 0 0 0 0 |
+SIA | Siyam | Siam | 116 80 140 | Bangkok | neutrality | 20 2 24 54 | Phraya Phahon | despotism | 55 20 | limited civilian export | 2 | 9 1 0 0 | 90 0 14 0 |
+PHI | Filipinler | Philippines | 88 140 190 | Manila | democratic | 80 6 5 9 | Manuel L. Quezon | conservatism | 60 10 | volunteer civilian export | 2 | 3 0 0 0 | 20 0 2 0 | lord = USA puppet
+INS | Hollanda Doğu Hint Adaları | Dutch East Indies | 196 148 96 | Jakarta | democratic | 60 10 6 24 | Bonifacius de Jonge | conservatism | 55 5 | volunteer civilian export | 2 | 5 0 0 0 | 60 0 12 6 | lord = HOL puppet
+RAJ | Britanya Hindistanı | British Raj | 168 92 104 | Delhi | neutrality | 34 6 5 55 | Lord Willingdon | despotism | 45 5 | volunteer civilian export | 2 | 14 2 0 0 | 80 0 6 0 | lord = ENG puppet
+NEP | Nepal | Nepal | 142 86 74 | Kathmandu | neutrality | 5 2 3 90 | Juddha Shumsher Rana | despotism | 60 15 | volunteer undisturbed closed | 2 | 4 0 0 0 | 0 0 0 0 |
+BHU | Butan | Bhutan | 194 140 66 | Thimphu | neutrality | 2 1 1 96 | Jigme Wangchuck | despotism | 70 10 | volunteer undisturbed closed | 2 | 1 0 0 0 | 0 0 0 0 |
+AFG | Afganistan | Afghanistan | 104 118 96 | Kabul | neutrality | 6 3 6 85 | Mohammed Zahir Shah | despotism | 50 20 | limited civilian export | 2 | 7 2 0 0 | 20 0 0 0 |
+PER | İran | Iran | 84 140 116 | Tehran | neutrality | 12 6 10 72 | Reza Shah Pahlavi | despotism | 50 20 | limited civilian export | 2 | 9 2 0 0 | 60 0 5 0 |
+IRQ | Irak | Iraq | 156 122 96 | Baghdad | neutrality | 20 5 14 61 | Ghazi I | despotism | 40 20 | volunteer civilian export | 2 | 4 0 0 0 | 30 0 0 0 | guard = none
+SAU | Suudi Arabistan | Saudi Arabia | 86 130 72 | Riyadh | neutrality | 2 1 2 95 | Ibn Saud | despotism | 60 25 | volunteer undisturbed export | 2 | 3 3 0 0 | 0 0 0 0 |
+YEM | Yemen | Yemen | 136 88 62 | Sanaa | neutrality | 2 1 2 95 | Imam Yahya | despotism | 55 20 | volunteer undisturbed closed | 2 | 4 0 0 0 | 0 0 0 0 |
+OMA | Umman | Oman | 150 110 88 | Muscat | neutrality | 2 1 1 96 | Said bin Taimur | despotism | 60 10 | volunteer undisturbed export | 2 | 1 0 0 0 | 0 0 0 0 | lord = ENG puppet
+ETH | Etiyopya | Ethiopia | 168 150 86 | Addis Ababa | neutrality | 8 2 4 86 | Haile Selassie | despotism | 45 80 | all war closed | 2 | 19 2 0 0 | 5 0 0 0 |
+SAF | Güney Afrika | South Africa | 130 104 150 | Pretoria | democratic | 80 2 10 8 | J. B. M. Hertzog | conservatism | 65 5 | volunteer undisturbed export | 2 | 3 0 0 0 | 40 0 0 0 | lord = ENG dominion
+LIB | Liberya | Liberia | 118 130 172 | Monrovia | democratic | 70 2 3 25 | Edwin Barclay | conservatism | 50 10 | volunteer undisturbed free | 2 | 1 0 0 0 | 0 0 0 0 |
+CAN | Kanada | Canada | 158 60 62 | Ottawa | democratic | 92 3 2 3 | William Lyon Mackenzie King | liberalism | 75 5 | volunteer undisturbed export | 3 | 4 0 0 0 | 90 0 4 0 | lord = ENG dominion
+AST | Avustralya | Australia | 74 146 130 | Canberra | democratic | 90 4 2 4 | Joseph Lyons | conservatism | 75 5 | volunteer undisturbed export | 3 | 5 1 0 0 | 80 2 9 0 | lord = ENG dominion
+NZL | Yeni Zelanda | New Zealand | 150 120 176 | Wellington | democratic | 94 2 1 3 | Michael Joseph Savage | socialism | 80 5 | volunteer undisturbed export | 3 | 2 0 0 0 | 20 0 2 0 | lord = ENG dominion
+MEX | Meksika | Mexico | 92 150 78 | Mexico City | democratic | 58 16 8 18 | Lázaro Cárdenas | socialism | 50 10 | volunteer civilian export | 2 | 10 3 0 0 | 40 0 8 0 |
+GUA | Guatemala | Guatemala | 120 170 196 | Guatemala | neutrality | 14 4 12 70 | Jorge Ubico | despotism | 50 10 | volunteer undisturbed export | 2 | 2 0 0 0 | 5 0 0 0 |
+HON | Honduras | Honduras | 134 152 104 | Tegucigalpa | neutrality | 24 3 6 67 | Tiburcio Carías Andino | despotism | 45 10 | volunteer undisturbed export | 2 | 1 0 0 0 | 5 0 0 0 |
+ELS | El Salvador | El Salvador | 84 110 164 | San Salvador | neutrality | 14 8 12 66 | Maximiliano Hernández Martínez | despotism | 45 10 | volunteer undisturbed export | 2 | 1 0 0 0 | 5 0 0 0 |
+NIC | Nikaragua | Nicaragua | 172 140 120 | Managua | democratic | 56 6 10 28 | Juan Bautista Sacasa | liberalism | 35 10 | volunteer undisturbed export | 2 | 1 0 0 0 | 5 0 0 0 |
+COS | Kosta Rika | Costa Rica | 104 164 150 | San Jose | democratic | 88 5 2 5 | Ricardo Jiménez Oreamuno | liberalism | 70 5 | disarmed undisturbed export | 2 | 1 0 0 0 | 0 0 0 0 |
+PAN | Panama | Panama | 186 128 146 | Panama City | democratic | 72 4 6 18 | Harmodio Arias Madrid | liberalism | 55 5 | disarmed undisturbed export | 2 | 1 0 0 0 | 0 0 0 0 |
+CUB | Küba | Cuba | 142 84 140 | Havana | democratic | 50 14 8 28 | José Agripino Barnet | liberalism | 35 5 | volunteer undisturbed export | 2 | 2 0 0 0 | 10 0 3 0 |
+HAI | Haiti | Haiti | 96 84 140 | Port-au-Prince | neutrality | 34 3 3 60 | Sténio Vincent | despotism | 40 5 | volunteer undisturbed export | 2 | 1 0 0 0 | 0 0 0 0 |
+DOM | Dominik Cumhuriyeti | Dominican Republic | 190 116 86 | Santo Domingo | neutrality | 10 3 17 70 | Rafael Trujillo | despotism | 55 10 | volunteer undisturbed export | 2 | 1 0 0 0 | 5 0 1 0 |
+COL | Kolombiya | Colombia | 200 170 90 | Bogota | democratic | 84 5 3 8 | Alfonso López Pumarejo | liberalism | 60 5 | volunteer undisturbed export | 2 | 6 0 0 0 | 40 0 4 0 |
+VEN | Venezuela | Venezuela | 150 96 70 | Caracas | neutrality | 28 8 5 59 | Eleazar López Contreras | despotism | 45 5 | volunteer undisturbed export | 2 | 4 0 0 0 | 20 0 2 0 |
+ECU | Ekvador | Ecuador | 128 160 130 | Quito | neutrality | 38 8 4 50 | Federico Páez | despotism | 35 10 | volunteer undisturbed export | 2 | 3 0 0 0 | 10 0 0 0 |
+PRU | Peru | Peru | 200 196 176 | Lima | neutrality | 30 14 10 46 | Óscar R. Benavides | despotism | 45 10 | volunteer undisturbed export | 2 | 6 1 0 0 | 60 0 5 4 |
+BOL | Bolivya | Bolivia | 170 156 96 | La Paz | neutrality | 36 12 8 44 | José Luis Tejada Sorzano | moderatism | 30 15 | limited civilian export | 2 | 6 1 0 0 | 20 0 0 0 |
+PAR | Paraguay | Paraguay | 96 116 160 | Asuncion | democratic | 58 6 6 30 | Eusebio Ayala | liberalism | 45 25 | limited civilian export | 2 | 5 1 0 0 | 10 0 0 0 |
+URG | Uruguay | Uruguay | 148 178 206 | Montevideo | neutrality | 42 5 6 47 | Gabriel Terra | moderatism | 60 5 | volunteer undisturbed export | 2 | 2 1 0 0 | 10 0 1 0 |
+CHL | Şili | Chile | 156 108 120 | Santiago | democratic | 74 10 8 8 | Arturo Alessandri | liberalism | 55 10 | volunteer civilian export | 2 | 6 2 0 0 | 50 1 11 9 |
+ARG | Arjantin | Argentina | 134 170 214 | Buenos Aires | neutrality | 44 4 12 40 | Agustín Pedro Justo | moderatism | 55 5 | limited civilian export | 3 | 10 3 0 0 | 100 2 18 3 |
+BRA | Brezilya | Brazil | 74 140 84 | Rio de Janeiro | neutrality | 38 8 16 38 | Getúlio Vargas | moderatism | 50 5 | limited civilian export | 3 | 12 3 0 0 | 120 2 13 4 |
+
+ICE | İzlanda | Iceland | 170 196 214
+SLO | Slovakya | Slovakia | 110 150 170
+CRO | Hırvatistan | Croatia | 130 140 196
+SER | Sırbistan | Serbia | 150 88 100
+BLR | Beyaz Rusya | Belarus | 140 160 190
+UKR | Ukrayna | Ukraine | 200 188 96
+GEO | Gürcistan | Georgia | 190 150 160
+ARM | Ermenistan | Armenia | 180 110 70
+AZR | Azerbaycan | Azerbaijan | 90 150 160
+KAZ | Kazakistan | Kazakhstan | 110 170 180
+UZB | Özbekistan | Uzbekistan | 130 160 90
+TMS | Türkmenistan | Turkmenistan | 100 140 100
+KYR | Kırgızistan | Kyrgyzstan | 170 100 90
+TAJ | Tacikistan | Tajikistan | 150 150 120
+KOR | Kore | Korea | 150 130 180
+MAL | Malaya | Malaya | 180 140 100
+VIN | Vietnam | Vietnam | 190 150 80
+LAO | Laos | Laos | 120 130 170
+CAM | Kamboçya | Cambodia | 170 120 140
+BUR | Burma | Burma | 130 110 90
+CYP | Kıbrıs | Cyprus | 200 170 120
+MLT | Malta | Malta | 190 180 180
+SYR | Suriye | Syria | 130 150 110
+LEB | Lübnan | Lebanon | 150 170 140
+PAL | Filistin | Palestine | 140 130 100
+JOR | Ürdün | Jordan | 170 140 110
+EGY | Mısır | Egypt | 200 180 120
+SUD | Sudan | Sudan | 160 140 90
+LBA | Libya | Libya | 150 160 110
+SOM | Somali | Somalia | 120 160 190
+KEN | Kenya | Kenya | 140 120 70
+UGA | Uganda | Uganda | 170 150 70
+TZN | Tanganika | Tanganyika | 110 150 130
+ZAM | Zambiya | Zambia | 160 120 80
+ZIM | Rodezya | Rhodesia | 140 150 80
+MLW | Nyasaland | Nyasaland | 120 110 130
+BOT | Beçuanaland | Bechuanaland | 160 170 190
+NMB | Güneybatı Afrika | South West Africa | 190 160 110
+COG | Kongo | Congo | 110 140 90
+RWA | Ruanda-Urundi | Ruanda-Urundi | 130 170 120
+MAD | Madagaskar | Madagascar | 190 130 110
+MOR | Fas | Morocco | 170 90 80
+ALG | Cezayir | Algeria | 120 160 120
+TUN | Tunus | Tunisia | 190 110 110
+SEN | Senegal | Senegal | 160 180 110
+MRT | Moritanya | Mauritania | 150 140 100
+MLI | Mali | Mali | 180 170 110
+NGR | Nijer | Niger | 190 150 100
+CHA | Çad | Chad | 130 130 170
+VOL | Yukarı Volta | Upper Volta | 160 110 110
+IVO | Fildişi Kıyısı | Ivory Coast | 200 150 90
+GNA | Gine | Guinea | 140 170 110
+DAH | Dahomey | Dahomey | 120 150 90
+CMR | Kamerun | Cameroon | 100 150 110
+GAB | Gabon | Gabon | 110 160 150
+RCG | Orta Kongo | Middle Congo | 150 120 90
+CAR | Orta Afrika | Central Africa | 140 140 140
+NGA | Nijerya | Nigeria | 110 170 110
+GHA | Altın Kıyısı | Gold Coast | 190 170 80
+SIE | Sierra Leone | Sierra Leone | 130 170 160
+ANG | Angola | Angola | 160 100 90
+MZB | Mozambik | Mozambique | 140 110 120
+PUE | Porto Riko | Puerto Rico | 170 120 120
+GYA | Guyana | Guyana | 120 150 110

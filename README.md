@@ -6,6 +6,7 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
 - **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
+- **Ready-made world**: play any country from 1936 or 1939 without the game installed, even without a mod
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -31,7 +32,7 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 
 ## Play without the game
 
-The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once.
+The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once. Without a mod, **Ready** plays the country you choose with the studio's own focus tree.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
@@ -52,7 +53,16 @@ Simplified: fights are computed for whole states, not for provinces. Sea and air
 
 Not simulated: fuel, commanders, doctrines, special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
-The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, equipment, armies, the map, ideologies, texts and icons. Without them the studio only knows what your mod contains.
+### The ready-made world
+
+When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
+
+- 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
+- 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.
+- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
+- Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
+
+It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.
 
 <details>
 <summary>Rules used</summary>
@@ -86,6 +96,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | --- | --- |
 | `modPath` | The mod folder, the one that contains `common/national_focus`. On Windows use `/`, or write `\\`. |
 | `gamePath` | The folder of the installed game, used by the **Play** tab. Empty: Steam's folders are searched. `false`: the game's files are not read. They are never changed. |
+| `readyWorld` | `false` turns the ready-made world off: without the game, the studio only knows what your mod contains. |
 | `language` | `auto` (the browser's language), `en` or `tr`. Everyone can pick their own language at the top right. |
 | `host`, `port` | Address to listen on. Set `host` to `0.0.0.0` to connect from the local network. |
 | `openBrowser` | Set it to `false` to stop `run_studio.cmd` from opening the browser. |
@@ -97,7 +108,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | `promptRules` | A rules file to mention in the summary of changes in the **Export** window |
 | `storageKey` | The name drafts are kept under in the browser. Don't change it later. |
 
-You can also use `--mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
+You can also use `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
 
 ## Security
 

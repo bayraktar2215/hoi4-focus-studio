@@ -1,0 +1,86 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_JAP
+	country = { factor = 0 modifier = { add = 10 tag = JAP } }
+	focus = {
+		id = JAP_national_mobilisation
+		icon = GFX_goal_generic_production
+		x = 36
+		y = 0
+		cost = 5
+		completion_reward = { add_war_support = 0.05 add_political_power = 80 }
+	}
+	focus = {
+		id = JAP_continental_industry
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = JAP_national_mobilisation }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
+	}
+	focus = {
+		id = JAP_bridge_incident
+		icon = GFX_goal_generic_attack_allies
+		x = 36
+		y = 2
+		cost = 5
+		prerequisite = { focus = JAP_national_mobilisation }
+		available = { date > 1937.4.1 country_exists = CHI }
+		bypass = { NOT = { country_exists = CHI } }
+		completion_reward = { create_wargoal = { type = annex_everything target = CHI } add_named_threat = { threat = 4 name = JAP_bridge_incident } }
+	}
+	focus = {
+		id = JAP_great_fleet
+		icon = GFX_goal_generic_build_navy
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = JAP_national_mobilisation }
+		completion_reward = { 5285 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = dockyard level = 3 instant_build = yes } } navy_experience = 25 }
+	}
+	focus = {
+		id = JAP_three_power_pact
+		icon = GFX_goal_generic_alliance
+		x = 35
+		y = 3
+		cost = 10
+		prerequisite = { focus = JAP_bridge_incident }
+		available = { GER = { is_in_faction = yes has_government = fascism } is_in_faction = no }
+		bypass = { is_in_faction = yes }
+		completion_reward = { GER = { add_to_faction = JAP } }
+	}
+	focus = {
+		id = JAP_northern_road
+		icon = GFX_goal_generic_attack_allies
+		x = 37
+		y = 3
+		cost = 10
+		prerequisite = { focus = JAP_bridge_incident }
+		mutually_exclusive = { focus = JAP_southern_road }
+		available = { date > 1938.6.1 }
+		completion_reward = { create_wargoal = { type = annex_everything target = SOV } create_wargoal = { type = annex_everything target = MON } }
+	}
+	focus = {
+		id = JAP_southern_road
+		icon = GFX_goal_generic_navy_carrier
+		x = 39
+		y = 3
+		cost = 10
+		prerequisite = { focus = JAP_bridge_incident }
+		prerequisite = { focus = JAP_great_fleet }
+		mutually_exclusive = { focus = JAP_northern_road }
+		available = { date > 1939.6.1 }
+		completion_reward = { create_wargoal = { type = annex_everything target = INS } create_wargoal = { type = annex_everything target = HOL } create_wargoal = { type = annex_everything target = PHI } }
+	}
+	focus = {
+		id = JAP_sudden_blow
+		icon = GFX_goal_generic_navy_carrier
+		x = 39
+		y = 4
+		cost = 5
+		prerequisite = { focus = JAP_southern_road }
+		available = { date > 1941.1.1 }
+		completion_reward = { create_wargoal = { type = annex_everything target = USA } create_wargoal = { type = annex_everything target = ENG } army_experience = 25 navy_experience = 50 }
+	}
+}

@@ -1,0 +1,10 @@
+capital = 8
+oob = "LUX_1936"
+set_stability = 0.75
+set_war_support = 0.1
+set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+set_popularities = { democratic = 90 communism = 4 fascism = 3 neutrality = 3 }
+add_ideas = { disarmed_nation undisturbed_isolation export_focus }
+recruit_character = LUX_joseph_bech
+set_research_slots = 2
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 }

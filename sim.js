@@ -431,7 +431,12 @@
       if (key.startsWith('event_target:')) { const n = key.slice(13); return () => W.tgt[n]; }
       if (key.startsWith('var:')) { const v = number(key.slice(4)); return typeof v === 'function' ? (c) => { const s = v(c); return s === null ? undefined : s; } : () => v; }
       if (isTag(key)) return () => key;
-      if (/^\d+$/.test(key)) { const id = Number(key); return () => id; }
+      if (/^\d+$/.test(key)) {
+        const id = Number(key);
+        if (!statesKnown || baseStates.has(id)) return () => id;
+        const text = T('Bu numarada eyalet yok: {0}', id);  // of a map that is not here
+        return () => { problem(text); return id; };
+      }
       return null;
     }
 
@@ -851,6 +856,7 @@
       if (!a || !b || a === b || atWar(a, b)) return;
       country(a).wars.push(b); country(b).wars.push(a);
       pacts++;
+      if (warKnown) for (const [x, y] of [[a, b], [b, a]]) for (const id of Object.keys(country(x).arm)) if (holder(Number(id)) === y) stepBack(x, Number(id));  // guests until today
       if (!silent) note(near(a) || near(b) ? 'war' : 'world', T('Savaş: {0} - {1}', countryName(a), countryName(b)));
     }
     const near = (t) => t === tag || allied(t, tag);  // news of these is news for the player
@@ -873,7 +879,7 @@
       pacts++;
       if (warKnown) goHome();  // nobody stays with a friend of yesterday
     }
-    function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { s.owner = t; delete s.con; owned = heldLists = null; worked = null; moves++; } }
+    function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { s.owner = t; delete s.con; owned = heldLists = swaps = null; worked = null; moves++; } }
     // A state that a script gives away. Who is at war and has nothing left is gone, and no troops stay behind.
     function cede(id, t) {
       const old = (stateOf(id) || {}).owner;
@@ -893,7 +899,7 @@
     function build(c, v, sign = 1) {
       const type = get(v, 'type', ''), level = number(get(v, 'level', '1'));
       const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]);
-      if (s && !isList(type)) s.b[type] = Math.max(0, (s.b[type] || 0) + sign * (valueOf(level, c) || 0));
+      if (s && !isList(type)) { s.b[type] = Math.max(0, (s.b[type] || 0) + sign * (valueOf(level, c) || 0)); madePort(type); }
     }
     function leaderFrom(id, role) {
       const who = parse(play.characters[id] || '');
@@ -978,7 +984,7 @@
       'save_global_event_target_as_tooltip', 'major']);
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_doctrine_cost_reduction', 'army_leader_xp', 'create_corps_commander', 'create_field_marshal', 'create_navy_leader', 'add_mines',
-      'add_ai_strategy', 'add_daily_mastery', 'add_mastery_bonus', 'diplomatic_relation', 'give_market_access',
+      'add_daily_mastery', 'add_mastery_bonus', 'give_market_access',
       'add_relation_modifier', 'set_rule', 'set_party_name', 'add_fuel', 'add_trait', 'generate_scientist_character',
       'add_breakthrough_progress', 'add_breakthrough_points', 'set_equipment_fraction', 'add_nuclear_bombs', 'give_military_access',
       'launch_nuke', 'add_intel', 'create_intelligence_agency', 'upgrade_intelligence_agency', 'add_operation_token', 'set_fuel_ratio', 'modify_tech_sharing_bonus']);
@@ -1042,7 +1048,7 @@
       remove_country_leader_trait: v => (c) => { const l = leaderOf(landlord(c)); if (l) { l.traits = (l.traits || []).filter(t => t !== v); touch(landlord(c)); } },
       set_country_leader_ideology: v => (c) => { const l = leaderOf(landlord(c)); if (l) l.ideology = v; },
       set_cosmetic_tag: v => (c) => { here(c).cos = v; }, drop_cosmetic_tag: () => (c) => { here(c).cos = ''; },
-      set_capital: v => (c) => { here(c).cap = Number(isList(v) ? get(v, 'state', '0') : v); }, capital: v => EFFECTS.set_capital(v),
+      set_capital: v => (c) => { here(c).cap = Number(isList(v) ? get(v, 'state', '0') : v); pacts++; }, capital: v => EFFECTS.set_capital(v),
       set_technology: v => (c) => { for (const e of v) if (e.k && e.k !== 'popup') { if (e.v === '0') delete here(c).tech[e.k]; else here(c).tech[e.k] = 1; } touchTech(landlord(c)); },
       add_tech_bonus: v => (c) => { here(c).bon.push({ name: get(v, 'name', ''), n: Number(get(v, 'uses', '1')) || 1, b: valueOf(number(get(v, 'bonus', '0')), c) || 0, a: valueOf(number(get(v, 'ahead_reduction', '0')), c) || 0, cats: all(v, 'category').flatMap(e => words(e.v)), techs: all(v, 'technology').flatMap(e => words(e.v)) }); },
       add_resource: v => { const type = get(v, 'type', ''), n = number(get(v, 'amount', '0')), at = find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = at ? at(c) : c.s, s = typeof id === 'number' ? writeState(id) : null; if (s) (s.r = { ...s.r })[type] = Math.max(0, (s.r[type] || 0) + (valueOf(n, c) || 0)); else here(c).res[type] = (here(c).res[type] || 0) + (valueOf(n, c) || 0); }; },
@@ -1093,6 +1099,12 @@
       remove_from_faction: v => { const t = toTag(v); return c => leave(t(c)); }, leave_faction: () => c => leave(landlord(c)),
       dismantle_faction: () => (c) => { const f = W.fac[here(c).fac]; if (f) for (const t of [...f.in]) leave(t); },
       give_guarantee: v => { const t = toTag(v); return (c) => { here(c).v[`guarantee@${t(c)}`] = 1; }; },
+      // Of the plans for the computer only one counts here: whether it attacks a country on land.
+      add_ai_strategy: v => { const t = toTag(get(v, 'id', get(v, 'tag', ''))), front = get(v, 'type', '') === 'front_control', order = get(v, 'execute_order', ''); return (c) => { const x = front && order ? t(c) : ''; if (!x) return; if (order === 'no') here(c).post[x] = 'hold'; else delete here(c).post[x]; }; },
+      diplomatic_relation: v => {
+        const t = toTag(get(v, 'country', '')), what = { non_aggression_pact: 'pact', guarantee: 'guarantee' }[get(v, 'relation', '')], on = get(v, 'active', 'yes') !== 'no';
+        return (c) => { const x = t(c); if (!what || !x) return; if (on) here(c).v[`${what}@${x}`] = 1; else { delete here(c).v[`${what}@${x}`]; if (what === 'pact') delete country(x).v[`pact@${landlord(c)}`]; } pacts++; };
+      },
       add_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const n = Number(get(parse(play.opinions[id] || ''), 'value', '0')); return (c) => { const o = here(c).op, x = t(c); const r = o[x] || (o[x] = { n: 0, by: [] }); r.n += n; r.by.push(id); }; },
       remove_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const n = Number(get(parse(play.opinions[id] || ''), 'value', '0')); return (c) => { const r = here(c).op[t(c)]; if (r && r.by.includes(id)) { r.n -= n; r.by.splice(r.by.indexOf(id), 1); } }; },
       reverse_add_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const f = c => effect({ k: 'add_opinion_modifier', op: '=', v: [{ k: 'target', op: '=', v: landlord(c) }, { k: 'modifier', op: '=', v: id }] }); return c => { const x = t(c); if (x) f(c)(into(c, x)); }; },
@@ -1686,6 +1698,7 @@
         q.p -= cost;
         const w = writeState(q.s);
         w.b[q.b] = (w.b[q.b] || 0) + 1;
+        madePort(q.b);
         note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s))));
         if (--q.n <= 0) c.que.splice(i--, 1);
       }
@@ -2037,7 +2050,7 @@
     // g: { ids, near: [i, j, i, j, ...], coast, x, y, w, terrain }, all by the place of a state in `ids`
     function setGround(g) {
       ground = g && g.ids && g.near && g.near.length ? { ...g, at: new Map(g.ids.map((id, i) => [id, i])) } : null;
-      nearTo.clear(); overSea.clear(); sides.clear();
+      nearTo.clear(); overSea.clear(); pacts++;
       if (!ground) return;
       for (const id of g.ids) nearTo.set(id, []);
       const long = [];
@@ -2067,11 +2080,15 @@
       }
       return list;
     };
-    const handed = new Map();
+    // Lists by the number of a state; numbers far apart would make a list mostly of holes.
+    const rankOf = new Map([...baseStates.keys()].map((id, i) => [id, i])), SPAN = Math.max(0, ...baseStates.keys()) + 1, dense = SPAN <= 16384;
+    const numbered = () => (dense ? new Int32Array(SPAN).fill(-1) : []);
+    const handed = dense ? new Array(SPAN).fill('') : [];
     let heldLists = null, holdersAt = -1;
+    let swaps = null;  // whose states changed hands since the sides of the wars were looked at; null: too much to tell
     function holder(id) {
-      if (holdersAt !== moves) { holdersAt = moves; handed.clear(); for (const i of baseStates.keys()) { const s = stateOf(i); handed.set(i, s.con || s.owner); } }
-      return handed.get(id) || '';
+      if (holdersAt !== moves) { holdersAt = moves; swaps = null; for (const i of baseStates.keys()) { const s = stateOf(i); handed[i] = s.con || s.owner; } }
+      return handed[id] || '';
     }
     function heldBy(t) {
       if (!heldLists) {
@@ -2264,39 +2281,52 @@
     /* who fights beside whom */
     const allied = (a, b) => { if (!a || !b) return false; const x = country(a), y = country(b); return Boolean((x.fac && x.fac === y.fac) || x.lord === b || y.lord === a || (x.lord && x.lord === y.lord)); };
     const friends = (a, b) => a === b || (allied(a, b) && !atWar(a, b) && country(a).wars.some(w => country(b).wars.includes(w)));
-    const sides = new Map();
+    // Who fights beside whom, and against whom: that changes with the pacts only. Allies share one camp, and with it one picture of the front.
+    const camps = new Map();
     let sideMoves = -1, sidePacts = -1, still = false;  // still: states change hands one after another, look when they are done
+    function campOf(t) {
+      let camp = camps.get(t);
+      if (!camp) {
+        const foes = [...country(t).wars].sort(), all = [t, ...Object.keys(W.c).filter(x => x !== t && !W.c[x].out && W.c[x].wars.length && friends(t, x))].sort(), key = `${all}|${foes}`;
+        camp = camps.get(key) || { all, foes, side: null };
+        camps.set(t, camp).set(key, camp);
+      }
+      return camp;
+    }
     // Everything that depends only on who holds what and who fights whom: worked out once until that changes.
     function sideOf(t) {
-      if (sidePacts !== pacts || (sideMoves !== moves && !still)) { sides.clear(); sideMoves = moves; sidePacts = pacts; }
-      let s = sides.get(t);
-      if (s) return s;
-      const foes = new Set(country(t).wars.filter(w => heldBy(w).length).sort()), side2 = [t, ...Object.keys(W.c).filter(x => x !== t && !W.c[x].out && W.c[x].wars.length && friends(t, x) && heldBy(x).length)].sort();
-      const key = `${side2}|${[...foes]}`;  // allies share one picture of the front
-      if ((s = sides.get(key))) { sides.set(t, s); return s; }
-      s = { foes, with: new Set(side2), front: [], coast: [], root: new Map(), fed: new Set(), day: -1, sea: 0, air: 0 };
-      const land = [];
-      for (const x of side2) for (const id of heldBy(x)) land.push(id);
-      const { root } = s, top = (i) => { let r = i; while (root.get(r) !== r) r = root.get(r); root.set(i, r); return r; };
-      for (const id of land) root.set(id, ground ? id : 0);
-      if (!ground) root.set(0, 0);
+      if (sidePacts !== pacts) { camps.clear(); sidePacts = pacts; sideMoves = moves; swaps = new Set(); }
+      else if (sideMoves !== moves && !still) {
+        const far = (camp) => swaps && !camp.all.some(x => swaps.has(x)) && !camp.foes.some(x => swaps.has(x));
+        for (const camp of camps.values()) if (camp.side && !far(camp)) camp.side = null;
+        sideMoves = moves; swaps = new Set();
+      }
+      const camp = campOf(t);
+      return camp.side || (camp.side = lookAt(camp));
+    }
+    function lookAt(camp) {
+      const foes = new Set(camp.foes.filter(w => heldBy(w).length)), side2 = camp.all.filter(x => heldBy(x).length);
+      const s = { foes, with: new Set(side2), front: [], coast: [], root: numbered(), fed: new Set(), day: -1, sea: 0, air: 0 }, { root } = s, land = [];
+      const top = (i) => { let r = i; while (root[r] !== r) r = root[r]; while (root[i] !== r) { const next = root[i]; root[i] = r; i = next; } return r; };
+      for (const x of side2) for (const id of heldBy(x)) { land.push(id); root[id] = ground ? id : 0; }
+      if (!ground) root[0] = 0;
       for (const id of land) {
         let hot = null;
-        for (const n of neighbours(id)) { if (foes.has(holder(n))) (hot || (hot = [])).push(n); else if (ground && n < id && root.has(n)) root.set(top(n), top(id)); }
+        for (const n of neighbours(id)) { if (root[n] >= 0 && ground) { if (n < id) root[top(n)] = top(id); } else if (foes.has(holder(n))) (hot || (hot = [])).push(n); }
         if (hot) s.front.push({ id, foes: hot });
       }
-      for (const id of land) root.set(id, top(id));
+      for (const id of land) root[id] = top(id);
       // Supply comes from the capitals, and from port to port.
       const ports = new Map();
-      for (const x of side2) { const home = chief(x); if (home) s.fed.add(root.get(home)); }
-      for (const id of land) if (coastal(id) && (stateOf(id).b.naval_base || stateOf(id).b.dockyard || worthOf(stateOf(id)) > 9)) ports.set(root.get(id), id);
+      for (const x of side2) { const home = chief(x); if (home) s.fed.add(root[home]); }
+      if (ground) for (const id of land) if (coastal(id)) { const st = stateOf(id); if (st.b.naval_base || st.b.dockyard || worthOf(st) > 9) ports.set(root[id], id); }
       s.ports = ports;
       if ([...ports.keys()].some(r => s.fed.has(r))) for (const r of ports.keys()) s.fed.add(r);
-      if (ground && s.foes.size) for (const id of land) if (coastal(id) && seaTo(id).some(x => foes.has(holder(x)))) s.coast.push(id);
+      if (ground && foes.size) for (const id of land) if (coastal(id) && seaTo(id).some(x => foes.has(holder(x)))) s.coast.push(id);
       s.hot = new Map(s.front.map(f => [f.id, f]));
-      sides.set(t, s).set(key, s);
       return s;
     }
+    const madePort = (b) => { if (b === 'naval_base' || b === 'dockyard') pacts++; };  // a port opens a way for supplies
 
     /* sea and air: only who has more counts */
     const isPlane = once((id) => { for (let e = play.equipment[id], n = 0; e && n < 12; e = play.equipment[e.from || e.of], n++) if (e.kind) return /air|fighter|bomber|plane|cas\b/i.test(e.kind) && !/anti|artill/i.test(e.kind); return false; });
@@ -2330,11 +2360,11 @@
     /* supply: what a state can carry, and whether anything reaches it */
     const carries = (id, t) => { const s = stateOf(id), b = s.b.infrastructure; return (6 + 4 * (b === undefined ? 1 : b) + worthOf(s) / 5) * (holder(id) === t || friends(t, holder(id)) ? (s.owner === holder(id) ? 1 : 0.7) : 0.6) * Math.max(0.2, 1 - mod(t, 'supply_consumption_factor')); };
     function fed(t, id) {
-      const side = sideOf(t), root = side.root.get(id);
+      const side = sideOf(t), root = side.root[id];
       let n = 0;
       for (const [x, a] of postedAt(id)) if (side.with.has(x)) n += sizeOf(a);
       const share = Math.min(1, carries(id, t) / Math.max(1, n));
-      return root !== undefined && !side.fed.has(root) ? Math.min(0.25, share) : share;
+      return root >= 0 && !side.fed.has(root) ? Math.min(0.25, share) : share;
     }
 
     const foodOf = (t, id, a) => a.f ?? (a.f = Math.round(fed(t, id) * 100) / 100);  // looked at again every third day
@@ -2413,7 +2443,7 @@
     function march(t, from, to, n, take = 0) {
       const c = country(t), a = c.arm[from];
       if (!a) return 0;
-      const { o, h } = a, d = split(t, from, n), far = farOff(from, to), side = sideOf(t), sea = ground && side.root.get(from) !== side.root.get(to) && !(nearTo.get(from) || NONE).includes(to);
+      const { o, h } = a, d = split(t, from, n), far = farOff(from, to), side = sideOf(t), sea = ground && side.root[from] !== side.root[to] && !(nearTo.get(from) || NONE).includes(to);
       const days = take ? marchDays(t, from, to, d) + (sea ? 3 : 0) : sea ? Math.round(6 + far * 0.7) : Math.max(1, Math.round(1 + far * 1.2));
       if (!Object.keys(d).length) return 0;
       if (boundDay === W.day && bound) bound.set(to, (bound.get(to) || 0) + sizeOf({ d }));
@@ -2432,11 +2462,22 @@
       let dead = 0, fallen = 0;
       for (const { t, a } of D) { a.o = Math.max(0, a.o - x.orgD * dice); const lost = Math.min(a.h, x.strD * dice); a.h -= lost; dead += lose(t, a, lost); }
       for (const { t, a } of A) { a.o = Math.max(0, a.o - x.orgA * back); const lost = Math.min(a.h, x.strA * back); a.h -= lost; fallen += lose(t, a, lost); }
+      // Who has no strength left is gone.
+      const spent = (list) => list.filter(({ t, id, a }) => {
+        if (a.h > 0.02) return true;
+        if (t === tag) note('battle', T('Muharebede eridi: {0} tümen ({1})', sizeOf(a), plain(stateName(target))), { bad: 1 });
+        delete b.from[`${t}@${id}`];
+        dropStack(t, id);
+        strike(t, a.d);
+        return false;
+      });
+      const fit = spent(A), left = spent(D);
+      if (!fit.length) { endBattle(target); return; }
       for (const { t } of A) country(t).sc += dead / 5000 / A.length;
       for (const { t } of D) country(t).sc += fallen / 5000 / D.length;
       const spirit = x.d.ogNow / x.d.og - x.orgD * dice;
       b.p = clamp(x.a.ogNow / x.a.og / Math.max(0.01, x.a.ogNow / x.a.og + spirit), 0, 1);
-      if (spirit < 0.06 || D.every(y => y.a.h < 0.12)) win(target, b, A, D);
+      if (spirit < 0.06 || left.every(y => y.a.h < 0.12)) win(target, b, fit, left);
     }
     // Men that a loss of strength costs; the weapons are lost with them.
     function lose(t, a, share) {
@@ -2496,9 +2537,19 @@
       }
     }
     function took(id, t) {
-      const fresh = holdersAt === moves;
-      heldLists = null; worked = null; moves++;
-      if (fresh) { handed.set(id, t); holdersAt = moves; }
+      const fresh = holdersAt === moves, old = handed[id];
+      worked = null; moves++;
+      if (!fresh) { heldLists = swaps = null; return; }
+      handed[id] = t; holdersAt = moves;
+      if (swaps) swaps.add(old).add(t);
+      if (!heldLists) return;
+      // New lists, for somebody may be going through the old ones; in the order they would be made in.
+      heldLists.set(old, (heldLists.get(old) || NONE).filter(x => x !== id));
+      const list = (heldLists.get(t) || NONE).slice(), at = rankOf.get(id);
+      let i = list.length;
+      while (i > 0 && rankOf.get(list[i - 1]) > at) i--;
+      list.splice(i, 0, id);
+      heldLists.set(t, list);
     }
     function setHolder(id, t) {
       const s = stateOf(id);
@@ -2506,6 +2557,7 @@
       const w = writeState(id);
       if (w.owner === t) delete w.con; else w.con = t;
       took(id, t);
+      if (warKnown) for (const [x] of [...postedAt(id)]) stepBack(x, id);
       return true;
     }
     function capture(id, t) {
@@ -2538,9 +2590,18 @@
       for (const id of Object.keys(c.arm)) dropStack(t, id);
       c.mov = [];
       for (const id of Object.keys(W.bat)) if (holder(Number(id)) === t) delete W.bat[id];
-      for (const id of [...heldBy(t)]) {
-        const near = (ground ? nearTo.get(id) || NONE : NONE).map(holder).find(x => x !== t && atWar(x, t));
-        setHolder(id, near || by);
+      // Whoever stands at the border takes what lies behind it. Lands that no enemy can walk to go to an ally who fights on.
+      const mine = new Set(heldBy(t)), taken = new Map();
+      if (ground) {
+        const line = [];
+        for (const id of mine) { const near = (nearTo.get(id) || NONE).map(holder).find(x => x !== t && atWar(x, t)); if (near) { taken.set(id, near); line.push(id); } }
+        for (let i = 0; i < line.length; i++) for (const n of nearTo.get(line[i]) || NONE) if (mine.has(n) && !taken.has(n)) { taken.set(n, taken.get(line[i])); line.push(n); }
+      }
+      const heir = ground ? strongest(Object.keys(W.c).filter(x => x !== t && x !== tag && !W.c[x].out && allied(t, x) && atWar(x, by) && heldBy(x).length)) : '';
+      // Where an ally's troops stand, the ally holds on; nobody else's stay behind.
+      for (const id of mine) {
+        const next = taken.get(id) || (taken.size && heir) || by, guests = postedAt(id).filter(([x]) => x !== next && atWar(x, next)).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
+        setHolder(id, guests.length ? guests[0][0] : next);
       }
       country(by).sc += 10;
       note('war', T('Teslim oldu: {0}', countryName(t)), t === tag ? { bad: 1 } : allied(t, tag) ? { bad: 1 } : atWar(t, tag) ? { good: 1 } : {});
@@ -2611,7 +2672,8 @@
           const near = new Set(ground ? ownedBy(t).flatMap(id => nearTo.get(id) || NONE) : lands);
           for (const id of lands.filter(id => near.has(id) || (stateOf(id).clm || NONE).includes(t) || kind === 'f').sort((a, b) => near.has(b) - near.has(a) || stateCost(b, t) - stateCost(a, t))) { if (kind === 'n' && !near.has(id)) continue; grab(t, id); }
           const rest = ownedBy(x).length ? wholePrice(x, t) : 0;
-          if (rest && !puppets.has(x) && !changed.has(x) && left.get(t) >= rest * 0.5 && kind !== 'n') { left.set(t, left.get(t) - rest * 0.5); puppets.set(x, t); }
+          const lord = country(t).lord || t;  // a dependency wins for its overlord
+          if (rest && !puppets.has(x) && !changed.has(x) && left.get(t) >= rest * 0.5 && kind !== 'n' && ownedBy(lord).length >= ownedBy(x).length && lord !== x) { left.set(t, left.get(t) - rest * 0.5); puppets.set(x, lord); }
         }
       }
       for (const x of deal.l) for (const t of [...country(x).wars]) if (left.has(t) || country(t).out) peace(x, t);
@@ -2641,18 +2703,20 @@
       onAction('on_annex', by, t);
       if (t === tag) { W.over = W.day; stops.push({ kind: 'over' }); }
     }
+    // Troops go home from where neither they nor an ally hold the ground.
+    function stepBack(t, id) {
+      const h = holder(id);
+      if (h === t || (allied(t, h) && !atWar(t, h))) return;
+      const { d, o, h: full } = W.c[t].arm[id], to = chief(t);
+      dropStack(t, id);
+      if (to) post(t, to, d, o, full); else strike(t, d);
+    }
     // After a peace nobody stays in a foreign country.
     function goHome() {
       for (const id in W.s) { const s = W.s[id]; if (s.con && s.con !== s.owner && !atWar(s.con, s.owner) && !friends(s.con, s.owner)) setHolder(Number(id), s.owner); }
       for (const t in W.c) {
         const c = W.c[t];
-        for (const id of Object.keys(c.arm)) {
-          const h = holder(Number(id));
-          if (h === t || (allied(t, h) && !atWar(t, h))) continue;
-          const { d, o, h: full } = c.arm[id], to = chief(t);
-          dropStack(t, id);
-          if (to) post(t, to, d, o, full); else strike(t, d);
-        }
+        for (const id of Object.keys(c.arm)) stepBack(t, Number(id));
         if (t === tag || c.wars.length || !c.mov.length) continue;
         for (const m of c.mov.splice(0)) { const to = holder(m.from) === t ? m.from : chief(t); if (to) post(t, to, m.d, m.o, m.h); }  // nobody marches on in peace
       }
@@ -2788,9 +2852,9 @@
       for (const id in c.arm) { const a = c.arm[id]; if (a.m) continue; const n = sizeOf(a); total += n; free.push({ id: Number(id), n, a }); }
       if (!free.length) return;
       // Where divisions are wanted
-      const want = new Map(), root = side.root, ours = new Set(free.map(f => root.get(f.id))), sails = side.ports.size > 0;
+      const want = new Map(), root = side.root, ours = new Set(free.map(f => root[f.id])), sails = side.ports.size > 0;
       let sum = 0;
-      const ask = (id, w) => { if (!w || !(ours.has(root.get(id)) || (sails && side.ports.has(root.get(id))))) return; want.set(id, (want.get(id) || 0) + w); sum += w; };
+      const ask = (id, w) => { if (!w || !(ours.has(root[id]) || (sails && side.ports.has(root[id])))) return; want.set(id, (want.get(id) || 0) + w); sum += w; };
       for (const f of side.front) {
         let foes = 0, worth = 0;
         for (const x of f.foes) { for (const [y, a] of postedAt(x)) if (side.foes.has(y)) foes += sizeOf(a) * (0.3 + 0.7 * a.h) / Math.max(1, (sideOfFoe(y, x))); worth = Math.max(worth, worthOf(stateOf(x))); }
@@ -2817,8 +2881,8 @@
             if (f.id === id || attacking.has(f.id) || (W.bat[f.id] && side.hot.has(f.id)) || !c.arm[f.id]) continue;
             const spare = f.n - Math.max(want.get(f.id) || 0, side.hot.has(f.id) ? 1 : 0);
             if (spare < 0.75) continue;
-            const land = root.get(f.id) === root.get(id);
-            if (!land && !(sails && side.ports.has(root.get(f.id)))) continue;
+            const land = root[f.id] === root[id];
+            if (!land && !(sails && side.ports.has(root[f.id]))) continue;
             const far = farOff(f.id, id) + (land ? 0 : 12);
             if (far < near) { near = far; best = f; best.spare = Math.max(1, Math.floor(spare)); }
           }
@@ -2835,7 +2899,7 @@
         const a = c.arm[f.id];
         if (!a || a.o > 0.5 || !side.hot.has(f.id) || coming[f.id] || sent >= 14) continue;
         let from = null;
-        for (const r of rested) if (r.n > 1 && root.get(r.id) === root.get(f.id) && (!from || farOff(r.id, f.id) < farOff(from.id, f.id))) from = r;
+        for (const r of rested) if (r.n > 1 && root[r.id] === root[f.id] && (!from || farOff(r.id, f.id) < farOff(from.id, f.id))) from = r;
         if (!from) break;
         const busy = attacking.has(f.id) || W.bat[f.id], n = Math.min(from.n - 1, Math.ceil(sizeOf(a) / 2), busy ? Math.max(0, Math.floor(fits(f.id) * 1.4) - sizeOf(a)) : 99);
         if (n < 1) continue;
@@ -2858,9 +2922,8 @@
         if (f.id === home && f.foes.length > 1 && sizeOf(a) < 2 && f.foes.some(x => defendersOf(x, t).length)) continue;  // the capital is not left empty
         for (const x of f.foes) { if (targets.has(x)) targets.get(x).push(f.id); else targets.set(x, [f.id]); }
       }
-      let fresh = 0;
       for (const [x, froms] of targets) {
-        const nerve = own ? NERVE[stance(holder(x))] : NERVE.attack + (t.charCodeAt(1) % 3) * 0.1;
+        const nerve = own ? NERVE[stance(holder(x))] : c.post[holder(x)] ? NERVE[c.post[holder(x)]] : NERVE.attack + (t.charCodeAt(1) % 3) * 0.1;
         if (nerve > 100) continue;
         const b = W.bat[x], foes = defendersOf(x, t);
         if (!foes.length) { if (!b && !c.mov.some(m => m.to === x && m.take)) tries.push([50 + worthOf(stateOf(x)), x, froms.filter(id => sizeOf(c.arm[id]) > (side.hot.get(id).foes.length > 2 ? 1 : 0) && !attacking.has(id))]); continue; }
@@ -2870,7 +2933,6 @@
         if (b && atWar(b.by, t)) continue;
         const odds = oddsOf([...side2, ...ready.map(id => ({ t, id, a: c.arm[id] }))], foes, x);
         if (odds > nerve) tries.push([odds + worthOf(stateOf(x)) / 15, x, ready]);
-        else fresh++;
       }
       tries.sort((a, b) => b[0] - a[0]);
       let begun = 0;
@@ -2890,10 +2952,10 @@
     function landing(t, c, side) {
       if (!ground || (c.sail || 0) > W.day || !side.coast.length) return;
       const foe = [...side.foes].find(f => side.coast.some(id => seaTo(id).some(x => holder(x) === f)));
-      if (!foe || edge(t, foe, 'sea') < 0.1) return;
+      if (!foe || edge(t, foe, 'sea') < (t === tag ? 0.1 : 0.2)) return;
       let best = null, top = -1e9;
       for (const id of side.coast) {
-        if (holder(id) !== t || !side.ports.has(side.root.get(id))) continue;
+        if (holder(id) !== t || !side.ports.has(side.root[id])) continue;
         const ready2 = c.arm[id] ? sizeOf(c.arm[id]) : 0;
         for (const x of seaTo(id)) {
           if (!side.foes.has(holder(x))) continue;
@@ -2915,7 +2977,7 @@
         if (short <= 0) break;
         if (id === from || c.arm[id].m) continue;
         const n = Math.min(short, sizeOf(c.arm[id]) - 1);
-        if (n > 0 && (side.root.get(id) === side.root.get(from) || side.ports.has(side.root.get(id)))) { march(t, id, from, n); short -= n; }
+        if (n > 0 && (side.root[id] === side.root[from] || side.ports.has(side.root[id]))) { march(t, id, from, n); short -= n; }
       }
       if (short > 0) c.sail = W.day + 90;
     }
@@ -2945,6 +3007,7 @@
       const attack = [a, ...helpers(a, b)], defend = [b, ...helpers(b, a), ...Object.keys(W.c).filter(f => f !== a && f !== b && country(f).v[`guarantee@${b}`] && !allied(f, a) && ownedBy(f).length)];
       for (const p of attack) for (const q of new Set(defend)) if (p !== q && !attack.includes(q) && !atWar(p, q)) { war(p, q, !(p === a && q === b)); country(p).agg[q] = 1; }
       delete x.v[`wargoal@${b}`];
+      delete x.v[`pact@${b}`]; delete y.v[`pact@${a}`];
       for (const t of [...attack, ...defend]) { const c = country(t); c.at0 = W.day; if (t !== tag) raise(t); }
       x.sin = 1;
       W.threat = clamp(W.threat + clamp(ownedBy(b).length / 4, 2, 8), 0, 100);
@@ -3013,6 +3076,28 @@
       else if (t === tag || allied(on, tag)) note('war', T('{0}, {1} ülkesine karşı savaş gerekçesi hazırlıyor', countryName(t), countryName(on)));
       W.threat = clamp(W.threat + 1, 0, 100);
     }
+    /* What the others did in history: [{ d: date, t: tag, name, when: conditions, do: effects }]. The ready-made world
+       brings it along. A deed waits some weeks for its conditions; then it has no place in this game any more. The
+       played country makes its own history. Until the last of these days the others start no wars of their own, unless
+       the player has begun one: then they may turn against the player. */
+    const PATIENCE = 60;
+    let deeds = null;
+    const readDeeds = () => deeds || (deeds = (play.history || []).filter(h => h.t !== tag).map(h => ({ ...h, at: dayOf(h.d), when: conditions(parse(h.when)), run: effects(parse(h.do)) })).sort((a, b) => a.at - b.at));
+    const deedsBefore = (day) => { const i = readDeeds().findIndex(h => h.at > day); return i < 0 ? deeds.length : i; };
+    const onCourse = () => Boolean(W.hist && deeds && deeds.length && W.day <= deeds[deeds.length - 1].at + PATIENCE);
+    function historyDay() {
+      if (!W.hist || !readDeeds().length) return;
+      while (W.past < deeds.length && deeds[W.past].at <= W.day) W.late.push(W.past++);
+      if (W.late.length) W.late = W.late.filter((i) => {
+        const h = deeds[i], c = self(h.t);
+        if (W.day > h.at + PATIENCE || exists(h.t) === false) return false;
+        if (country(h.t).out || h.when(c) !== true) return true;
+        country(h.t).done[h.name] = W.day;
+        note('news', `${countryName(h.t)}: ${text(h.name, c) || h.name}`);
+        h.run(c);
+        return false;
+      });
+    }
     // Every day: reasons for war that are ready, and a thirtieth of the countries.
     function worldDay() {
       for (const t in W.just) {
@@ -3025,6 +3110,7 @@
         else if (!allied(t, on) && !pact(t, on) && strengthWith(t, on) > strengthWith(on, t) * 1.1) startWar(t, on);
       }
       if (!W.live || !warKnown) return;
+      historyDay();
       const list = living(), turn = W.day % 30;
       for (let i = turn; i < list.length; i += 30) if (list[i] !== tag) think(list[i]);
       if (!turn) W.threat = Math.max(0, W.threat - 0.4);
@@ -3040,6 +3126,8 @@
         if (c.wars.includes(tag) && !c.fac && !W.mail.some(m => m.from === t) && W.day - (c.at0 || W.start) > 300 && luck() < 0.15 && (lostShare(t) > 0.25 || !Object.keys(W.bat).length)) letter('peace', t);
         return;
       }
+      const course = onCourse();
+      if (course && !country(tag).sin) return;
       if (c.fac && W.fac[c.fac] && W.fac[c.fac].lead === t) invite(t, kind);
       else if (!c.fac && kind !== 'n' && W.threat > (kind === 'd' ? 35 : 15) && luck() < 0.2) {
         const f = Object.keys(W.fac).find(n => natureOf(W.fac[n].lead) === kind && !W.fac[n].in.some(x => country(x).wars.length && natureOf(x) !== kind));
@@ -3055,6 +3143,7 @@
       let best = '', top = 1.5;
       for (const x of land.length ? land : sea) {
         const o = country(x);
+        if (course && x !== tag && !allied(x, tag)) continue;
         if (o.gone || o.out || allied(t, x) || pact(t, x) || (o.lord && allied(t, o.lord))) continue;
         const v = strengthWith(t, x) / Math.max(1, strengthWith(x, t)) * (1 + Math.min(1, claimsOn(t, x) * 0.3)) * (natureOf(x) === kind ? 0.55 : 1) * (land.length ? 1 : 0.6);
         if (v > top) { top = v; best = x; }
@@ -3152,7 +3241,7 @@
     /* ----- the war as the page shows it */
 
     const stackView = (t, id, a) => ({ t, id, n: sizeOf(a), o: a.o, h: a.h, dig: Math.min(5, a.g), food: fed(t, id), manual: Boolean(a.m), d: a.d, rel: relationTo(t) });
-    function relationTo(t) { const me = country(tag), x = peek(t); return t === tag ? 'mine' : me.wars.includes(t) ? 'enemy' : x && x.lord === tag ? 'subject' : me.lord && me.lord === t ? 'lord' : me.fac && x && x.fac === me.fac ? 'ally' : 'other'; }
+    function relationTo(t) { const me = country(tag), x = peek(t); return t === tag ? 'mine' : me.wars.includes(t) ? 'enemy' : x && x.lord === tag ? 'subject' : me.lord && me.lord === t ? 'lord' : allied(tag, t) ? 'ally' : 'other'; }
     // For the map: who stands where, who is on the way, where is fought.
     function armiesOnMap() {
       const stacks = [], marches = [], battles = [];
@@ -3199,7 +3288,7 @@
       const c = country(tag), h = holder(to);
       if (checked !== W.day) muster();
       if (!c.arm[from] || from === to || !friends(tag, h)) return 0;
-      const side = sideOf(tag), a = side.root.get(from), b = side.root.get(to);
+      const side = sideOf(tag), a = side.root[from], b = side.root[to];
       if (ground && c.wars.length && a !== undefined && b !== undefined && a !== b && !(side.ports.has(a) && side.ports.has(b))) return 0;
       const old = attackOf(tag, from);
       if (old) callOff(old, `${tag}@${from}`);
@@ -3619,7 +3708,7 @@
       W = {
         v: 5, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
-        live: (o.live ?? options.live) ? 1 : 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], running: false, quiet: true, auto: { ...(o.auto || {}) },
+        live: (o.live ?? options.live) ? 1 : 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], past: 0, late: [], running: false, quiet: true, auto: { ...(o.auto || {}) },
       };
       readNations(start);
       forget();
@@ -3640,6 +3729,7 @@
       if (!Object.keys(me.pop).length) me.pop[me.gov] = 100;
       startLaws();
       if (warKnown) { settleNations(); muster(); }
+      W.past = deedsBefore(start);
       W.running = true; W.quiet = Boolean(options.quiet);
       findHidden();
       onAction('on_startup');
@@ -3648,7 +3738,7 @@
       return api;
     }
     // What was worked out from the world before this one.
-    function forget() { heldLists = posted = warring = everyone = null; borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; sides.clear(); mights.clear(); pacts++; }
+    function forget() { heldLists = posted = warring = everyone = null; borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
     const plainNow = new Map();
     function thin(t) {
@@ -3693,6 +3783,8 @@
         }
       }
       W.ask = W.ask.filter(job => events.has(job.id));
+      if (W.past === undefined || W.past > readDeeds().length) Object.assign(W, { past: deedsBefore(W.day), late: [] });
+      W.late = W.late.filter(i => i < deeds.length);
       owned = null; usable = null; allowedJobs = null; frontier = null; techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
       if (old) {
         const list = {}, all = parse(play.start || ''), from = dayOf(data.start || '1936.1.1');
@@ -4052,7 +4144,7 @@
       train, untrain,
       // War: the ground from the map, who stands where, orders, the peace table and the other countries.
       setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, armySize: (id) => { const a = country(tag).arm[id]; return a ? sizeOf(a) : 0; }, frontStates: () => sideOf(tag).front.flatMap(f => (country(tag).arm[f.id] || holder(f.id) === tag ? [f.id] : NONE)), holderOf: holder, seaTo, muster,
-      setHand(on) { W.hand = on ? 1 : 0; if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usable = null; allowedJobs = null; },
+      setHand(on) { W.hand = on ? 1 : 0; if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usable = null; allowedJobs = null; }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
       countryView(t) {

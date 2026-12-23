@@ -1,0 +1,10 @@
+capital = 70
+1939.8.14 = {
+	oob = "SLO_1939"
+	set_stability = 0.55
+	set_war_support = 0.2
+	set_politics = { ruling_party = fascism elections_allowed = no }
+	set_popularities = { democratic = 6 communism = 3 fascism = 66 neutrality = 25 }
+	add_ideas = { limited_conscription civilian_economy export_focus }
+	recruit_character = SLO_jozef_tiso
+}

@@ -1,0 +1,10 @@
+capital = 5669
+oob = "COL_1936"
+set_stability = 0.6
+set_war_support = 0.05
+set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+set_popularities = { democratic = 84 communism = 5 fascism = 3 neutrality = 8 }
+add_ideas = { volunteer_only undisturbed_isolation export_focus }
+recruit_character = COL_alfonso_lopez_pumarejo
+set_research_slots = 2
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 }

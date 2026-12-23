@@ -1,0 +1,85 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_SOV
+	country = { factor = 0 modifier = { add = 10 tag = SOV } }
+	focus = {
+		id = SOV_second_plan
+		icon = GFX_goal_generic_production
+		x = 36
+		y = 0
+		cost = 5
+		completion_reward = { 219 = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = SOV_factories_of_the_urals
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = SOV_second_plan }
+		completion_reward = { random_owned_state = { limit = { is_core_of = SOV has_state_category = city } add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } random_owned_state = { limit = { is_core_of = SOV has_state_category = large_city } add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
+	}
+	focus = {
+		id = SOV_end_of_the_purge
+		icon = GFX_goal_generic_dangerous_deal
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = SOV_second_plan }
+		available = { date > 1938.1.1 }
+		bypass = { NOT = { has_idea = SOV_great_purge } }
+		completion_reward = { remove_ideas = SOV_great_purge add_stability = 0.1 }
+	}
+	focus = {
+		id = SOV_buffer_states
+		icon = GFX_goal_generic_territory_or_war
+		x = 35
+		y = 2
+		cost = 10
+		prerequisite = { focus = SOV_factories_of_the_urals }
+		available = { date > 1939.8.1 }
+		completion_reward = { create_wargoal = { type = annex_everything target = EST } create_wargoal = { type = annex_everything target = LAT } create_wargoal = { type = annex_everything target = LIT } }
+	}
+	focus = {
+		id = SOV_karelian_question
+		icon = GFX_goal_generic_demand_territory
+		x = 37
+		y = 2
+		cost = 10
+		prerequisite = { focus = SOV_factories_of_the_urals }
+		prerequisite = { focus = SOV_end_of_the_purge }
+		available = { date > 1939.8.1 country_exists = FIN }
+		completion_reward = { create_wargoal = { type = annex_everything target = FIN } }
+	}
+	focus = {
+		id = SOV_bessarabia
+		icon = GFX_goal_generic_demand_territory
+		x = 39
+		y = 2
+		cost = 5
+		prerequisite = { focus = SOV_end_of_the_purge }
+		available = { date > 1940.1.1 ROM = { owns_state = 78 } }
+		bypass = { NOT = { ROM = { owns_state = 78 } } }
+		completion_reward = { transfer_state = 78 80 = { if = { limit = { is_owned_by = ROM } SOV = { transfer_state = 80 } } } add_named_threat = { threat = 3 name = SOV_bessarabia } }
+	}
+	focus = {
+		id = SOV_deep_defence
+		icon = GFX_goal_generic_army_tanks
+		x = 37
+		y = 3
+		cost = 10
+		prerequisite = { focus = SOV_karelian_question }
+		completion_reward = { add_ideas = SOV_deep_defence_idea army_experience = 25 }
+	}
+	focus = {
+		id = SOV_international
+		icon = GFX_goal_generic_alliance
+		x = 40
+		y = 1
+		cost = 10
+		prerequisite = { focus = SOV_second_plan }
+		available = { is_in_faction = no }
+		bypass = { is_in_faction = yes }
+		completion_reward = { create_faction = WORLD_comintern add_to_faction = MON }
+	}
+}

@@ -1,0 +1,22 @@
+capital = 64
+oob = "GER_1936"
+set_stability = 0.65
+set_war_support = 0.5
+set_politics = { ruling_party = fascism elections_allowed = no }
+set_popularities = { democratic = 2 communism = 4 fascism = 88 neutrality = 6 }
+add_ideas = { limited_conscription partial_economic_mobilisation export_focus }
+recruit_character = GER_adolf_hitler
+set_research_slots = 4
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 infantry_weapons1 = 1 tech_recon = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 tech_mountaineers = 1 early_destroyer = 1 early_bomber = 1 concentrated_industry = 1 construction1 = 1 interwar_antiair = 1 early_submarine = 1 early_light_cruiser = 1 early_battleship = 1 early_heavy_cruiser = 1 radio = 1 fuel_refining = 1 transport = 1 }
+1939.8.14 = {
+	oob = "GER_1939"
+	set_stability = 0.8
+	set_war_support = 0.65
+	set_politics = { ruling_party = fascism elections_allowed = no }
+	set_popularities = { democratic = 1 communism = 2 fascism = 93 neutrality = 4 }
+	add_ideas = { extensive_conscription war_economy export_focus }
+	recruit_character = GER_adolf_hitler
+	give_guarantee = SLO
+	set_technology = { infantry_weapons1 = 1 infantry_weapons2 = 1 support_weapons = 1 interwar_artillery = 1 artillery1 = 1 basic_light_tank = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 improved_machine_tools = 1 construction1 = 1 concentrated_industry = 1 concentrated_industry2 = 1 fighter1 = 1 early_bomber = 1 mechanical_computing = 1 tech_recon = 1 }
+	set_autonomy = { target = SLO autonomy_state = autonomy_puppet }
+}

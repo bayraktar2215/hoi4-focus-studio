@@ -1,0 +1,83 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_ITA
+	country = { factor = 0 modifier = { add = 10 tag = ITA } }
+	focus = {
+		id = ITA_new_colony
+		icon = GFX_goal_generic_occupy_states_ongoing_war
+		x = 36
+		y = 0
+		cost = 5
+		bypass = { NOT = { country_exists = ETH } }
+		completion_reward = { army_experience = 15 add_war_support = 0.05 add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 200 producer = ITA } }
+	}
+	focus = {
+		id = ITA_industry_of_the_north
+		icon = GFX_goal_generic_production
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = ITA_new_colony }
+		completion_reward = { 5060 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 2 instant_build = yes } add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = ITA_our_sea
+		icon = GFX_goal_generic_build_navy
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = ITA_new_colony }
+		completion_reward = { navy_experience = 25 add_ideas = ITA_fleet_of_our_sea }
+	}
+	focus = {
+		id = ITA_albania
+		icon = GFX_goal_generic_demand_territory
+		x = 38
+		y = 2
+		cost = 5
+		prerequisite = { focus = ITA_our_sea }
+		available = { date > 1938.6.1 country_exists = ALB NOT = { has_war_with = ALB } }
+		bypass = { NOT = { country_exists = ALB } }
+		completion_reward = { annex_country = { target = ALB transfer_troops = no } add_named_threat = { threat = 3 name = ITA_albania } }
+	}
+	focus = {
+		id = ITA_steel_pact
+		icon = GFX_goal_generic_alliance
+		x = 36
+		y = 2
+		cost = 10
+		prerequisite = { focus = ITA_new_colony }
+		available = { GER = { is_in_faction = yes has_government = fascism } is_in_faction = no }
+		bypass = { is_in_faction = yes }
+		completion_reward = { GER = { add_to_faction = ITA } }
+	}
+	focus = {
+		id = ITA_road_to_athens
+		icon = GFX_goal_generic_attack_allies
+		x = 37
+		y = 3
+		cost = 5
+		prerequisite = { focus = ITA_albania }
+		available = { date > 1939.6.1 country_exists = GRE }
+		completion_reward = { create_wargoal = { type = annex_everything target = GRE } }
+	}
+	focus = {
+		id = ITA_adriatic_claims
+		icon = GFX_goal_generic_territory_or_war
+		x = 39
+		y = 3
+		cost = 5
+		prerequisite = { focus = ITA_albania }
+		available = { date > 1939.6.1 country_exists = YUG }
+		completion_reward = { create_wargoal = { type = annex_everything target = YUG } }
+	}
+	focus = {
+		id = ITA_modern_legions
+		icon = GFX_goal_generic_army_doctrines
+		x = 34
+		y = 2
+		cost = 10
+		prerequisite = { focus = ITA_industry_of_the_north }
+		completion_reward = { add_tech_bonus = { name = ITA_modern_legions bonus = 1 uses = 2 category = armor category = artillery } }
+	}
+}

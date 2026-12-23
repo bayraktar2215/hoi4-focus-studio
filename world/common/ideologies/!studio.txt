@@ -1,0 +1,7 @@
+# Made by tools/world/rules.py.
+ideologies = {
+	democratic = { types = { conservatism = { } liberalism = { } socialism = { } } color = { 60 110 190 } }
+	communism = { types = { marxism = { } leninism = { } stalinism = { } anti_revisionism = { } } color = { 180 50 45 } }
+	fascism = { types = { nazism = { } fascism_ideology = { } falangism = { } rexism = { } } color = { 120 85 60 } }
+	neutrality = { types = { despotism = { } oligarchism = { } moderatism = { } centrism = { } } color = { 130 130 130 } }
+}

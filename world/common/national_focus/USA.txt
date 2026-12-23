@@ -1,0 +1,83 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_USA
+	country = { factor = 0 modifier = { add = 10 tag = USA } }
+	focus = {
+		id = USA_second_new_deal
+		icon = GFX_goal_generic_production
+		x = 36
+		y = 0
+		cost = 10
+		completion_reward = { swap_ideas = { remove_idea = USA_great_depression add_idea = USA_recovery } }
+	}
+	focus = {
+		id = USA_end_of_the_depression
+		icon = GFX_goal_generic_positive_trade_relations
+		x = 35
+		y = 1
+		cost = 10
+		prerequisite = { focus = USA_second_new_deal }
+		available = { date > 1937.1.1 }
+		completion_reward = { remove_ideas = USA_recovery add_stability = 0.05 }
+	}
+	focus = {
+		id = USA_two_oceans
+		icon = GFX_goal_generic_build_navy
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = USA_second_new_deal }
+		completion_reward = { random_owned_state = { limit = { is_coastal = yes is_core_of = USA dockyard > 1 } add_extra_state_shared_building_slots = 5 add_building_construction = { type = dockyard level = 5 instant_build = yes } } navy_experience = 25 }
+	}
+	focus = {
+		id = USA_war_department
+		icon = GFX_goal_generic_army_doctrines
+		x = 34
+		y = 2
+		cost = 10
+		prerequisite = { focus = USA_end_of_the_depression }
+		available = { threat > 0.1 }
+		completion_reward = { army_experience = 25 add_war_support = 0.05 capital_scope = { add_extra_state_shared_building_slots = 4 add_building_construction = { type = arms_factory level = 4 instant_build = yes } } }
+	}
+	focus = {
+		id = USA_arsenal_of_freedom
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 34
+		y = 3
+		cost = 10
+		prerequisite = { focus = USA_war_department }
+		available = { threat > 0.25 }
+		completion_reward = { random_owned_state = { limit = { is_core_of = USA industrial_complex > 5 } add_extra_state_shared_building_slots = 6 add_building_construction = { type = arms_factory level = 6 instant_build = yes } } random_owned_state = { limit = { is_core_of = USA industrial_complex > 4 } add_extra_state_shared_building_slots = 6 add_building_construction = { type = arms_factory level = 6 instant_build = yes } } }
+	}
+	focus = {
+		id = USA_out_of_isolation
+		icon = GFX_goal_generic_political_pressure
+		x = 36
+		y = 2
+		cost = 10
+		prerequisite = { focus = USA_end_of_the_depression }
+		available = { threat > 0.3 }
+		completion_reward = { add_war_support = 0.2 }
+	}
+	focus = {
+		id = USA_grand_alliance
+		icon = GFX_goal_generic_alliance
+		x = 36
+		y = 3
+		cost = 10
+		prerequisite = { focus = USA_out_of_isolation }
+		available = { threat > 0.5 is_in_faction = no ENG = { is_in_faction = yes has_government = democratic } }
+		bypass = { is_in_faction = yes }
+		completion_reward = { ENG = { add_to_faction = USA } }
+	}
+	focus = {
+		id = USA_scientists_in_exile
+		icon = GFX_goal_generic_scientific_exchange
+		x = 40
+		y = 1
+		cost = 10
+		prerequisite = { focus = USA_second_new_deal }
+		available = { date > 1938.1.1 }
+		completion_reward = { add_tech_bonus = { name = USA_scientists_in_exile bonus = 1 uses = 2 category = nuclear category = computing_tech } }
+	}
+}

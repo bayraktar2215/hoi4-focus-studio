@@ -5,7 +5,8 @@
 A focus tree and event editor for Hearts of Iron IV mods that runs in your browser. It starts a small server on your computer; you can also connect from a phone or tablet and design the tree by dragging.
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
-- **Play** tab: play your tree, its events, decisions, advisors, economy and the mod's own windows day by day without opening the game
+- **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
+- **Ready-made world**: play any country from 1936 or 1939 without the game installed, even without a mod
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -31,24 +32,37 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 
 ## Play without the game
 
-The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once.
+The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once. Without a mod, **Ready** plays the country you choose with the studio's own focus tree.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
-- **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show relations, ideologies, cores, industry, resources and population. Towns appear as you zoom in. `Ctrl+F` finds a state, country or town, `W` `A` `S` `D` move about. Pick a state to see and build in it; a focus shows the states it speaks of. The server only packs the picture once; the browser keeps it and draws the map on the graphics card, or without one in the background.
+- **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show the war, relations, ideologies, cores, industry, resources and population. Towns appear as you zoom in. `Ctrl+F` finds a state, country or town, `W` `A` `S` `D` move about. Pick a state to see and build in it; a focus shows the states it speaks of. The server only packs the picture once; the browser keeps it and draws the map on the graphics card, or without one in the background.
 - **Economy**: consumer goods, the construction queue, resources and research with its bonuses.
 - **Production**: lines with their efficiency and missing resources, the stockpile, and resources bought on the market.
 - **Army**: division templates, training with men and equipment, and the divisions you have. Effects that give or take equipment and units count here, and so do conditions that ask about them.
+- **War**: divisions stand in the states of the map, get their supplies, fight, fall back and take ground. In the war view, pick your troops, then **Give an order** and the target (or right-click it), or leave it to the generals and only choose how each front behaves. Terrain, forts, supply, equipment and sea landings count. A country that has lost too much gives up, and you divide its land at the peace table.
+- **Diplomacy**: a page for every country with its strength, wars and opinion of you. Justify and declare wars, form or join factions, guarantee, offer pacts and peace; what cannot be done says why. Other countries form factions and fight each other too, and write you letters. This can be switched off.
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
-- **World** lets you run any script or fire any event to test it.
+- **World**, page **Testing**, lets you run any script or fire any event to test it.
 
-Not simulated: combat, supply, fuel, commanders, doctrines, special projects, military industrial organizations, faction goals and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+Simplified: fights are computed for whole states, not for provinces. Sea and air war only count as a balance of power. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
 
-The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, equipment, armies, the map, ideologies, texts and icons. Without them the studio only knows what your mod contains.
+Not simulated: fuel, commanders, doctrines, special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+
+### The ready-made world
+
+When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
+
+- 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
+- 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.
+- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
+- Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
+
+It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.
 
 <details>
 <summary>Rules used</summary>
@@ -64,6 +78,8 @@ The game's own files are read as well when the game is found (see `gamePath`): s
   - A military factory gives 4.5 production a day times the efficiency of its line, which starts at 10% and grows to 50%. A dockyard gives 2.5; each missing unit of a resource takes 5%.
   - One civilian factory buys 8 units of a resource. Other countries offer half of what they have.
   - A division joins when its days of training are over and all of its equipment is there.
+  - A battle is lost by the side whose organisation is used up first; attack, defense, breakthrough, organisation and strength come from the battalions and their equipment. A state counts as several provinces deep, so it falls slower than a single province.
+  - A country gives up when it has lost 80% of its victory points, earlier when its war support is below 50%. How countries judge each other, form factions and choose wars is the studio's own estimate, not the game's AI.
   - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower. Sub-technologies are researched after their parent.
   - Scripted windows for the player's country, a decision category or the focus screen are drawn. Animations and the `ai_` blocks are left out.
   - Events with `mean_time_to_happen` are drawn every 20 days.
@@ -80,6 +96,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | --- | --- |
 | `modPath` | The mod folder, the one that contains `common/national_focus`. On Windows use `/`, or write `\\`. |
 | `gamePath` | The folder of the installed game, used by the **Play** tab. Empty: Steam's folders are searched. `false`: the game's files are not read. They are never changed. |
+| `readyWorld` | `false` turns the ready-made world off: without the game, the studio only knows what your mod contains. |
 | `language` | `auto` (the browser's language), `en` or `tr`. Everyone can pick their own language at the top right. |
 | `host`, `port` | Address to listen on. Set `host` to `0.0.0.0` to connect from the local network. |
 | `openBrowser` | Set it to `false` to stop `run_studio.cmd` from opening the browser. |
@@ -91,7 +108,7 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | `promptRules` | A rules file to mention in the summary of changes in the **Export** window |
 | `storageKey` | The name drafts are kept under in the browser. Don't change it later. |
 
-You can also use `--mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
+You can also use `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
 
 ## Security
 
@@ -119,4 +136,11 @@ The page is tested in a real browser. That needs `npm install --no-save playwrig
 
 ---
 
-Hearts of Iron IV is a trademark of Paradox Interactive. This project is unofficial and contains no files from the game.
+## Legal notice
+
+- This is an unofficial, free fan project. It is not affiliated with, sponsored, endorsed or approved by Paradox Interactive. Hearts of Iron IV and Paradox Interactive are trademarks of their owner and are named here only to say what the tool is for.
+- The repository contains no files from the game: no pictures, sounds, fonts, texts or scripts. The pictures of the demo mod were drawn for this project, and the map of the ready-made world comes from Natural Earth.
+- If the game is installed, the studio reads its files on your own computer only. Do not add them to this repository or pass them on.
+- The names used in scripts (`civilian_economy`, `infantry_equipment_1` and so on) are the ones that mods have to use. The names shown on the screen were written for this project; ordinary terms such as "Light Tank I" can still be the same.
+- Mods that you make with the studio fall under Paradox's [User Agreement](https://legal.paradoxplaza.com/eula): they have to be free and non-commercial.
+- The [MIT licence](LICENSE) covers this project's own code and data. It gives no rights to the game.

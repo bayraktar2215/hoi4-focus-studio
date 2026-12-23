@@ -118,6 +118,7 @@
     .search .ic { position: absolute; left: 9px; color: var(--muted); pointer-events: none; }
     .search .input { padding-left: 31px; width: 190px; }
     #search-count { font-size: 11px; color: var(--muted); min-width: 34px; text-align: center; }
+    [hidden] { display: none !important; }
     /* Controls that do nothing on a tab are not shown there. */
     body[data-tab="ref"] [data-on]:not([data-on~="ref"]), body[data-tab="edit"] [data-on]:not([data-on~="edit"]),
     body[data-tab="icons"] [data-on]:not([data-on~="icons"]), body[data-tab="events"] [data-on]:not([data-on~="events"]),
@@ -178,7 +179,7 @@
     .focus-card.drop-target { box-shadow: 0 0 0 3px var(--blue); }
     .focus-card.dragging { z-index: 40; opacity: .92; cursor: grabbing; }
     .fc-icon { position: absolute; top: 7px; left: 46px; width: 62px; height: 51px; display: flex; align-items: center; justify-content: center; font-size: 25px; line-height: 1; }
-    .fc-icon .ic { width: 24px; height: 24px; color: var(--cat, var(--muted)); opacity: .75; }
+    .fc-icon .ic { width: 34px; height: 34px; stroke-width: 1.4; color: var(--cat, var(--gold)); opacity: .85; }
     .fc-title {
       position: absolute; inset: auto 0 0; height: 37px; padding: 0 7px 1px; display: flex; align-items: center; justify-content: center;
       text-align: center; font-size: 12px; font-weight: 600; line-height: 1.2; background: rgba(8,11,15,.42);
@@ -550,11 +551,20 @@
     .w-back { width: 100%; height: 100%; background: #22282a; border: 2px solid #756241; border-radius: 4px; }
     .screen-tip { position: absolute; z-index: 2; max-width: min(320px, calc(100% - 16px)); padding: 7px 10px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-line; pointer-events: none; } .screen-tip:empty { display: none; }
 
+    /* Choosing a country, and what the others are doing. */
+    .play-pick { position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--bg); } .play-pick.hidden { display: none; }
+    .pick-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); } .pick-head h2 { margin: 0; font-size: 17px; } .pick-head .input { flex: 1 1 160px; max-width: 280px; } .pick-head #pick-close { margin-left: auto; }
+    .pick-list { flex: 1; overflow-y: auto; padding: 4px 16px 24px; } .pick-list h3 { margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; }
+    .pick-card { display: grid; gap: 2px; padding: 9px 12px 9px 15px; text-align: left; color: inherit; font: inherit; cursor: pointer; background: linear-gradient(90deg, var(--c) 5px, var(--panel) 5px); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .pick-card:hover { border-color: var(--gold); } .pick-card b { font-size: 14px; } .pick-card small { color: var(--muted); font-size: 12px; } .pick-card span { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; } .pick-card span .ic { width: 13px; height: 13px; vertical-align: -2px; } .pick-card em { font-style: normal; color: var(--gold-2); }
+    .play-news { align-self: center; max-width: min(560px, 100%); padding: 7px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--gold); border-radius: 8px; background: #181d24f2; font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .25s; pointer-events: none; } .play-news.on { opacity: 1; } .play-news:not(.on) { visibility: hidden; transition: opacity .25s, visibility 0s .25s; } .play-news:empty { display: none; } .play-news small { color: var(--muted); margin-right: 8px; }
+
     /* The map of states. */
     .map-view { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #121a23; }
     .map-view.hidden { display: none; } [data-tab="play"] .map-view:not(.hidden) ~ .bottom-bar .map-tools { display: none; }
     [data-tab="play"] .main-area.mapped #viewport { visibility: hidden; }
-    .map-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; } .map-stage.held { cursor: grabbing; } .map-stage.over { cursor: pointer; }
+    .map-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; } .map-stage.held { cursor: grabbing; } .map-stage.over { cursor: pointer; } .map-stage.aim { cursor: crosshair; }
     .map-stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .map-stage canvas.hidden { display: none; }
     .map-find { position: absolute; z-index: 3; top: 48px; right: 10px; width: min(320px, calc(100% - 20px)); padding: 8px; border: 1px solid var(--line-2); border-radius: 10px; background: #14191ff5; } .map-find.hidden { display: none; } .map-find .input { width: 100%; } .map-find .col:not(:empty) { margin-top: 7px; } .map-find p { margin: 4px 2px; }
     .map-view .screen-head, .map-view .map-key { position: relative; z-index: 1; pointer-events: none; } .map-view .screen-head > *, .map-key > * { pointer-events: auto; }
@@ -563,6 +573,12 @@
     .map-key i { width: 11px; height: 11px; border-radius: 3px; } .map-key .ramp { width: 74px; } .map-key button { border: 1px solid var(--gold); color: var(--gold-2); font: inherit; cursor: pointer; } .map-key .ic { width: 13px; height: 13px; }
     .map-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; line-height: 1.5; color: var(--soft); pointer-events: none; } .map-note:empty { display: none; } .map-note > * { max-width: 430px; }
     .map-tip { position: absolute; left: 0; top: 0; z-index: 2; max-width: 260px; padding: 6px 9px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; font-size: 12.5px; line-height: 1.4; pointer-events: none; will-change: transform; } .map-tip:empty { display: none; } .map-tip small { display: block; color: var(--soft); }
+    .map-tip { white-space: pre-line; }
+    .meter.red i { background: var(--red); } .meter.green i { background: var(--green); } .meter.amber i { background: var(--amber); }
+    .stack { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; font-size: 12.5px; } .stack small, .stack .meter { grid-column: 1 / -1; color: var(--muted); } .stack .meter { height: 4px; background: #0d1116; } .stack .late, span.late { color: var(--amber); } .stack .meter + .meter { margin-top: -2px; }
+    .stock.facts { gap: 6px 14px; } .stock.facts b { font-weight: 600; max-width: 190px; }
+    .tech.on { border-color: var(--gold); background: #3a3120; } .tech:disabled { opacity: .5; cursor: default; }
+    .play-card .good { color: var(--green); }
     .owner-go { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .owner-go:hover { text-decoration: underline; }
     .owner { display: inline-flex; align-items: center; gap: 7px; } .owner i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); flex: none; }
     .count { display: flex; align-items: center; gap: 4px; flex: none; } .count .btn { width: 25px; height: 25px; min-height: 0; padding: 0; } .top > .count { margin-left: auto; } .count b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -614,7 +630,7 @@
       .toast { bottom: 84px; width: max-content; } .selecting .toast { bottom: 190px; }
       /* Playing: the country's numbers in one row to swipe, time and panels in two rows. */
       [data-tab="play"] #src-group, [data-tab="play"] .search, [data-tab="play"] #save-status, [data-tab="play"] #help-btn, [data-tab="play"] #lang-select, [data-tab="play"] .bar-break.second { display: none !important; }
-      #play-src { order: 11; } #play-src .lbl { display: inline; } #play-new { order: 11; } #play-new .lbl { display: none; }
+      #play-src { order: 11; } #play-src .on .lbl { display: inline; } #play-src .btn:not(.on) .lbl { display: none; } #play-new { order: 11; } #play-new .lbl { display: none; }
       .hud { padding: 3px 6px; } .hud-item { padding: 2px 7px; gap: 5px; min-height: 38px; }
       .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; font-size: 9.5px; letter-spacing: -.02em; } .play-dock #play-ai { flex-grow: 1.3; } #play-log { display: none; }  /* the date opens the same panel */
       .screen-stage { margin-bottom: 124px; } .play-dock .badge { right: 2px; }
@@ -685,6 +701,17 @@
   <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 4l12.500 12.500M20 4L7.500 16.500M14.500 18.500l4-4M17 17l3 3M9.500 18.500l-4-4M7 17l-3 3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
   <symbol id="i-council" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.500z"/><path d="M5.500 10v7M10 10v7M14 10v7M18.500 10v7M3.500 20h17"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 3c1 0 1.600 1.200 1.600 2.800V9l7 4.200v2l-7-2v4l2.400 1.800v1.500L12 19.600l-4 .9V19l2.400-1.800v-4l-7 2v-2l7-4.200V5.800C10.400 4.200 11 3 12 3z"/></symbol>
+  <symbol id="i-tank" viewBox="0 0 24 24"><rect x="3" y="13.500" width="18" height="5.500" rx="2.750"/><path d="M5.500 13.500l1-3h11l1 3M9 10.500V7.500h5.500l1 3M14.800 8.700H21M7 16.250h.01M12 16.250h.01M17 16.250h.01"/></symbol>
+  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4.500 15c0-5.500 3-9 7.500-9s7.500 3.500 7.500 9M2.500 15.500c3-1 6-1.500 9.500-1.500s6.500.5 9.500 1.500M7.500 16.500c.5 2.500 2 4 4.500 4s4-1.500 4.500-4"/></symbol>
+  <symbol id="i-rail" viewBox="0 0 24 24"><path d="M8.500 3L5 21M15.500 3L19 21M7.800 7h8.400M7 11h10M6.200 15h11.600M5.500 19h13"/></symbol>
+  <symbol id="i-oil" viewBox="0 0 24 24"><path d="M12 3.500c3.500 4.200 5.700 7.300 5.700 10.500a5.700 5.700 0 0 1-11.400 0c0-3.200 2.200-6.300 5.700-10.500zM9.300 14.200c.1 1.500 1.100 2.600 2.500 2.800"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="6.500" rx="7" ry="3"/><path d="M5 6.500v5.500c0 1.700 3.100 3 7 3s7-1.300 7-3V6.500M5 12v5.500c0 1.700 3.100 3 7 3s7-1.300 7-3V12"/></symbol>
+  <symbol id="i-deal" viewBox="0 0 24 24"><path d="M2.500 7.500l4-1.500 5.500 1.500 5.500-1.500 4 1.500v8l-3 1M2.500 15.500l2.500.5 5 4c1 .7 2 .5 2.700-.3l5.800-4.200M12 7.500l-3.500 3.700c1.300 1.300 3 1.100 4.300-.2l5.700 4.500"/></symbol>
+  <symbol id="i-horn" viewBox="0 0 24 24"><path d="M4 10v4h3.500L17 19V5L7.500 10zM7.500 14l1.300 6h2.700l-1.200-4.600M20 9.500c.9 1.500.9 3.500 0 5"/></symbol>
+  <symbol id="i-ballot" viewBox="0 0 24 24"><path d="M4 12.500h16V20.500H4zM7.500 12.500V4h9v8.500M10 8l1.500 1.500L14.500 6.500M9 16.500h6"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 8l4 4 4-7 4 7 4-4-1.700 10H5.700zM6 20.500h12"/></symbol>
+  <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.300"/><ellipse cx="12" cy="12" rx="9" ry="3.600"/><ellipse cx="12" cy="12" rx="9" ry="3.600" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.600" transform="rotate(120 12 12)"/></symbol>
   <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2"/><path d="M3 9h18M6.200 6.800h.01M9 6.800h.01M7 13h6M7 16h4"/></symbol>
   <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M5 20.500h14M6 17h12v-3l-4-1.500c-.8-3 1-3.500 1-6a3 3 0 0 0-6 0c0 2.500 1.800 3 1 6L6 14z"/></symbol>
 </svg>
@@ -716,6 +743,7 @@
       <div id="play-src" class="seg" role="group" aria-label="Oynanacak ağaç" data-on="play">
         <button id="play-src-draft" class="btn" type="button" title="Taslağındaki odakları ve eventleri oyna"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span class="lbl">Taslak</span></button>
         <button id="play-src-mod" class="btn" type="button" title="Moddaki ağacı oyna"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="lbl">Mod</span></button>
+        <button id="play-src-world" class="btn" type="button" title="Bu ülkeyi stüdyonun hazır odak ağacıyla oyna" hidden><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Hazır</span></button>
       </div>
       <button id="play-new" class="btn btn-icon" type="button" data-on="play" title="Baştan başla veya başlangıç tarihini değiştir"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg><span class="lbl">Yeni Oyun</span></button>
       <div id="src-group" class="group" data-on="ref icons events play">
@@ -824,6 +852,7 @@
           <button id="tool-undo" class="btn" type="button" title="Geri Al (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="lbl">Geri Al</span></button>
           <button id="tool-redo" class="btn" type="button" title="Yinele (Ctrl+Y)"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg><span class="lbl">Yinele</span></button>
         </div>
+        <div id="play-news" class="play-news" data-on="play" aria-live="polite"></div>
         <div id="play-now" class="play-now" data-on="play" aria-live="polite"></div>
         <div id="play-dock" class="dock play-dock" role="toolbar" aria-label="Oyun denetimleri" data-on="play">
           <button id="play-back" class="btn" type="button" title="Son hamleden önceye dön (←)"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="lbl">Geri Sar</span></button>
@@ -838,7 +867,7 @@
           <button id="play-gov" class="btn" type="button" title="Danışmanlar, yasalar ve tasarımcılar"><svg class="ic" aria-hidden="true"><use href="#i-council"/></svg><span class="lbl">Hükümet</span></button>
           <button id="play-economy" class="btn" type="button" title="İnşaat, üretim, ordu ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
           <button id="play-screens" class="btn" type="button" title="Modun kendi açılır ekranları" hidden><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg><span class="lbl">Ekranlar</span><span class="badge"></span></button>
-          <button id="play-world" class="btn" type="button" title="Savaş, gerginlik ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
+          <button id="play-world" class="btn" type="button" title="Savaşlar, ülkeler, diplomasi ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
           <button id="play-log" class="btn" type="button" title="Olan biten ve zaman çizelgesi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Günlük</span></button>
           <button id="play-report" class="btn" type="button" title="Eksikler, varsayımlar ve toplu deneme"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span class="lbl">Rapor</span><span class="badge warn"></span></button>
         </div>
@@ -857,6 +886,7 @@
     </div>
 
     <!-- AN EVENT OF THE RUNNING GAME -->
+    <div id="play-pick" class="play-pick hidden" data-on="play" role="dialog" aria-label="Ülke seç"></div>
     <div id="play-event" class="play-event hidden" data-on="play"></div>
 
     <!-- EVENTS DRAFT & VIEWER -->
@@ -953,14 +983,19 @@
         <tr><td>Dosya bırak</td><td>Görseli karta bırakınca ikon olur; .txt ve .json ağaç olarak alınır</td></tr>
       </tbody></table>
       <h3>Oyna sekmesi</h3>
-      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Muharebe ve ikmal hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
+      <p>Oyun kurulu olmasa da oynanır: stüdyonun hazır dünyasında 1936 veya 1939'dan başlayıp istediğin ülkeyi seçersin. Modunun dosyaları bu dünyanın üstüne eklenir. Yeni Oyun düğmesi ülke listesini açar; Tarihî gidişat açıkken öteki ülkeler tarihte yaptıklarını yapar.</p>
+      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Stüdyonun hesaplayamadığı koşulların cevabını sen seçersin; eksikler Rapor düğmesinde listelenir.</p>
       <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı, üretimi, orduyu ve araştırmayı açar. Haritada (M) eyaletlere dokunup sahibini, yapılarını ve kaynaklarını görür, oraya bina dikersin. Modun kendi pencereleri Ekranlar düğmesindedir. Bütün bu işleri bilgisayara da bırakabilirsin.</p>
+      <p>Savaşlar eyalet eyalet hesaplanır: tümenler haritada durur, ikmal alır, saldırır ve geri çekilir. Teslim olan ülkenin topraklarını barış masasında paylaşırsın. Haritanın Savaş görünümünde önce tümenine, sonra Emir ver düğmesine ve hedefe dokunursun ya da işi generallere bırakırsın. Cepheler ve diplomasi Dünya düğmesindedir.</p>
+      <p>Öteki ülkeler de ittifak kurar ve savaşır, ama kendi odak ağaçlarını oynamaz. Deniz ve hava savaşı yalnızca güç dengesi olarak hesaplanır.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
         <tr><td>Çift tıkla</td><td>Alınabilir odağı hemen başlat</td></tr>
         <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Açık eventin seçeneğini seç</td></tr>
         <tr><td><kbd>W A S D</kbd></td><td>Haritada gez</td></tr>
+        <tr><td>Sağ tıkla</td><td>Savaş haritasında seçtiğin tümenleri oraya gönder veya saldırt</td></tr>
+        <tr><td><kbd>Shift</kbd> + tıkla</td><td>Savaş haritasında birden fazla yerdeki tümenleri seç</td></tr>
         <tr><td><kbd>Ctrl+F</kbd></td><td>Açık haritada eyalet, ülke veya şehir bul</td></tr>
       </tbody></table>
       <h3>Klavye</h3>
@@ -980,6 +1015,9 @@
         <tr><td><kbd>Esc</kbd></td><td>Pencereyi, seçimi veya paneli kapat</td></tr>
         <tr><td><kbd>?</kbd></td><td>Bu yardımı aç</td></tr>
       </tbody></table>
+      <h3>Bu proje hakkında</h3>
+      <p>Resmî olmayan, ücretsiz bir hayran projesidir. Paradox Interactive ile bağlantısı yoktur, onun tarafından desteklenmemiş veya onaylanmamıştır. Hearts of Iron IV ve Paradox Interactive sahiplerinin ticari markalarıdır.</p>
+      <p>Stüdyoda oyuna ait dosya yoktur. Oyun kuruluysa dosyaları yalnızca bu bilgisayarda okunur. Yaptığın modları ücretsiz paylaş, oyunun dosyalarını dağıtma.</p>
     </div>
   </div>
 
@@ -1847,7 +1885,7 @@
     if (isTag(place.evTag)) state.evTag = place.evTag;
     if (Array.isArray(place.play)) {
       const [src, tag, speed] = place.play;
-      Object.assign(play, { src: src === 'draft' ? 'draft' : 'mod', tag: String(tag || ''), speed: SPEEDS[speed] ? speed : 2 });
+      Object.assign(play, { src: ['draft', 'world'].includes(src) ? src : 'mod', tag: String(tag || ''), speed: SPEEDS[speed] ? speed : 2 });
       drawSpeed();
     }
   }
@@ -2053,27 +2091,16 @@
     glide();
   }
 
-  function fallbackGlyph(iconName = '') {
-    const s = iconName.toLowerCase();
-    if (s.includes('nuke') || s.includes('atomic') || s.includes('nuclear')) return '☢️';
-    if (s.includes('war') || s.includes('attack') || s.includes('territory') || s.includes('conquer') || s.includes('sword')) return '⚔️';
-    if (s.includes('tank') || s.includes('armor') || s.includes('panzer') || s.includes('fort')) return '🛡️';
-    if (s.includes('air') || s.includes('cas') || s.includes('fighter') || s.includes('bomber') || s.includes('plane')) return '✈️';
-    if (s.includes('navy') || s.includes('sub') || s.includes('battleship') || s.includes('naval') || s.includes('ship') || s.includes('port')) return '⚓';
-    if (s.includes('factory') || s.includes('industry') || s.includes('production') || s.includes('steel') || s.includes('construct')) return '🏭';
-    if (s.includes('infra') || s.includes('rail') || s.includes('train') || s.includes('road')) return '🚂';
-    if (s.includes('oil') || s.includes('fuel') || s.includes('petrol') || s.includes('refin')) return '🛢️';
-    if (s.includes('trade') || s.includes('gold') || s.includes('money') || s.includes('bank') || s.includes('economy') || s.includes('consumer')) return '💰';
-    if (s.includes('research') || s.includes('scientific') || s.includes('tech') || s.includes('rocket')) return '🔬';
-    if (s.includes('alliance') || s.includes('relations') || s.includes('diploma') || s.includes('treaty') || s.includes('pact')) return '🤝';
-    if (s.includes('intel') || s.includes('spy') || s.includes('crypt') || s.includes('secret')) return '🕵️';
-    if (s.includes('manpower') || s.includes('army') || s.includes('rifle') || s.includes('infantry') || s.includes('militar')) return '🪖';
-    if (s.includes('fascis') || s.includes('empire') || s.includes('imperial') || s.includes('crown') || s.includes('monarch')) return '👑';
-    if (s.includes('communis') || s.includes('socialis') || s.includes('red') || s.includes('soviet') || s.includes('worker')) return '🚩';
-    if (s.includes('democra') || s.includes('liberty') || s.includes('election') || s.includes('parliament')) return '🗳️';
-    if (s.includes('propaganda') || s.includes('speech') || s.includes('radio') || s.includes('press')) return '📢';
-    return '🏛️';
-  }
+  // A drawing in place of a picture that is not there, by what its name speaks of. The first that fits counts.
+  const GLYPHS = [
+    ['atom', /nuke|atomic|nuclear/], ['swords', /war|attack|territory|conquer|sword/], ['tank', /tank|armor|panzer|motori/], ['shield', /fort|defen/],
+    ['plane', /air|cas\b|fighter|bomber|plane/], ['anchor', /navy|naval|submarine|battleship|ship|port\b|dockyard/], ['rail', /infra|rail|train|road/], ['oil', /oil|fuel|petrol|refin/],
+    ['swords', /mil_factory|small_arms|artillery/], ['factory', /factory|industr|production|steel|construct|electri/], ['coin', /trade|gold|money|bank|economy|consumer/],
+    ['flask', /research|scientific|tech|rocket/], ['deal', /alliance|relations|diploma|treaty|pact|deal/], ['eye', /intel|spy|crypt|secret/], ['helmet', /manpower|army|rifle|infantry|militar/],
+    ['crown', /fascis|empire|imperial|crown|monarch/], ['star', /communis|socialis|soviet|worker|\bred/], ['ballot', /democra|liberty|election|parliament/], ['horn', /propaganda|speech|radio|press/],
+    ['people', /unity|national|people/],
+  ];
+  const fallbackGlyph = (name = '') => ic((GLYPHS.find(([, re]) => re.test(name.toLowerCase().replace(/^gfx_goal_generic_/, ''))) || ['council'])[0]);
 
   // `v` changes when a texture changes, so the browser may keep each icon until then.
   function assetUrl(kind, name, any = false) {
@@ -2090,7 +2117,7 @@
   };
 
   function renderIconHtml(f, large = false) {
-    const glyph = f.icon ? `<span>${fallbackGlyph(f.icon)}</span>` : ic('flag');
+    const glyph = f.icon ? fallbackGlyph(f.icon) : ic('flag');
     const img = (cls, src) => (noImage.has(src) ? glyph : `<img class="${cls}" loading="lazy" decoding="async" src="${src}" alt="" data-glyph="${escapeHtml(glyph)}" onerror="noImage.add(escapeHtml(this.getAttribute('src'))); this.outerHTML=this.dataset.glyph" />`);
     const any = state.tab === 'edit' || (state.tab === 'play' && play.src === 'draft');
     if (f.icon && (f.hasCustomIcon || hasIcon(f.icon))) {
@@ -2534,7 +2561,7 @@
     $('clone-tree-btn').disabled = isEdit || !nodes.length;
 
     const box = $('empty-state');
-    if (state.tab === 'play' && nodes.length && !play.game) {
+    if (state.tab === 'play' && (nodes.length || (play.src === 'world' && play.tag)) && !play.game) {
       box.style.display = 'flex';
       box.innerHTML = play.error ? `${ic('close')}<div>${T('Oyun hazırlanamadı: {0}', escapeHtml(play.error))}</div><button id="empty-btn" class="btn btn-primary" type="button">${T('Tekrar dene')}</button>` : `${ic('sync')}<div>${T('Ülke, eventler ve kararlar okunuyor...')}</div>`;
       if (play.error) $('empty-btn').addEventListener('click', openPlay);
@@ -2543,7 +2570,9 @@
     box.style.display = nodes.length ? 'none' : 'flex';
     if (nodes.length) return;
     const button = (label) => `<button id="empty-btn" class="btn btn-primary" type="button">${label}</button>`;
-    if (state.tab === 'play' && !state.loading && !state.loadError) box.innerHTML = `${ic('play')}<div>${T('Oynanacak odak yok. Taslak sekmesinde birkaç odak ekle veya başka bir ülke seç.')}</div>${button(T('Taslağa geç'))}`;
+    const choose = state.tab === 'play' && CFG.readyWorld && !state.loading && !state.loadError;
+    if (choose) box.innerHTML = `${ic('globe')}<div>${T('Oynamak için bir ülke seç.')}</div>${button(T('Ülke seç'))}`;
+    else if (state.tab === 'play' && !state.loading && !state.loadError) box.innerHTML = `${ic('play')}<div>${T('Oynanacak odak yok. Taslak sekmesinde birkaç odak ekle veya başka bir ülke seç.')}</div>${button(T('Taslağa geç'))}`;
     else if (isEdit) box.innerHTML = `${ic('tree')}<div>${T('Bu taslakta odak kalmadı.')}</div>${button(T('İlk odağı ekle'))}`;
     else if (state.loading) box.innerHTML = `${ic('sync')}<div>${T('Mod dosyaları okunuyor...')}</div>`;
     else if (state.loadError) box.innerHTML = `${ic('close')}<div>${T('Mod okunamadı: {0}', escapeHtml(state.loadError))}</div>${button(T('Tekrar dene'))}`;
@@ -2552,6 +2581,7 @@
     if (go) go.addEventListener('click', () => {
       if (isEdit) { addFocus(6, 0); fitAll(); }
       else if (state.loadError) loadMod();
+      else if (choose) openPick();
       else switchTab('edit');
     });
   }
@@ -3566,7 +3596,7 @@
 
   // === TABS AND COUNTRIES ===
   function setCountry(tab, tag) {
-    if (tab === 'play') choosePlay(play.src, tag);
+    if (tab === 'play') choosePlay(sourceFor(tag), tag);
     else if (tab === 'edit') {
       if (tag === state.draftTag) return;
       state.draftTag = tag;
@@ -3597,7 +3627,10 @@
     const { trees } = state.refData, tags = Object.keys(trees).sort();
     if (state.tab === 'play') {
       const all = [...new Set([...tags, ...Object.keys(state.drafts).filter(t => isPlayable(state.drafts[t]))])].sort();
-      countrySelect.innerHTML = all.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}${COUNTRY_NAMES[t] && COUNTRY_NAMES[t] !== t ? ` — ${escapeHtml(COUNTRY_NAMES[t])}` : ''}</option>`).join('');
+      const names = new Map(play.lands.countries.map(c => [c.tag, c.name])), rest = play.lands.countries.filter(c => !all.includes(c.tag)).map(c => c.tag);
+      if (play.tag && !all.includes(play.tag) && !rest.includes(play.tag)) rest.push(play.tag);
+      const option = (t) => { const name = COUNTRY_NAMES[t] || names.get(t) || t; return `<option value="${escapeHtml(t)}">${escapeHtml(t)}${name !== t ? ` — ${escapeHtml(name)}` : ''}</option>`; };
+      countrySelect.innerHTML = rest.length ? `${play.tag ? '' : '<option value=""></option>'}${all.length ? `<optgroup label="${T('Kendi ağaçların')}">${all.map(option).join('')}</optgroup>` : ''}<optgroup label="${T('Hazır dünya')}">${rest.map(option).join('')}</optgroup>` : all.map(option).join('');
       countrySelect.value = play.tag;
       return;
     }
@@ -4098,14 +4131,20 @@
     points: [], cut: 0, book: null,                      // moments to go back to; `cut` is the one shown
     plan: new Set(), goal: '',                           // focuses that are taken one after another
     panel: '', html: '', drawn: 0, held: false, open: '', inputs: {},
+    waiting: null, terms: {}, forces: ['', '', ''],                            // until the map is read, and what is asked for at the peace table
+    lands: { dates: [], countries: [] }, landsOf: '',    // the countries of the ready-made world, and where they were read
+    tree: null, begin: null, told: 0,                    // the ready-made tree; how a new game starts; the news shown so far
     screens: null, screen: '',                           // the mod's windows that are open now, and the one shown
     seed: 1, study: null, workers: [], progress: 0,
   };
   const SPEEDS = [3, 8, 20, 60, 250];                    // days per second
   const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event'), playScreen = $('play-screen');
   const playKey = () => `${play.src}:${play.tag}`;
-  const playTree = () => (play.src === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag]);
+  const treeIn = (src, tag) => (src === 'draft' ? state.drafts[tag] : src === 'mod' ? state.refData.trees[tag] : null);
+  const playTree = () => (play.src === 'world' ? play.tree : treeIn(play.src, play.tag));
   const isPlayable = (tree) => Boolean(tree && (tree.nodes || tree.focuses || []).length);
+  // What a country is played with: as now, else with the tree of the mod or of a draft, else with the ready-made one.
+  const sourceFor = (tag) => [play.src, 'mod', 'draft'].find(src => isPlayable(treeIn(src, tag))) || (CFG.readyWorld ? 'world' : play.src);
   const playCountry = () => (isTag(play.tag) ? play.tag : isTag((playTree() || {}).tag) ? playTree().tag : state.draftTag);
   const number = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }), fine = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
   const percent = (v) => T('%{0}', number.format(v * 100));
@@ -4139,21 +4178,108 @@
     pauseClock();
     saveGame();
     stopStudy();
-    Object.assign(play, { src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {} });
+    Object.assign(play, { src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
     play.plan.clear();
   }
 
+  async function readLands() {
+    if (!CFG.readyWorld || play.landsOf === state.ref || state.loading) return;
+    const { ref } = state;
+    play.landsOf = ref;
+    try {
+      const res = await fetch(`/api/countries?ref=${encodeURIComponent(ref)}`);
+      if (!res.ok) throw new Error();
+      const lands = await res.json();
+      if (play.landsOf !== ref) return;
+      play.lands = lands;
+    } catch (_) { play.landsOf = ''; return; }
+    if (state.tab !== 'play') return;
+    populateCountrySelect();
+    if (!$('play-pick').classList.contains('hidden')) drawPick();
+  }
+
+  /* ----- choosing a country */
+
+  const pick = { date: '', history: true, find: '' };
+  const IDEAS_OF_STATE = { democratic: T('Demokrasi'), communism: T('Komünizm'), fascism: T('Faşizm'), neutrality: T('Tarafsızlık') };
+  const threeOf = (date) => date.split('.').slice(0, 3).map(Number);
+  function openPick() {
+    readLands();
+    pauseClock();
+    saveGame();
+    pick.find = '';
+    $('play-pick').innerHTML = `<div class="pick-head"><h2>${T('Ülke seç')}</h2><div class="seg" role="group" aria-label="${T('Başlangıç tarihi')}" id="pick-dates"></div>
+      <label class="switch" title="${T('Öteki ülkeler 1936-1942 arasında tarihte yaptıklarını yapar. Kapalıyken kendi yollarını çizerler.')}"><input type="checkbox" id="pick-history" ${pick.history ? 'checked' : ''} />${T('Tarihî gidişat')}</label>
+      <input class="input" type="search" id="pick-find" placeholder="${T('Ülke ara')}" aria-label="${T('Ülke ara')}" autocomplete="off" />
+      <button id="pick-close" class="btn btn-icon" type="button" title="${T('Kapat')}" aria-label="${T('Kapat')}">${ic('close')}</button></div><div class="pick-list"></div>`;
+    $('play-pick').classList.remove('hidden');
+    drawPick();
+    if (!matchMedia('(pointer: coarse)').matches) $('pick-find').focus({ preventScroll: true });
+  }
+  const closePick = () => $('play-pick').classList.add('hidden');
+  function drawPick() {
+    const { dates, countries } = play.lands, find = plainText(pick.find), box = $('play-pick');
+    if (!dates.some(d => d[0] === pick.date)) pick.date = dates.length ? dates[0][0] : '';
+    $('pick-dates').innerHTML = dates.map(([date, name]) => `<button class="btn btn-sm ${date === pick.date ? 'on' : ''}" type="button" aria-pressed="${date === pick.date}" data-date="${escapeHtml(date)}" title="${escapeHtml(name)}">${dateText(...threeOf(date))}</button>`).join('');
+    $('pick-close').hidden = !play.tag;
+    const known = new Map(countries.map(c => [c.tag, c])), card = (src, tag) => {
+      const c = known.get(tag), at = c && c.at[pick.date], name = COUNTRY_NAMES[tag] || (c && c.name) || (treeIn(src, tag) || {}).label || tag;
+      if (find && !plainText(name).includes(find) && !tag.toLowerCase().includes(find)) return '';
+      const [states, people, civ, mil, nav, gov] = at || [];
+      return `<button class="pick-card" type="button" data-src="${src}" data-tag="${escapeHtml(tag)}" style="--c:rgb(${((c && c.colour) || [110, 118, 128]).join(',')})"><b>${escapeHtml(name)}</b>
+        <small>${at ? [IDEAS_OF_STATE[gov] || gov, T('{0} eyalet', states), short(people)].filter(Boolean).map(escapeHtml).join(' · ') : escapeHtml(tag)}</small>
+        <span>${at ? [['factory', civ, T('Sivil fabrika')], ['swords', mil, T('Askerî fabrika')], ['anchor', nav, T('Tersane')]].map(([icon, n, what]) => `<i style="font-style:normal" title="${what}">${ic(icon)} ${n}</i>`).join('') : ''}${src === 'draft' ? `<em>${T('Taslak')}</em>` : src === 'mod' ? `<em>${T('Modun ağacı')}</em>` : c && c.own ? `<em>${T('Kendi odak dalı var')}</em>` : ''}</span></button>`;
+    };
+    const own = [...Object.keys(state.refData.trees).filter(t => isPlayable(treeIn('mod', t))).map(t => ['mod', t]), ...Object.keys(state.drafts).filter(t => isPlayable(treeIn('draft', t))).map(t => ['draft', t])];
+    const here = countries.filter(c => c.at[pick.date]), size = (c) => c.at[pick.date][2] + c.at[pick.date][3] + c.at[pick.date][4], sorted = [...here].sort((a, b) => size(b) - size(a));
+    const great = sorted.slice(0, 7), rest = sorted.slice(7), part = (label, list) => { const cards = list.map(([src, tag]) => card(src, tag)).join(''); return cards ? `<h3>${label}</h3><div class="pick-grid">${cards}</div>` : ''; };
+    const world = (list) => list.map(c => ['world', c.tag]);
+    box.lastElementChild.innerHTML = part(T('Kendi ağaçların'), own) + part(T('Büyük devletler'), world(great)) + part(T('Kendi odak dalı olanlar'), world(rest.filter(c => c.own))) + part(T('Öteki ülkeler'), world(rest.filter(c => !c.own)))
+      || `<div class="note-box" style="margin-top:16px;">${play.landsOf && !countries.length && CFG.readyWorld ? T('Ülkeler okunuyor...') : T('Bulunamadı')}</div>`;
+  }
+  $('play-pick').addEventListener('input', (e) => {
+    if (e.target.id === 'pick-find') { pick.find = e.target.value; drawPick(); }
+    if (e.target.id === 'pick-history') pick.history = e.target.checked;
+  });
+  $('play-pick').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'pick-close') { closePick(); return; }
+    if (b.dataset.date) { pick.date = b.dataset.date; drawPick(); return; }
+    const { src, tag } = b.dataset, key = `${PLAY_STORE}${src}:${tag}`;
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(key)); } catch (_) { /* storage blocked */ }
+    if (old) {
+      const answer = await ask(b.querySelector('b').textContent, old.now ? T('Bu ülkenin {0} tarihinde kalan bir oyunu var.', dateText(...threeOf(old.now))) : T('Bu ülkenin süren bir oyunu var.'),
+        [{ label: T('Vazgeç'), value: null }, { label: T('Baştan başla'), value: 'new' }, { label: T('Sürdür'), value: 'old', cls: 'btn-primary' }]);
+      if (!answer) return;
+      if (answer === 'old') { closePick(); choosePlay(src, tag); switchTab('play'); return; }
+    }
+    const begin = { start: threeOf(pick.date || '1936.1.1').join('.'), history: pick.history };
+    closePick();
+    if (play.src === src && play.tag === tag && play.game) { restart(begin); return; }
+    choosePlay(src, tag);
+    try { localStorage.removeItem(key); } catch (_) { /* storage blocked */ }
+    play.begin = begin;
+    switchTab('play');
+  });
+
   async function openPlay() {
-    if (!isPlayable(playTree())) {
+    readLands();
+    if (play.src !== 'world' && !isPlayable(playTree())) {
       const other = play.src === 'draft' ? 'mod' : 'draft', tree = other === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag];
       if (isPlayable(tree)) choosePlay(other, play.tag);
       else if (!state.loading && !play.tag) {
         const tag = Object.keys(state.refData.trees).sort()[0] || Object.keys(state.drafts)[0];
         if (tag) choosePlay(state.refData.trees[tag] ? 'mod' : 'draft', tag);
-      }
+        else if (CFG.readyWorld) openPick();
+      } else if (!state.loading && CFG.readyWorld && isTag(play.tag)) choosePlay('world', play.tag);
     }
     press($('play-src-draft'), play.src === 'draft');
     press($('play-src-mod'), play.src === 'mod');
+    press($('play-src-world'), play.src === 'world');
+    $('play-src-world').hidden = !CFG.readyWorld;
+    $('play-src-world').disabled = !isTag(play.tag);
     $('play-src-draft').disabled = !isPlayable(state.drafts[play.tag]);
     $('play-src-mod').disabled = !isPlayable(state.refData.trees[play.tag]);
     const sign = playSign();
@@ -4162,9 +4288,9 @@
     if (play.game) play.before = packGame();  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
-    Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || state.loading, nodes: playNodes(), shown: [], study: null });
+    Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || play.src === 'world' || state.loading, nodes: playNodes(), shown: [], study: null });
     renderTree();
-    if (state.loading || !play.nodes.length) return;     // showMod() calls again
+    if (state.loading || (!play.nodes.length && play.src !== 'world')) return;     // showMod() calls again
     try {
       // The server looks at the drafts to find out which spirits and texts the country needs.
       await Promise.all([draftStore.saveNow(), eventStore.saveNow()]);
@@ -4172,6 +4298,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (request !== play.request) return;
+      if (play.src === 'world') { play.tree = data.tree; play.nodes = playNodes(); }
       const { points } = play, kept = Boolean(play.before);
       buildGame(data, play.before || savedGame());
       const past = kept ? points.filter(p => p.day <= play.game.world.day) : [];
@@ -4183,6 +4310,7 @@
     }
     play.loading = false;
     if (state.tab !== 'play') return;
+    if (play.src === 'world') { renderTree(); showView(); return; }
     renderStatus(play.nodes);  // the cards are there already
     dressTree();
     renderCardsHighlight();
@@ -4191,7 +4319,7 @@
   function playNodes() {
     const tree = playTree();
     if (!tree) return [];
-    return play.src === 'mod' ? tree.focuses : tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
+    return play.src !== 'draft' ? tree.focuses : tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
   }
 
   function buildGame(data, before) {
@@ -4202,9 +4330,11 @@
       play: data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
       focuses: play.nodes.map(f => ({ ...f, cost: costOf(f), groups: f.prereqs })),
     };
-    const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format });
+    const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format, live: true });
     play.seed = (before && before.seed) || newSeed();
-    game.reset({ start: (before && before.start) || '1936.1.1', seed: play.seed });
+    game.reset({ start: (before && before.start) || (play.begin && play.begin.start) || '1936.1.1', seed: play.seed });
+    if (!before && play.begin && !play.begin.history) game.setHistory(false);
+    play.begin = null;
     play.game = game;
     Object.assign(play, { screens: null, screen: '' });
     play.points = [{ day: game.world.day, label: T('Oyunun başı'), s: game.save() }];
@@ -4221,12 +4351,23 @@
         toast(T('Kayıtlı oyun açılamadı, yeni oyun başladı'));
       }
     }
+    play.terms = game.world.deal ? fairTerms() : {};
+    play.told = game.log.length;
+    play.waiting = data.map && game.warKnown ? readMap(mapKey()).then((m) => { const s = game.save(); game.setGround(m.ground); game.load(s); }, () => {}).then(() => {
+      if (play.game !== game) return;
+      play.waiting = null;
+      if (state.tab === 'play') drawPlay(true);
+    }) : null;
   }
+  // Time does not run before the map is read. False: `go` is called when it is.
+  const whenReady = (go) => { if (play.waiting) play.waiting.then(() => { if (play.game) go(); }); return !play.waiting; };
+  // What has to be answered before time goes on: an event, a letter, the terms of a peace, or the end.
+  const heldUp = () => { const { pending, world, letter } = play.game; return Boolean(pending || world.deal || letter || world.over); };
   const newSeed = () => Math.floor(Math.random() * 2 ** 30) + 1;
 
   const packGame = () => {
     const { world, log } = play.game, s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
-    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, seed: play.seed, time: Date.now() };
+    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now() };
   };
   const PLAY_STORE = `${STORAGE_KEY}:play:`;
   function savedGame() {
@@ -4268,9 +4409,11 @@
     if (play.cut >= points.length) { mark(''); play.book = game.log.slice(); }
     if (!play.book) play.book = game.log.slice();
     game.load(to.s);
+    play.terms = game.world.deal ? fairTerms() : {};
     game.log.length = 0;
     game.log.push(...play.book.slice(0, game.world.logged));
     play.cut = points.indexOf(to);
+    play.told = game.log.length;
     clearPlan();
     drawPlay(true);
   }
@@ -4294,8 +4437,8 @@
   /* ----- time */
 
   function startClock() {
-    if (!play.game || play.clock) return;
-    if (play.game.pending) { drawPlay(true); return; }
+    if (!play.game || play.clock || !whenReady(startClock)) return;
+    if (heldUp()) { if (play.game.world.deal && !play.game.pending) PLAY_ACTIONS.table(); drawPlay(true); return; }
     play.last = performance.now();
     play.debt = 0;
     play.clock = requestAnimationFrame(tick);
@@ -4321,7 +4464,7 @@
   }
   function stopHere(resume = false) {
     pauseClock();
-    play.resume = resume && Boolean(play.game.pending);
+    play.resume = resume && heldUp();
     saveGame();
     drawPlay(true);
   }
@@ -4337,7 +4480,7 @@
   }
   function handleStops(every) {
     const { game } = play;
-    let go = !game.pending;
+    let go = !heldUp();
     for (const s of game.takeStops()) {
       if (s.kind === 'idle') go = go && (play.plan.size > 0 || !game.statuses().some(isOpen));
       else if (s.kind === 'cancel' || s.kind === 'fail') {
@@ -4348,18 +4491,22 @@
         play.plan.delete(s.id);
         if (s.id === play.goal) { toast(T('Hedefe ulaşıldı: {0}', game.plain(game.focusName(s.id)))); clearPlan(); go = false; }
         if (every) go = false;
-      }
+      } else if (s.kind === 'warn') {
+        toast(s.text, true);
+        if (!game.world.ai) go = false;
+      } else if (s.kind === 'peace') { play.terms = fairTerms(); PLAY_ACTIONS.table(); }
     }
     return go;
   }
   // Runs without drawing until something happens, or until the given day.
   function advance(until, every = true) {
     pauseClock();
+    if (!whenReady(() => advance(until, every))) return;
     const { game } = play, { world } = game;
     // Without anything under way there is nothing to wait for: a month passes.
     if (!until) until = world.day + (world.focus || world.ai || play.plan.size ? 1095 : 30);
-    while (game.world.day < until && !game.pending) {
-      if (!step(every) && (every || game.pending)) break;
+    while (game.world.day < until && !heldUp()) {
+      if (!step(every) && (every || heldUp())) break;
     }
     stopHere();
   }
@@ -4485,13 +4632,17 @@
 
   const HUD_ITEMS = [
     ['pp', 'star', T('Politik Güç')], ['stability', 'scale', T('İstikrar')], ['war', 'flag', T('Savaş Desteği')], ['manpower', 'people', T('İnsan Gücü')],
-    ['civ', 'factory', T('Sivil fabrika')], ['mil', 'gear', T('Askeri fabrika')], ['nav', 'anchor', T('Tersane')], ['slots', 'flask', T('Araştırma Slotu')], ['threat', 'globe', T('Dünya gerginliği')],
+    ['civ', 'factory', T('Sivil fabrika')], ['mil', 'gear', T('Askeri fabrika')], ['nav', 'anchor', T('Tersane')], ['slots', 'flask', T('Araştırma Slotu')], ['army', 'swords', T('Tümen')], ['threat', 'globe', T('Dünya gerginliği')],
   ];
   let hudParts = null;
+  function forcesNow() {
+    const { game } = play, w = game.warKnown && game.country(game.tag).wars.length ? game.warView() : null, bad = w ? w.battles.filter(b => (b.mine === 'a' ? b.p : 1 - b.p) < 0.45).length : 0;
+    return [number.format(w ? w.divisions : game.army().divisions), w && w.battles.length ? T('{0} muharebe', w.battles.length) : '', w && bad > w.battles.length / 2 ? 'down' : 'up'];
+  }
   function drawHud(v) {
     if (!hudParts || hudParts.key !== playKey()) {
       hud.innerHTML = `<button class="hud-item" type="button" data-p="panel" data-v="country" title="${T('Ülke, lider ve milli ruhlar')}"><span class="hud-who"></span><span><b></b><small></small></span></button>`
-        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${{ threat: 'world', civ: 'economy', mil: 'economy', nav: 'economy', slots: 'research' }[id] || 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
+        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${{ threat: 'front', army: 'front', civ: 'economy', mil: 'economy', nav: 'economy', slots: 'research' }[id] || 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
         + '<div class="hud-ideas"></div>';
       const items = [...hud.children];
       hudParts = { key: playKey(), flag: items[0].firstChild, name: items[0].querySelector('b'), gov: items[0].querySelector('small'), ideas: items[items.length - 1], ideasKey: '', flagKey: '' };
@@ -4509,6 +4660,7 @@
     set('mil', String(v.factories.mil));
     set('nav', String(v.factories.nav));
     set('slots', String(v.slots), v.idle.lab ? T('{0} boşta', v.idle.lab) : '', 'down');
+    set('army', ...play.forces);
     set('threat', T('%{0}', number.format(v.threat)), v.wars.length ? T('Savaşta') : '', 'down');
     const spirits = v.ideas.filter(i => !i.job), key = spirits.map(i => i.id).join();
     if (p.ideasKey !== key) {
@@ -4523,7 +4675,11 @@
     const goal = play.goal ? `<br><small class="muted">${T('Hedef: {0} · sırada {1} odak', escapeHtml(game.plain(game.focusName(play.goal))), play.plan.size)}</small>` : '';
     const stop = play.goal ? `<button class="btn btn-sm" type="button" data-p="unplan">${T('Hedefi bırak')}</button>` : '';
     let html, wait = false;
-    if (focus) {
+    if (play.waiting) html = `<span>${T('Harita hazırlanıyor...')}</span>`;
+    else if (game.world.deal) {
+      wait = true;
+      html = `<span><b>${T('Barış masası')}</b> · ${T('Şartlarını seç, zaman imzadan sonra akar')}</span><button class="btn btn-sm" type="button" data-p="table">${ic('scale')}${T('Masaya otur')}</button>`;
+    } else if (focus) {
       html = `<span><b>${escapeHtml(game.plain(game.focusName(focus.id)))}</b> · ${T('{0} gün kaldı', focus.need - focus.p)}${goal}</span>`
         + `<button class="btn btn-sm" type="button" data-p="focus" data-v="${escapeHtml(focus.id)}">${T('Göster')}</button>${stop}<i style="transform:scaleX(${focus.p / focus.need})"></i>`;
     } else {
@@ -4533,7 +4689,7 @@
       else if (play.plan.size) html = `<span><b>${T('Koşulların sağlanması bekleniyor')}</b>${goal}</span>${stop}`;
       else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>`;
     }
-    if (playNow.shown !== html && !play.held) { playNow.shown = html; playNow.innerHTML = html; }
+    if (playNow.shown !== html && !underFinger()) { playNow.shown = html; playNow.innerHTML = html; }
     playNow.classList.toggle('wait', wait);
   }
 
@@ -4548,9 +4704,30 @@
     return `<li class="${x.ok === true ? 'yes' : x.ok === false ? 'no' : 'maybe'}"><div>${ic(x.ok === true ? 'check' : x.ok === false ? 'close' : 'help')}<span>${paint(x.t)}</span>${pick}</div>${x.kids && x.kids.length ? needsHtml(x.kids) : ''}</li>`;
   }).join('')}</ul>`;
 
+  // A letter from another country, or the end of the own one, in the window of the events.
+  function noticeHtml() {
+    const { game } = play, l = game.world.deal ? null : game.letter, frame = (id, title, text, options) => `<div class="hoi4-ev-country" role="dialog" tabindex="-1" aria-label="${escapeHtml(title)}">
+      <div class="hoi4-ev-meta"><span>${id}</span><span>${dayText(game.world.day)}</span></div><div class="hoi4-ev-hdr">${escapeHtml(title)}</div>
+      <div class="hoi4-ev-body"><div class="hoi4-ev-desc">${text}</div><div class="hoi4-ev-opts">${options.map(([action, value, label]) => `<button class="hoi4-ev-opt-btn" type="button" data-p="${action}" data-v="${value}">${label}</button>`).join('')}</div></div></div>`;
+    if (game.world.over) {
+      const { at0 } = game.country(game.tag);
+      return frame(T('Oyun bitti'), T('{0} haritadan silindi', game.countryName(game.tag)), T('Bütün eyaletlerin başka ülkelere geçti. Zamanı geri sarıp başka bir yol deneyebilirsin.'), [['undo', '', at0 ? T('Savaştan önceye dön') : T('Bir yıl öncesine dön')], ['again', '', T('Yeni oyun')]]);
+    }
+    if (!l) return '';
+    const c = game.countryView(l.from), name = escapeHtml(l.name), wars = c.wars.length ? `<br><br>${T('Şu an savaşta oldukları: {0}. Kabul edersen sen de savaşa girersin.', escapeHtml(c.wars.join(', ')))}` : '';
+    return l.k === 'join' ? frame(T('Mektup'), T('İttifak daveti'), `${T('{0}, seni {1} ittifakına davet ediyor.', name, escapeHtml(game.plain(l.faction || '')))}${wars}`, [['reply', 1, T('Kabul et')], ['reply', 0, T('Reddet')]])
+      : frame(T('Mektup'), T('Barış teklifi'), T('{0} savaşı bitirmek istiyor. Kabul edersen herkes işgal ettiği yerlerden çekilir, sınırlar savaştan önceki gibi kalır.', name), [['reply', 1, T('Barışı kabul et')], ['reply', 0, T('Savaşa devam et')]]);
+  }
   function drawEvent() {
-    const e = play.game.pending;
-    playEvent.classList.toggle('hidden', !e);
+    const e = play.game.pending, notice = e ? '' : noticeHtml();
+    playEvent.classList.toggle('hidden', !e && !notice);
+    if (notice) {
+      if (playEvent.shown === notice) return;
+      playEvent.innerHTML = playEvent.shown = notice;
+      if (isSheet()) hidePanel();
+      playEvent.firstElementChild.focus({ preventScroll: true });
+      return;
+    }
     if (!e) { playEvent.shown = ''; return; }
     const news = e.type === 'news_event', left = play.game.world.ask.length - 1;
     const sprite = spriteOf(e.picture), pic = sprite ? `<img class="hoi4-ev-pic" src="${assetUrl('event_pic', sprite, true)}" alt="" />` : e.picture ? eventPicture({ picture: e.picture }, false) : '';
@@ -4573,9 +4750,12 @@
   // `now`: also what is otherwise drawn only a few times a second.
   function drawPlay(now = false) {
     const { game } = play, on = Boolean(game) && state.tab === 'play';
-    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
+    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report']) $(id).disabled = !game;
+    $('play-new').disabled = !game && !CFG.readyWorld;
     if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; closeMap(); } return; }
+    play.missed = false;
     const changed = drawCards(), v = game.view(), running = play.clock > 0;
+    if (now || performance.now() - play.drawn > 240) play.forces = forcesNow();
     drawHud(v);
     drawNow(play.shown);
     put($('play-date').firstChild, dateText(...v.date));
@@ -4595,7 +4775,21 @@
       drawScreens();
       if (atlas.open) { if (atlas.key && atlas.key !== mapKey()) loadMap(mapKey(), true); tintMap(); } else if (changed || minimapStale) drawMinimap();
     }
+    tellNews(game.log);
     drawEvent();
+  }
+  // What the others do in history passes by as a headline; the diary keeps it.
+  let newsTimer = 0;
+  function tellNews(log) {
+    let x = null;
+    for (let i = Math.min(play.told, log.length); i < log.length; i++) if (log[i].kind === 'news') x = log[i];
+    play.told = log.length;
+    if (!x) return;
+    const box = $('play-news');
+    box.innerHTML = `<small>${dayText(x.day)}</small>${escapeHtml(play.game.plain(x.text))}`;
+    box.classList.add('on');
+    clearTimeout(newsTimer);
+    newsTimer = setTimeout(() => box.classList.remove('on'), 6000);
   }
 
   /* ----- side panels */
@@ -4675,6 +4869,47 @@
   // Two panels that belong together, with a row of tabs.
   const economyTabs = (now) => `<div class="seg tabs2">${[['economy', T('İnşaat')], ['production', T('Üretim')], ['army', T('Ordu')], ['research', T('Araştırma')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
 
+  const worldTabs = (now) => `<div class="seg tabs2">${[['war', T('Savaş')], ['world', T('Ülkeler')], ['tools', T('Deneme')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+  const nationHtml = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
+  const TERRAIN_TEXT = { plains: T('Ova'), forest: T('Orman'), hills: T('Tepelik'), mountain: T('Dağ'), urban: T('Şehir'), jungle: T('Cengel'), marsh: T('Bataklık'), desert: T('Çöl') };
+  // How an attack stands, from what both sides can bring up.
+  const oddsText = (n) => (n >= 1.6 ? T('Kolay') : n >= 1.15 ? T('Kazanılabilir') : n >= 0.85 ? T('Başa baş') : T('Zor'));
+  const oddsHtml = (n) => `<span class="${n >= 1.15 ? 'up' : n >= 0.85 ? '' : 'late'}">${oddsText(n)} <small>${fine.format(Math.round(n * 10) / 10)} : 1</small></span>`;
+
+  // Who holds a state, who stands there, and what the player can order.
+  function groundHtml(s, g) {
+    if (!g) return '';
+    const { game } = play, own = g.stacks.find(x => x.t === game.tag), bar = (v, cls) => `<span class="meter ${cls}"><i style="width:${Math.round(v * 100)}%"></i></span>`;
+    const stack = (x) => `<div class="stack"><b>${nationHtml(x.t, x.name)}</b><span>${T('{0} tümen', x.n)}</span><small>${escapeHtml(game.plain(x.made))}</small>${bar(x.o, 'green')}${bar(x.h, 'amber')}
+      ${x.food < 0.95 ? `<small class="late">${T('İkmal {0}', percent(x.food))}</small>` : ''}</div>`;
+    let out = `<div class="row" style="gap:5px;">${g.occupied ? `<span class="pill" style="color:var(--amber)">${T('İşgal eden: {0}', escapeHtml(g.holderName))}</span>` : ''}${g.terrain ? `<span class="pill">${TERRAIN_TEXT[g.terrain] || escapeHtml(g.terrain)}</span>` : ''}${g.coast ? `<span class="pill">${T('Kıyı')}</span>` : ''}${g.fort ? `<span class="pill">${T('Tahkimat {0}', fine.format(Math.round(g.fort * 10) / 10))}</span>` : ''}</div>`;
+    if (g.battle) {
+      const { battle } = g, good = battle.mine === 'd' ? 1 - battle.p : battle.p;
+      out += `<div class="play-card hot"><div class="top">${ic('swords')}<span><b>${T('Muharebe')}</b><small>${T('Saldıran: {0} · {1}. gün', escapeHtml(battle.by), battle.days + 1)}</small></span><b>${percent(good)}</b></div>${bar(good, good < 0.45 ? 'red' : 'green')}${battle.mine === 'a' ? button('halt', s.id, T('Saldırıyı durdur'), { icon: 'close' }) : ''}</div>`;
+    }
+    if (g.stacks.length || g.coming.length) out += block(T('Birlikler'), `<div class="col">${g.stacks.map(stack).join('')}${g.coming.map(c => `<small class="muted">${T('{0} tümen yolda, {1} gün sonra varır', c.n, c.days)}</small>`).join('')}</div>`);
+    if (own) {
+      const some = atlas.troops.size > 1 ? ` (${atlas.troops.size})` : '';
+      out += `<div class="col">${atlas.open ? `<div class="row" style="flex-wrap:nowrap;">${button('aim', s.id, atlas.aim ? T('Haritada hedefi seç') : `${T('Emir ver')}${some}`, { icon: 'swords', cls: atlas.aim ? 'on' : 'btn-primary', title: T('Sonra gidecekleri veya saldıracakları eyalete dokun (sağ tık da olur)') })}${own.n > 1 ? button('half', '', T('Yarısı'), { cls: atlas.half ? 'on' : '', title: T('Yalnızca yarısı gitsin') }) : ''}</div>` : ''}
+        ${own.manual ? button('release', s.id, T('Generallere geri ver'), { icon: 'undo' }) : ''}</div>`;
+      if (g.targets.length) out += block(T('Buradan saldır'), `<div class="col">${g.targets.map(t => `<button class="tech" type="button" data-p="strike" data-v="${t.id}:${s.id}"><b>${escapeHtml(game.plain(t.name))}</b>${oddsHtml(t.odds)}</button>`).join('')}</div>`);
+    }
+    if (g.enemy) out += g.from.length ? `<div class="play-card hot"><div class="top"><span><b>${g.from.every(x => x.sea) ? T('Denizden çıkarma') : T('Bu eyalete saldır')}</b><small>${g.from.map(x => `${escapeHtml(game.plain(x.name))} (${x.n})`).join(', ')}</small></span>${oddsHtml(g.odds)}</div>${button('strike', s.id, T('Hepsiyle saldır'), { icon: 'swords', cls: 'btn-primary' })}</div>` : `<small class="muted">${T('Yanında tümenin yok. Önce komşu bir eyalete tümen gönder.')}</small>`;
+    return out;
+  }
+
+  // What is asked for when the player leaves it to the computer: what is theirs first, then what lies at the border and is worth its price.
+  function fairTerms() {
+    const { game } = play, v = game.peaceView(), terms = {};
+    if (!v) return terms;
+    let left = v.points;
+    const all = v.losers.flatMap(x => { terms[x.tag] = { take: [] }; return x.states.map(s => ({ ...s, of: x.tag })); }), rank = (s) => (s.core ? 0 : s.claim ? 1 : s.near ? 2 : 3);
+    for (const s of all.sort((a, b) => rank(a) - rank(b) || b.worth / b.price - a.worth / a.price)) if (s.price <= left && (rank(s) < 3 || s.worth)) { terms[s.of].take.push(s.id); left -= s.price; }
+    // With what is over the rest becomes a subject.
+    for (const x of v.losers) { const t = terms[x.tag]; if (t.take.length < x.states.length) { t.puppet = true; if (game.peaceCost(terms) > v.points) delete t.puppet; } }
+    return terms;
+  }
+
   // What the country digs up, what is left of it, and what it buys for civilian factories.
   function resourcesHtml(list) {
     const { game } = play;
@@ -4728,7 +4963,7 @@
         ${autoHtml('gov', game.world.auto.gov, T('Danışmanları ve yasaları bilgisayar seçsin'))}
         ${groups.map(g => block(escapeHtml(game.plain(g.name)), `<div class="seats">${g.seats.map(seat).join('')}</div>`)).join('') || `<div class="note-box">${T('Bu ülke için danışman veya yasa bulunamadı.')}</div>`}
         ${game.balances().map(balanceHtml).join('')}
-        ${play.data.play.hasGame ? '' : `<p class="muted" style="margin:0;">${T('Yalnızca modun kendi danışmanları ve yasaları görünür. Temel oyundakiler için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`, ''];
+        ${(play.data.play.hasGame || play.data.play.readyMade) ? '' : `<p class="muted" style="margin:0;">${T('Yalnızca modun kendi danışmanları ve yasaları görünür. Temel oyundakiler için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`, ''];
     },
 
     economy() {
@@ -4781,25 +5016,115 @@
         ${a.training.length ? block(T('Eğitimdekiler'), `<div class="col">${a.training.map(row).join('')}</div>`) : ''}
         ${block(T('Tümen şablonları'), a.templates.length ? `<div class="col">${a.templates.map(card).join('')}</div>` : `<span class="muted">${T('Bu ülkenin tümen şablonu yok.')}</span>`)}
         ${a.others.length ? block(T('Diğer birlikler'), `<div class="stock">${a.others.map(o => `<span>${escapeHtml(o.name)}</span><b>${o.n}</b>`).join('')}</div>`) : ''}
-        <p class="muted" style="margin:0;">${T('Muharebe, komutanlar ve doktrinler hesaplanmaz.')}</p>`, ''];
+        ${button('go', 'war', T('Cephelere bak'), { icon: 'swords' })}
+        <p class="muted" style="margin:0;">${T('Komutanlar ve doktrinler hesaplanmaz.')}</p>`, ''];
+    },
+
+    // The war as a whole: the own army, each enemy, who helps, where is fought.
+    war() {
+      const { game } = play, w = game.warView(), tabs = worldTabs('war');
+      if (!w.known) return [T('Savaş'), `${tabs}<div class="note-box">${T('Modda eyalet dosyası yok, bu yüzden savaşlar hesaplanamıyor. Temel oyunun eyaletleri için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</div>`, ''];
+      const bar = (part, cls = '') => `<span class="meter ${cls}"><i style="width:${Math.round(Math.min(1, part) * 100)}%"></i></span>`;
+      const stances = [['attack', T('Saldır')], ['balanced', T('Dengeli')], ['hold', T('Savun')]];
+      const enemy = (e) => `<div class="play-card"><div class="top"><button class="owner-go" type="button" data-p="go" data-v="nation:${escapeHtml(e.tag)}"><b>${nationHtml(e.tag, e.name)}</b></button><span></span><small>${T('{0} tümen', e.divisions)}</small></div>
+        ${e.out ? `<b class="good">${T('Teslim oldu')}</b>` : `<div><small>${T('Teslim olmasına')} · ${percent(e.lost)} / ${percent(e.limit)}</small>${bar(e.lost / Math.max(0.01, e.limit), 'red')}</div>`}
+        <small>${T('{0} eyaletini aldın · {1} cephe eyaleti, {2} tümenin karşısında', e.taken, e.front, e.facing)}</small>
+        <div class="seg" role="group" aria-label="${T('Cephe emri')}">${stances.map(([v, name]) => `<button class="btn btn-sm ${e.stance === v ? 'on' : ''}" type="button" aria-pressed="${e.stance === v}" data-p="stance" data-v="${escapeHtml(e.tag)}:${v}">${name}</button>`).join('')}</div></div>`;
+      const battle = (b) => { const good = b.mine === 'a' ? b.p : 1 - b.p; return `<button class="tech" type="button" data-p="spot" data-v="${b.id}"><b>${escapeHtml(game.plain(b.name))}</b><span class="${good < 0.45 ? 'late' : 'up'}">${percent(good)}</span><small>${b.mine === 'a' ? T('Saldırıyorsun') : T('Savunuyorsun')}</small></button>`; };
+      const edge = (v) => (v > 0.15 ? T('Üstünsün') : v < -0.15 ? T('Düşman üstün') : T('Dengede'));
+      const army = `${figuresHtml([[T('Tümen'), number.format(w.divisions)], [T('Örgütlenme'), percent(w.org)], [T('Mevcut'), percent(w.strength)], [T('Kayıp'), short(w.dead)]])}
+        ${w.divisions ? '' : `<div class="note-box" style="padding:14px;">${T('Hiç tümenin yok. Ekonomi düğmesindeki Ordu sayfasından eğit.')}</div>`}
+        ${autoHtml('generals', !w.hand, T('Orduyu generaller yönetsin'))}`;
+      if (!w.enemies.length) {
+        return [T('Savaş'), `${tabs}${army}<div class="play-card"><b>${T('Ülke barışta.')}</b><span class="muted">${T('Savaşmak için Ülkeler sayfasından birini seçip gerekçe hazırla. Odaklar, kararlar ve başka ülkeler de savaş başlatabilir.')}</span>${button('go', 'world', T('Ülkelere bak'), { icon: 'globe' })}</div>
+          ${autoHtml('live', w.live, T('Öteki ülkeler kendi başına davransın'))}`, ''];
+      }
+      return [T('Savaş'), `${tabs}
+        ${w.out ? `<div class="issue bad">${T('Ülken teslim oldu. Müttefiklerin savaşı sürdürüyor.')}</div>` : ''}
+        ${army}
+        <div><small class="muted">${T('Senin teslim olmana')} · ${percent(w.lost)} / ${percent(w.limit)}</small>${bar(w.lost / Math.max(0.01, w.limit), 'red')}</div>
+        ${button('front', '', T('Cepheyi haritada göster'), { icon: 'map', cls: 'btn-primary' })}
+        ${block(T('Düşmanlar'), `<div class="col">${w.enemies.map(enemy).join('')}</div>`)}
+        ${w.battles.length ? block(T('Muharebeler'), `<div class="col">${w.battles.slice(0, 40).map(battle).join('')}</div>`) : ''}
+        ${w.friends.length ? block(T('Yanında savaşanlar'), `<div class="stock">${w.friends.map(x => `<span>${nationHtml(x.tag, x.name)}</span><b>${T('{0} tümen', x.divisions)}</b>`).join('')}</div>`) : ''}
+        ${block(T('Deniz ve hava'), `<div class="stock"><span>${T('Deniz')}</span><b>${edge(w.sea)}</b><span>${T('Hava')}</span><b>${edge(w.air)}</b></div><small class="muted">${T('Deniz ve hava savaşı yalnızca güç dengesi olarak hesaplanır. Denizde üstün olmayan karşı kıyıya çıkamaz.')}</small>`)}
+        ${autoHtml('live', w.live, T('Öteki ülkeler kendi başına davransın'))}`, ''];
+    },
+
+    // Every country there is, the ones that matter to the player first.
+    world() {
+      const { game } = play, find = plainText(play.inputs.nation || ''), order = ['enemy', 'lord', 'subject', 'ally', 'other'], all = game.countries().filter(c => c.tag !== game.tag);
+      const some = (find ? all.filter(c => plainText(c.name).includes(find) || c.tag.toLowerCase().includes(find)) : all).sort((a, b) => order.indexOf(a.relation) - order.indexOf(b.relation) || b.near - a.near || b.n - a.n);
+      const just = game.justifying(), row = (c) => `<button class="tech" type="button" data-p="go" data-v="nation:${escapeHtml(c.tag)}"><b>${nationHtml(c.tag, c.name)}</b><span>${c.n ? T('{0} fabrika', c.n) : ''}</span><small class="${c.relation === 'enemy' ? 'late' : ''}">${c.relation !== 'other' ? RELATIONS[c.relation][1] : c.near ? T('Komşun') : ''}${c.war && c.relation !== 'enemy' ? `${c.relation !== 'other' || c.near ? ' · ' : ''}${T('Savaşta')}` : ''}</small></button>`;
+      return [T('Ülkeler'), `${worldTabs('world')}
+        ${figuresHtml([[T('Ülke'), number.format(all.length + 1)], [T('Dünya gerginliği'), T('%{0}', number.format(game.world.threat))], [T('Savaşan'), number.format(all.filter(c => c.war).length)]])}
+        ${just ? `<div class="play-card"><b>${T('Savaş gerekçesi hazırlanıyor')}</b><small>${escapeHtml(game.countryName(just.on))} · ${T('{0} gün kaldı', just.at - game.world.day)}</small></div>` : ''}
+        <input class="input" type="search" placeholder="${T('Ülke ara')}" ${keep('nation')} data-redraw aria-label="${T('Ülke ara')}" />
+        <div class="col">${some.slice(0, 120).map(row).join('') || `<span class="muted">${T('Bulunamadı')}</span>`}</div>
+        ${autoHtml('live', Boolean(game.world.live), T('Öteki ülkeler kendi başına davransın'))}
+        ${game.hasHistory && game.world.live ? `${autoHtml('history', game.world.hist, T('Tarihî gidişat'))}<small class="muted">${T('Açıkken öteki ülkeler 1936-1942 arasında tarihte yaptıklarını yapar ve sen savaş başlatmadıkça kendi savaşlarını çıkarmaz.')}</small>` : ''}`, ''];
+    },
+
+    // One country: how it stands to the player, and what can be proposed to it.
+    nation(t) {
+      const { game } = play, c = game.countryView(t), open = play.open;
+      if (!c.states && !c.factories.all && !game.exists(t)) return null;
+      const deal = (d) => {
+        const at = `deal:${t}:${d.id}`, a = d.answer, why = a ? `<div class="stock">${a.why.map(([text, n]) => `<span>${escapeHtml(text)}</span><b class="${n < 0 ? 'short' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b>`).join('')}<span><b>${a.sum > 0 ? T('Kabul eder') : T('Kabul etmez')}</b></span><b class="${a.sum > 0 ? '' : 'short'}">${a.sum > 0 ? '+' : a.sum < 0 ? '−' : ''}${Math.abs(a.sum)}</b></div>` : '';
+        return `<div class="play-card ${d.stop ? '' : 'can'}"><div class="top"><span><b>${escapeHtml(game.plain(d.name))}</b><small>${d.stop ? escapeHtml(d.stop) : d.cost ? pointsText(d.cost) : T('Bedelsiz')}</small></span>${a ? button('unfold', at, '', { icon: open === at ? 'up' : 'help', cls: 'btn-icon', title: T('Neden?') }) : ''}${button('deal', `${t}:${d.id}`, T('Yap'), { cls: d.stop ? '' : 'btn-primary', off: Boolean(d.stop) })}</div>${open === at ? why : ''}</div>`;
+      };
+      const facts = [
+        [T('Yönetim'), escapeHtml(c.ideology)], [T('İttifak'), c.faction ? `${escapeHtml(game.plain(c.faction))}${c.lead ? ` (${T('lider')})` : ''}` : ''], [T('Bağlı olduğu ülke'), escapeHtml(c.lord)], [T('Savaşta oldukları'), escapeHtml(c.wars.join(', '))],
+        [T('Savaş gerekçesi hazırladığı'), escapeHtml(c.just)], [T('Bağımsızlığını garanti edenler'), escapeHtml(c.guards.join(', '))], [T('Eyalet'), c.held !== c.states ? T('{0} ({1} elinde)', c.states, c.held) : c.states], [T('Fabrika'), c.factories.all],
+        [T('Tümen'), c.divisions], [T('Ordusunun gücü'), c.power === null ? '' : T('Seninkinin {0} katı', fine.format(Math.round(c.power * 10) / 10))], [T('Sana bakışı'), signed(Math.round(c.opinion))],
+      ].filter(x => x[1] !== '' && x[1] !== null);
+      const list = game.dealings(t);
+      return [c.name, `${worldTabs('world')}
+        <div class="row" style="justify-content:space-between;">${nationHtml(t, c.name)}<span class="pill">${RELATIONS[c.relation][1]}</span></div>
+        ${c.out ? `<div class="issue bad">${T('Teslim oldu')}</div>` : ''}
+        <div class="stock facts">${facts.map(([name, v]) => `<span>${name}</span><b>${v}</b>`).join('')}</div>
+        ${play.data.play.map ? button('land', t, T('Haritada göster'), { icon: 'map' }) : ''}
+        ${list.length ? block(T('Diplomasi'), `<div class="col">${list.map(deal).join('')}</div>`) : ''}`, ''];
+    },
+
+    // The peace table. States can also be picked on the map.
+    peace() {
+      const { game } = play, v = game.peaceView();
+      if (!v) return null;
+      const cost = game.peaceCost(play.terms), left = v.points - cost;
+      const loser = (x) => {
+        const own = play.terms[x.tag] || { take: [] }, taken = new Set(own.take), all = taken.size === x.states.length;
+        const fate = (id, name, on, title) => `<button class="btn btn-sm ${on ? 'on' : ''}" type="button" aria-pressed="${on}" data-p="fate" data-v="${escapeHtml(x.tag)}:${id}" title="${title}">${name}</button>`;
+        const place = (s) => { const on = taken.has(s.id); return `<button class="tech ${on ? 'on' : ''}" type="button" aria-pressed="${on}" data-p="claim" data-v="${escapeHtml(x.tag)}:${s.id}" ${!on && s.price > left ? 'disabled' : ''}><b>${escapeHtml(game.plain(s.name))}</b><span>${s.price}</span><small>${[s.core ? T('Çekirdeğin') : s.claim ? T('Hak iddian var') : '', s.near ? T('Sınırında') : '', s.worth ? T('{0} zafer puanı', s.worth) : ''].filter(Boolean).join(' · ')}</small></button>`; };
+        return block(nationHtml(x.tag, x.name), `<div class="col"><div class="row" style="gap:5px;">
+          ${fate('all', T('Hepsini al'), all, T('{0} puan', x.whole))}${fate('puppet', T('Kukla yap'), Boolean(own.puppet), T('Almadığın yerler senin kuklan olur'))}${x.same ? '' : fate('gov', T('Yönetimini değiştir'), Boolean(own.gov), T('Kalan ülke senin yönetim biçimine geçer'))}</div>
+          <div class="col" style="gap:4px;">${x.states.map(place).join('')}</div></div>`);
+      };
+      return [T('Barış masası'), `
+        ${figuresHtml([[T('Puanın'), number.format(v.points)], [T('Harcanan'), number.format(cost)], [T('Kalan'), `<span class="${left < 0 ? 'short' : ''}">${number.format(left)}</span>`]])}
+        ${v.others.length ? `<small class="muted">${T('Masadaki ötekiler: {0}. Senin bıraktıklarını onlar alabilir.', v.others.map(o => `${escapeHtml(o.name)} (${number.format(o.points)})`).join(', '))}</small>` : ''}
+        ${v.losers.map(loser).join('')}`,
+      `${button('fair', '', T('Benim yerime seç'), { icon: 'cpu' })}${button('sign', '', T('Barışı imzala'), { icon: 'check', cls: 'btn-primary', off: left < 0 })}`];
     },
 
     // A state that was picked on the map.
     state(id) {
-      const { game } = play, s = game.stateView(Number(id));
+      const { game } = play, s = game.stateView(Number(id)), g = s && game.groundView(s.id);
       if (!s) return null;
       const owner = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
       const site = (b) => `<button class="tech" type="button" data-p="build-at" data-v="${escapeHtml(b.b)}:${s.id}"><b>${escapeHtml(b.name)}</b><span>${b.days ? T('{0} gün', number.format(b.days)) : T('Boş fabrika yok')}</span><small>${T('{0} yer var', b.room)}</small></button>`;
       const goal = (f) => `<button class="tech" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><b>${paint(f.title)}</b><small style="color:${PLAY_COLORS[f.status] || 'inherit'}">${STATE_TEXT[f.status] || ''}</small></button>`;
       return [game.plain(s.name), `
         <div class="row" style="justify-content:space-between;">${s.owner ? `<button class="owner-go" type="button" data-p="map-go" data-v="c:${escapeHtml(s.owner)}" title="${T('Ülkeyi haritada göster')}">${owner(s.owner, s.ownerName)}</button>` : T('Sahipsiz')}<span class="pill">${escapeHtml(s.category)}</span></div>
-        ${figuresHtml([[T('Nüfus'), short(s.manpower)], [T('Yapı yeri'), `${s.used}/${s.slots}`]])}
+        ${groundHtml(s, g)}
+        ${figuresHtml([[T('Nüfus'), short(s.manpower)], [T('Yapı yeri'), `${s.used}/${s.slots}`], ...(g && g.worth ? [[T('Zafer puanı'), g.worth]] : [])])}
         ${s.queue.length ? block(T('Yapılıyor'), effectsHtml(s.queue.map(q => ({ t: `${q.name}${q.n > 1 ? ` ×${q.n}` : ''}`, tone: 'good' })))) : ''}
         ${block(T('Yapılar'), s.buildings.length ? `<div class="stock">${s.buildings.map(b => `<span>${escapeHtml(b.name)}</span><b>${b.n}</b>`).join('')}</div>` : none())}
         ${s.resources.length ? block(T('Kaynaklar'), `<div class="stock">${s.resources.map(r => `<span>${escapeHtml(r.name)}</span><b>${number.format(r.n)}</b>`).join('')}</div>`) : ''}
         ${block(T('Çekirdekler'), s.cores.length ? `<div class="legend">${s.cores.map(c => owner(c.tag, c.name)).join('')}</div>` : none())}
         ${s.focuses.length ? block(T('Bu eyaletten söz eden odaklar'), `<div class="col">${s.focuses.map(goal).join('')}</div>`) : ''}
         ${s.sites.length ? block(T('Buraya yap'), `<div class="col">${s.sites.map(site).join('')}</div>`) : ''}
+        ${s.owner && !s.mine && game.exists(s.owner) ? button('go', `nation:${s.owner}`, T('Diplomasi'), { icon: 'scale' }) : ''}
         ${s.mine ? '' : block(T('Dene'), `<div class="col">${button('take', s.id, T('Bu eyaleti ülkene kat'), { icon: 'flag' })}<small class="muted">${T('Odağın bunu yapmasını beklemeden sonrasını denemek içindir.')}</small></div>`)}
         <div class="mono muted" style="font-size:11px;">${s.id}</div>`, ''];
     },
@@ -4847,14 +5172,14 @@
       return [T('Kararlar'), body || `<div class="note-box">${T('Şu an görünen karar yok. Yenileri odaklarla veya zamanla açılabilir.')}</div>`, ''];
     },
 
-    world() {
+    tools() {
       const { game } = play, v = game.view(), others = play.data.play.tags.filter(t => t !== game.tag);
       const options = (list, name) => list.map(([value, label]) => `<option value="${escapeHtml(value)}" ${play.inputs[name] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
       const named = others.map(t => [t, `${t} — ${game.countryName(t)}`]);
       const adjust = (what, name, value, steps) => `<div class="list-row"><span>${name}<br><b>${value}</b></span><span class="row" style="gap:4px;">${steps.map(([n, label]) => button('adjust', `${what}:${n}`, label, {})).join('')}</span></div>`;
       const step = [[-0.1, '−10'], [0.1, '+10']];
       const flags = (list) => Object.keys(list).map(f => `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(f)}</span>`).join('');
-      return [T('Dünya ve deneme araçları'), `
+      return [T('Deneme araçları'), `${worldTabs('tools')}
         ${block(T('Savaşlar'), v.wars.length ? `<div class="col">${v.wars.map(t => `<div class="list-row"><span>${escapeHtml(game.countryName(t))}</span>${button('peace', t, T('Barış yap'))}</div>`).join('')}</div>` : `<span class="muted">${T('Ülke barışta.')}</span>`)}
         ${named.length ? `<div class="row" style="flex-wrap:nowrap;"><select class="select" style="flex:1;min-width:0;" data-keep="war" aria-label="${T('Ülke Seç')}">${options(named, 'war')}</select>${button('war', '', T('Savaş başlat'), { icon: 'swords' })}</div>` : ''}
         ${block(T('Durumu değiştir'), `<div class="col">
@@ -4871,19 +5196,22 @@
 
     log() {
       const { game, points } = play, at = Math.min(play.cut, points.length - 1), [y, m, d] = FocusSim.dateOf(game.world.day), two = (n) => String(n).padStart(2, '0');
-      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale' };
-      const book = play.book || game.log, rows = [];
+      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', battle: 'swords', world: 'globe', news: 'news', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale' };
+      const book = play.book || game.log, rows = [], only = play.inputs.log || 'all', sets = { war: ['war', 'battle', 'map'], world: ['world', 'news'] };
+      const shown = only === 'all' ? () => true : only === 'own' ? (x) => x.kind !== 'world' && x.kind !== 'news' && x.kind !== 'battle' : (x) => sets[only].includes(x.kind);
       let last = 0;
       for (let i = book.length - 1; i >= 0 && rows.length < 400; i--) {
         const x = book[i];
+        if (!shown(x)) continue;
         if (x.day !== last) { last = x.day; rows.push(`<div class="log-day"><span>${dayText(x.day)}</span>${button('day', x.day - 1, T('Buraya dön'), { cls: 'btn-xs btn-ghost', title: T('Bu günün başına döner') })}</div>`); }
         const id = x.id && game.byId.has(x.id);
-        rows.push(`<div class="log-line ${x.kind}" ${x.day > game.world.day ? 'style="opacity:.45"' : ''}>${ic(icons[x.kind] || 'right')}<span>${id ? `<button type="button" data-p="focus" data-v="${escapeHtml(x.id)}">${paint(x.text)}</button>` : paint(x.text)}</span></div>`);
+        rows.push(`<div class="log-line ${x.kind} ${x.bad ? 'bad' : x.good ? 'good' : ''}" ${x.day > game.world.day ? 'style="opacity:.45"' : ''}>${ic(icons[x.kind] || 'right')}<span>${id ? `<button type="button" data-p="focus" data-v="${escapeHtml(x.id)}">${paint(x.text)}</button>` : paint(x.text)}</span></div>`);
       }
       return [T('Takvim ve günlük'), `
         ${block(`<span>${T('Zaman çizelgesi')}</span><span id="play-when">${dayText(game.world.day)}</span>`, `<input id="play-range" class="range" type="range" min="0" max="${points.length - (play.cut < points.length ? 1 : 0)}" value="${play.cut < points.length ? at : points.length}" aria-label="${T('Zaman çizelgesi')}" />`)}
         <div class="row" style="flex-wrap:nowrap;"><input class="input" type="date" id="play-jump" value="${y}-${two(m)}-${two(d)}" min="1936-01-01" max="1960-12-31" style="flex:1;min-width:0;" aria-label="${T('Tarihe git')}" />${button('jump', '', T('Tarihe git'), { icon: 'skip' })}</div>
         <div class="row">${[[30, T('+1 ay')], [182, T('+6 ay')], [365, T('+1 yıl')]].map(([n, label]) => button('later', n, label)).join('')}</div>
+        <div class="seg" role="group" aria-label="${T('Günlükte gösterilen')}">${[['all', T('Hepsi')], ['own', T('Ülkem')], ['war', T('Savaş')], ['world', T('Dünya')]].map(([v, name]) => `<button class="btn btn-sm ${only === v ? 'on' : ''}" type="button" aria-pressed="${only === v}" data-p="log-only" data-v="${v}">${name}</button>`).join('')}</div>
         <div class="col" style="gap:4px;">${rows.join('') || `<span class="muted">${T('Henüz bir şey olmadı.')}</span>`}</div>`, ''];
     },
 
@@ -4893,8 +5221,8 @@
       const rows = asked.map(id => { const x = game.explainAssumption(id), v = game.assumptions[id]; return { t: x.scope && x.scope !== game.countryName(game.tag) ? `${x.scope}: ${x.t}` : x.t, ok: v === undefined ? null : v, id }; });
       const issue = (cls, text) => `<div class="issue ${cls}">${text}</div>`;
       return [T('Rapor'), `
-        ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
-        ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Bunlar haritaya veya savaşa bağlı, stüdyo hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
+        ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
+        ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
         ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Oyunda çalışırlar, burada yalnızca gösterilirler.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span><div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
         ${studyHtml()}`, ''];
     },
@@ -4966,20 +5294,23 @@
     if (play.screen && !now.has(play.screen)) play.screen = playScreen.classList.contains('hidden') || !now.size ? '' : [...now.keys()][0];
     const shown = play.screen && game.window(play.screen), box = playScreen.querySelector('.screen-stage > div');
     const wasHidden = playScreen.classList.contains('hidden');
+    let fit = wasHidden || box.owner !== play.screen;
     playScreen.classList.toggle('hidden', !shown);
     press($('play-screens'), Boolean(shown));
-    if (!shown) { box.shown = ''; tipFor(null); return; }
+    if (!shown) { box.shown = box.drawn = ''; tipFor(null); return; }
     const tabs = [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join(''), row = playScreen.querySelector('.screen-tabs');
-    if (row.shown !== tabs && !play.held) { row.shown = tabs; row.innerHTML = tabs; }
+    if (row.shown !== tabs && !underFinger()) { row.shown = tabs; row.innerHTML = tabs; }
     put(playScreen.querySelector('.screen-note'), shown.skipped.length ? T('Bu ekrandaki şu parçalar çizilemiyor: {0}', shown.skipped.join(', ')) : '');
     const html = partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
-    if (box.shown !== html && !play.held) {
+    if (box.shown !== html && !underFinger()) {
       const held = box.contains(document.activeElement) ? document.activeElement.dataset.w : '';
+      fit = fit || box.drawn !== play.screen;  // filled only now, after a finger was lifted
       box.shown = html;
       box.innerHTML = html;
+      box.drawn = play.screen;
       if (held) { const again = [...box.querySelectorAll('button[data-w]')].find(b => b.dataset.w === held); if (again) again.focus({ preventScroll: true }); }
     }
-    if (wasHidden || box.owner !== play.screen) { box.owner = play.screen; tipFor(null); if (isSheet()) hidePanel(); fitScreen(); }
+    if (fit) { box.owner = play.screen; tipFor(null); if (isSheet()) hidePanel(); fitScreen(); }
   }
   // Shows the whole window, as large as it fits.
   function fitScreen() {
@@ -5022,9 +5353,9 @@
   /* ----- the map: states coloured by who owns them. map.js reads and draws it, this part says what it shows. */
 
   const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), [mapGl, mapCanvas] = mapStage.children, mapCtx = mapCanvas.getContext('2d'), mapTip = mapView.querySelector('.map-tip'), mapNote = mapView.querySelector('.map-note'), mapFind = $('map-find');
-  const atlas = { open: false, key: '', data: null, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
+  const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, colours: {}, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
   const CELL = 0x7fff, VOID = '#121a23';  // the lower bits of a point are its state
-  const MAP_MODES = { owner: T('Ülkeler'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
   const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
   const RELATIONS = { mine: [[84, 150, 92], T('Senin')], subject: [[132, 176, 98], T('Kuklan')], ally: [[72, 122, 186], T('Müttefikin')], lord: [[150, 112, 190], T('Bağlı olduğun')], enemy: [[186, 66, 58], T('Savaşta')], other: [[66, 73, 84], T('Diğer')] };
   const RAMP = [[45, 54, 65], [240, 200, 104]], NOBODY = [62, 66, 71];
@@ -5032,7 +5363,7 @@
   const blend = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
   function countryColour(tag) {
-    const own = atlas.data && atlas.data.colours[tag];
+    const own = atlas.colours[tag];
     if (own) return own;
     let h = 7;
     for (const c of tag) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -5069,12 +5400,31 @@
     if (!game) return;
     atlas.open = true;
     atlas.focus = focus;
+    if (!atlas.chosen) atlas.mode = game.country(game.tag).wars.length && game.warKnown ? 'war' : 'owner';
     mapView.classList.remove('hidden');
     mapView.parentNode.classList.add('mapped');
     press($('play-map'), true);
     if (play.screen) closeScreen();
     if (isSheet()) hidePanel();
     if (atlas.key === mapKey() && atlas.data) { sizeMap(); tintMap(); goHome(false); } else loadMap(mapKey());
+  }
+  // The map of the mod, read once for each version of it: the war needs to know what lies side by side, also when nobody looks at the map.
+  function readMap(key) {
+    if (atlas.reading && atlas.reading.key === key) return atlas.reading.ready;
+    const ready = (async () => {
+      const ref = encodeURIComponent(state.ref), res = await fetch(`/api/map?ref=${ref}&v=${play.data.play.map}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const info = await res.json(), read = await askWorker('read', { url: `/api/map/picture?ref=${ref}&v=${info.picture}`, states: info.states, towns: info.towns });
+      const ids = info.states.map(s => s[0]), { n } = read;
+      if (atlas.reading && atlas.reading.key === key) atlas.colours = info.colours;  // the panels show them before the map is open
+      return {
+        ...read, ids, at: new Map(ids.map((id, i) => [id, i + 1])), colours: info.colours, fill: new Uint32Array(n + 2), own: new Uint16Array(n + 2), numbers: new Map([['', 1]]), names: [], said: '', widths: new Map(), ground: FocusSim.groundOf(ids, read),
+        towns: info.towns.map(([p, worth, name], i) => (read.towns[i] ? { x: read.towns[i][0], y: read.towns[i][1], worth, name: name || '', p } : null)).filter(Boolean).sort((a, b) => b.worth - a.worth),
+      };
+    })();
+    atlas.reading = { key, ready };
+    ready.catch(() => { if (atlas.reading && atlas.reading.ready === ready) atlas.reading = null; });
+    return ready;
   }
   async function loadMap(key, stay = false) {
     const asked = ++atlas.asked, say = (text, icon) => { mapNote.innerHTML = `${ic(icon)}<div>${text}</div>`; };
@@ -5088,16 +5438,9 @@
     }
     try {
       if (!play.data.play.map) { atlas.data = null; say(T('Modda harita dosyası (map/provinces.bmp) yok. Temel oyunun haritası için config.json dosyasına gamePath olarak oyun klasörünü yaz.'), 'map'); return; }
-      const ref = encodeURIComponent(state.ref), res = await fetch(`/api/map?ref=${ref}&v=${play.data.play.map}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const info = await res.json();
-      const [read] = await Promise.all([askWorker('read', { url: `/api/map/picture?ref=${ref}&v=${info.picture}`, states: info.states, towns: info.towns }), loadPainter()]);
+      const [data] = await Promise.all([readMap(key), loadPainter()]);
       if (asked !== atlas.asked) return;
-      const ids = info.states.map(s => s[0]), { n } = read;
-      atlas.data = {
-        ...read, ids, at: new Map(ids.map((id, i) => [id, i + 1])), colours: info.colours, fill: new Uint32Array(n + 2), own: new Uint16Array(n + 2), numbers: new Map([['', 1]]), names: [], said: '', widths: new Map(),
-        towns: info.towns.map(([p, worth, name], i) => (read.towns[i] ? { x: read.towns[i][0], y: read.towns[i][1], worth, name: name || '', p } : null)).filter(Boolean).sort((a, b) => b.worth - a.worth),
-      };
+      atlas.data = data;
       atlas.index = null;
       if (atlas.painter) try { atlas.painter.load(atlas.data); } catch (_) { dropPainter(); }
       mapNote.innerHTML = '';
@@ -5115,6 +5458,7 @@
     if (!atlas.open) return;
     atlas.open = false;
     atlas.fly = null;
+    pickTroops();
     cancelAnimationFrame(atlas.frame);
     atlas.frame = 0;
     clearTimeout(atlas.still);
@@ -5137,24 +5481,28 @@
   function tintMap() {
     const m = atlas.data, { game } = play;
     if (!m || !game || !atlas.open) return;
-    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, value = stateValue[mode], { tag } = game, { numbers, fill, own } = m, colours = new Map();
+    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, war = mode === 'war', table = game.world.deal && play.panel === 'peace' ? game.world.deal.l : null, wanted = table ? new Set(Object.values(play.terms).flatMap(t => t.take)) : null, value = stateValue[mode], { tag } = game, { numbers, fill, own } = m, colours = new Map();
     const all = m.ids.map(id => game.stateOf(id)), top = value ? Math.max(1, ...all.map(s => (s ? value(s) : 0))) : 1;
-    const ofOwner = (owner) => { let c = colours.get(owner); if (!c) colours.set(owner, c = !owner ? NOBODY : mode === 'relation' ? RELATIONS[game.relationTo(owner)][0] : mode === 'ideology' ? game.ideologyColour(game.rulerOf(owner)) : countryColour(owner)); return c; };
+    const ofOwner = (owner) => { let c = colours.get(owner); if (!c) colours.set(owner, c = !owner ? NOBODY : mode === 'relation' || war ? RELATIONS[game.relationTo(owner)][0] : mode === 'ideology' ? game.ideologyColour(game.rulerOf(owner)) : countryColour(owner)); return c; };
     let changed = !m.dressed;
     const set = (i, colour, owner) => { if (fill[i] !== colour || own[i] !== owner) { fill[i] = colour; own[i] = owner; changed = true; } };
     atlas.top = top;
     set(m.n + 1, pack([54, 54, 52]), 65535);
     for (let i = 1; i <= m.n; i++) {
-      const s = all[i - 1], owner = s ? s.owner || '' : '';
+      const s = all[i - 1], real = s ? s.owner || '' : '', holder = s && s.con ? game.holderOf(m.ids[i - 1]) : real, owner = war && !table ? holder : real;
       if (!numbers.has(owner)) numbers.set(owner, numbers.size + 1);
       let c;
-      if (mode === 'core') { const core = Boolean(s) && s.cores.includes(tag); c = CORE_COLOURS[core ? (owner === tag ? 'both' : 'lost') : owner === tag ? 'held' : 'other']; }
+      if (table) c = wanted.has(m.ids[i - 1]) ? [226, 184, 92] : blend(ofOwner(real), [24, 30, 37], table.includes(real) ? 0.15 : 0.7);
+      else if (mode === 'core') { const core = Boolean(s) && s.cores.includes(tag); c = CORE_COLOURS[core ? (owner === tag ? 'both' : 'lost') : owner === tag ? 'held' : 'other']; }
       else c = value ? blend(...RAMP, s ? Math.sqrt(value(s) / top) : 0) : ofOwner(owner);
+      // Occupied land: the colour of who holds it, mixed with that of who it belongs to.
+      if (holder !== real && !table) c = war ? blend(c, [236, 226, 200], 0.2) : mode === 'owner' ? blend(c, ofOwner(holder), 0.6) : c;
       if (marks) c = marks.has(m.ids[i - 1]) ? blend(c, [255, 214, 120], 0.6) : blend(c, [24, 30, 37], 0.6);
-      if (m.ids[i - 1] === atlas.pick) c = blend(c, [255, 255, 255], atlas.painter ? 0.2 : 0.42);
+      if (m.ids[i - 1] === atlas.pick || atlas.troops.has(m.ids[i - 1])) c = blend(c, [255, 255, 255], atlas.painter ? 0.2 : 0.42);
       set(i, pack(c), numbers.get(owner));
     }
     drawMapKey();
+    seeArmies();
     // A country can get another name without a change on the map.
     const names = [...numbers.keys()].map(t => (t ? game.countryName(t) : '')), said = names.join('\n');
     if (changed || said !== m.said) nameMap(m, names, said);
@@ -5236,6 +5584,7 @@
       try { painter.draw({ x, y, scale, dpr, pick: m.at.get(atlas.pick) || 0, over: m.at.get(atlas.over) || 0 }); } catch (_) { dropPainter(); return; }
     } else drawPictures(m, ctx, W, H);
     drawLabels(m, ctx, W, H);
+    drawArmies(m, ctx, W, H);
   }
   function drawPictures(m, ctx, W, H) {
     const { k, x, y, dpr } = atlas, scale = k * dpr, f = m.fine && m.fine.view, whole = f && f.scale === scale && f.x === x && f.y === y && f.W === W && f.H === H;
@@ -5316,14 +5665,14 @@
         const px = (m.cx[i] - x) * scale, py = (m.cy[i] - y) * scale;
         if (!m.area[i] || outside(px, py, 120 * dpr)) continue;
         const text = game.plain(game.nameOfState(m.ids[i - 1]));
-        if (textWidth(m, text) * size < Math.max(40 * dpr, (m.x1[i] - m.x0[i]) * scale * 1.05)) write(text, px, py, size, size, 'state');
+        if (textWidth(m, text) * size < Math.max(40 * dpr, (m.x1[i] - m.x0[i]) * scale * 1.05)) write(text, px, py + (atlas.army && atlas.manned.has(m.ids[i - 1]) ? 19 * dpr : 0), size, size, 'state');  // below the counter of an army
       }
     }
     // Towns, the more the nearer one looks.
     const size = Math.round(10.5 * dpr);
     let shown = 0;
     for (const t of m.towns) {
-      if (t.worth * k * k < 14 || shown > 160) break;
+      if (t.worth * k * k < (atlas.army ? 90 : 14) || shown > 160) break;
       const px = (t.x - x) * scale, py = (t.y - y) * scale;
       if (outside(px, py, 90 * dpr) || taken.some((o, i) => i < countries && px > o[0] && px < o[2] && py > o[1] && py < o[3])) continue;
       const r = Math.min(4, 1.6 + t.worth / 12) * dpr;
@@ -5336,13 +5685,136 @@
     }
   }
 
+  /* The armies: one counter for the troops of each side, arrows for who moves, and where is fought. */
+  function seeArmies() {
+    const { game } = play, sign = atlas.mode === 'war' && game.warKnown && !game.world.deal ? `${game.world.day} ${game.pacts} ${game.moves} ${game.tag}` : '';
+    if (atlas.armySign === sign && atlas.armyOf === game) return;
+    Object.assign(atlas, { armySign: sign, armyOf: game, army: sign ? game.armiesOnMap() : null, groups: null });
+    atlas.manned = new Set(atlas.army ? atlas.army.stacks.map(s => s.id) : []);
+    askMap();
+  }
+  const COUNTERS = { mine: '#3f7d4c', ally: '#3a659c', subject: '#66893f', lord: '#765693', enemy: '#a2362d', other: '#4b545f' };
+  // Counters that would cover each other are counted together: per step of the zoom, so that they do not jump while the map moves.
+  function groupArmies(m) {
+    const zoom = Math.round(Math.log2(atlas.k) * 2) / 2;
+    if (atlas.groups && atlas.groups.zoom === zoom) return atlas.groups.list;
+    const cell = 42 / 2 ** zoom, all = new Map();
+    for (const s of atlas.army.stacks) {
+      const i = m.at.get(s.id);
+      if (!i || !m.area[i] || (s.rel === 'other' && zoom < 0.5)) continue;
+      const key = `${Math.floor(m.cx[i] / cell)} ${Math.floor(m.cy[i] / cell)}`;
+      let g = all.get(key);
+      if (!g) all.set(key, g = { x: 0, y: 0, top: 0, sides: {}, ids: [] });
+      if (s.n > g.top) { g.top = s.n; g.x = m.cx[i]; g.y = m.cy[i]; }
+      const a = g.sides[s.rel] || (g.sides[s.rel] = { n: 0, o: 0, h: 0 });
+      a.n += s.n; a.o += s.o * s.n; a.h += s.h * s.n;
+      if (s.rel === 'mine') g.ids.push(s.id);
+    }
+    const list = [...all.values()];
+    atlas.groups = { zoom, list };
+    return list;
+  }
+  function counter(rel, n, o, h, dpr) {
+    const key = `#${rel}${n}|${o}|${h}|${dpr}`;
+    let c = atlas.sprites.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    const w = (n > 99 ? 34 : 28) * dpr, high = 21 * dpr, ctx = c.getContext('2d');
+    c.width = Math.round(w); c.height = Math.round(high);
+    ctx.fillStyle = '#0c1015'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = COUNTERS[rel]; ctx.fillRect(dpr, dpr, c.width - 2 * dpr, 14 * dpr);
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(11.5 * dpr)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(n, c.width / 2, 8.4 * dpr);
+    ctx.fillStyle = '#58c07c'; ctx.fillRect(dpr, 16 * dpr, (c.width - 2 * dpr) * o / 8, 1.6 * dpr);
+    ctx.fillStyle = '#e0a13c'; ctx.fillRect(dpr, 18.4 * dpr, (c.width - 2 * dpr) * h / 8, 1.6 * dpr);
+    atlas.sprites.set(key, c);
+    return c;
+  }
+  function drawArmies(m, ctx, W, H) {
+    const { army, k, x, y, dpr } = atlas, scale = k * dpr, { game } = play;
+    if (!army) return;
+    const at = (id) => { const i = m.at.get(id); return i && m.area[i] ? [(m.cx[i] - x) * scale, (m.cy[i] - y) * scale] : null; };
+    const out = (a, b) => Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) > W || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > H;
+    const arrow = (from, to, colour, wide, dashed) => {
+      const dx = to[0] - from[0], dy = to[1] - from[1], long = Math.hypot(dx, dy), end = Math.min(12 * dpr, long * 0.25);
+      if (long < 9 * dpr || out(from, to)) return;
+      const ux = dx / long, uy = dy / long, tip = [to[0] - ux * end, to[1] - uy * end], head = (4 + wide * 1.3) * dpr;
+      ctx.strokeStyle = ctx.fillStyle = colour; ctx.lineWidth = wide * dpr;
+      ctx.setLineDash(dashed ? [5 * dpr, 4 * dpr] : []);
+      ctx.beginPath(); ctx.moveTo(from[0] + ux * end, from[1] + uy * end); ctx.lineTo(tip[0] - ux * head, tip[1] - uy * head); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(...tip); ctx.lineTo(tip[0] - ux * head - uy * head * 0.7, tip[1] - uy * head + ux * head * 0.7); ctx.lineTo(tip[0] - ux * head + uy * head * 0.7, tip[1] - uy * head - ux * head * 0.7); ctx.fill();
+    };
+    const ways = new Set();
+    for (const v of army.marches) {
+      const key = `${v.rel}${v.from} ${v.to}`;
+      if (v.rel === 'other' || ways.has(key) || (v.rel !== 'mine' && !v.take)) continue;
+      ways.add(key);
+      const a = at(v.from), b = at(v.to);
+      if (a && b) arrow(a, b, COUNTERS[v.rel], v.take ? 2.4 : 1.6, !v.take);
+    }
+    const near = k > 0.8, fights = [];
+    for (const b of army.battles) {
+      const to = at(b.id), from = b.from.map(at).filter(Boolean), rel = game.relationTo(b.by);
+      if (!to || !from.length || (!b.mine && !near)) continue;
+      for (const a of from) arrow(a, to, b.mine ? (rel === 'enemy' ? '#ff6a5c' : '#8fe0a4') : COUNTERS[rel], b.mine ? 3.4 : 1.8);
+      const mid = [from.reduce((n, a) => n + a[0], 0) / from.length, from.reduce((n, a) => n + a[1], 0) / from.length];
+      fights.push([(mid[0] + to[0] * 1.4) / 2.4, (mid[1] + to[1] * 1.4) / 2.4, b]);
+    }
+    ctx.setLineDash([]);
+    for (const g of groupArmies(m)) {
+      const px = (g.x - x) * scale, py = (g.y - y) * scale;
+      if (px < -40 || py < -40 || px > W + 40 || py > H + 40) continue;
+      const rels = Object.keys(g.sides), chosen = g.ids.some(id => atlas.troops.has(id));
+      let top = Math.round(py - rels.length * 11 * dpr);
+      for (const rel of rels) {
+        const a = g.sides[rel], c = counter(rel, a.n, Math.round(a.o / a.n * 8), Math.round(a.h / a.n * 8), dpr), left = Math.round(px - c.width / 2);
+        ctx.drawImage(c, left, top);
+        if (chosen && rel === 'mine') { ctx.strokeStyle = '#ffe7a8'; ctx.lineWidth = 2 * dpr; ctx.strokeRect(left - dpr, top - dpr, c.width + 2 * dpr, c.height + 2 * dpr); }
+        top += c.height + dpr;
+      }
+    }
+    for (const [px, py, b] of fights) {
+      if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
+      const good = b.mine === 'd' ? 1 - b.p : b.p, r = (b.mine ? 12 : 7) * dpr, colour = !b.mine ? '#c9c2ae' : good >= 0.45 ? '#58c07c' : '#ff6a5c';
+      ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = '#10151bee'; ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, r - dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.03, good)); ctx.strokeStyle = colour; ctx.lineWidth = 2.4 * dpr; ctx.stroke();
+      if (!b.mine) continue;
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(10 * dpr)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(Math.round(good * 100), px, py + 0.5 * dpr);
+    }
+  }
+
+  /* Orders on the map: pick troops, then touch where they shall go. */
+  function pickTroops(id = 0, more = false) {
+    if (!more) atlas.troops.clear();
+    if (id && more && atlas.troops.has(id)) atlas.troops.delete(id); else if (id) atlas.troops.add(id);
+    atlas.aim = false;
+    if (!atlas.troops.size) atlas.half = false;
+  }
+  const ownTroops = (id) => { const { game } = play, a = game.warKnown && game.country(game.tag).arm[id]; return Boolean(a); };
+  function giveOrder(to) {
+    const { game } = play, from = [...atlas.troops].filter(id => id !== to && ownTroops(id)), enemy = game.relationTo(game.holderOf(to) || game.tag) === 'enemy', name = game.plain(game.nameOfState(to));
+    atlas.aim = false;
+    if (!from.length) return;
+    let went = 0;
+    act(enemy ? T('Saldırı: {0}', name) : T('Birlik gönder: {0}', name), (g) => {
+      if (enemy) went = g.attackState(to, from) ? 1 : 0;
+      else for (const id of from) if (g.sendTroops(id, to, atlas.half ? Math.max(1, g.armySize(id) >> 1) : 999)) went++;
+    });
+    if (went) toast(enemy ? T('Saldırı başladı: {0}', name) : T('Birlikler yola çıktı: {0}', name));
+    else toast(enemy ? T('Seçtiğin birlikler buraya saldıramaz. Komşu olmaları ve örgütlenmelerinin yerinde olması gerekir.') : T('Birlikler oraya gidemez. Yalnızca kendi eyaletlerine ve birlikte savaştığın müttefiklerin ulaşılabilen eyaletlerine gönderebilirsin.'), true);
+    pickTroops();
+    drawPlay(true);
+  }
+
   /* moving about */
+  const sheetOver = () => isSheet() && (atlas.pick || play.panel === 'peace');  // on a phone it covers the lower part
   function keepOnMap() {
     const m = atlas.data, w = mapStage.clientWidth / atlas.k, h = mapStage.clientHeight / atlas.k;
     // A map smaller than the screen stays in the middle; a larger one leaves a little room at its edges.
     const keep = (at, all, seen, before, after) => (all + before + after <= seen ? (all - seen + after - before) / 2 : Math.max(-before, Math.min(all + after - seen, at)));
     atlas.x = keep(atlas.x, m.w, w, w * 0.12, w * 0.12);
-    atlas.y = keep(atlas.y, m.h, h, h * 0.12, h * (isSheet() && atlas.pick ? 0.65 : 0.2));  // the sheet of a phone covers more
+    atlas.y = keep(atlas.y, m.h, h, h * 0.12, h * (sheetOver() ? 0.65 : 0.2));
   }
   const scaleLimits = () => { const m = atlas.data; return [Math.min(mapStage.clientWidth / m.w, mapStage.clientHeight / m.h) * 0.85, 26]; };
   function zoomMap(factor, px = mapStage.clientWidth / 2, py = mapStage.clientHeight / 2, ms = 160) {
@@ -5367,10 +5839,10 @@
     const m = atlas.data, some = list.map(id => m.at.get(id)).filter(i => i && m.area[i]);
     if (!some.length) return false;
     const box = [Math.min(...some.map(i => m.x0[i])), Math.min(...some.map(i => m.y0[i])), Math.max(...some.map(i => m.x1[i])), Math.max(...some.map(i => m.y1[i]))];
-    const W = mapStage.clientWidth, H = mapStage.clientHeight, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * 0.4, W / (box[2] - box[0] + 1) / room, (H - 150) / (box[3] - box[1] + 1) / room));
+    const W = mapStage.clientWidth, all = mapStage.clientHeight, H = sheetOver() ? all * 0.44 : all, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * 0.4, W / (box[2] - box[0] + 1) / room, (H < all ? H - 90 : H - 150) / (box[3] - box[1] + 1) / room));
     // Not more of the outside than there has to be; the bars above and below may cover it.
     const within = (at, all, seen, before, after) => (all + before + after <= seen ? (all - seen + after - before) / 2 : Math.max(-before, Math.min(all + after - seen, at)));
-    const to = { k, x: within((box[0] + box[2]) / 2 - W / 2 / k, m.w, W / k, 0, 0), y: within((box[1] + box[3]) / 2 - (H - 40) / 2 / k, m.h, H / k, 50 / k, 130 / k) };
+    const to = { k, x: within((box[0] + box[2]) / 2 - W / 2 / k, m.w, W / k, 0, 0), y: within((box[1] + box[3]) / 2 - (H - 40) / 2 / k, m.h, H / k, 50 / k, (H < all ? all - H + 40 : 130) / k) };
     if (smooth) flyTo(to, 420); else { Object.assign(atlas, to, { fly: null }); askMap(); }
     return true;
   }
@@ -5440,7 +5912,15 @@
     const c = m && x >= 0 && y >= 0 && x < m.w && y < m.h ? m.cells[y * m.w + x] & CELL : 0;
     return c && c <= m.n ? m.ids[c - 1] : 0;
   };
-  function pickState(id) {
+  function pickState(id, more = false) {
+    const { game } = play;
+    if (atlas.aim && id) { giveOrder(id); return; }
+    if (game.world.deal && play.panel === 'peace' && id) {  // at the peace table a state is taken or left
+      const owner = game.ownerOf(id);
+      if (game.world.deal.l.includes(owner)) PLAY_ACTIONS.claim(`${owner}:${id}`);
+      return;
+    }
+    pickTroops(id && atlas.mode === 'war' && ownTroops(id) ? id : 0, more && Boolean(id));
     atlas.pick = id;
     tintMap();
     askMap();
@@ -5452,13 +5932,18 @@
     // On a phone the sheet covers the lower part: the state moves out from under it.
     if (isSheet()) { const y = (m.cy[i] - atlas.y) * atlas.k, clear = mapStage.clientHeight * 0.36; if (y > clear) flyTo({ k: atlas.k, x: atlas.x, y: m.cy[i] - clear * 0.7 / atlas.k }, 260); }
   }
+  function troopsText(id) {
+    const { game } = play, here = atlas.army ? atlas.army.stacks.filter(s => s.id === id) : [], enemy = atlas.troops.size && game.relationTo(game.holderOf(id) || game.tag) === 'enemy', g = enemy ? game.groundView(id) : null;
+    return [...here.map(s => `${game.countryName(s.t)}: ${T('{0} tümen', s.n)}, ${T('örgütlenme {0}', percent(s.o))}`), g && g.from.length ? T('Saldırı: {0}', oddsText(g.odds)) : ''].filter(Boolean).join('\n');
+  }
   function tellState(e) {
     const id = (e && stateAt(e.offsetX, e.offsetY)) || 0, { game } = play;
     mapStage.classList.toggle('over', Boolean(id));
     if (atlas.over !== id) { atlas.over = id; if (atlas.painter) askMap(); }
+    mapStage.classList.toggle('aim', atlas.aim);
     if (!id || !game) { if (mapTip.shown) mapTip.innerHTML = ''; mapTip.shown = 0; return; }
     if (mapTip.shown !== id) {
-      const s = game.stateOf(id), value = stateValue[atlas.mode], more = atlas.mode === 'ideology' && s && s.owner ? game.ideologyName(game.rulerOf(s.owner)) : value && s ? `${MAP_MODES[atlas.mode]}: ${short(value(s))}` : '';
+      const s = game.stateOf(id), value = stateValue[atlas.mode], more = atlas.mode === 'war' ? troopsText(id) : atlas.mode === 'ideology' && s && s.owner ? game.ideologyName(game.rulerOf(s.owner)) : value && s ? `${MAP_MODES[atlas.mode]}: ${short(value(s))}` : '';
       mapTip.shown = id;
       mapTip.innerHTML = `<b>${escapeHtml(game.plain(game.nameOfState(id)))}</b>${s && s.owner ? `<small>${escapeHtml(game.countryName(s.owner))}</small>` : ''}${more ? `<small>${escapeHtml(more)}</small>` : ''}`;
     }
@@ -5502,8 +5987,10 @@
     mapStage.classList.remove('held');
     const id = type === 'pointerup' && !hand.moved ? stateAt(e.offsetX, e.offsetY) : -1;
     hand = null;
-    if (id > 0) pickState(id); else if (!id && atlas.pick) hidePanel();
+    if (id > 0) pickState(id, e.shiftKey); else if (!id && atlas.pick) hidePanel();
   });
+  // As in the game: the right button sends the picked troops.
+  mapStage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = atlas.data && !noHover.matches ? stateAt(e.offsetX, e.offsetY) : 0; if (id && atlas.troops.size) giveOrder(id); });
   mapStage.addEventListener('pointerleave', () => tellState(null));
   mapStage.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -5520,8 +6007,9 @@
     const { game } = play, row = mapView.querySelector('.screen-tabs'), key = mapView.querySelector('.map-key'), swatch = (c, text) => `<span><i style="background:rgb(${c.join(',')})"></i>${text}</span>`;
     const tabs = Object.entries(MAP_MODES).map(([id, name]) => `<button class="btn btn-sm ${id === atlas.mode ? 'on' : ''}" type="button" aria-pressed="${id === atlas.mode}" data-p="map-mode" data-v="${id}">${name}</button>`).join('');
     if (row.shown !== tabs) row.innerHTML = row.shown = tabs;
-    const legend = !atlas.data ? '' : atlas.mode === 'core' ? [['both', T('Senin, çekirdeğin')], ['lost', T('Çekirdeğin, başkasında')], ['held', T('Senin, çekirdeğin değil')]].map(([k, text]) => swatch(CORE_COLOURS[k], text)).join('')
-      : atlas.mode === 'relation' ? Object.values(RELATIONS).map(r => swatch(...r)).join('')
+    const legend = !atlas.data ? '' : game && game.world.deal && play.panel === 'peace' ? swatch([226, 184, 92], T('Alacakların')) + game.world.deal.l.map(t => swatch(countryColour(t), escapeHtml(game.countryName(t)))).join('')
+      : atlas.mode === 'core' ? [['both', T('Senin, çekirdeğin')], ['lost', T('Çekirdeğin, başkasında')], ['held', T('Senin, çekirdeğin değil')]].map(([k, text]) => swatch(CORE_COLOURS[k], text)).join('')
+      : atlas.mode === 'relation' || atlas.mode === 'war' ? Object.values(RELATIONS).map(r => swatch(...r)).join('')
       : atlas.mode === 'ideology' ? game.ideologies.map(g => swatch(game.ideologyColour(g), escapeHtml(game.ideologyName(g)))).join('')
       : atlas.mode === 'owner' ? '' : `<span>0<i class="ramp" style="background:linear-gradient(90deg,rgb(${RAMP[0].join(',')}),rgb(${blend(...RAMP, 0.5).join(',')}) 25%,rgb(${RAMP[1].join(',')}))"></i>${short(atlas.top || 0)}</span>`;
     const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus)))}${ic('close')}</button>` : ''}${legend}`;
@@ -5537,7 +6025,7 @@
     drawPanel(true);
     renderCardsHighlight();
   }
-  function hidePanel() { play.panel = ''; if (!drawer.classList.contains('hidden')) closeDrawer(); }
+  function hidePanel() { play.panel = ''; if (atlas.troops.size || atlas.aim) pickTroops(); if (!drawer.classList.contains('hidden')) closeDrawer(); }
   function openPlayFocus(id) {
     if (!play.game) return;
     const same = play.panel === `focus:${id}`;
@@ -5550,7 +6038,7 @@
   }
   // While time runs the open panel follows, but never while a button or field in it is being used.
   function drawPanel(now) {
-    if (!play.panel || play.held) return;
+    if (!play.panel || underFinger()) return;
     if (!now && drawer.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) return;
     const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind](id);
     if (!content) { hidePanel(); return; }
@@ -5559,9 +6047,11 @@
     play.html = html;
     showDrawer(kind === 'focus' ? id : play.panel, content[0], content[1], content[2]);
   }
-  // Between press and release a button must stay the same element, or the browser reports no click.
+  // Between press and release a button must stay the same element, or the browser reports no click. What was left out
+  // meanwhile is drawn on release: while time stands still nothing else would do it.
+  function underFinger() { if (play.held) play.missed = true; return play.held; }
   for (const el of [drawer, playNow, playScreen]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
-  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; }, 0); });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; if (play.missed) drawPlay(true); }, 0); });
 
   /* ----- the computer plays many games */
 
@@ -5632,8 +6122,17 @@
 
   /* ----- what the buttons do */
 
+  // The map, once it is there to be shown.
+  const loadedMap = async () => { await readMap(mapKey()).catch(() => {}); await loadPainter().catch(() => {}); await new Promise(done => setTimeout(done, 0)); };
+  function showFront() {
+    const m = atlas.data, { game } = play;
+    if (!m || !atlas.open || !game) return;
+    const front = game.frontStates();
+    if (!showStates(front, true, 1.5)) goHome();
+  }
+
   const PLAY_ACTIONS = {
-    panel: (v) => openPanel(v),
+    panel: (v) => (v === 'front' ? PLAY_ACTIONS.front() : openPanel(v)),
     idea(v) { play.open = v; if (play.panel !== 'country') openPanel('country'); else drawPlay(true); const el = [...drawerBody.querySelectorAll('[data-idea]')].find(x => x.dataset.idea === v); if (el) el.scrollIntoView({ block: 'center' }); },
     focus(v) { closeMap(); openPlayFocus(v); const f = play.nodes.find(n => n.id === v); if (f) panToNode(f); },
     speed(v) { play.speed = Number(v); drawSpeed(); rememberPlace(); },
@@ -5653,8 +6152,22 @@
     answer(v) {
       const { resume, game } = play, e = game.pending;
       act(T('Event: {0}', game.plain(e.title)), g => { if (v === '-1') g.world.ask.shift(); else g.answer(Number(v)); });
-      if (resume && !game.pending) startClock(); else play.resume = resume;
+      if (resume && !heldUp()) startClock(); else play.resume = resume;
     },
+    reply(v) {
+      const { resume } = play, l = play.game.letter;
+      if (!l) return;
+      act(T('Mektup: {0}', l.name), g => g.reply(v === '1'));
+      if (resume && !heldUp()) startClock(); else play.resume = resume;
+    },
+    // The end of the country: back to before its last war, or a little less far.
+    undo() {
+      const { points } = play, { at0 } = play.game.country(play.game.tag), before = at0 || play.game.world.day - 365;
+      let i = points.length - 1;
+      while (i > 0 && points[i].day >= before) i--;
+      goTo(i);
+    },
+    again() { $('play-new').click(); },
     assume(v, el) { act('', g => g.assume(v, el.dataset.to === '' ? null : el.dataset.to === '1')); },
     unfold(v) { play.open = play.open === v ? '' : v; drawPlay(true); },
     decide: (v) => act(T('Karar'), g => g.takeDecision(v)),
@@ -5699,7 +6212,7 @@
     untrain: (v) => act(T('Tümen eğit'), g => g.untrain(Number(v))),
     take: (v) => act(T('Eyaleti kat'), g => g.run(`transfer_state = ${v}`)),
     places(v) { if (isSheet()) hidePanel(); openMap(v); },
-    'map-mode'(v) { atlas.mode = v; mapTip.shown = 0; tintMap(); },
+    'map-mode'(v) { atlas.mode = v; atlas.chosen = true; if (v !== 'war') pickTroops(); mapTip.shown = 0; tintMap(); },
     'map-go': goOnMap,
     'map-unmark'() { atlas.focus = ''; tintMap(); },
     unorder: (v) => act(T('İnşaat'), g => g.unorder(Number(v))),
@@ -5707,6 +6220,59 @@
     unresearch: (v) => act(T('Araştırmayı bırak'), g => g.stopResearch(Number(v))),
     screen(v) { play.screen = v; drawScreens(); },
     'screen-close': closeScreen,
+    front() {
+      const { game } = play;
+      if (!game.country(game.tag).wars.length || !play.data.play.map) { openPanel(game.country(game.tag).wars.length ? 'war' : 'world'); return; }
+      Object.assign(atlas, { mode: 'war', chosen: true, focus: '' });
+      if (!atlas.open) openMap(); else tintMap();
+      if (!isSheet() && play.panel !== 'war') openPanel('war');
+      play.waiting ? play.waiting.then(showFront) : loadedMap().then(showFront);
+    },
+    land(v) { const go = () => goOnMap(`c:${v}`); if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else go(); },
+    spot(v) { const go = () => showStates([Number(v)], true, 6); atlas.mode = 'war'; atlas.chosen = true; if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else { tintMap(); go(); } },
+    stance(v) { const [t, what] = v.split(':'); act('', g => g.setStance(t, what)); },
+    aim(v) { const on = !atlas.aim; if (!atlas.troops.size) atlas.troops.add(Number(v)); atlas.aim = on; if (on && isSheet()) { const { troops } = atlas; atlas.troops = new Set(); hidePanel(); Object.assign(atlas, { troops, aim: true }); toast(T('Haritada hedefi seç')); } drawPlay(true); },
+    half() { atlas.half = !atlas.half; drawPlay(true); },
+    release: (v) => act('', g => { for (const id of new Set([Number(v), ...atlas.troops])) g.releaseTroops(id); }),
+    halt: (v) => act(T('Saldırıyı durdur'), g => g.haltAttack(Number(v))),
+    strike(v) {
+      const [to, from] = v.split(':').map(Number), { game } = play;
+      let went = false;
+      act(T('Saldırı: {0}', game.plain(game.nameOfState(to))), g => { went = g.attackState(to, from ? [from] : undefined); });
+      if (!went) toast(T('Saldırı başlatılamadı. Birliklerin örgütlenmesi düşük olabilir veya orada başka bir ülke savaşıyor.'), true);
+    },
+    deal(v) { const [t, id] = v.split(':'), d = play.game.dealings(t).find(x => x.id === id); if (d) act(`${play.game.countryName(t)}: ${d.name}`, g => g.deal(t, id)); },
+    // The peace table: next to the map, where states can be picked too.
+    table() {
+      const { game } = play;
+      if (!game.world.deal) return;
+      if (play.data.play.map && !atlas.open) { atlas.mode = 'owner'; openMap(); }
+      Object.assign(atlas, { pick: 0, focus: '' });
+      pickTroops();
+      play.panel = 'peace';
+      play.html = '';
+      drawPanel(true);
+      const go = () => { if (atlas.open && atlas.data && game.world.deal) { tintMap(); showStates(atlas.data.ids.filter(id => game.world.deal.l.includes(game.ownerOf(id))), true, 1.6); } };
+      if (atlas.open) loadedMap().then(go);
+    },
+    claim(v) {
+      const [t, s] = v.split(':'), id = Number(s), own = play.terms[t] || (play.terms[t] = { take: [] }), at = own.take.indexOf(id), before = JSON.stringify(own);
+      if (at >= 0) own.take.splice(at, 1); else own.take.push(id);
+      if (at < 0 && play.game.peaceCost(play.terms) > play.game.peaceView().points) { play.terms[t] = JSON.parse(before); toast(T('Puanın buna yetmiyor'), true); }
+      drawPlay(true);
+      tintMap();
+    },
+    fate(v) {
+      const { game } = play, [t, what] = v.split(':'), x = game.peaceView().losers.find(l => l.tag === t), own = play.terms[t] || { take: [] }, before = play.terms;
+      const next = what === 'all' ? { take: own.take.length === x.states.length ? [] : x.states.map(s => s.id) } : { take: own.take, [what]: !own[what] };
+      play.terms = { ...before, [t]: next };
+      if (game.peaceCost(play.terms) > game.peaceView().points) { play.terms = before; toast(T('Puanın buna yetmiyor'), true); }
+      drawPlay(true);
+      tintMap();
+    },
+    fair() { play.terms = fairTerms(); drawPlay(true); tintMap(); },
+    sign() { const { terms } = play; play.terms = {}; act(T('Barış imzalandı'), g => g.makePeace(terms)); if (!play.game.world.deal) hidePanel(); tintMap(); toast(T('Barış imzalandı')); },
+    'log-only'(v) { play.inputs.log = v; drawPlay(true); },
     study: startStudy,
     unstudy() { stopStudy(); drawPlay(true); },
   };
@@ -5722,7 +6288,11 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
-    if (e.target.dataset.auto) { act('', g => g.setAuto(e.target.dataset.auto, e.target.checked)); return; }
+    if (e.target.dataset.auto) {
+      const { auto } = e.target.dataset, on = e.target.checked;
+      act('', g => { if (auto === 'live') g.setLive(on); else if (auto === 'history') g.setHistory(on); else if (auto === 'generals') g.setHand(!on); else g.setAuto(auto, on); });
+      return;
+    }
     if (e.target.hasAttribute('data-redraw')) {
       const { keep: name } = e.target.dataset;
       drawPanel(true);
@@ -5762,22 +6332,27 @@
     const lost = play.game.lostWindows;
     toast(lost.length ? T('Bu pencerelerin .gui dosyası bulunamadı: {0}', lost.slice(0, 4).join(', ')) : T('Şu an açık bir mod ekranı yok. Odaklar, kararlar veya eventler açar.'));
   });
-  for (const name of ['decisions', 'gov', 'economy', 'world', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
-  for (const src of ['draft', 'mod']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
-  $('play-new').addEventListener('click', async () => {
-    const dates = new Map([['1936.1.1', ''], ...play.data.play.bookmarks.map(([name, date]) => [date.split('.').slice(0, 3).map(Number).join('.'), play.game.plain(play.game.text(name) || '')])]);
-    const start = await ask(T('Yeni oyun'), T('Bu ülkenin süren oyunu silinip seçtiğin tarihten başlanacak.'), [{ label: T('Vazgeç'), value: null },
-      ...[...dates].map(([date, name], i) => ({ label: [dateText(...date.split('.').map(Number)), name].filter(Boolean).join(' · '), value: date, cls: i ? '' : 'btn-primary' }))]);
-    if (!start) return;
+  $('play-world').addEventListener('click', () => { const { game } = play; openPanel(['war', 'world', 'tools'].includes(play.panel) || play.panel.startsWith('nation:') ? play.panel : game.country(game.tag).wars.length ? 'war' : 'world'); });
+  for (const name of ['decisions', 'gov', 'economy', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
+  for (const src of ['draft', 'mod', 'world']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
+  function restart({ start, history = true }) {
     const assume = { ...play.game.assumptions };
     pauseClock();
     clearPlan();
     play.seed = newSeed();
     play.game.reset({ start, seed: play.seed, assume });
-    Object.assign(play, { points: [], cut: 0, book: null });
+    if (!history) play.game.setHistory(false);
+    Object.assign(play, { points: [], cut: 0, book: null, told: 0 });
     mark(T('Oyunun başı'));
     saveGame();
     renderTree();
+  }
+  $('play-new').addEventListener('click', async () => {
+    if (CFG.readyWorld) { openPick(); return; }
+    const dates = new Map([['1936.1.1', ''], ...play.data.play.bookmarks.map(([name, date]) => [date.split('.').slice(0, 3).map(Number).join('.'), play.game.plain(play.game.text(name) || '')])]);
+    const start = await ask(T('Yeni oyun'), T('Bu ülkenin süren oyunu silinip seçtiğin tarihten başlanacak.'), [{ label: T('Vazgeç'), value: null },
+      ...[...dates].map(([date, name], i) => ({ label: [dateText(...date.split('.').map(Number)), name].filter(Boolean).join(' · '), value: date, cls: i ? '' : 'btn-primary' }))]);
+    if (start) restart({ start });
   });
   let tabbed = false;  // the focused button was reached with the Tab key, not with a click
   window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
@@ -6335,7 +6910,9 @@
     if (gesture && gesture.mode === 'drag') { renderTree(); return; }
     if (closeModals()) return;
     if (state.pickingIconFor) { leavePicking(); return; }
+    if (state.tab === 'play' && !$('play-pick').classList.contains('hidden')) { if (play.tag) closePick(); return; }
     if (state.tab === 'play' && play.screen) { closeScreen(); return; }
+    if (state.tab === 'play' && atlas.aim) { pickTroops(); drawPlay(true); return; }
     if (state.tab === 'play' && atlas.open && !state.selectedId) { closeMap(); return; }
     if (onTree()) {
       if (state.tool !== 'select') setTool('select');
@@ -6506,8 +7083,8 @@
     }).catch(() => {});
     updateSourceUi();
     // The mod can take a while to read after a server start; a draft can be edited meanwhile.
-    switchTab(['ref', 'edit', 'icons', 'events', 'play'].includes(place.tab) ? place.tab : 'ref');
-    if (firstVisit) openModal('help-modal');
+    switchTab(['ref', 'edit', 'icons', 'events', 'play'].includes(place.tab) ? place.tab : CFG.noMod ? 'play' : 'ref');
+    if (firstVisit && !CFG.noMod) openModal('help-modal');
     place.seenHelp = true;
     await loadMod();
     rememberPlace();

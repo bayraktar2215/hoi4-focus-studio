@@ -17,6 +17,9 @@ state = {
 			infrastructure = 2
 			industrial_complex = 2
 			dockyard = 1
+			12 = {
+				naval_base = 3
+			}
 		}
 	}
 	provinces = { 10 11 12 13 }

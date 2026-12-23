@@ -1,0 +1,168 @@
+# Laws, people, companies and national spirits.
+# name | conditions (allowed = who can ever have it, available = when) | what it changes | Turkish | English
+# `= category` opens a list; `*` marks the law a country has when nothing else is said. `r x 0.1`: research bonus.
+
+= mobilization_laws
+disarmed_nation | | conscription = 0.01 | Ordusuz Ülke | No Standing Army
+* volunteer_only | | conscription = 0.015 | Gönüllü Ordu | Volunteer Army
+limited_conscription | available = { has_war_support > 0.15 } | conscription = 0.025 | Kısa Süreli Askerlik | Short Service
+extensive_conscription | available = { OR = { has_war_support > 0.4 has_war = yes } } | conscription = 0.05 production_speed_buildings_factor = -0.05 | Genel Askerlik | General Conscription
+service_by_requirement | available = { has_war = yes has_war_support > 0.4 } | conscription = 0.1 industrial_capacity_factory = -0.1 production_speed_buildings_factor = -0.1 training_time_factor = 0.1 | Savaş Celbi | Wartime Call-Up
+all_adults_serve | available = { has_war = yes has_war_support > 0.6 } | conscription = 0.2 industrial_capacity_factory = -0.3 production_speed_buildings_factor = -0.3 training_time_factor = 0.2 | Herkes Silah Altına | Everyone Under Arms
+scraping_the_barrel | available = { has_war = yes surrender_progress > 0.2 } | conscription = 0.25 industrial_capacity_factory = -0.4 production_speed_buildings_factor = -0.4 training_time_factor = 0.5 | Son Yedekler | The Last Reserves
+
+= economy
+undisturbed_isolation | available = { has_war = no has_war_support < 0.3 } | consumer_goods_expected_value = 0.5 production_speed_arms_factory_factor = -0.4 production_speed_buildings_factor = -0.1 | Dünyaya Kapalı | Closed to the World
+isolation | available = { has_war = no } | consumer_goods_expected_value = 0.4 production_speed_arms_factory_factor = -0.35 | İçe Dönük Ekonomi | Looking Inward
+* civilian_economy | | consumer_goods_expected_value = 0.35 production_speed_arms_factory_factor = -0.3 | Barış Ekonomisi | Peacetime Economy
+low_economic_mobilisation | available = { has_war_support > 0.15 } | consumer_goods_expected_value = 0.3 production_speed_arms_factory_factor = -0.1 | İlk Hazırlıklar | First Preparations
+partial_economic_mobilisation | available = { OR = { has_war_support > 0.3 has_war = yes } } | consumer_goods_expected_value = 0.25 production_speed_arms_factory_factor = 0.1 | Silahlanma | Rearmament
+war_economy | available = { OR = { has_war = yes threat > 0.3 } has_war_support > 0.4 } | consumer_goods_expected_value = 0.2 production_speed_arms_factory_factor = 0.2 industrial_capacity_factory = 0.05 | Savaş Ekonomisi | War Economy
+tot_economic_mobilisation | available = { has_war = yes has_war_support > 0.7 } | consumer_goods_expected_value = 0.1 production_speed_arms_factory_factor = 0.3 industrial_capacity_factory = 0.1 conscription_factor = -0.05 | Her Şey Cephe İçin | Everything for the Front
+
+= trade_laws
+free_trade | available = { NOT = { has_government = communism } } | min_export = 0.8 production_speed_buildings_factor = 0.15 research_speed_factor = 0.1 industrial_capacity_factory = 0.1 | Açık Pazar | Open Markets
+* export_focus | | min_export = 0.5 production_speed_buildings_factor = 0.1 research_speed_factor = 0.05 industrial_capacity_factory = 0.05 | Önce Dışsatım | Exports First
+limited_exports | | min_export = 0.25 production_speed_buildings_factor = 0.05 research_speed_factor = 0.01 | İzinli Dışsatım | Licensed Exports
+closed_economy | | min_export = 0 | Kendine Yeterlik | Self-Sufficiency
+
+= political_advisor
+WORLD_tireless_secretary | | political_power_factor = 0.15 | Yorulmak Bilmez Müsteşar | The Tireless Secretary
+WORLD_master_builder | | production_speed_industrial_complex_factor = 0.1 production_speed_infrastructure_factor = 0.1 | Başmühendis | The Master Builder
+WORLD_armaments_man | | production_speed_arms_factory_factor = 0.1 production_speed_dockyard_factor = 0.1 | Silah Sanayicisi | The Armaments Man
+WORLD_beloved_speaker | | stability_factor = 0.1 | Sevilen Hatip | The Beloved Speaker
+WORLD_drum_beater | | war_support_factor = 0.1 | Davul Çalan | The Drum Beater
+WORLD_quartermaster_general | | conscription_factor = 0.1 | Askere Alma Başkanı | Head of Recruitment
+WORLD_thrifty_treasurer | | consumer_goods_factor = -0.1 | Tutumlu Hazinedar | The Thrifty Treasurer
+WORLD_patron_of_science | | research_speed_factor = 0.05 | Bilimin Hamisi | Patron of Science
+WORLD_quiet_diplomat | | justify_war_goal_time = -0.2 | Gölgedeki Diplomat | The Diplomat in the Shadows
+WORLD_old_democrat | available = { NOT = { has_government = democratic } } | democratic_drift = 0.08 | Eski Demokrat | The Old Democrat
+WORLD_red_organiser | available = { NOT = { has_government = communism } } | communism_drift = 0.08 | Kızıl Örgütçü | The Red Organiser
+WORLD_blackshirt | available = { NOT = { has_government = fascism } } | fascism_drift = 0.08 | Sokak Hatibi | The Street Agitator
+WORLD_keeper_of_tradition | available = { NOT = { has_government = neutrality } } | neutrality_drift = 0.08 | Geleneğin Bekçisi | Keeper of Tradition
+
+= theorist
+WORLD_theorist_of_movement | | army_speed_factor = 0.05 r armor 0.1 | Hareket Kuramcısı | Theorist of Movement
+WORLD_theorist_of_fire | | army_attack_factor = 0.05 r artillery 0.1 | Ateş Gücü Kuramcısı | Theorist of Firepower
+WORLD_theorist_of_masses | | training_time_factor = -0.1 r infantry_weapons 0.1 | Kitle Kuramcısı | Theorist of Masses
+WORLD_atom_scientist | available = { date > 1939.1.1 } | r nuclear 0.25 r electronics 0.1 | Atom Bilgini | Atom Scientist
+
+= army_chief
+WORLD_chief_of_attack | | army_attack_factor = 0.05 | Taarruz Komutanı | Chief of Attack
+WORLD_chief_of_defence | | army_defence_factor = 0.05 | Savunma Komutanı | Chief of Defence
+WORLD_chief_of_drill | | training_time_factor = -0.15 | Eğitim Komutanı | Chief of Drill
+WORLD_chief_of_order | | army_org_factor = 0.06 | Düzen Komutanı | Chief of Order
+
+= navy_chief
+WORLD_admiral_of_shipyards | | industrial_capacity_dockyard = 0.1 | Tersaneler Amirali | Admiral of the Shipyards
+WORLD_admiral_of_landings | | army_speed_factor = 0.03 production_speed_naval_base_factor = 0.15 | Çıkarmalar Amirali | Admiral of Landings
+
+= air_chief
+WORLD_marshal_of_fighters | | r light_fighter 0.1 production_speed_air_base_factor = 0.15 | Avcılar Mareşali | Marshal of Fighters
+WORLD_marshal_of_bombers | | r tactical_bomber 0.1 production_speed_air_base_factor = 0.15 | Bombardıman Mareşali | Marshal of Bombers
+
+= high_command
+WORLD_expert_infantry | | army_core_defence_factor = 0.08 | Piyade Uzmanı | Infantry Expert
+WORLD_expert_armour | | army_speed_factor = 0.05 | Zırhlı Birlik Uzmanı | Armour Expert
+WORLD_expert_artillery | | army_attack_factor = 0.04 | Topçu Uzmanı | Artillery Expert
+WORLD_expert_supply | | supply_consumption_factor = -0.1 | İkmal Uzmanı | Supply Expert
+WORLD_expert_morale | | army_morale_factor = 0.08 | Moral Uzmanı | Morale Expert
+WORLD_expert_fortification | | dig_in_speed_factor = 0.2 | Tahkimat Uzmanı | Fortification Expert
+
+= tank_manufacturer designer
+WORLD_tank_works | | r armor 0.1 | Tank Fabrikaları | Tank Works
+WORLD_truck_works | | r motorized_equipment 0.1 r armor 0.05 | Kamyon Fabrikaları | Truck Works
+GER_henschel | allowed = { original_tag = GER } | r armor 0.15 | Henschel | Henschel
+GER_porsche | allowed = { original_tag = GER } | r cat_heavy_armor 0.25 | Porsche | Porsche
+ENG_vickers | allowed = { original_tag = ENG } | r armor 0.15 | Vickers-Armstrongs | Vickers-Armstrongs
+FRA_renault | allowed = { original_tag = FRA } | r armor 0.15 r motorized_equipment 0.1 | Renault | Renault
+USA_chrysler | allowed = { original_tag = USA } | r armor 0.15 | Chrysler | Chrysler
+SOV_kharkov_works | allowed = { original_tag = SOV } | r cat_medium_armor 0.2 r armor 0.05 | Harkov Lokomotif Fabrikası | Kharkov Locomotive Works
+ITA_ansaldo | allowed = { original_tag = ITA } | r armor 0.15 | Ansaldo | Ansaldo
+JAP_mitsubishi_heavy | allowed = { original_tag = JAP } | r armor 0.15 | Mitsubishi Ağır Sanayi | Mitsubishi Heavy Industries
+CZE_ckd | allowed = { original_tag = CZE } | r cat_light_armor 0.2 | ČKD | ČKD
+
+= naval_manufacturer designer
+WORLD_state_shipyards | | r naval_equipment 0.1 | Devlet Tersaneleri | State Shipyards
+GER_blohm_voss | allowed = { original_tag = GER } | r ss_tech 0.2 r naval_equipment 0.05 | Blohm & Voss | Blohm & Voss
+ENG_cammell_laird | allowed = { original_tag = ENG } | r naval_equipment 0.15 | Cammell Laird | Cammell Laird
+USA_newport_news | allowed = { original_tag = USA } | r cv_tech 0.2 r naval_equipment 0.05 | Newport News | Newport News
+JAP_yokosuka | allowed = { original_tag = JAP } | r cv_tech 0.2 r naval_equipment 0.05 | Yokosuka Deniz Tersanesi | Yokosuka Naval Yard
+FRA_loire_yards | allowed = { original_tag = FRA } | r naval_equipment 0.15 | Loire Tersaneleri | Loire Yards
+ITA_oto | allowed = { original_tag = ITA } | r naval_equipment 0.15 | OTO | OTO
+
+= aircraft_manufacturer designer
+WORLD_aircraft_works | | r air_equipment 0.1 | Uçak Fabrikaları | Aircraft Works
+GER_messerschmitt | allowed = { original_tag = GER } | r light_fighter 0.2 | Messerschmitt | Messerschmitt
+GER_junkers | allowed = { original_tag = GER } | r cas_bomber 0.15 r tactical_bomber 0.15 | Junkers | Junkers
+ENG_supermarine | allowed = { original_tag = ENG } | r light_fighter 0.2 | Supermarine | Supermarine
+FRA_bloch | allowed = { original_tag = FRA } | r air_equipment 0.15 | Bloch | Bloch
+USA_lockheed | allowed = { original_tag = USA } | r air_equipment 0.15 | Lockheed | Lockheed
+SOV_yakovlev | allowed = { original_tag = SOV } | r light_fighter 0.2 | Yakovlev | Yakovlev
+SOV_ilyushin | allowed = { original_tag = SOV } | r cas_bomber 0.15 r tactical_bomber 0.15 | İlyuşin | Ilyushin
+ITA_fiat_air | allowed = { original_tag = ITA } | r air_equipment 0.15 | Fiat Havacılık | Fiat Aviation
+JAP_nakajima | allowed = { original_tag = JAP } | r light_fighter 0.2 | Nakajima | Nakajima
+POL_pzl | allowed = { original_tag = POL } | r air_equipment 0.15 | PZL | PZL
+HOL_fokker | allowed = { original_tag = HOL } | r air_equipment 0.15 | Fokker | Fokker
+SWE_saab | allowed = { original_tag = SWE } | r air_equipment 0.15 | Saab | Saab
+TUR_thk | allowed = { original_tag = TUR } | r air_equipment 0.15 | Türk Hava Kurumu | Turkish Aeronautical Association
+
+= materiel_manufacturer designer
+WORLD_state_arsenal | | r infantry_weapons 0.1 | Devlet Cephaneliği | State Arsenal
+WORLD_cannon_foundry | | r artillery 0.1 | Top Dökümhanesi | Cannon Foundry
+GER_krupp | allowed = { original_tag = GER } | r artillery 0.2 | Krupp | Krupp
+GER_mauser | allowed = { original_tag = GER } | r infantry_weapons 0.2 | Mauser | Mauser
+FRA_schneider | allowed = { original_tag = FRA } | r artillery 0.2 | Schneider | Schneider
+USA_springfield | allowed = { original_tag = USA } | r infantry_weapons 0.2 | Springfield Cephaneliği | Springfield Armory
+SOV_tula_arsenal | allowed = { original_tag = SOV } | r infantry_weapons 0.2 | Tula Cephaneliği | Tula Arsenal
+ENG_royal_ordnance | allowed = { original_tag = ENG } | r infantry_weapons 0.1 r artillery 0.1 | Kraliyet Mühimmat Fabrikaları | Royal Ordnance Factories
+ITA_beretta | allowed = { original_tag = ITA } | r infantry_weapons 0.2 | Beretta | Beretta
+CZE_skoda | allowed = { original_tag = CZE } | r artillery 0.2 | Škoda | Škoda
+SWE_bofors | allowed = { original_tag = SWE } | r artillery 0.15 r cat_anti_air 0.15 | Bofors | Bofors
+TUR_mke | allowed = { original_tag = TUR } | r infantry_weapons 0.15 r artillery 0.05 | Kırıkkale Fabrikaları | Kirikkale Works
+BEL_fn | allowed = { original_tag = BEL } | r infantry_weapons 0.2 | FN Herstal | FN Herstal
+FIN_valmet | allowed = { original_tag = FIN } | r infantry_weapons 0.2 | Tikkakoski | Tikkakoski
+
+= industrial_concern designer
+WORLD_builders_union | | r industry 0.1 | Sanayi Birliği | Union of Industry
+WORLD_electric_company | | r electronics 0.1 | Elektrik Şirketi | Electric Company
+WORLD_chemical_works | | r synth_resources 0.15 r industry 0.05 | Kimya Fabrikaları | Chemical Works
+GER_siemens | allowed = { original_tag = GER } | r electronics 0.15 | Siemens | Siemens
+GER_ig_farben | allowed = { original_tag = GER } | r synth_resources 0.25 r industry 0.05 | IG Farben | IG Farben
+USA_ford | allowed = { original_tag = USA } | r industry 0.15 | Ford | Ford
+USA_ibm | allowed = { original_tag = USA } | r computing_tech 0.25 r electronics 0.05 | IBM | IBM
+ENG_marconi | allowed = { original_tag = ENG } | r electronics 0.15 | Marconi | Marconi
+HOL_philips | allowed = { original_tag = HOL } | r electronics 0.15 | Philips | Philips
+JAP_sumitomo | allowed = { original_tag = JAP } | r industry 0.15 | Sumitomo | Sumitomo
+ITA_montecatini | allowed = { original_tag = ITA } | r synth_resources 0.2 r industry 0.05 | Montecatini | Montecatini
+TUR_etibank | allowed = { original_tag = TUR } | r excavation_tech 0.25 r industry 0.05 | Etibank | Etibank
+
+= country
+WORLD_free_press | | stability_factor = 0.05 research_speed_factor = 0.03 democratic_drift = 0.02 | Özgür Basın | A Free Press
+WORLD_strong_state | | political_power_gain = 0.15 stability_factor = 0.03 | Güçlü Devlet | A Strong State
+WORLD_electrified_country | | production_speed_buildings_factor = 0.1 industrial_capacity_factory = 0.05 | Elektrikli Ülke | An Electrified Country
+WORLD_new_mines | | local_resources_factor = 0.15 | Yeni Madenler | New Mines
+WORLD_trained_reserves | | conscription_factor = 0.1 training_time_factor = -0.1 | Eğitimli Yedekler | Trained Reserves
+WORLD_great_manoeuvres | | army_org_factor = 0.05 experience_gain_army_factor = 0.1 | Manevra Deneyimi | Lessons of the Manoeuvres
+WORLD_modern_army | | army_attack_factor = 0.05 army_defence_factor = 0.05 army_morale_factor = 0.05 | Çağdaş Ordu | A Modern Army
+ITA_fleet_of_our_sea | | industrial_capacity_dockyard = 0.15 war_support_factor = 0.05 | Bizim Denizimiz | Our Sea
+SOV_great_purge | | stability_factor = -0.1 army_org_factor = -0.15 army_attack_factor = -0.1 army_defence_factor = -0.1 political_power_factor = 0.1 | Büyük Temizlik | The Great Purge
+SOV_deep_defence_idea | | army_core_defence_factor = 0.1 surrender_limit = 0.1 | Derin Savunma | Defence in Depth
+ENG_memory_of_the_trenches | | war_support_factor = -0.1 stability_factor = 0.05 | Siperlerin Hatırası | The Memory of the Trenches
+ENG_steady_resolve | | war_support_factor = 0.1 surrender_limit = 0.2 | Sarsılmaz Kararlılık | Steady Resolve
+FRA_divided_republic | | political_power_factor = -0.3 stability_factor = -0.1 army_org_factor = -0.1 | Bölünmüş Cumhuriyet | The Divided Republic
+USA_great_depression | | political_power_factor = -0.2 production_speed_buildings_factor = -0.4 industrial_capacity_factory = -0.2 stability_factor = -0.1 | Büyük Buhran | The Great Depression
+USA_recovery | | production_speed_buildings_factor = -0.15 industrial_capacity_factory = -0.05 | Toparlanan Ekonomi | A Recovering Economy
+TUR_peace_at_home_idea | | stability_factor = 0.1 production_speed_buildings_factor = 0.05 | Yurtta Sulh, Cihanda Sulh | Peace at Home, Peace in the World
+POL_ready_to_the_last_idea | | surrender_limit = 0.15 army_core_defence_factor = 0.05 | Sonuna Kadar | To the Last
+CHI_army_of_warlords | | army_attack_factor = -0.2 army_defence_factor = -0.15 army_org_factor = -0.2 | Savaş Beylerinin Ordusu | An Army of Warlords
+CHI_reformed_army | | army_attack_factor = -0.05 conscription_factor = 0.1 | Yenilenen Ordu | The Reformed Army
+CHI_endless_land | | army_defence_factor = 0.65 army_attack_factor = -0.4 surrender_limit = 0.4 | Uçsuz Bucaksız Ülke | A Land Without End
+WORLD_waiting_behind_the_line | | army_attack_factor = -0.5 | Hattın Gerisinde Bekleyiş | Waiting Behind the Line
+WORLD_lightning_war | | army_attack_factor = 0.25 breakthrough_factor = 0.3 army_speed_factor = 0.15 army_org_factor = 0.1 | Yıldırım Harbi | Lightning War
+WORLD_broken_line | | army_attack_factor = -0.5 army_defence_factor = -0.4 army_org_factor = -0.3 surrender_limit = -0.1 | Yarılan Cephe | A Broken Front
+WORLD_taken_by_surprise | | army_attack_factor = -0.25 army_defence_factor = -0.15 army_org_factor = -0.15 | Gafil Avlanmış Ordu | An Army Taken by Surprise
+SOV_war_of_the_fatherland | | army_attack_factor = 0.1 army_defence_factor = 0.4 conscription_factor = 0.25 surrender_limit = 0.4 | Vatan Savunması | Defence of the Fatherland
+WORLD_frozen_army | | army_attack_factor = -0.35 army_defence_factor = -0.1 army_org_factor = -0.1 army_speed_factor = -0.4 | Donmuş Ordu | A Frozen Army
+WORLD_stretched_too_far | | army_attack_factor = -0.15 army_defence_factor = -0.1 army_org_factor = -0.1 | Fazla Uzamış Cephe | A Front Stretched Too Far
+CHI_scorched_land_idea | | surrender_limit = 0.25 supply_consumption_factor = -0.1 army_core_defence_factor = 0.1 | Kavrulmuş Toprak | Scorched Land

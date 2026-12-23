@@ -76,6 +76,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([s["owner"] for s in play["states"] if s["id"] == 901], ["DMO"])
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
+        code, lands, _ = self.call("GET", "/api/countries?ref=WORKTREE")
+        self.assertEqual((code, sorted(c["tag"] for c in lands["countries"])), (200, ["DMN", "DMO"]))
+
+    def test_the_play_tab_gets_what_a_war_needs(self):
+        play = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]
+        self.assertEqual([(s["id"], s["vp"]) for s in play["states"] if s["id"] < 903], [(901, 30), (902, 10)])
+        self.assertEqual(play["orders"]["DMO_1936"]["at"], {"901": {"Republican Guard": 2}, "902": {"Republican Guard": 1}})
+        # The neighbour: how it begins, where its army stands and what a division is made of.
+        [[date, begins]] = play["nations"]["DMN"]
+        self.assertEqual((date, begins["cap"], begins["gov"], begins["oob"]), ("", 904, "fascism", "DMN_1936"))
+        army = play["armies"]["DMN_1936"]
+        self.assertEqual(army["at"], {"903": {"Royal Infantry": 2}, "904": {"Royal Infantry": 1}, "905": {"Royal Infantry": 1}})
+        self.assertEqual(army["t"], {"Royal Infantry": [["DMO_guards"] * 6, []]})
+        self.assertEqual({k: play["units"]["DMO_guards"]["w"][k] for k in ("hp", "og", "wd")}, {"hp": 25, "og": 60, "wd": 2})
+        self.assertEqual(play["equipment"]["DMO_rifle_equipment"]["w"]["de"], 20)
 
     def test_the_map_is_packed_once_and_kept_by_the_browser(self):
         version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
@@ -310,7 +325,7 @@ class GameFolderTest(unittest.TestCase):
 
     def test_without_the_game_only_the_mod_is_read(self):
         for config in ({"gamePath": False}, {"gamePath": str(self.mod / "nowhere")}):
-            self.configure(config)
+            self.configure({**config, "readyWorld": False})
             play = self.play()
             self.assertEqual((play["hasGame"], list(play["ideas"]), play["events"], play["start"]), (False, ["shared_spirit"], [], ""))
 
@@ -483,6 +498,77 @@ class GameFolderTest(unittest.TestCase):
         self.assertIn("0.9", self.play()["ideas"]["shared_spirit"]["body"])
 
 
+class ReadyWorldTest(unittest.TestCase):
+    """The play tab without the game: the studio's own world, and the mod over it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)
+        self.mod, data = Path(self.tmp.name) / "mod", Path(self.tmp.name) / "data"
+        self.mod.mkdir()
+        server.configure({"gamePath": False}, self.mod, data, data / ".studio_token")
+        patch = mock.patch.object(server, "_BUNDLE_CHECK_SECONDS", 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def bundle(self):
+        return server.build_ref_bundle("WORKTREE", "WORKTREE")
+
+    def play(self, tag="TUR", lang="tr"):
+        return server.build_play_data("WORKTREE", self.bundle(), tag, lang)
+
+    def test_every_country_can_be_played_without_any_mod(self):
+        found = server.ready_countries("WORKTREE", self.bundle(), "tr")
+        self.assertEqual([date.split(".")[0] for date, _name in found["dates"]], ["1936", "1939"])
+        countries = {c["tag"]: c for c in found["countries"]}
+        self.assertGreater(len(countries), 75)
+        self.assertEqual((countries["TUR"]["name"], countries["TUR"]["own"], countries["SWE"]["own"]), ("Türkiye", True, False))
+        self.assertEqual(len(countries["AUS"]["at"]), 1)  # Austria is gone in 1939
+        self.assertTrue(all(c["colour"] and at[0] and at[5] for c in countries.values() for at in c["at"].values()))
+        play = self.play()
+        self.assertEqual((play["hasGame"], play["readyMade"]), (False, True))
+        ids = {f["id"] for f in play["tree"]["focuses"]}
+        self.assertTrue(ids and all(p in ids for f in play["tree"]["focuses"] for group in f["prereqs"] for p in group))
+        self.assertTrue(play["history"] and all(day["t"] != "TUR" for day in play["history"]))
+        self.assertEqual(len({(f["x"], f["y"]) for f in play["tree"]["focuses"]}), len(ids))
+        for section in ("techs", "equipment", "units", "ideas", "nations", "armies"):
+            self.assertTrue(play[section], section)
+        states = {str(s["id"]) for s in play["states"]}
+        self.assertEqual(states, {str(s[0]) for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]})
+
+    def test_the_names_follow_the_language(self):
+        names = [next(c["name"] for c in server.ready_countries("WORKTREE", self.bundle(), lang)["countries"] if c["tag"] == "GER") for lang in ("tr", "en")]
+        self.assertEqual(names, ["Almanya", "Germany"])
+
+    def test_the_states_of_a_mod_are_laid_on_the_ready_made_map(self):
+        def state(sid, name, owner, more=""):
+            return f'state = {{ id = {sid} name = "{name}" manpower = 777 state_category = city history = {{ owner = {owner} add_core_of = {owner} {more} }} provinces = {{ 1 2 }} }}'
+        before = len(self.play()["states"])
+        GameFolderTest.write(self.mod, {
+            "common/country_tags/t.txt": 'TST = "countries/t.txt"', "common/countries/t.txt": "color = { 1 2 3 }",
+            "history/states/99-Ankara.txt": state(99, "STATE_99", "TST"), "history/states/3000-Nowhere.txt": state(3000, "STATE_3000", "TST"),
+            "history/countries/TST - Test.txt": "capital = 99 set_politics = { ruling_party = neutrality }",
+        })
+        play = self.play("TST")
+        self.assertEqual(len(play["states"]), before)
+        mine = [s for s in play["states"] if s["owner"] == "TST"]
+        self.assertEqual([(s["id"], s["mp"]) for s in mine], [(99, 777)])
+        self.assertIn(99, [s[0] for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]])
+        self.assertEqual([c["at"]["1936.1.1.12"][0] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"] if c["tag"] == "TST"], [1])
+
+    def test_a_mod_with_its_own_map_keeps_only_its_own_states(self):
+        server.configure({"gamePath": False}, DEMO, Path(self.tmp.name) / "data", Path(self.tmp.name) / "data" / ".studio_token")
+        play = self.play("DMO")
+        self.assertEqual((len(play["states"]), play["history"], sorted(play["tags"])), (5, [], ["DMN", "DMO"]))
+        self.assertEqual({c["tag"] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"]}, {"DMO", "DMN"})
+
+    def test_it_can_be_turned_off(self):
+        data = Path(self.tmp.name) / "data"
+        server.configure({"gamePath": False, "readyWorld": False}, self.mod, data, data / ".studio_token")
+        self.assertEqual(server.ready_countries("WORKTREE", self.bundle(), "tr"), {"dates": [], "countries": []})
+        self.assertEqual((self.play()["states"], self.play().get("readyMade")), ([], None))
+
+
 class DdsTest(unittest.TestCase):
     def pixels(self, data):
         w, h, rgba = server.dds_bytes_to_rgba(data)
@@ -526,6 +612,30 @@ class StartTest(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stderr)
         self.assertIn(f"--port {port + 1}", run.stderr)
         self.assertNotIn("Traceback", run.stderr)
+
+    def test_the_repository_carries_no_pictures_or_sounds_but_its_own(self):
+        """A file of the game must never slip in. A new picture of our own is added to this list by hand."""
+        try:
+            files = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a git checkout")
+        media = re.compile(r"\.(dds|png|jpe?g|tga|bmp|gif|webp|ico|psd|ttf|otf|woff2?|fnt|ogg|wav|mp3|bank|mesh|anim|shader|gz|zip|7z|rar)$", re.I)
+        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp)|world/map/provinces\.gz")
+        self.assertEqual([f for f in files if media.search(f) and not own.fullmatch(f)], [])
+
+    def test_it_starts_without_a_mod(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+            free.close()
+            run = subprocess.Popen([sys.executable, str(ROOT / "server.py"), "--no-mod", "--data", tmp, "--config", str(Path(tmp) / "none.json"),
+                                    "--port", str(port)], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            try:
+                self.assertIn(str(port), run.stdout.readline())
+                self.assertEqual(run.stdout.readline().split(":")[1].strip(), "-")
+            finally:
+                run.terminate()
+                run.communicate()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,176 @@
+# Made by tools/world/rules.py.
+ideas = {
+	mobilization_laws = {
+		law = yes
+		disarmed_nation = { cost = 150 removal_cost = -1 modifier = { conscription = 0.01 } ai_will_do = { factor = 0 } }
+		volunteer_only = { default = yes cost = 150 removal_cost = -1 modifier = { conscription = 0.015 } ai_will_do = { factor = 1 } }
+		limited_conscription = { available = { has_war_support > 0.15 } cost = 150 removal_cost = -1 modifier = { conscription = 0.025 } ai_will_do = { factor = 3 } }
+		extensive_conscription = { available = { OR = { has_war_support > 0.4 has_war = yes } } cost = 150 removal_cost = -1 modifier = { conscription = 0.05 production_speed_buildings_factor = -0.05 } ai_will_do = { factor = 6 } }
+		service_by_requirement = { available = { has_war = yes has_war_support > 0.4 } cost = 150 removal_cost = -1 modifier = { conscription = 0.1 industrial_capacity_factory = -0.1 production_speed_buildings_factor = -0.1 training_time_factor = 0.1 } ai_will_do = { factor = 7 } }
+		all_adults_serve = { available = { has_war = yes has_war_support > 0.6 } cost = 150 removal_cost = -1 modifier = { conscription = 0.2 industrial_capacity_factory = -0.3 production_speed_buildings_factor = -0.3 training_time_factor = 0.2 } ai_will_do = { factor = 1 } }
+		scraping_the_barrel = { available = { has_war = yes surrender_progress > 0.2 } cost = 150 removal_cost = -1 modifier = { conscription = 0.25 industrial_capacity_factory = -0.4 production_speed_buildings_factor = -0.4 training_time_factor = 0.5 } ai_will_do = { factor = 2 } }
+	}
+	economy = {
+		law = yes
+		undisturbed_isolation = { available = { has_war = no has_war_support < 0.3 } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.5 production_speed_arms_factory_factor = -0.4 production_speed_buildings_factor = -0.1 } ai_will_do = { factor = 0 } }
+		isolation = { available = { has_war = no } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.4 production_speed_arms_factory_factor = -0.35 } ai_will_do = { factor = 0 } }
+		civilian_economy = { default = yes cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.35 production_speed_arms_factory_factor = -0.3 } ai_will_do = { factor = 1 } }
+		low_economic_mobilisation = { available = { has_war_support > 0.15 } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.3 production_speed_arms_factory_factor = -0.1 } ai_will_do = { factor = 3 } }
+		partial_economic_mobilisation = { available = { OR = { has_war_support > 0.3 has_war = yes } } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.25 production_speed_arms_factory_factor = 0.1 } ai_will_do = { factor = 5 } }
+		war_economy = { available = { OR = { has_war = yes threat > 0.3 } has_war_support > 0.4 } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.2 production_speed_arms_factory_factor = 0.2 industrial_capacity_factory = 0.05 } ai_will_do = { factor = 8 } }
+		tot_economic_mobilisation = { available = { has_war = yes has_war_support > 0.7 } cost = 150 removal_cost = -1 modifier = { consumer_goods_expected_value = 0.1 production_speed_arms_factory_factor = 0.3 industrial_capacity_factory = 0.1 conscription_factor = -0.05 } ai_will_do = { factor = 9 } }
+	}
+	trade_laws = {
+		law = yes
+		free_trade = { available = { NOT = { has_government = communism } } cost = 150 removal_cost = -1 modifier = { min_export = 0.8 production_speed_buildings_factor = 0.15 research_speed_factor = 0.1 industrial_capacity_factory = 0.1 } ai_will_do = { factor = 3 } }
+		export_focus = { default = yes cost = 150 removal_cost = -1 modifier = { min_export = 0.5 production_speed_buildings_factor = 0.1 research_speed_factor = 0.05 industrial_capacity_factory = 0.05 } ai_will_do = { factor = 2 } }
+		limited_exports = { cost = 150 removal_cost = -1 modifier = { min_export = 0.25 production_speed_buildings_factor = 0.05 research_speed_factor = 0.01 } ai_will_do = { factor = 1 } }
+		closed_economy = { cost = 150 removal_cost = -1 modifier = { min_export = 0 } ai_will_do = { factor = 0 } }
+	}
+	political_advisor = {
+		WORLD_tireless_secretary = { cost = 150 modifier = { political_power_factor = 0.15 } ai_will_do = { factor = 1 } }
+		WORLD_master_builder = { cost = 150 modifier = { production_speed_industrial_complex_factor = 0.1 production_speed_infrastructure_factor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_armaments_man = { cost = 150 modifier = { production_speed_arms_factory_factor = 0.1 production_speed_dockyard_factor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_beloved_speaker = { cost = 150 modifier = { stability_factor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_drum_beater = { cost = 150 modifier = { war_support_factor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_quartermaster_general = { cost = 150 modifier = { conscription_factor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_thrifty_treasurer = { cost = 150 modifier = { consumer_goods_factor = -0.1 } ai_will_do = { factor = 1 } }
+		WORLD_patron_of_science = { cost = 150 modifier = { research_speed_factor = 0.05 } ai_will_do = { factor = 1 } }
+		WORLD_quiet_diplomat = { cost = 150 modifier = { justify_war_goal_time = -0.2 } ai_will_do = { factor = 1 } }
+		WORLD_old_democrat = { available = { NOT = { has_government = democratic } } cost = 150 modifier = { democratic_drift = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_red_organiser = { available = { NOT = { has_government = communism } } cost = 150 modifier = { communism_drift = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_blackshirt = { available = { NOT = { has_government = fascism } } cost = 150 modifier = { fascism_drift = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_keeper_of_tradition = { available = { NOT = { has_government = neutrality } } cost = 150 modifier = { neutrality_drift = 0.08 } ai_will_do = { factor = 1 } }
+	}
+	theorist = {
+		WORLD_theorist_of_movement = { cost = 150 modifier = { army_speed_factor = 0.05 } research_bonus = { armor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_theorist_of_fire = { cost = 150 modifier = { army_attack_factor = 0.05 } research_bonus = { artillery = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_theorist_of_masses = { cost = 150 modifier = { training_time_factor = -0.1 } research_bonus = { infantry_weapons = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_atom_scientist = { available = { date > 1939.1.1 } cost = 150 research_bonus = { nuclear = 0.25 electronics = 0.1 } ai_will_do = { factor = 1 } }
+	}
+	army_chief = {
+		WORLD_chief_of_attack = { cost = 150 modifier = { army_attack_factor = 0.05 } ai_will_do = { factor = 1 } }
+		WORLD_chief_of_defence = { cost = 150 modifier = { army_defence_factor = 0.05 } ai_will_do = { factor = 1 } }
+		WORLD_chief_of_drill = { cost = 150 modifier = { training_time_factor = -0.15 } ai_will_do = { factor = 1 } }
+		WORLD_chief_of_order = { cost = 150 modifier = { army_org_factor = 0.06 } ai_will_do = { factor = 1 } }
+	}
+	navy_chief = {
+		WORLD_admiral_of_shipyards = { cost = 150 modifier = { industrial_capacity_dockyard = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_admiral_of_landings = { cost = 150 modifier = { army_speed_factor = 0.03 production_speed_naval_base_factor = 0.15 } ai_will_do = { factor = 1 } }
+	}
+	air_chief = {
+		WORLD_marshal_of_fighters = { cost = 150 modifier = { production_speed_air_base_factor = 0.15 } research_bonus = { light_fighter = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_marshal_of_bombers = { cost = 150 modifier = { production_speed_air_base_factor = 0.15 } research_bonus = { tactical_bomber = 0.1 } ai_will_do = { factor = 1 } }
+	}
+	high_command = {
+		WORLD_expert_infantry = { cost = 150 modifier = { army_core_defence_factor = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_expert_armour = { cost = 150 modifier = { army_speed_factor = 0.05 } ai_will_do = { factor = 1 } }
+		WORLD_expert_artillery = { cost = 150 modifier = { army_attack_factor = 0.04 } ai_will_do = { factor = 1 } }
+		WORLD_expert_supply = { cost = 150 modifier = { supply_consumption_factor = -0.1 } ai_will_do = { factor = 1 } }
+		WORLD_expert_morale = { cost = 150 modifier = { army_morale_factor = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_expert_fortification = { cost = 150 modifier = { dig_in_speed_factor = 0.2 } ai_will_do = { factor = 1 } }
+	}
+	tank_manufacturer = {
+		designer = yes
+		WORLD_tank_works = { cost = 100 research_bonus = { armor = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_truck_works = { cost = 100 research_bonus = { motorized_equipment = 0.1 armor = 0.05 } ai_will_do = { factor = 1 } }
+		GER_henschel = { allowed = { original_tag = GER } cost = 100 research_bonus = { armor = 0.15 } ai_will_do = { factor = 1 } }
+		GER_porsche = { allowed = { original_tag = GER } cost = 100 research_bonus = { cat_heavy_armor = 0.25 } ai_will_do = { factor = 1 } }
+		ENG_vickers = { allowed = { original_tag = ENG } cost = 100 research_bonus = { armor = 0.15 } ai_will_do = { factor = 1 } }
+		FRA_renault = { allowed = { original_tag = FRA } cost = 100 research_bonus = { armor = 0.15 motorized_equipment = 0.1 } ai_will_do = { factor = 1 } }
+		USA_chrysler = { allowed = { original_tag = USA } cost = 100 research_bonus = { armor = 0.15 } ai_will_do = { factor = 1 } }
+		SOV_kharkov_works = { allowed = { original_tag = SOV } cost = 100 research_bonus = { cat_medium_armor = 0.2 armor = 0.05 } ai_will_do = { factor = 1 } }
+		ITA_ansaldo = { allowed = { original_tag = ITA } cost = 100 research_bonus = { armor = 0.15 } ai_will_do = { factor = 1 } }
+		JAP_mitsubishi_heavy = { allowed = { original_tag = JAP } cost = 100 research_bonus = { armor = 0.15 } ai_will_do = { factor = 1 } }
+		CZE_ckd = { allowed = { original_tag = CZE } cost = 100 research_bonus = { cat_light_armor = 0.2 } ai_will_do = { factor = 1 } }
+	}
+	naval_manufacturer = {
+		designer = yes
+		WORLD_state_shipyards = { cost = 100 research_bonus = { naval_equipment = 0.1 } ai_will_do = { factor = 1 } }
+		GER_blohm_voss = { allowed = { original_tag = GER } cost = 100 research_bonus = { ss_tech = 0.2 naval_equipment = 0.05 } ai_will_do = { factor = 1 } }
+		ENG_cammell_laird = { allowed = { original_tag = ENG } cost = 100 research_bonus = { naval_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		USA_newport_news = { allowed = { original_tag = USA } cost = 100 research_bonus = { cv_tech = 0.2 naval_equipment = 0.05 } ai_will_do = { factor = 1 } }
+		JAP_yokosuka = { allowed = { original_tag = JAP } cost = 100 research_bonus = { cv_tech = 0.2 naval_equipment = 0.05 } ai_will_do = { factor = 1 } }
+		FRA_loire_yards = { allowed = { original_tag = FRA } cost = 100 research_bonus = { naval_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		ITA_oto = { allowed = { original_tag = ITA } cost = 100 research_bonus = { naval_equipment = 0.15 } ai_will_do = { factor = 1 } }
+	}
+	aircraft_manufacturer = {
+		designer = yes
+		WORLD_aircraft_works = { cost = 100 research_bonus = { air_equipment = 0.1 } ai_will_do = { factor = 1 } }
+		GER_messerschmitt = { allowed = { original_tag = GER } cost = 100 research_bonus = { light_fighter = 0.2 } ai_will_do = { factor = 1 } }
+		GER_junkers = { allowed = { original_tag = GER } cost = 100 research_bonus = { cas_bomber = 0.15 tactical_bomber = 0.15 } ai_will_do = { factor = 1 } }
+		ENG_supermarine = { allowed = { original_tag = ENG } cost = 100 research_bonus = { light_fighter = 0.2 } ai_will_do = { factor = 1 } }
+		FRA_bloch = { allowed = { original_tag = FRA } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		USA_lockheed = { allowed = { original_tag = USA } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		SOV_yakovlev = { allowed = { original_tag = SOV } cost = 100 research_bonus = { light_fighter = 0.2 } ai_will_do = { factor = 1 } }
+		SOV_ilyushin = { allowed = { original_tag = SOV } cost = 100 research_bonus = { cas_bomber = 0.15 tactical_bomber = 0.15 } ai_will_do = { factor = 1 } }
+		ITA_fiat_air = { allowed = { original_tag = ITA } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		JAP_nakajima = { allowed = { original_tag = JAP } cost = 100 research_bonus = { light_fighter = 0.2 } ai_will_do = { factor = 1 } }
+		POL_pzl = { allowed = { original_tag = POL } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		HOL_fokker = { allowed = { original_tag = HOL } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		SWE_saab = { allowed = { original_tag = SWE } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+		TUR_thk = { allowed = { original_tag = TUR } cost = 100 research_bonus = { air_equipment = 0.15 } ai_will_do = { factor = 1 } }
+	}
+	materiel_manufacturer = {
+		designer = yes
+		WORLD_state_arsenal = { cost = 100 research_bonus = { infantry_weapons = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_cannon_foundry = { cost = 100 research_bonus = { artillery = 0.1 } ai_will_do = { factor = 1 } }
+		GER_krupp = { allowed = { original_tag = GER } cost = 100 research_bonus = { artillery = 0.2 } ai_will_do = { factor = 1 } }
+		GER_mauser = { allowed = { original_tag = GER } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+		FRA_schneider = { allowed = { original_tag = FRA } cost = 100 research_bonus = { artillery = 0.2 } ai_will_do = { factor = 1 } }
+		USA_springfield = { allowed = { original_tag = USA } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+		SOV_tula_arsenal = { allowed = { original_tag = SOV } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+		ENG_royal_ordnance = { allowed = { original_tag = ENG } cost = 100 research_bonus = { infantry_weapons = 0.1 artillery = 0.1 } ai_will_do = { factor = 1 } }
+		ITA_beretta = { allowed = { original_tag = ITA } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+		CZE_skoda = { allowed = { original_tag = CZE } cost = 100 research_bonus = { artillery = 0.2 } ai_will_do = { factor = 1 } }
+		SWE_bofors = { allowed = { original_tag = SWE } cost = 100 research_bonus = { artillery = 0.15 cat_anti_air = 0.15 } ai_will_do = { factor = 1 } }
+		TUR_mke = { allowed = { original_tag = TUR } cost = 100 research_bonus = { infantry_weapons = 0.15 artillery = 0.05 } ai_will_do = { factor = 1 } }
+		BEL_fn = { allowed = { original_tag = BEL } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+		FIN_valmet = { allowed = { original_tag = FIN } cost = 100 research_bonus = { infantry_weapons = 0.2 } ai_will_do = { factor = 1 } }
+	}
+	industrial_concern = {
+		designer = yes
+		WORLD_builders_union = { cost = 100 research_bonus = { industry = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_electric_company = { cost = 100 research_bonus = { electronics = 0.1 } ai_will_do = { factor = 1 } }
+		WORLD_chemical_works = { cost = 100 research_bonus = { synth_resources = 0.15 industry = 0.05 } ai_will_do = { factor = 1 } }
+		GER_siemens = { allowed = { original_tag = GER } cost = 100 research_bonus = { electronics = 0.15 } ai_will_do = { factor = 1 } }
+		GER_ig_farben = { allowed = { original_tag = GER } cost = 100 research_bonus = { synth_resources = 0.25 industry = 0.05 } ai_will_do = { factor = 1 } }
+		USA_ford = { allowed = { original_tag = USA } cost = 100 research_bonus = { industry = 0.15 } ai_will_do = { factor = 1 } }
+		USA_ibm = { allowed = { original_tag = USA } cost = 100 research_bonus = { computing_tech = 0.25 electronics = 0.05 } ai_will_do = { factor = 1 } }
+		ENG_marconi = { allowed = { original_tag = ENG } cost = 100 research_bonus = { electronics = 0.15 } ai_will_do = { factor = 1 } }
+		HOL_philips = { allowed = { original_tag = HOL } cost = 100 research_bonus = { electronics = 0.15 } ai_will_do = { factor = 1 } }
+		JAP_sumitomo = { allowed = { original_tag = JAP } cost = 100 research_bonus = { industry = 0.15 } ai_will_do = { factor = 1 } }
+		ITA_montecatini = { allowed = { original_tag = ITA } cost = 100 research_bonus = { synth_resources = 0.2 industry = 0.05 } ai_will_do = { factor = 1 } }
+		TUR_etibank = { allowed = { original_tag = TUR } cost = 100 research_bonus = { excavation_tech = 0.25 industry = 0.05 } ai_will_do = { factor = 1 } }
+	}
+	country = {
+		WORLD_free_press = { modifier = { stability_factor = 0.05 research_speed_factor = 0.03 democratic_drift = 0.02 } }
+		WORLD_strong_state = { modifier = { political_power_gain = 0.15 stability_factor = 0.03 } }
+		WORLD_electrified_country = { modifier = { production_speed_buildings_factor = 0.1 industrial_capacity_factory = 0.05 } }
+		WORLD_new_mines = { modifier = { local_resources_factor = 0.15 } }
+		WORLD_trained_reserves = { modifier = { conscription_factor = 0.1 training_time_factor = -0.1 } }
+		WORLD_great_manoeuvres = { modifier = { army_org_factor = 0.05 experience_gain_army_factor = 0.1 } }
+		WORLD_modern_army = { modifier = { army_attack_factor = 0.05 army_defence_factor = 0.05 army_morale_factor = 0.05 } }
+		ITA_fleet_of_our_sea = { modifier = { industrial_capacity_dockyard = 0.15 war_support_factor = 0.05 } }
+		SOV_great_purge = { modifier = { stability_factor = -0.1 army_org_factor = -0.15 army_attack_factor = -0.1 army_defence_factor = -0.1 political_power_factor = 0.1 } }
+		SOV_deep_defence_idea = { modifier = { army_core_defence_factor = 0.1 surrender_limit = 0.1 } }
+		ENG_memory_of_the_trenches = { modifier = { war_support_factor = -0.1 stability_factor = 0.05 } }
+		ENG_steady_resolve = { modifier = { war_support_factor = 0.1 surrender_limit = 0.2 } }
+		FRA_divided_republic = { modifier = { political_power_factor = -0.3 stability_factor = -0.1 army_org_factor = -0.1 } }
+		USA_great_depression = { modifier = { political_power_factor = -0.2 production_speed_buildings_factor = -0.4 industrial_capacity_factory = -0.2 stability_factor = -0.1 } }
+		USA_recovery = { modifier = { production_speed_buildings_factor = -0.15 industrial_capacity_factory = -0.05 } }
+		TUR_peace_at_home_idea = { modifier = { stability_factor = 0.1 production_speed_buildings_factor = 0.05 } }
+		POL_ready_to_the_last_idea = { modifier = { surrender_limit = 0.15 army_core_defence_factor = 0.05 } }
+		CHI_army_of_warlords = { modifier = { army_attack_factor = -0.2 army_defence_factor = -0.15 army_org_factor = -0.2 } }
+		CHI_reformed_army = { modifier = { army_attack_factor = -0.05 conscription_factor = 0.1 } }
+		CHI_endless_land = { modifier = { army_defence_factor = 0.65 army_attack_factor = -0.4 surrender_limit = 0.4 } }
+		WORLD_waiting_behind_the_line = { modifier = { army_attack_factor = -0.5 } }
+		WORLD_lightning_war = { modifier = { army_attack_factor = 0.25 breakthrough_factor = 0.3 army_speed_factor = 0.15 army_org_factor = 0.1 } }
+		WORLD_broken_line = { modifier = { army_attack_factor = -0.5 army_defence_factor = -0.4 army_org_factor = -0.3 surrender_limit = -0.1 } }
+		WORLD_taken_by_surprise = { modifier = { army_attack_factor = -0.25 army_defence_factor = -0.15 army_org_factor = -0.15 } }
+		SOV_war_of_the_fatherland = { modifier = { army_attack_factor = 0.1 army_defence_factor = 0.4 conscription_factor = 0.25 surrender_limit = 0.4 } }
+		WORLD_frozen_army = { modifier = { army_attack_factor = -0.35 army_defence_factor = -0.1 army_org_factor = -0.1 army_speed_factor = -0.4 } }
+		WORLD_stretched_too_far = { modifier = { army_attack_factor = -0.15 army_defence_factor = -0.1 army_org_factor = -0.1 } }
+		CHI_scorched_land_idea = { modifier = { surrender_limit = 0.25 supply_consumption_factor = -0.1 army_core_defence_factor = 0.1 } }
+	}
+}

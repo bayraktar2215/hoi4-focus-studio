@@ -1,0 +1,10 @@
+capital = 5402
+oob = "RAJ_1936"
+set_stability = 0.45
+set_war_support = 0.05
+set_politics = { ruling_party = neutrality elections_allowed = no }
+set_popularities = { democratic = 34 communism = 6 fascism = 5 neutrality = 55 }
+add_ideas = { volunteer_only civilian_economy export_focus }
+recruit_character = RAJ_lord_willingdon
+set_research_slots = 2
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 }

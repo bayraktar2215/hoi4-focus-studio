@@ -1,0 +1,15 @@
+# Towns that Natural Earth does not have: name | degrees east | degrees north
+Karlovy Vary | 12.87 | 50.23
+Opava | 17.9 | 49.94
+Urfa | 38.79 | 37.16
+Sebha | 14.43 | 27.04
+Sevilla | -5.98 | 37.39
+Tetouan | -5.37 | 35.57
+Colonia | 138.13 | 9.52
+Weno | 151.85 | 7.45
+Kangding | 101.96 | 30.05
+Yanan | 109.49 | 36.6
+Jiuquan | 98.5 | 39.74
+Qamdo | 97.17 | 31.14
+Bangalore | 77.59 | 12.97
+Jamestown | -5.72 | -15.93

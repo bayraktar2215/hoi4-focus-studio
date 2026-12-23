@@ -1,0 +1,87 @@
+characters = {
+	AFG_mohammed_zahir_shah = { name = "Mohammed Zahir Shah" country_leader = { ideology = despotism } }
+	ALB_zog_i = { name = "Zog I" country_leader = { ideology = despotism } }
+	ARG_agustin_pedro_justo = { name = "Agustín Pedro Justo" country_leader = { ideology = moderatism } }
+	AST_joseph_lyons = { name = "Joseph Lyons" country_leader = { ideology = conservatism } }
+	AUS_kurt_schuschnigg = { name = "Kurt Schuschnigg" country_leader = { ideology = despotism } }
+	BEL_paul_van_zeeland = { name = "Paul van Zeeland" country_leader = { ideology = conservatism } }
+	BHU_jigme_wangchuck = { name = "Jigme Wangchuck" country_leader = { ideology = despotism } }
+	BOL_jose_luis_tejada_sorzano = { name = "José Luis Tejada Sorzano" country_leader = { ideology = moderatism } }
+	BRA_getulio_vargas = { name = "Getúlio Vargas" country_leader = { ideology = moderatism } }
+	BUL_boris_iii = { name = "Boris III" country_leader = { ideology = despotism } }
+	CAN_william_lyon_mackenzie_king = { name = "William Lyon Mackenzie King" country_leader = { ideology = liberalism } }
+	CHI_chiang_kai_shek = { name = "Chiang Kai-shek" country_leader = { ideology = despotism } }
+	CHL_arturo_alessandri = { name = "Arturo Alessandri" country_leader = { ideology = liberalism } }
+	COL_alfonso_lopez_pumarejo = { name = "Alfonso López Pumarejo" country_leader = { ideology = liberalism } }
+	COS_ricardo_jimenez_oreamuno = { name = "Ricardo Jiménez Oreamuno" country_leader = { ideology = liberalism } }
+	CUB_jose_agripino_barnet = { name = "José Agripino Barnet" country_leader = { ideology = liberalism } }
+	CZE_edvard_benes = { name = "Edvard Beneš" country_leader = { ideology = liberalism } }
+	DEN_thorvald_stauning = { name = "Thorvald Stauning" country_leader = { ideology = socialism } }
+	DOM_rafael_trujillo = { name = "Rafael Trujillo" country_leader = { ideology = despotism } }
+	ECU_federico_paez = { name = "Federico Páez" country_leader = { ideology = despotism } }
+	ELS_maximiliano_hernandez_martinez = { name = "Maximiliano Hernández Martínez" country_leader = { ideology = despotism } }
+	ENG_neville_chamberlain = { name = "Neville Chamberlain" country_leader = { ideology = conservatism } }
+	ENG_stanley_baldwin = { name = "Stanley Baldwin" country_leader = { ideology = conservatism } }
+	EST_konstantin_pats = { name = "Konstantin Päts" country_leader = { ideology = despotism } }
+	ETH_haile_selassie = { name = "Haile Selassie" country_leader = { ideology = despotism } }
+	FIN_kyosti_kallio = { name = "Kyösti Kallio" country_leader = { ideology = liberalism } }
+	FIN_pehr_evind_svinhufvud = { name = "Pehr Evind Svinhufvud" country_leader = { ideology = conservatism } }
+	FRA_albert_lebrun = { name = "Albert Lebrun" country_leader = { ideology = liberalism } }
+	GER_adolf_hitler = { name = "Adolf Hitler" country_leader = { ideology = nazism } }
+	GRE_george_ii = { name = "George II" country_leader = { ideology = despotism } }
+	GUA_jorge_ubico = { name = "Jorge Ubico" country_leader = { ideology = despotism } }
+	GXC_li_zongren = { name = "Li Zongren" country_leader = { ideology = despotism } }
+	HAI_stenio_vincent = { name = "Sténio Vincent" country_leader = { ideology = despotism } }
+	HOL_hendrikus_colijn = { name = "Hendrikus Colijn" country_leader = { ideology = conservatism } }
+	HON_tiburcio_carias_andino = { name = "Tiburcio Carías Andino" country_leader = { ideology = despotism } }
+	HUN_miklos_horthy = { name = "Miklós Horthy" country_leader = { ideology = despotism } }
+	INS_bonifacius_de_jonge = { name = "Bonifacius de Jonge" country_leader = { ideology = conservatism } }
+	IRE_eamon_de_valera = { name = "Éamon de Valera" country_leader = { ideology = conservatism } }
+	IRQ_ghazi_i = { name = "Ghazi I" country_leader = { ideology = despotism } }
+	ITA_benito_mussolini = { name = "Benito Mussolini" country_leader = { ideology = fascism_ideology } }
+	JAP_hirohito = { name = "Hirohito" country_leader = { ideology = fascism_ideology } }
+	LAT_karlis_ulmanis = { name = "Kārlis Ulmanis" country_leader = { ideology = despotism } }
+	LIB_edwin_barclay = { name = "Edwin Barclay" country_leader = { ideology = conservatism } }
+	LIT_antanas_smetona = { name = "Antanas Smetona" country_leader = { ideology = despotism } }
+	LUX_joseph_bech = { name = "Joseph Bech" country_leader = { ideology = conservatism } }
+	MAN_puyi = { name = "Puyi" country_leader = { ideology = despotism } }
+	MEN_demchugdongrub = { name = "Demchugdongrub" country_leader = { ideology = despotism } }
+	MEX_lazaro_cardenas = { name = "Lázaro Cárdenas" country_leader = { ideology = socialism } }
+	MON_peljidiin_genden = { name = "Peljidiin Genden" country_leader = { ideology = marxism } }
+	NEP_juddha_shumsher_rana = { name = "Juddha Shumsher Rana" country_leader = { ideology = despotism } }
+	NIC_juan_bautista_sacasa = { name = "Juan Bautista Sacasa" country_leader = { ideology = liberalism } }
+	NOR_johan_nygaardsvold = { name = "Johan Nygaardsvold" country_leader = { ideology = socialism } }
+	NZL_michael_joseph_savage = { name = "Michael Joseph Savage" country_leader = { ideology = socialism } }
+	OMA_said_bin_taimur = { name = "Said bin Taimur" country_leader = { ideology = despotism } }
+	PAN_harmodio_arias_madrid = { name = "Harmodio Arias Madrid" country_leader = { ideology = liberalism } }
+	PAR_eusebio_ayala = { name = "Eusebio Ayala" country_leader = { ideology = liberalism } }
+	PER_reza_shah_pahlavi = { name = "Reza Shah Pahlavi" country_leader = { ideology = despotism } }
+	PHI_manuel_l_quezon = { name = "Manuel L. Quezon" country_leader = { ideology = conservatism } }
+	POL_ignacy_moscicki = { name = "Ignacy Mościcki" country_leader = { ideology = despotism } }
+	POR_antonio_de_oliveira_salazar = { name = "António de Oliveira Salazar" country_leader = { ideology = despotism } }
+	PRC_mao_zedong = { name = "Mao Zedong" country_leader = { ideology = marxism } }
+	PRU_oscar_r_benavides = { name = "Óscar R. Benavides" country_leader = { ideology = despotism } }
+	RAJ_lord_willingdon = { name = "Lord Willingdon" country_leader = { ideology = despotism } }
+	ROM_carol_ii = { name = "Carol II" country_leader = { ideology = despotism } }
+	SAF_j_b_m_hertzog = { name = "J. B. M. Hertzog" country_leader = { ideology = conservatism } }
+	SAU_ibn_saud = { name = "Ibn Saud" country_leader = { ideology = despotism } }
+	SHX_yan_xishan = { name = "Yan Xishan" country_leader = { ideology = despotism } }
+	SIA_phraya_phahon = { name = "Phraya Phahon" country_leader = { ideology = despotism } }
+	SIK_sheng_shicai = { name = "Sheng Shicai" country_leader = { ideology = marxism } }
+	SLO_jozef_tiso = { name = "Jozef Tiso" country_leader = { ideology = despotism } }
+	SOV_joseph_stalin = { name = "Joseph Stalin" country_leader = { ideology = stalinism } }
+	SPR_francisco_franco = { name = "Francisco Franco" country_leader = { ideology = falangism } }
+	SPR_niceto_alcala_zamora = { name = "Niceto Alcalá-Zamora" country_leader = { ideology = liberalism } }
+	SWE_per_albin_hansson = { name = "Per Albin Hansson" country_leader = { ideology = socialism } }
+	SWI_albert_meyer = { name = "Albert Meyer" country_leader = { ideology = liberalism } }
+	TAN_salchak_toka = { name = "Salchak Toka" country_leader = { ideology = marxism } }
+	TIB_jamphel_yeshe_gyaltsen = { name = "Jamphel Yeshe Gyaltsen" country_leader = { ideology = despotism } }
+	TUR_mustafa_kemal_ataturk = { name = "Mustafa Kemal Atatürk" country_leader = { ideology = moderatism } }
+	URG_gabriel_terra = { name = "Gabriel Terra" country_leader = { ideology = moderatism } }
+	USA_franklin_d_roosevelt = { name = "Franklin D. Roosevelt" country_leader = { ideology = liberalism } }
+	VEN_eleazar_lopez_contreras = { name = "Eleazar López Contreras" country_leader = { ideology = despotism } }
+	XSM_ma_bufang = { name = "Ma Bufang" country_leader = { ideology = despotism } }
+	YEM_imam_yahya = { name = "Imam Yahya" country_leader = { ideology = despotism } }
+	YUG_milan_stojadinovic = { name = "Milan Stojadinović" country_leader = { ideology = despotism } }
+	YUN_long_yun = { name = "Long Yun" country_leader = { ideology = despotism } }
+}

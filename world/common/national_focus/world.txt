@@ -1,0 +1,360 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree
+	country = { factor = 1 }
+	focus = {
+		id = WORLD_new_course
+		icon = GFX_goal_generic_political_pressure
+		x = 4
+		y = 0
+		cost = 5
+		completion_reward = { add_political_power = 120 }
+	}
+	focus = {
+		id = WORLD_national_unity
+		icon = GFX_goal_generic_national_unity
+		x = 1
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_new_course }
+		completion_reward = { add_stability = 0.05 }
+	}
+	focus = {
+		id = WORLD_call_to_arms
+		icon = GFX_goal_generic_propaganda
+		x = 7
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_new_course }
+		completion_reward = { add_war_support = 0.05 }
+	}
+	focus = {
+		id = WORLD_open_society
+		icon = GFX_goal_generic_support_the_left_right
+		x = 0
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_national_unity }
+		mutually_exclusive = { focus = WORLD_firm_hand }
+		completion_reward = { add_popularity = { ideology = democratic popularity = 0.1 } add_ideas = WORLD_free_press }
+	}
+	focus = {
+		id = WORLD_firm_hand
+		icon = GFX_goal_generic_dangerous_deal
+		x = 2
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_national_unity }
+		mutually_exclusive = { focus = WORLD_open_society }
+		completion_reward = { add_political_power = 80 add_ideas = WORLD_strong_state }
+	}
+	focus = {
+		id = WORLD_free_elections
+		icon = GFX_goal_generic_democratic_drift_bonus
+		x = 0
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_open_society }
+		available = { has_stability > 0.4 }
+		bypass = { has_government = democratic }
+		completion_reward = { add_popularity = { ideology = democratic popularity = 0.2 } if = { limit = { democratic > 0.45 } set_politics = { ruling_party = democratic elections_allowed = yes } } }
+	}
+	focus = {
+		id = WORLD_crown_and_country
+		icon = GFX_goal_generic_neutrality_drift_bonus
+		x = 2
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_firm_hand }
+		mutually_exclusive = { focus = WORLD_workers_state focus = WORLD_new_order }
+		bypass = { has_government = neutrality }
+		completion_reward = { add_popularity = { ideology = neutrality popularity = 0.25 } if = { limit = { neutrality > 0.45 } set_politics = { ruling_party = neutrality elections_allowed = no } } }
+	}
+	focus = {
+		id = WORLD_workers_state
+		icon = GFX_goal_generic_support_communism
+		x = 4
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_firm_hand }
+		mutually_exclusive = { focus = WORLD_crown_and_country focus = WORLD_new_order }
+		bypass = { has_government = communism }
+		completion_reward = { add_popularity = { ideology = communism popularity = 0.25 } if = { limit = { communism > 0.45 } set_politics = { ruling_party = communism elections_allowed = no } } }
+	}
+	focus = {
+		id = WORLD_new_order
+		icon = GFX_goal_generic_support_fascism
+		x = 6
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_firm_hand }
+		mutually_exclusive = { focus = WORLD_crown_and_country focus = WORLD_workers_state }
+		bypass = { has_government = fascism }
+		completion_reward = { add_popularity = { ideology = fascism popularity = 0.25 } if = { limit = { fascism > 0.45 } set_politics = { ruling_party = fascism elections_allowed = no } } }
+	}
+	focus = {
+		id = WORLD_nation_of_one_mind
+		icon = GFX_goal_generic_national_unity
+		x = 3
+		y = 4
+		cost = 10
+		prerequisite = { focus = WORLD_free_elections focus = WORLD_crown_and_country focus = WORLD_workers_state focus = WORLD_new_order }
+		completion_reward = { add_stability = 0.1 add_political_power = 100 }
+	}
+	focus = {
+		id = WORLD_own_alliance
+		icon = GFX_goal_generic_alliance
+		x = 2
+		y = 5
+		cost = 10
+		prerequisite = { focus = WORLD_nation_of_one_mind }
+		available = { is_subject = no is_in_faction = no }
+		completion_reward = { create_faction = WORLD_own_alliance_name }
+	}
+	focus = {
+		id = WORLD_borders_secured
+		icon = GFX_goal_generic_territory_or_war
+		x = 4
+		y = 5
+		cost = 10
+		prerequisite = { focus = WORLD_nation_of_one_mind }
+		completion_reward = { army_experience = 15 capital_scope = { add_building_construction = { type = bunker level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_industrial_plan
+		icon = GFX_goal_generic_production
+		x = 13
+		y = 0
+		cost = 5
+		completion_reward = { add_tech_bonus = { name = WORLD_industrial_plan bonus = 0.5 uses = 1 category = industry } }
+	}
+	focus = {
+		id = WORLD_roads_and_rails
+		icon = GFX_goal_generic_construct_infrastructure
+		x = 11
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_industrial_plan }
+		completion_reward = { random_owned_state = { limit = { is_core_of = ROOT infrastructure < 5 } add_building_construction = { type = infrastructure level = 1 instant_build = yes } } random_owned_state = { limit = { is_core_of = ROOT infrastructure < 5 } add_building_construction = { type = infrastructure level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_new_workshops
+		icon = GFX_goal_generic_construct_civ_factory
+		x = 13
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_industrial_plan }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_first_arsenal
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 15
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_industrial_plan }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = arms_factory level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_electrification
+		icon = GFX_goal_generic_electrification
+		x = 11
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_roads_and_rails }
+		completion_reward = { add_ideas = WORLD_electrified_country }
+	}
+	focus = {
+		id = WORLD_heavy_industry
+		icon = GFX_goal_generic_construct_civ_factory
+		x = 13
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_new_workshops }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_great_arsenal
+		icon = GFX_goal_generic_construct_mil_factory
+		x = 15
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_first_arsenal }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = arms_factory level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_riches_of_the_soil
+		icon = GFX_goal_generic_oil_refinery
+		x = 11
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_electrification }
+		completion_reward = { add_ideas = WORLD_new_mines }
+	}
+	focus = {
+		id = WORLD_new_university
+		icon = GFX_goal_generic_scientific_exchange
+		x = 12
+		y = 4
+		cost = 10
+		prerequisite = { focus = WORLD_electrification }
+		prerequisite = { focus = WORLD_heavy_industry }
+		completion_reward = { add_research_slot = 1 }
+	}
+	focus = {
+		id = WORLD_synthetic_works
+		icon = GFX_goal_generic_oil_refinery
+		x = 14
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_heavy_industry focus = WORLD_great_arsenal }
+		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = synthetic_refinery level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_age_of_machines
+		icon = GFX_goal_generic_production2
+		x = 12
+		y = 5
+		cost = 10
+		prerequisite = { focus = WORLD_new_university }
+		available = { date > 1938.1.1 }
+		completion_reward = { add_tech_bonus = { name = WORLD_age_of_machines bonus = 1 uses = 2 category = industry category = electronics } }
+	}
+	focus = {
+		id = WORLD_general_staff
+		icon = GFX_goal_generic_army_doctrines
+		x = 20
+		y = 0
+		cost = 5
+		completion_reward = { army_experience = 10 add_command_power = 20 }
+	}
+	focus = {
+		id = WORLD_modern_rifles
+		icon = GFX_goal_generic_small_arms
+		x = 18
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_general_staff }
+		completion_reward = { add_tech_bonus = { name = WORLD_modern_rifles bonus = 0.5 uses = 2 category = infantry_weapons } }
+	}
+	focus = {
+		id = WORLD_guns_and_shells
+		icon = GFX_goal_generic_army_artillery
+		x = 20
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_general_staff }
+		completion_reward = { add_tech_bonus = { name = WORLD_guns_and_shells bonus = 0.5 uses = 2 category = artillery } }
+	}
+	focus = {
+		id = WORLD_engines_of_war
+		icon = GFX_goal_generic_army_motorized
+		x = 22
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_general_staff }
+		completion_reward = { add_tech_bonus = { name = WORLD_engines_of_war bonus = 0.5 uses = 2 category = armor category = motorized_equipment } }
+	}
+	focus = {
+		id = WORLD_reserves
+		icon = GFX_goal_generic_manpower
+		x = 18
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_modern_rifles }
+		completion_reward = { add_ideas = WORLD_trained_reserves }
+	}
+	focus = {
+		id = WORLD_manoeuvres
+		icon = GFX_goal_generic_army_doctrines
+		x = 20
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_guns_and_shells }
+		completion_reward = { army_experience = 25 add_ideas = WORLD_great_manoeuvres }
+	}
+	focus = {
+		id = WORLD_armoured_spearhead
+		icon = GFX_goal_generic_build_tank
+		x = 22
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_engines_of_war }
+		completion_reward = { add_tech_bonus = { name = WORLD_armoured_spearhead bonus = 1 uses = 1 category = armor } }
+	}
+	focus = {
+		id = WORLD_army_of_tomorrow
+		icon = GFX_goal_generic_army_doctrines
+		x = 20
+		y = 3
+		cost = 10
+		prerequisite = { focus = WORLD_reserves focus = WORLD_manoeuvres focus = WORLD_armoured_spearhead }
+		available = { date > 1938.1.1 }
+		completion_reward = { add_ideas = WORLD_modern_army }
+	}
+	focus = {
+		id = WORLD_airfields
+		icon = GFX_goal_generic_build_airforce
+		x = 26
+		y = 0
+		cost = 5
+		completion_reward = { air_experience = 15 capital_scope = { add_building_construction = { type = air_base level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_fighters_first
+		icon = GFX_goal_generic_air_fighter
+		x = 25
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_airfields }
+		mutually_exclusive = { focus = WORLD_bombers_first }
+		completion_reward = { add_tech_bonus = { name = WORLD_fighters_first bonus = 0.5 uses = 2 category = light_fighter } }
+	}
+	focus = {
+		id = WORLD_bombers_first
+		icon = GFX_goal_generic_air_bomber
+		x = 27
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_airfields }
+		mutually_exclusive = { focus = WORLD_fighters_first }
+		completion_reward = { add_tech_bonus = { name = WORLD_bombers_first bonus = 0.5 uses = 2 category = tactical_bomber } }
+	}
+	focus = {
+		id = WORLD_air_army
+		icon = GFX_goal_generic_build_airforce
+		x = 26
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_fighters_first focus = WORLD_bombers_first }
+		completion_reward = { air_experience = 25 add_tech_bonus = { name = WORLD_air_army bonus = 0.5 uses = 2 category = air_equipment } }
+	}
+	focus = {
+		id = WORLD_naval_programme
+		icon = GFX_goal_generic_build_navy
+		x = 30
+		y = 0
+		cost = 5
+		available = { any_owned_state = { is_coastal = yes } }
+		completion_reward = { navy_experience = 15 }
+	}
+	focus = {
+		id = WORLD_new_shipyard
+		icon = GFX_goal_generic_construct_naval_dockyard
+		x = 30
+		y = 1
+		cost = 10
+		prerequisite = { focus = WORLD_naval_programme }
+		available = { any_owned_state = { is_coastal = yes } }
+		completion_reward = { random_owned_state = { limit = { is_coastal = yes is_core_of = ROOT } add_extra_state_shared_building_slots = 2 add_building_construction = { type = dockyard level = 2 instant_build = yes } } }
+	}
+	focus = {
+		id = WORLD_masters_of_the_sea
+		icon = GFX_goal_generic_navy_battleship
+		x = 30
+		y = 2
+		cost = 10
+		prerequisite = { focus = WORLD_new_shipyard }
+		completion_reward = { navy_experience = 25 add_tech_bonus = { name = WORLD_masters_of_the_sea bonus = 0.5 uses = 2 category = naval_equipment } }
+	}
+}

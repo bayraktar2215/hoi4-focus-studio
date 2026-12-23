@@ -1,0 +1,10 @@
+capital = 5042
+oob = "TUR_1936"
+set_stability = 0.7
+set_war_support = 0.3
+set_politics = { ruling_party = neutrality elections_allowed = no }
+set_popularities = { democratic = 25 communism = 3 fascism = 4 neutrality = 68 }
+add_ideas = { extensive_conscription civilian_economy export_focus }
+recruit_character = TUR_mustafa_kemal_ataturk
+set_research_slots = 2
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 }

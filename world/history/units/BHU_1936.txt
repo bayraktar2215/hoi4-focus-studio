@@ -1,0 +1,9 @@
+division_template = { name = "Brigade" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } } }
+units = {
+	division = { location = 1139 division_template = "Brigade" }
+}
+instant_effect = {
+	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 90 producer = BHU }
+	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 3 producer = BHU }
+	add_equipment_to_stockpile = { type = support_equipment_1 amount = 3 producer = BHU }
+}

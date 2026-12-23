@@ -5,7 +5,8 @@
 Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event düzenleyicisi. Bilgisayarında küçük bir sunucu açar; telefon veya tabletten de bağlanıp ağacı sürükleyerek tasarlarsın.
 
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
-- **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
+- **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini, savaşlarını, diplomasisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
+- **Hazır dünya**: oyun kurulu olmasa da, hatta modun olmasa da 1936 veya 1939'dan başlayıp istediğin ülkeyi oynayabilirsin
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -31,24 +32,37 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 ## Oyunu açmadan oyna
 
-**Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır.
+**Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır. Modun yoksa **Hazır** düğmesi, seçtiğin ülkeyi stüdyonun kendi odak ağacıyla oynatır.
 
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
 - Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
 - **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
-- **Harita** (`M`): eyaletler ve sahipleri, modun veya oyunun `map/provinces.bmp` dosyasından çizilir. Eyalet el değiştirince harita da değişir; ilişkileri, yönetimleri, çekirdekleri, sanayiyi, kaynakları ve nüfusu da gösterir. Yaklaştıkça şehirler görünür. `Ctrl+F` eyalet, ülke veya şehir bulur, `W` `A` `S` `D` haritayı kaydırır. Bir eyalete dokununca bilgileri açılır, oraya bina dikebilirsin. Odak da söz ettiği eyaletleri haritada gösterir. Sunucu haritanın resmini yalnızca bir kez paketler; tarayıcı onu saklar ve ekran kartıyla, ekran kartı yoksa arka planda çizer.
+- **Harita** (`M`): eyaletler ve sahipleri, modun veya oyunun `map/provinces.bmp` dosyasından çizilir. Eyalet el değiştirince harita da değişir; savaşı, ilişkileri, yönetimleri, çekirdekleri, sanayiyi, kaynakları ve nüfusu da gösterir. Yaklaştıkça şehirler görünür. `Ctrl+F` eyalet, ülke veya şehir bulur, `W` `A` `S` `D` haritayı kaydırır. Bir eyalete dokununca bilgileri açılır, oraya bina dikebilirsin. Odak da söz ettiği eyaletleri haritada gösterir. Sunucu haritanın resmini yalnızca bir kez paketler; tarayıcı onu saklar ve ekran kartıyla, ekran kartı yoksa arka planda çizer.
 - **Ekonomi**: tüketim malları, inşaat sırası, kaynaklar ve bonuslarıyla araştırma.
 - **Üretim**: verimi ve eksik kaynaklarıyla üretim hatları, stok ve pazardan alınan kaynaklar.
 - **Ordu**: tümen şablonları, insan ve teçhizatla eğitim, eldeki tümenler. Teçhizat ve birlik veren ya da alan etkiler buraya işler, bunları soran koşullar da buradan cevaplanır.
+- **Savaş**: tümenler haritadaki eyaletlerde durur, ikmal alır, savaşır, geri çekilir ve toprak alır. Savaş görünümünde tümenlerine dokun, sonra **Emir ver** düğmesine ve hedefe bas (sağ tık da olur). İstersen işi generallere bırakıp yalnızca her cephenin nasıl davranacağını seç. Arazi, tahkimat, ikmal, teçhizat ve denizden çıkarma hesaba katılır. Çok toprak kaybeden ülke teslim olur, topraklarını barış masasında paylaşırsın.
+- **Diplomasi**: her ülkenin gücünü, savaşlarını ve sana bakışını gösteren bir sayfası var. Savaş gerekçesi hazırla, savaş ilan et, ittifak kur veya katıl, garanti ver, pakt veya barış öner; yapılamayan şeyin nedeni yanında yazar. Öteki ülkeler de ittifak kurup savaşır ve sana mektup yazar. Bunu kapatabilirsin.
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
 - Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
-- **Dünya** panelinde istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
+- **Dünya** düğmesinin **Deneme** sayfasında istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
 
-Hesaplanmayanlar: muharebe, ikmal, yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO), ittifak hedefleri ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Deniz ve hava savaşı yalnızca güç dengesi olarak sayılır. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
 
-Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, teçhizat, ordular, harita, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
+Hesaplanmayanlar: yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+
+### Hazır dünya
+
+Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klasörü). Modunun dosyaları bunun üstüne biner; mod hangi eyaleti, ülkeyi, teknolojiyi veya yasayı değiştiriyorsa onunki geçerli olur. Oyun kuruluysa onun dosyaları okunur ve hazır dünya kullanılmaz (bkz. `gamePath`).
+
+- 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
+- 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.
+- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
+- Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
+
+Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.
 
 <details>
 <summary>Kullanılan kurallar</summary>
@@ -64,6 +78,8 @@ Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerl
   - Askeri fabrika günde 4,5 × hattın verimi kadar üretir; verim %10'dan başlar, %50'ye çıkar. Tersane günde 2,5 üretir. Eksik her birim kaynak üretimi %5 düşürür.
   - Bir sivil fabrika 8 birim kaynak alır. Diğer ülkeler ellerindekinin yarısını satar.
   - Tümen, eğitim günleri dolunca ve teçhizatı tamamlanınca göreve hazır olur.
+  - Muharebeyi örgütlenmesi önce tükenen taraf kaybeder; saldırı, savunma, yarma, örgütlenme ve mevcut değerleri taburlardan ve teçhizatlarından gelir. Bir eyalet birkaç il (province) derinliğinde sayılır, bu yüzden tek bir ilden daha yavaş düşer.
+  - Ülke, zafer puanlarının %80'ini kaybedince teslim olur; savaş desteği %50'nin altındaysa daha erken. Ülkelerin birbirine bakışı, ittifakları ve savaş kararları stüdyonun kendi tahminidir, oyunun yapay zekası değildir.
   - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır. Alt teknolojiler, bağlı oldukları teknolojiden sonra araştırılır.
   - Oyuncunun ülkesine, bir karar grubuna veya odak ekranına bağlı scripted GUI pencereleri çizilir. Animasyonlar ve `ai_` blokları atlanır.
   - `mean_time_to_happen` içeren eventler 20 günde bir denenir.
@@ -80,6 +96,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | --- | --- |
 | `modPath` | Mod klasörü. `common/national_focus` bunun içinde olmalı. Windows'ta `/` kullan ya da `\\` yaz. |
 | `gamePath` | Kurulu oyunun klasörü, **Oyna** sekmesi kullanır. Boşsa Steam klasörlerinde aranır. `false` ise oyunun dosyaları okunmaz. Hiçbiri değiştirilmez. |
+| `readyWorld` | `false` yaparsan oyun bulunmadığında hazır dünya kullanılmaz, stüdyo yalnızca modunun içindekileri bilir. |
 | `language` | `auto` (tarayıcının dili), `tr` veya `en`. Herkes sağ üstten kendi dilini seçebilir. |
 | `openBrowser` | `false` yaparsan `run_studio.cmd` açılışta tarayıcı açmaz. |
 | `host`, `port` | Dinlenecek adres. Yerel ağdan bağlanmak için `host` değerini `0.0.0.0` yap. |
@@ -91,7 +108,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | `promptRules` | **Dışa Aktar** penceresindeki değişiklik özetinde anılacak kural dosyası |
 | `storageKey` | Taslakların tarayıcıda tutulduğu ad. Sonradan değiştirme. |
 
-Komut satırından `--mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
+Komut satırından `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
 
 ## Güvenlik
 
@@ -119,4 +136,11 @@ Sayfa testleri gerçek bir tarayıcıda çalışır: `npm install --no-save play
 
 ---
 
-Hearts of Iron IV, Paradox Interactive'in ticari markasıdır. Bu proje resmi değildir ve oyuna ait dosya içermez.
+## Yasal uyarı
+
+- Bu, resmî olmayan ve ücretsiz bir hayran projesidir. Paradox Interactive ile bağlantısı yoktur; Paradox tarafından desteklenmemiş veya onaylanmamıştır. Hearts of Iron IV ve Paradox Interactive sahiplerinin ticari markalarıdır, burada yalnızca aracın ne işe yaradığını anlatmak için geçer.
+- Depoda oyuna ait dosya yoktur: görsel, ses, yazı tipi, metin veya betik. Örnek modun görselleri bu proje için çizildi, hazır dünyanın haritası Natural Earth verisinden geliyor.
+- Oyun kuruluysa stüdyo dosyalarını yalnızca kendi bilgisayarında okur. Bu dosyaları depoya ekleme, başkalarına dağıtma.
+- Betiklerde geçen adlar (`civilian_economy`, `infantry_equipment_1` gibi) modların kullanmak zorunda olduğu adlardır. Ekranda görünen adlar bu proje için yazıldı; "Hafif Tank I" gibi sıradan terimler yine de aynı olabilir.
+- Stüdyoyla yaptığın modlar Paradox'un [Kullanıcı Sözleşmesi](https://legal.paradoxplaza.com/eula)'ne tabidir: ücretsiz olmalı, ticari amaç taşımamalıdır.
+- [MIT lisansı](LICENSE) bu projenin kendi kodunu ve verisini kapsar, oyun üzerinde hak vermez.

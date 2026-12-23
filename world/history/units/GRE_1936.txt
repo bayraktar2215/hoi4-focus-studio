@@ -1,0 +1,31 @@
+division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
+division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
+units = {
+	division = { location = 111 division_template = "Infantry Division" }
+	division = { location = 111 division_template = "Infantry Division" }
+	division = { location = 111 division_template = "Infantry Division" }
+	division = { location = 111 division_template = "Infantry Division" }
+	division = { location = 113 division_template = "Infantry Division" }
+	division = { location = 115 division_template = "Infantry Division" }
+	division = { location = 116 division_template = "Infantry Division" }
+	division = { location = 116 division_template = "Infantry Division" }
+	division = { location = 117 division_template = "Infantry Division" }
+	division = { location = 117 division_template = "Infantry Division" }
+	division = { location = 118 division_template = "Infantry Division" }
+	division = { location = 118 division_template = "Infantry Division" }
+	division = { location = 119 division_template = "Infantry Division" }
+	division = { location = 119 division_template = "Cavalry Division" }
+	fleet = { task_force = {
+		ship = { definition = battleship }
+		ship = { definition = heavy_cruiser }
+		ship = { definition = light_cruiser } ship = { definition = light_cruiser }
+		ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer }
+		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
+	} }
+}
+air_wings = { 47 = { fighter_equipment_0 = { owner = GRE amount = 54 } tac_bomber_equipment_0 = { owner = GRE amount = 36 } } }
+instant_effect = {
+	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 1260 producer = GRE }
+	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 42 producer = GRE }
+	add_equipment_to_stockpile = { type = support_equipment_1 amount = 42 producer = GRE }
+}

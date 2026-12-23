@@ -1,0 +1,34 @@
+capital = 126
+oob = "ENG_1936"
+set_stability = 0.7
+set_war_support = 0.15
+set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+set_popularities = { democratic = 92 communism = 1 fascism = 4 neutrality = 3 }
+add_ideas = { volunteer_only civilian_economy export_focus }
+recruit_character = ENG_stanley_baldwin
+add_ideas = ENG_memory_of_the_trenches
+set_research_slots = 4
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 infantry_weapons1 = 1 tech_recon = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 tech_mountaineers = 1 early_destroyer = 1 early_bomber = 1 concentrated_industry = 1 construction1 = 1 interwar_antiair = 1 early_submarine = 1 early_light_cruiser = 1 early_battleship = 1 early_heavy_cruiser = 1 radio = 1 fuel_refining = 1 transport = 1 }
+create_faction = WORLD_allies
+add_to_faction = FRA
+set_autonomy = { target = RAJ autonomy_state = autonomy_puppet }
+set_autonomy = { target = OMA autonomy_state = autonomy_puppet }
+set_autonomy = { target = SAF autonomy_state = autonomy_dominion }
+set_autonomy = { target = CAN autonomy_state = autonomy_dominion }
+set_autonomy = { target = AST autonomy_state = autonomy_dominion }
+set_autonomy = { target = NZL autonomy_state = autonomy_dominion }
+1939.8.14 = {
+	oob = "ENG_1939"
+	set_stability = 0.75
+	set_war_support = 0.4
+	set_politics = { ruling_party = democratic last_election = "1935.6.7" election_frequency = 48 elections_allowed = yes }
+	set_popularities = { democratic = 90 communism = 2 fascism = 5 neutrality = 3 }
+	add_ideas = { limited_conscription partial_economic_mobilisation export_focus }
+	recruit_character = ENG_neville_chamberlain
+	give_guarantee = POL
+	give_guarantee = ROM
+	give_guarantee = GRE
+	set_technology = { infantry_weapons1 = 1 infantry_weapons2 = 1 support_weapons = 1 interwar_artillery = 1 artillery1 = 1 basic_light_tank = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 improved_machine_tools = 1 construction1 = 1 concentrated_industry = 1 concentrated_industry2 = 1 fighter1 = 1 early_bomber = 1 mechanical_computing = 1 tech_recon = 1 }
+	remove_ideas = ENG_memory_of_the_trenches
+	add_ideas = ENG_steady_resolve
+}

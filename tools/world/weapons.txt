@@ -1,0 +1,106 @@
+# Weapons and ships: name | kind | year | cost | resources | what it is worth in a battle | Turkish | English
+# A line that begins with = is what a unit asks for; the models follow. Values that are left out come from the model before.
+# sa soft attack, ha hard attack, de defence, br breakthrough, ap piercing, ar armour, hd hardness, sp speed
+
+= infantry_equipment | infantry | Piyade Teçhizatı | Infantry Equipment
+infantry_equipment_0 | 1918 | 0.43 | steel 1 | sa 3 ha 0.5 de 20 br 2 ap 1 | Eski Tüfekler | Early Rifles
+infantry_equipment_1 | 1936 | 0.5 | steel 2 | sa 6 ha 1 de 22 br 3 ap 4 | Piyade Teçhizatı I | Infantry Equipment I
+infantry_equipment_2 | 1939 | 0.6 | steel 3 | sa 9 ha 1.5 de 28 br 4 ap 5 | Piyade Teçhizatı II | Infantry Equipment II
+infantry_equipment_3 | 1942 | 0.7 | steel 4 | sa 12 ha 2 de 34 br 5 ap 10 | Piyade Teçhizatı III | Infantry Equipment III
+= support_equipment | infantry | Destek Teçhizatı | Support Equipment
+support_equipment_1 | 1918 | 4 | steel 2 aluminium 1 | | Destek Teçhizatı | Support Equipment
+= artillery_equipment | artillery | Topçu | Artillery
+artillery_equipment_1 | 1918 | 3.5 | steel 2 tungsten 1 | sa 25 ha 2 de 10 br 6 ap 5 | Top I | Artillery I
+artillery_equipment_2 | 1939 | 4 | steel 3 tungsten 1 | sa 30 ha 2.5 de 12 br 8 ap 6 | Top II | Artillery II
+artillery_equipment_3 | 1942 | 4.5 | steel 3 tungsten 2 | sa 37 ha 3 de 14 br 9 ap 8 | Top III | Artillery III
+= anti_tank_equipment | artillery | Tanksavar | Anti-Tank
+anti_tank_equipment_1 | 1936 | 4 | steel 2 tungsten 2 | sa 4 ha 20 de 4 ap 60 | Tanksavar Topu I | Anti-Tank Gun I
+anti_tank_equipment_2 | 1940 | 5 | steel 3 tungsten 2 | sa 5 ha 26 de 6 ap 90 | Tanksavar Topu II | Anti-Tank Gun II
+anti_tank_equipment_3 | 1942 | 6 | steel 4 tungsten 3 | sa 6 ha 32 de 8 ap 135 | Tanksavar Topu III | Anti-Tank Gun III
+= anti_air_equipment | artillery | Uçaksavar | Anti-Air
+anti_air_equipment_1 | 1936 | 4 | steel 2 | sa 3 ha 7 de 4 br 1 ap 30 | Uçaksavar Topu I | Anti-Air Gun I
+anti_air_equipment_2 | 1940 | 5 | steel 3 | sa 4 ha 9 de 5 br 1 ap 50 | Uçaksavar Topu II | Anti-Air Gun II
+anti_air_equipment_3 | 1943 | 6 | steel 4 | sa 5 ha 11 de 6 br 1 ap 70 | Uçaksavar Topu III | Anti-Air Gun III
+= motorized_equipment | motorized | Motorize | Motorized
+motorized_equipment_1 | 1936 | 2.5 | steel 1 rubber 1 | hd 0.1 sp 12 | Kamyon | Truck
+= mechanized_equipment | motorized | Mekanize | Mechanized
+mechanized_equipment_1 | 1940 | 8 | steel 2 rubber 1 | ha 5 de 20 br 5 ap 10 ar 10 hd 0.5 sp 8 | Yarı Paletli I | Half-Track I
+mechanized_equipment_2 | 1942 | 10 | steel 3 rubber 1 | ha 8 de 26 br 8 ap 20 ar 20 hd 0.6 sp 9 | Yarı Paletli II | Half-Track II
+= light_tank_equipment | armor | Hafif Tank | Light Tank
+gw_tank_equipment | 1918 | 8 | steel 2 | sa 8 ha 4 de 3 br 20 ap 10 ar 10 hd 0.7 sp 4 | Birinci Dünya Savaşı Tankı | First World War Tank
+light_tank_equipment_1 | 1934 | 8 | steel 2 | sa 13 ha 4 de 4 br 26 ap 10 ar 10 hd 0.8 sp 10 | Hafif Tank I | Light Tank I
+light_tank_equipment_2 | 1936 | 9 | steel 2 | sa 16 ha 6 de 5 br 34 ap 30 ar 15 hd 0.8 sp 12 | Hafif Tank II | Light Tank II
+light_tank_equipment_3 | 1940 | 11 | steel 3 | sa 19 ha 10 de 6 br 42 ap 52 ar 30 hd 0.8 sp 12 | Hafif Tank III | Light Tank III
+= medium_tank_equipment | armor | Orta Tank | Medium Tank
+medium_tank_equipment_1 | 1938 | 12 | steel 3 tungsten 2 | sa 19 ha 14 de 5 br 36 ap 61 ar 60 hd 0.9 sp 8 | Orta Tank I | Medium Tank I
+medium_tank_equipment_2 | 1941 | 13 | steel 3 tungsten 2 | sa 24 ha 19 de 6 br 48 ap 81 ar 70 hd 0.9 sp 8 | Orta Tank II | Medium Tank II
+medium_tank_equipment_3 | 1943 | 14 | steel 3 tungsten 3 | sa 30 ha 25 de 8 br 60 ap 106 ar 90 hd 0.9 sp 10 | Orta Tank III | Medium Tank III
+= heavy_tank_equipment | armor | Ağır Tank | Heavy Tank
+heavy_tank_equipment_1 | 1936 | 25 | steel 4 chromium 1 | sa 18 ha 12 de 8 br 40 ap 60 ar 80 hd 0.95 sp 5 | Ağır Tank I | Heavy Tank I
+heavy_tank_equipment_2 | 1941 | 25 | steel 4 chromium 2 | sa 24 ha 20 de 10 br 56 ap 100 ar 110 hd 0.95 sp 5 | Ağır Tank II | Heavy Tank II
+heavy_tank_equipment_3 | 1943 | 27 | steel 5 chromium 2 | sa 30 ha 28 de 12 br 70 ap 140 ar 140 hd 0.95 sp 6 | Ağır Tank III | Heavy Tank III
+= fighter_equipment | air | Avcı Uçağı | Fighter
+fighter_equipment_0 | 1933 | 20 | aluminium 1 | | Çift Kanatlı Avcı | Biplane Fighter
+fighter_equipment_1 | 1936 | 22 | aluminium 2 rubber 1 | | Avcı I | Fighter I
+fighter_equipment_2 | 1940 | 24 | aluminium 3 rubber 1 | | Avcı II | Fighter II
+fighter_equipment_3 | 1944 | 28 | aluminium 4 rubber 1 | | Avcı III | Fighter III
+= CAS_equipment | air | Yakın Destek Uçağı | Close Air Support
+CAS_equipment_1 | 1936 | 22 | aluminium 2 rubber 1 | | Yakın Destek Uçağı I | Close Air Support I
+CAS_equipment_2 | 1940 | 24 | aluminium 3 rubber 1 | | Yakın Destek Uçağı II | Close Air Support II
+= nav_bomber_equipment | air | Deniz Bombardıman Uçağı | Naval Bomber
+nav_bomber_equipment_1 | 1936 | 22 | aluminium 2 rubber 1 | | Deniz Bombardıman Uçağı I | Naval Bomber I
+nav_bomber_equipment_2 | 1940 | 26 | aluminium 3 rubber 1 | | Deniz Bombardıman Uçağı II | Naval Bomber II
+= tac_bomber_equipment | air | Taktik Bombardıman Uçağı | Tactical Bomber
+tac_bomber_equipment_0 | 1933 | 30 | aluminium 2 | | Eski Bombardıman Uçağı | Old Bomber
+tac_bomber_equipment_1 | 1936 | 33 | aluminium 2 rubber 1 | | Taktik Bombardıman Uçağı I | Tactical Bomber I
+tac_bomber_equipment_2 | 1940 | 36 | aluminium 3 rubber 1 | | Taktik Bombardıman Uçağı II | Tactical Bomber II
+= strat_bomber_equipment | air | Stratejik Bombardıman Uçağı | Strategic Bomber
+strat_bomber_equipment_1 | 1936 | 55 | aluminium 3 rubber 2 | | Stratejik Bombardıman Uçağı I | Strategic Bomber I
+strat_bomber_equipment_2 | 1940 | 60 | aluminium 4 rubber 2 | | Stratejik Bombardıman Uçağı II | Strategic Bomber II
+= convoy | convoy | Konvoy | Convoy
+convoy_1 | 1922 | 70 | steel 1 | | Nakliye Gemisi | Convoy
+= submarine | submarine | Denizaltı | Submarine
+submarine_1 | 1922 | 350 | steel 2 | | Denizaltı I | Submarine I
+submarine_2 | 1936 | 450 | steel 2 | | Denizaltı II | Submarine II
+submarine_3 | 1940 | 540 | steel 3 | | Denizaltı III | Submarine III
+= destroyer | screen_ship | Muhrip | Destroyer
+destroyer_1 | 1922 | 800 | steel 2 | | Muhrip I | Destroyer I
+destroyer_2 | 1936 | 950 | steel 3 | | Muhrip II | Destroyer II
+destroyer_3 | 1940 | 1150 | steel 3 | | Muhrip III | Destroyer III
+= light_cruiser | screen_ship | Hafif Kruvazör | Light Cruiser
+light_cruiser_1 | 1922 | 2200 | steel 3 | | Hafif Kruvazör I | Light Cruiser I
+light_cruiser_2 | 1936 | 2900 | steel 4 | | Hafif Kruvazör II | Light Cruiser II
+light_cruiser_3 | 1940 | 3400 | steel 4 chromium 1 | | Hafif Kruvazör III | Light Cruiser III
+= heavy_cruiser | capital_ship | Ağır Kruvazör | Heavy Cruiser
+heavy_cruiser_1 | 1922 | 3600 | steel 3 chromium 1 | | Ağır Kruvazör I | Heavy Cruiser I
+heavy_cruiser_2 | 1936 | 4500 | steel 4 chromium 1 | | Ağır Kruvazör II | Heavy Cruiser II
+= battleship | capital_ship | Zırhlı | Battleship
+battleship_1 | 1922 | 7600 | steel 4 chromium 1 | | Zırhlı I | Battleship I
+battleship_2 | 1936 | 9600 | steel 5 chromium 2 | | Zırhlı II | Battleship II
+battleship_3 | 1940 | 11500 | steel 6 chromium 3 | | Zırhlı III | Battleship III
+= carrier | capital_ship | Uçak Gemisi | Carrier
+carrier_1 | 1922 | 6500 | steel 3 chromium 1 | | Uçak Gemisi I | Carrier I
+carrier_2 | 1936 | 8500 | steel 4 chromium 2 | | Uçak Gemisi II | Carrier II
+carrier_3 | 1940 | 10500 | steel 5 chromium 3 | | Uçak Gemisi III | Carrier III
+
+# Battalions: name | * | men | days of training | width | strength | organisation | recovery | speed | what it needs | better or worse on some ground | Turkish | English
+* infantry | line | 1000 | 90 | 2 | 25 | 60 | 0.3 | 4 | infantry_equipment 100 | | Piyade | Infantry
+* cavalry | line | 1000 | 120 | 2 | 25 | 70 | 0.3 | 6.4 | infantry_equipment 120 | hills -0.05 -0.05 mountain -0.1 -0.1 forest -0.05 -0.05 | Süvari | Cavalry
+* mountaineers | line | 1000 | 150 | 2 | 25 | 70 | 0.4 | 4 | infantry_equipment 140 | hills 0.1 0.05 mountain 0.2 0.1 | Dağ Piyadesi | Mountaineers
+* marine | line | 1000 | 150 | 2 | 25 | 70 | 0.4 | 4 | infantry_equipment 150 | amphibious 0.3 0 river 0.15 0 marsh 0.15 0.05 | Deniz Piyadesi | Marines
+* motorized | line | 1200 | 120 | 2 | 25 | 60 | 0.3 | 12 | infantry_equipment 100 motorized_equipment 50 | forest -0.2 -0.05 mountain -0.3 -0.1 jungle -0.4 -0.1 marsh -0.4 -0.1 desert 0.1 0.05 | Motorize Piyade | Motorized Infantry
+* mechanized | line | 1200 | 120 | 2 | 30 | 60 | 0.3 | 8 | infantry_equipment 120 mechanized_equipment 50 | forest -0.2 -0.05 mountain -0.3 -0.1 jungle -0.4 -0.1 marsh -0.4 -0.1 | Mekanize Piyade | Mechanized Infantry
+* artillery_brigade | line | 500 | 120 | 3 | 0.6 | 0 | 0.1 | 4 | artillery_equipment 36 | | Topçu Taburu | Artillery
+* anti_tank_brigade | line | 500 | 120 | 1 | 0.6 | 0 | 0.1 | 4 | anti_tank_equipment 36 | | Tanksavar Taburu | Anti-Tank
+* anti_air_brigade | line | 500 | 120 | 1 | 0.6 | 0 | 0.1 | 4 | anti_air_equipment 36 | | Uçaksavar Taburu | Anti-Air
+* light_armor | line | 500 | 180 | 2 | 2 | 10 | 0.3 | 10 | light_tank_equipment 60 | forest -0.3 -0.1 hills -0.1 -0.05 mountain -0.5 -0.2 jungle -0.5 -0.2 marsh -0.5 -0.2 urban -0.3 -0.1 desert 0.1 0 | Hafif Tank Taburu | Light Tanks
+* medium_armor | line | 500 | 180 | 2 | 2 | 10 | 0.3 | 8 | medium_tank_equipment 50 | forest -0.4 -0.1 hills -0.15 -0.05 mountain -0.5 -0.2 jungle -0.6 -0.2 marsh -0.6 -0.2 urban -0.4 -0.1 | Orta Tank Taburu | Medium Tanks
+* heavy_armor | line | 500 | 180 | 2 | 2 | 10 | 0.3 | 5 | heavy_tank_equipment 40 | forest -0.5 -0.1 hills -0.2 -0.05 mountain -0.6 -0.2 jungle -0.7 -0.2 marsh -0.7 -0.2 urban -0.5 -0.1 | Ağır Tank Taburu | Heavy Tanks
+* engineer | support | 300 | 120 | 0 | 2 | 20 | 0.3 | 0 | infantry_equipment 10 support_equipment 30 | forest 0 0.05 hills 0 0.05 urban 0.05 0.1 river 0.1 0 | İstihkâm | Engineers
+* recon | support | 300 | 120 | 0 | 2 | 20 | 0.3 | 0 | infantry_equipment 40 support_equipment 10 | hills 0.05 0 forest 0.05 0 | Keşif | Recon
+* artillery | support | 300 | 120 | 0 | 0.2 | 0 | 0.1 | 0 | artillery_equipment 12 | | Destek Topçusu | Support Artillery
+* anti_tank | support | 300 | 120 | 0 | 0.2 | 0 | 0.1 | 0 | anti_tank_equipment 24 | | Destek Tanksavarı | Support Anti-Tank
+* anti_air | support | 300 | 120 | 0 | 0.2 | 0 | 0.1 | 0 | anti_air_equipment 20 | | Destek Uçaksavarı | Support Anti-Air
+* field_hospital | support | 300 | 120 | 0 | 2 | 20 | 0.3 | 0 | support_equipment 20 | | Sahra Hastanesi | Field Hospital
+* signal_company | support | 300 | 120 | 0 | 2 | 20 | 0.3 | 0 | support_equipment 40 | | Muhabere | Signal Company
+* logistics_company | support | 300 | 120 | 0 | 2 | 20 | 0.3 | 0 | support_equipment 10 | | Lojistik | Logistics Company

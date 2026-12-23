@@ -1,0 +1,18 @@
+# The army of the neighbour: with it the studio can fight the war out
+division_template = {
+	name = "Royal Infantry"
+	regiments = {
+		DMO_guards = { x = 0 y = 0 }
+		DMO_guards = { x = 0 y = 1 }
+		DMO_guards = { x = 0 y = 2 }
+		DMO_guards = { x = 1 y = 0 }
+		DMO_guards = { x = 1 y = 1 }
+		DMO_guards = { x = 1 y = 2 }
+	}
+}
+units = {
+	division = { location = 6 division_template = "Royal Infantry" }
+	division = { location = 7 division_template = "Royal Infantry" }
+	division = { location = 8 division_template = "Royal Infantry" }
+	division = { location = 10 division_template = "Royal Infantry" }
+}

@@ -1,9 +1,9 @@
 // Checks of the page in a real browser. test_ui.py starts the server and runs this file:
-//   node tests/ui_checks.js <url with token>
+//   node tests/ui_checks.js <url with token> <the same for a server that runs without a mod>
 // Prints one line per check and exits with 1 when any of them failed.
 const { chromium } = require('playwright');
 
-const url = process.argv[2];
+const [, , url, bareUrl] = process.argv;
 const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
 const eq = (got, want, what = '') => {
@@ -339,7 +339,7 @@ check('a phone selects with a long press and pinches to zoom', async (p) => {
 // Opens the play tab with the demo tree of the mod, time standing still.
 const playMod = async (p) => {
   await p.click('#tab-play');
-  await p.waitForFunction(() => play.game && !play.loading);
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting);
   await p.evaluate(() => { play.speed = 0; });
 };
 const game = (p, fn) => p.evaluate(`((g) => (${fn})(g))(play.game)`);
@@ -406,6 +406,7 @@ check('going back to a day keeps what was done before it, and a failed reload ke
 check('panels of the play tab: a decision, the world and code of your own', async (p) => {
   await playMod(p);
   await p.click('#play-world');
+  await p.click('#drawer [data-p="go"][data-v="tools"]');
   await p.fill('#drawer textarea', 'add_political_power = 200\nadd_ideas = no_such_spirit\nmake_it_rain = yes');
   await p.click('[data-p="run"]');
   eq(await game(p, g => [g.view().pp, g.problems.size, [...g.missing.keys()]]), [200, 1, ['make_it_rain']]);
@@ -479,9 +480,26 @@ check('a phone shows the government, the economy and the windows of the mod', as
     await p.tap('#close-drawer-btn');
   }
   await p.evaluate(() => PLAY_ACTIONS.decide('DMO_open_treasury'));
+  await p.waitForSelector('.screen-stage > div > *');
   eq(await p.evaluate(() => { const r = document.querySelector('.screen-stage > div > *').getBoundingClientRect(), d = document.getElementById('play-dock').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= d.top, r.width > 300]; }), [true, true, true, true], 'fits above the controls');
   await p.tap('#play-screen button[data-w$="DMO_treasury_loan"]');
   eq(await game(p, g => g.view().variables.DMO_treasury), 260);
+});
+
+check('what changes under a finger is drawn once it is lifted', async (p) => {
+  await playMod(p);
+  await p.click('#play-gov');
+  await p.evaluate(() => {
+    document.getElementById('drawer').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    PLAY_ACTIONS.decide('DMO_open_treasury');
+  });
+  eq(await p.evaluate(() => document.querySelector('.screen-stage > div').children.length), 0, 'while it is down');
+  await p.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup')));
+  await p.waitForSelector('.screen-stage > div > *');
+  eq(await p.evaluate(() => {
+    const r = document.querySelector('.screen-stage > div > *').getBoundingClientRect(), s = document.querySelector('.screen-stage').getBoundingClientRect();
+    return [r.left >= s.left - 1, r.right <= s.right + 1, Math.abs((r.left + r.right) / 2 - (s.left + s.right) / 2) < 3];
+  }), [true, true, true], 'fits, in the middle');
 });
 
 check('the AI trial shows on every card how often a focus is taken', async (p) => {
@@ -613,6 +631,100 @@ check('a state, a country and a town can be found on the map', async (p) => {
   eq(await p.evaluate(() => [atlas.open, document.getElementById('map-find').classList.contains('hidden')]), [true, true], 'Esc closes the search first');
 });
 
+// The map in its war view, at war with the neighbour, with the given number of divisions in the capital.
+const openWar = async (p, divisions) => {
+  await openMapOf(p);
+  await p.evaluate((n) => {
+    const g = play.game, c = g.country(g.tag), [name] = Object.keys(c.arm[901].d);
+    c.div[name] += n - c.arm[901].d[name]; c.arm[901].d[name] = n;
+    act('test', g => g.setWar('DMN', true));
+    g.takeStops();
+    PLAY_ACTIONS['map-mode']('war');
+  }, divisions);
+  await p.waitForFunction(() => atlas.data && atlas.mode === 'war' && play.game.hasGround && !atlas.fly);
+};
+
+check('an order on the war map: pick the troops, then the state they attack', async (p) => {
+  await openWar(p, 14);
+  eq(await tint(p, 901) === await tint(p, 904), false, 'friend and enemy');
+  await p.mouse.click(...await onMap(p, 901));
+  eq(await p.evaluate(() => [atlas.pick, atlas.troops.size]), [901, 1]);
+  await p.click('#drawer [data-p="aim"]');
+  await p.mouse.click(...await onMap(p, 904));
+  eq(await p.evaluate(() => [atlas.aim, Object.keys(play.game.world.bat)]), [false, ['904']], 'the attack');
+  await p.click('#play-world');
+  eq(await p.evaluate(() => [play.panel, /14|15/.test(document.getElementById('drawer-body').textContent)]), ['war', true]);
+  await p.evaluate(() => PLAY_ACTIONS.halt(904));
+  eq(await p.evaluate(() => Object.keys(play.game.world.bat)), []);
+  await p.evaluate(() => { atlas.pick = 0; });
+  await p.mouse.click(...await onMap(p, 901));
+  await p.mouse.click(...await onMap(p, 902), { button: 'right' });
+  eq(await p.evaluate(() => play.game.country('DMO').mov.map(m => m.to)), [902], 'the right button sends them');
+});
+
+check('a won war ends at the peace table', async (p) => {
+  await openWar(p, 14);
+  await p.evaluate(() => { const g = play.game; for (let i = 0; i < 400 && !g.world.deal; i++) { g.day(); handleStops(); while (g.pending) g.answer(0); } drawPlay(true); });
+  eq(await p.evaluate(() => [Boolean(play.game.world.deal), play.panel]), [true, 'peace']);
+  await p.keyboard.press(' ');
+  eq(await p.evaluate(() => Boolean(play.clock)), false, 'time waits for the peace');
+  const taken = () => p.evaluate(() => (play.terms.DMN || {}).take || []);
+  if ((await taken()).includes(904)) await p.click('#drawer [data-p="claim"][data-v$="904"]');
+  eq((await taken()).includes(904), false, 'left to the other side');
+  await p.evaluate(() => closeDrawer());
+  await p.keyboard.press(' ');
+  eq([await p.evaluate(() => play.panel), (await taken()).includes(904)], ['peace', false], 'the terms are kept while the table is left');
+  await p.click('#drawer [data-p="sign"], #drawer-foot [data-p="sign"]');
+  eq(await p.evaluate(() => [play.game.world.deal, play.game.ownerOf(904), play.game.ownerOf(903), play.game.view().wars]), [null, 'DMN', 'DMO', []]);
+});
+
+check('a lost war can be taken back', async (p) => {
+  await openWar(p, 1);
+  const before = await p.evaluate(() => play.game.world.day);
+  await p.evaluate(() => { const g = play.game; for (const id in g.country('DMO').arm) delete g.country('DMO').arm[id]; g.country('DMO').div = {}; for (let i = 0; i < 700 && !g.world.over; i++) { g.day(); handleStops(); while (g.pending) g.answer(0); } drawPlay(true); });
+  eq(await p.evaluate(() => play.game.world.over > 0), true);
+  await p.click('#play-event [data-p="undo"]');
+  eq(await p.evaluate((d) => [play.game.world.over, play.game.world.day <= d, play.game.view().wars, play.game.ownerOf(901)], before), [0, true, [], 'DMO']);
+});
+
+check('a letter waits for an answer', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { const g = play.game; g.setWar('DMN', true); g.world.mail.push({ k: 'peace', from: 'DMN', d: g.world.day }); g.takeStops(); drawPlay(true); });
+  await p.waitForSelector('#play-event [data-p="reply"]');
+  await p.keyboard.press(' ');
+  eq(await p.evaluate(() => Boolean(play.clock)), false, 'time waits');
+  await p.click('#play-event [data-p="reply"][data-v="1"], #play-event [data-p="reply"][data-v="yes"]');
+  eq(await p.evaluate(() => [play.game.letter, play.game.view().wars]), [null, []]);
+});
+
+check('a country page tells what it thinks, and why something cannot be done', async (p) => {
+  await playMod(p);
+  await p.click('#play-world');
+  await p.click('#drawer [data-p="go"][data-v="world"]');
+  await p.click('#drawer [data-v="nation:DMN"]');
+  const deals = await p.evaluate(() => [...document.querySelectorAll('#drawer [data-p="deal"]')].map(b => [b.dataset.v.split('|').pop().split(':').pop(), b.disabled]));
+  eq(deals.length > 1, true, JSON.stringify(deals));
+  await p.evaluate(() => { play.game.run('add_political_power = 900 set_politics = { ruling_party = fascism }'); drawPlay(true); });
+  await p.click('#drawer [data-p="deal"][data-v*="justify"]');
+  eq(await p.evaluate(() => play.game.justifying().on), 'DMN');
+});
+
+check('a phone gives orders and signs a peace', async (p) => {
+  await openWar(p, 14);
+  await p.touchscreen.tap(...await onMap(p, 901));
+  await p.tap('#drawer [data-p="aim"]');
+  await p.waitForFunction(() => atlas.aim && !atlas.fly);
+  eq(await p.evaluate(() => document.getElementById('drawer').classList.contains('open')), false, 'the sheet makes room');
+  await p.evaluate(() => { showStates([901, 904], false, 1); });
+  await p.waitForFunction(() => !atlas.fly);
+  await p.touchscreen.tap(...await onMap(p, 904));
+  eq(await p.evaluate(() => Object.keys(play.game.world.bat)), ['904']);
+  await p.evaluate(() => { const g = play.game; for (let i = 0; i < 400 && !g.world.deal; i++) { g.day(); handleStops(); while (g.pending) g.answer(0); } drawPlay(true); });
+  await p.waitForSelector('[data-p="sign"]');
+  await p.tap('[data-p="sign"]');
+  eq(await p.evaluate(() => play.game.world.deal), null);
+});
+
 check('the map follows relations, and the name of a country', async (p) => {
   await openMapOf(p);
   await p.click('[data-p="map-mode"][data-v="relation"]');
@@ -677,6 +789,56 @@ check('a phone shows the map and the state that was tapped', async (p) => {
   eq(await p.evaluate((y) => y < document.getElementById('drawer').getBoundingClientRect().top, y), true, 'the state is above the sheet');
 });
 
+// ----- the studio's own world, without a mod and without the game
+
+const chosen = async (p, tag) => { await p.click(`.pick-card[data-tag="${tag}"]`); await p.waitForFunction((tag) => play.game && play.tag === tag && !play.loading && !play.waiting, tag, { timeout: 15000 }); };
+
+check('without a mod: a country is chosen, played and found again', async (p) => {
+  await p.waitForSelector('.pick-card[data-tag="TUR"]');
+  eq(await p.evaluate(() => [state.tab, document.querySelectorAll('.pick-card').length > 70, $('pick-close').checkVisibility()]), ['play', true, false]);
+  await p.fill('#pick-find', 'turk');
+  eq(await p.evaluate(() => [...document.querySelectorAll('.pick-card')].map(c => c.dataset.tag)), ['TUR'], 'search');
+  await chosen(p, 'TUR');
+  eq(await p.evaluate(() => [play.src, play.nodes.length > 30, document.querySelectorAll('.focus-card').length > 5, play.game.hasGround, play.game.world.hist]), ['world', true, true, true, true]);
+  await p.evaluate(() => { play.game.begin(play.nodes.find(n => play.game.status(play.game.byId.get(n.id)) === 'open').id); advance(play.game.world.day + 90, false); saveGame(); });
+  const was = await p.evaluate(() => [play.game.world.day, Object.keys(play.game.world.done || {}).length]);
+  await p.click('#play-map');
+  await p.waitForFunction(() => atlas.data && atlas.data.ids.length > 800);
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading);
+  eq(await p.evaluate(() => [play.game.world.day, play.tag, $('play-pick').classList.contains('hidden')]), [was[0], 'TUR', true]);
+});
+
+check('without a mod: the headlines pass by, and history can be turned off', async (p) => {
+  await chosen(p, 'SWE');
+  await p.evaluate(() => { play.game.begin(play.nodes.find(n => play.game.status(play.game.byId.get(n.id)) === 'open').id); while (!play.game.log.some(x => x.kind === 'news')) play.game.day(); drawPlay(true); });
+  eq(await p.evaluate(() => [$('play-news').classList.contains('on'), $('play-news').textContent.length > 12]), [true, true]);
+  await p.click('#play-world');
+  await p.click('#drawer [data-auto="history"]');
+  eq(await p.evaluate(() => play.game.world.hist), false);
+  await p.click('#play-new');
+  await p.uncheck('#pick-history');
+  await p.click('[data-date^="1939"]');
+  eq(await p.evaluate(() => [...document.querySelectorAll('.pick-card')].some(c => c.dataset.tag === 'AUS')), false, 'Austria in 1939');
+  await chosen(p, 'POL');
+  eq(await p.evaluate(() => [play.game.world.hist, FocusSim.dateOf(play.game.world.day)[0]]), [false, 1939]);
+});
+
+check('without a mod: a game that was left can be continued or begun again', async (p) => {
+  await chosen(p, 'SWE');
+  await p.evaluate(() => { advance(play.game.world.day + 20, false); });
+  const day = await p.evaluate(() => play.game.world.day);
+  await p.click('#play-new');
+  await chosen(p, 'NOR');
+  for (const [answer, want] of [['old', day], ['new', day - 20]]) {
+    if (await p.evaluate(() => $('play-pick').classList.contains('hidden'))) await p.click('#play-new');
+    await p.click('.pick-card[data-tag="SWE"]');
+    await p.click(`#ask-modal button:text-is("${answer === 'old' ? 'Continue' : 'Start over'}")`);
+    await p.waitForFunction(() => play.game && play.tag === 'SWE' && !play.loading && !play.waiting && $('play-pick').classList.contains('hidden'));
+    eq(await p.evaluate(() => play.game.world.day), want, answer);
+  }
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.
@@ -695,9 +857,10 @@ check('a phone shows the map and the state that was tapped', async (p) => {
       { json: route.request().method() === 'GET' ? { drafts: {}, versions: {}, snapshots: [] } : { ok: true, version: String(Math.random()) } }));
     let problem = '';
     try {
-      await page.goto(url);
-      await page.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
-      await page.keyboard.press('Escape');
+      const bare = name.startsWith('without a mod');
+      await page.goto(bare ? bareUrl : url);
+      await page.waitForFunction((bare) => !state.loading && (bare || Object.keys(state.refData.trees).length > 0), bare);
+      if (!bare) await page.keyboard.press('Escape');
       await fn(page);
       if (errors.length) problem = `page error: ${errors.join('; ')}`;
     } catch (e) { problem = e.message.split('\n')[0]; }

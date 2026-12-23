@@ -1,0 +1,60 @@
+# Made by tools/world/rules.py.
+focus_tree = {
+	id = world_tree_TUR
+	country = { factor = 0 modifier = { add = 10 tag = TUR } }
+	focus = {
+		id = TUR_straits
+		icon = GFX_goal_generic_fortify_city
+		x = 36
+		y = 0
+		cost = 5
+		completion_reward = { add_political_power = 60 5036 = { add_building_construction = { type = coastal_bunker level = 3 instant_build = yes } } 5037 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } }
+	}
+	focus = {
+		id = TUR_state_factories
+		icon = GFX_goal_generic_production
+		x = 34
+		y = 1
+		cost = 10
+		prerequisite = { focus = TUR_straits }
+		completion_reward = { 5039 = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } } 5042 = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = arms_factory level = 1 instant_build = yes } } }
+	}
+	focus = {
+		id = TUR_hatay
+		icon = GFX_goal_generic_demand_territory
+		x = 36
+		y = 1
+		cost = 10
+		prerequisite = { focus = TUR_straits }
+		available = { date > 1938.1.1 FRA = { owns_state = 5470 } NOT = { has_war_with = FRA } }
+		completion_reward = { transfer_state = 5470 }
+	}
+	focus = {
+		id = TUR_peace_at_home
+		icon = GFX_goal_generic_national_unity
+		x = 38
+		y = 1
+		cost = 10
+		prerequisite = { focus = TUR_straits }
+		completion_reward = { add_stability = 0.1 add_ideas = TUR_peace_at_home_idea }
+	}
+	focus = {
+		id = TUR_balkan_pact
+		icon = GFX_goal_generic_alliance
+		x = 38
+		y = 2
+		cost = 10
+		prerequisite = { focus = TUR_peace_at_home }
+		available = { is_in_faction = no GRE = { is_in_faction = no } }
+		completion_reward = { create_faction = WORLD_balkan_pact add_to_faction = GRE if = { limit = { YUG = { is_in_faction = no } } add_to_faction = YUG } if = { limit = { ROM = { is_in_faction = no } } add_to_faction = ROM } }
+	}
+	focus = {
+		id = TUR_iron_nets
+		icon = GFX_goal_generic_construct_infrastructure
+		x = 34
+		y = 2
+		cost = 10
+		prerequisite = { focus = TUR_state_factories }
+		completion_reward = { every_owned_state = { limit = { is_core_of = TUR infrastructure < 3 } add_building_construction = { type = infrastructure level = 1 instant_build = yes } } }
+	}
+}

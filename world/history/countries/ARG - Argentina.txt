@@ -1,0 +1,10 @@
+capital = 5698
+oob = "ARG_1936"
+set_stability = 0.55
+set_war_support = 0.05
+set_politics = { ruling_party = neutrality elections_allowed = no }
+set_popularities = { democratic = 44 communism = 4 fascism = 12 neutrality = 40 }
+add_ideas = { limited_conscription civilian_economy export_focus }
+recruit_character = ARG_agustin_pedro_justo
+set_research_slots = 3
+set_technology = { infantry_weapons = 1 tech_support = 1 tech_engineers = 1 gw_artillery = 1 electronic_mechanical_engineering = 1 basic_machine_tools = 1 early_fighter = 1 infantry_weapons1 = 1 tech_recon = 1 motorised_infantry = 1 gwtank = 1 early_light_tank = 1 tech_mountaineers = 1 early_destroyer = 1 early_bomber = 1 concentrated_industry = 1 construction1 = 1 }

@@ -1,0 +1,23 @@
+state = {
+	id = 903
+	name = "STATE_903"
+	manpower = 900000
+	state_category = rural
+
+	resources = {
+		tungsten = 18
+		steel = 8
+	}
+
+	history = {
+		owner = DMN
+		victory_points = { 6 3 }
+		add_core_of = DMN
+		add_core_of = DMO
+		buildings = {
+			infrastructure = 1
+			arms_factory = 1
+		}
+	}
+	provinces = { 6 7 }
+}

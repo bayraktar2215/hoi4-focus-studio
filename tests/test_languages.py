@@ -35,7 +35,8 @@ def page_texts() -> set[str]:
     markup = Markup()
     markup.feed(page[page.index("<body"):start])
     texts = {" ".join(t.split()) for t in markup.texts if re.search(r"[^\W\d_]", t)}
-    return texts | {js_string(m) for m in re.findall(r"(?<![\w$])T\('((?:[^'\\]|\\.)*)'", page[start:])}
+    code = page[start:] + (ROOT / "sim.js").read_text(encoding="utf-8")
+    return texts | {js_string(m) for m in re.findall(r"(?<![\w$])T\('((?:[^'\\]|\\.)*)'", code)}
 
 
 def server_texts() -> set[str]:
@@ -65,7 +66,8 @@ class LanguageTest(unittest.TestCase):
 
     def test_no_turkish_text_bypasses_the_translation(self):
         page = (ROOT / "app.html").read_text(encoding="utf-8")
-        code = re.sub(r"(?<![\w$])T\('(?:[^'\\]|\\.)*'", "T(", page[page.index("<script>", page.index("<body")):])
+        page = page[page.index("<script>", page.index("<body")):] + (ROOT / "sim.js").read_text(encoding="utf-8")
+        code = re.sub(r"(?<![\w$])T\('(?:[^'\\]|\\.)*'", "T(", page)
         code = re.sub(r"(?m)//.*$", "", code).replace("/ı/g", "")
         self.assertEqual([ln.strip() for ln in code.splitlines() if re.search("[çğışöüÇĞİŞÖÜ]", ln)], [])
 

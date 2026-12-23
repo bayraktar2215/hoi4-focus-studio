@@ -1,0 +1,34 @@
+DMO_take_the_hills = {
+	transfer_state = 903
+	add_named_threat = {
+		threat = 3
+		name = DMO_claim_the_hills
+	}
+}
+
+# The treasury: a money system of its own with a window of its own (interface/DMO_treasury.gui)
+DMO_collect_taxes = {
+	set_temp_variable = { income = num_of_civilian_factories }
+	multiply_temp_variable = { income = 4 }
+	for_each_loop = {
+		array = DMO_loans
+		value = loan
+		set_temp_variable = { interest = loan }
+		multiply_temp_variable = { interest = 0.05 }
+		subtract_from_temp_variable = { income = interest }
+	}
+	set_variable = { DMO_income = income }
+	add_to_variable = { DMO_treasury = DMO_income }
+	DMO_weigh_treasury = yes
+}
+
+DMO_weigh_treasury = {
+	set_variable = { DMO_treasury_level = DMO_treasury }
+	divide_variable = { DMO_treasury_level = 60 }
+	round_variable = DMO_treasury_level
+	clamp_variable = {
+		var = DMO_treasury_level
+		min = 1
+		max = 6
+	}
+}

@@ -336,6 +336,347 @@ check('a phone selects with a long press and pinches to zoom', async (p) => {
   eq(await p.evaluate((b) => state.scale > b * 1.3, before), true, 'zoomed in');
 });
 
+// Opens the play tab with the demo tree of the mod, time standing still.
+const playMod = async (p) => {
+  await p.click('#tab-play');
+  await p.waitForFunction(() => play.game && !play.loading);
+  await p.evaluate(() => { play.speed = 0; });
+};
+const game = (p, fn) => p.evaluate(`((g) => (${fn})(g))(play.game)`);
+
+check('the play tab runs a focus, pays its reward and asks what its event wants', async (p) => {
+  await playMod(p);
+  const [x, y] = await centre(p, 'DMO_new_constitution');
+  await p.mouse.dblclick(x, y);
+  eq(await game(p, g => g.world.focus.id), 'DMO_new_constitution', 'double click');
+  await p.click('#play-skip');
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, document.querySelector('[data-id="DMO_new_constitution"]').dataset.play]), [35, 'done']);
+  const before = await game(p, g => g.view().pp);
+  await p.click('#play-skip');
+  await p.waitForSelector('#play-event .hoi4-ev-opt-btn');
+  eq(await p.evaluate(() => [Boolean(play.clock), play.game.pending.id]), [false, 'DMO_events.1'], 'the event stops time');
+  await p.keyboard.press('2');
+  eq(await p.evaluate(() => document.getElementById('play-event').classList.contains('hidden')), true, 'answered with a key');
+  eq(await game(p, g => g.view().pp) > before + 50, true, 'effect of the option');
+});
+
+check('the played game can be rewound and is still there after a reload', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.begin('DMO_new_constitution'); stopHere(); });
+  await p.keyboard.press('ArrowRight');
+  const day = await game(p, g => g.world.day);
+  await p.keyboard.press('ArrowLeft');
+  eq(await game(p, g => [g.world.day < g.world.start + 35, g.log.length <= 1]), [true, true], 'rewound');
+  await p.evaluate(() => goTo(play.points.length - 1));
+  eq(await game(p, g => g.world.day), day, 'and forward');
+  await p.click('#tab-ref');
+  await p.reload();
+  await p.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await game(p, g => [g.world.day, g.log.length > 1]), [day, true], 'after a reload');
+});
+
+check('the play tab follows changes of the draft and plays up to a focus', async (p) => {
+  await useDraft(p, [node(1, 4, 0, { cost: 1 }), node(2, 4, 1, { cost: 1, prereqs: ['TST_1'] }), node(3, 8, 0, { cost: 9 }), node(4, 6, 2, { cost: 1, prereqGroups: [['TST_2', 'TST_3']] })]);
+  await playMod(p);
+  eq(await p.evaluate(() => [play.src, play.tag]), ['draft', 'TST']);
+  await p.evaluate(() => { PLAY_ACTIONS.plan('TST_4'); stopHere(); });
+  eq(await p.evaluate(() => [...play.plan].sort()), ['TST_1', 'TST_2', 'TST_4'], 'the shortest way');
+  await p.click('#tab-edit');
+  await p.evaluate(() => { getActiveNodes().find(n => n.id === 'TST_1').reward = 'add_political_power = 500'; persistDraft('TST'); });
+  await playMod(p);
+  eq(await game(p, g => g.world.focus && g.world.focus.id), 'TST_1', 'the focus goes on');
+  await p.keyboard.press('ArrowRight');
+  eq(await game(p, g => g.view().pp > 490), true, 'with its new reward');
+});
+
+check('going back to a day keeps what was done before it, and a failed reload keeps the game', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { stopHere(); PLAY_ACTIONS.begin(play.game.focuses.find(f => isOpen(play.game.status(f))).id); stopHere(); goToDay(play.game.world.start + 20); goToDay(play.game.world.start + 9); });
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, Boolean(play.game.world.focus)]), [9, true]);
+  await p.route('**/api/play?*', r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }));
+  await p.evaluate(() => { play.sign = ''; return openPlay(); });
+  eq(await p.evaluate(() => [Boolean(play.game), play.error]), [false, 'x']);
+  await p.unroute('**/api/play?*');
+  await p.evaluate(() => openPlay());
+  eq(await p.evaluate(() => [play.game.world.day - play.game.world.start, Boolean(play.game.world.focus), play.points.every(q => q.day <= play.game.world.day)]), [9, true, true]);
+});
+
+check('panels of the play tab: a decision, the world and code of your own', async (p) => {
+  await playMod(p);
+  await p.click('#play-world');
+  await p.fill('#drawer textarea', 'add_political_power = 200\nadd_ideas = no_such_spirit\nmake_it_rain = yes');
+  await p.click('[data-p="run"]');
+  eq(await game(p, g => [g.view().pp, g.problems.size, [...g.missing.keys()]]), [200, 1, ['make_it_rain']]);
+  await p.click('#play-decisions');
+  await p.click('#drawer [data-p="decide"][data-v="DMO_town_meetings"]');
+  eq(await game(p, g => g.view().pp), 160, 'the decision costs 40');
+  await p.click('#play-report');
+  eq(await p.evaluate(() => /no_such_spirit/.test(document.getElementById('drawer').innerText)), true, 'the report names it');
+});
+
+check('advisors are hired, factories built and technologies researched from their panels', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.game.run('add_political_power = 200'); drawPlay(true); });
+  await p.click('#play-gov');
+  await p.click('.seat.vacant[data-v="seat:political_advisor"]');
+  await p.click('[data-p="hire"][data-v="DMO_selin_moor"]');
+  eq(await game(p, g => [g.view().pp, g.test('has_idea = DMO_selin_moor')]), [50, true], 'hired');
+  await p.waitForFunction(() => [...document.querySelectorAll('.seat img.face')].some(i => i.naturalWidth > 0));
+  await p.click('[data-p="dismiss"][data-v="DMO_selin_moor"]');
+  eq(await game(p, g => g.test('has_idea = DMO_selin_moor')), false, 'dismissed');
+  await p.click('#play-economy');
+  await p.selectOption('[data-keep="building"]', 'infrastructure');
+  await p.click('[data-p="build"][data-v="1"]');
+  eq(await game(p, g => g.economy().queue.map(q => [q.b, q.n])), [['infrastructure', 1]], 'ordered');
+  await p.click('[data-p="go"][data-v="research"]');
+  await p.click('[data-p="unfold"][data-v="slot:1"]');
+  await p.click('[data-p="learn"][data-v="DMO_field_radios"]');
+  eq(await game(p, g => g.research().slots.map(s => s.id)), ['', 'DMO_field_radios', ''], 'in the slot that was opened');
+  await p.click('[data-auto="tech"]');
+  eq(await game(p, g => g.world.auto.tech), true);
+  await p.evaluate(() => { stopHere(); goTo(0); });
+  eq(await game(p, g => [g.research().slots.some(s => s.id), g.economy().queue.length]), [false, 0], 'rewound');
+});
+
+check('a window of the mod opens with its decision, and its buttons work', async (p) => {
+  await playMod(p);
+  await p.click('#play-decisions');
+  await p.click('#drawer [data-p="decide"][data-v="DMO_open_treasury"]');
+  const press = (name) => p.click(`#play-screen button[data-w$="${name}"]`);
+  await press('DMO_treasury_loan'); await press('DMO_treasury_loan');
+  eq(await game(p, g => [g.view().variables.DMO_treasury, document.querySelectorAll('[data-w$="DMO_loan_repay"]').length]), [360, 2], 'two loans');
+  await press('DMO_treasury_factory');
+  await press('DMO_loan_repay');
+  eq(await game(p, g => [g.view().variables.DMO_treasury, g.view().factories.civ]), [110, 8]);
+  await p.click('#play-screen button[data-w$="DMO_treasury_factory"]', { force: true });
+  eq(await p.evaluate(() => [play.game.view().variables.DMO_treasury, document.querySelector('.screen-tip').textContent.includes('\u2717')]), [110, true], 'switched off, and it says why');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [document.getElementById('play-screen').classList.contains('hidden'), play.game.windows().length]), [true, 1], 'hidden, still open in the game');
+  await p.click('#play-screens');
+  const hold = async (selector, change, seen) => {  // time goes on while the button is held down
+    const at = await p.locator(selector).boundingBox();
+    await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await p.mouse.down();
+    await p.evaluate(change);
+    await p.mouse.up();
+    eq(await p.evaluate(seen), true, `${selector} pressed while it changes`);
+  };
+  await hold('#play-screen button[data-w$="DMO_treasury_loan"]', () => { stopHere(); play.game.run('set_variable = { DMO_treasury = 5 }'); drawPlay(true); }, () => play.game.view().variables.DMO_treasury === 105);
+  await p.evaluate(() => { closeScreen(); PLAY_ACTIONS.auto(); stopHere(); });
+  await hold('#play-now [data-p="focus"]', () => { play.game.day(); drawPlay(true); }, () => play.panel.startsWith('focus:'));
+  await p.click('#play-screens');
+  await press('DMO_treasury_close');
+  eq(await game(p, g => g.windows().length), 0, 'closed by its own button');
+});
+
+check('a phone shows the government, the economy and the windows of the mod', async (p) => {
+  await playMod(p);
+  for (const name of ['gov', 'economy']) {
+    await p.tap(`#play-${name}`);
+    eq(await p.evaluate(() => { const d = document.getElementById('drawer-body'); return [d.scrollWidth <= d.clientWidth, d.innerText.length > 100]; }), [true, true], name);
+    await p.tap('#close-drawer-btn');
+  }
+  await p.evaluate(() => PLAY_ACTIONS.decide('DMO_open_treasury'));
+  eq(await p.evaluate(() => { const r = document.querySelector('.screen-stage > div > *').getBoundingClientRect(), d = document.getElementById('play-dock').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= d.top, r.width > 300]; }), [true, true, true, true], 'fits above the controls');
+  await p.tap('#play-screen button[data-w$="DMO_treasury_loan"]');
+  eq(await game(p, g => g.view().variables.DMO_treasury), 260);
+});
+
+check('the AI trial shows on every card how often a focus is taken', async (p) => {
+  await playMod(p);
+  await p.click('#play-report');
+  await p.click('[data-p="study"]');
+  await p.waitForFunction(() => play.study, null, { timeout: 20000 });
+  const shares = await p.evaluate(() => [...document.querySelectorAll('.focus-card .fc-share')].map(e => parseInt(e.textContent, 10)));
+  eq([shares.length, shares.filter(n => n === 100).length, shares.filter(n => n > 0 && n < 100).length], [5, 3, 2]);
+});
+
+check('time stops when the play tab is left, and its page is fully translated', async (p) => {
+  await playMod(p);
+  await p.keyboard.press(' ');
+  eq(await p.evaluate(() => Boolean(play.clock)), true, 'space starts time');
+  await p.click('#play-log');
+  await p.evaluate(() => { stopHere(); PLAY_ACTIONS.decide('DMO_open_treasury'); });
+  const seen = [];
+  for (const name of ['gov', 'economy', 'research', 'decisions', 'log']) seen.push(await p.evaluate((name) => { play.panel = ''; openPanel(name); if (name === 'gov') PLAY_ACTIONS.unfold('seat:political_advisor'); if (name === 'research') PLAY_ACTIONS.unfold('slot:0'); return document.body.innerText; }, name));
+  eq(seen.join('\n').match(/.*[\u00e7\u011f\u0131\u015f\u0130\u011e\u015e].*/g) || [], [], 'Turkish text in the panels');
+  eq(await p.evaluate(() => (document.body.innerText.match(/.*[\u00e7\u011f\u0131\u015f\u0130\u011e\u015e].*/g) || [])), [], 'Turkish text');
+  await p.click('#tab-ref');
+  eq(await p.evaluate(() => [Boolean(play.clock), document.getElementById('hud').offsetHeight]), [false, 0]);
+});
+
+check('a phone can play: the sheet makes room for time and events', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { document.querySelector('[data-id="DMO_new_constitution"]').scrollIntoView(); });
+  const [x, y] = await centre(p, 'DMO_new_constitution');
+  await p.touchscreen.tap(x, y);
+  await p.tap('#drawer [data-p="begin"]');
+  eq(await p.evaluate(() => [document.getElementById('drawer').classList.contains('hidden'), play.game.world.focus.id]), [true, 'DMO_new_constitution']);
+  const box = await p.evaluate(() => { const r = document.getElementById('play-dock').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= innerHeight]; });
+  eq(box, [true, true, true], 'the controls fit');
+  await p.evaluate(() => { stopHere(); play.game.fireEvent('DMO_events.1'); drawPlay(true); });
+  await p.tap('#play-event .hoi4-ev-opt-btn');
+  eq(await game(p, g => g.pending), null);
+});
+
+// The point of the page over the middle of a state.
+const onMap = (p, id) => p.evaluate((id) => {
+  const m = atlas.data, i = m.at.get(id), r = document.querySelector('.map-stage').getBoundingClientRect();
+  return [r.x + (m.cx[i] - atlas.x) * atlas.k, r.y + (m.cy[i] - atlas.y) * atlas.k];
+}, id);
+const openMapOf = async (p) => {
+  await playMod(p);
+  await p.keyboard.press('m');
+  await p.waitForFunction(() => atlas.data && atlas.data.dressed && !atlas.fly);
+};
+// The colour on the screen over a point of the page, from whichever canvas shows it.
+const seen = async (p, [x, y]) => {
+  const shot = await p.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return p.evaluate(async (b64) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()), c = document.createElement('canvas').getContext('2d');
+    c.drawImage(picture, 0, 0);
+    return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, shot.toString('base64'));
+};
+const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 14);
+const rgbOf = (n) => [n & 255, n >> 8 & 255, n >> 16 & 255];
+const tint = (p, id) => p.evaluate((id) => atlas.data.fill[atlas.data.at.get(id)], id);
+
+check('the map shows who owns a state, and follows the game', async (p) => {
+  await openMapOf(p);
+  const [home, foreign] = [await tint(p, 901), await tint(p, 903)];
+  await p.mouse.click(...await onMap(p, 901));
+  eq(await p.evaluate(() => [document.getElementById('drawer-title').textContent, atlas.pick]), ['Capital Region', 901]);
+  eq(home === foreign, false, 'two countries have one colour');
+  await p.evaluate(() => { play.game.run('transfer_state = 903'); drawPlay(true); });
+  await p.waitForTimeout(50);
+  eq(await tint(p, 903), home, 'after the state changed hands');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => atlas.open), false);
+});
+
+check('the graphics card and the worker draw the same map', async (p) => {
+  // The browser of the checks has no graphics card; the processor may play it for once.
+  await p.addInitScript(() => { let c; Object.defineProperty(window, 'MapPainter', { configurable: true, get: () => c, set: (v) => { c = v; c.anyDriver = true; } }); });
+  await p.reload();
+  await p.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await openMapOf(p);
+  eq(await p.evaluate(() => Boolean(atlas.painter)), true, 'WebGL 2 in this browser');
+  const place = async () => { const [x, y] = await onMap(p, 904); return [x + 12, y + 18]; };
+  const look = async () => { await p.waitForTimeout(350); return seen(p, await place()); };
+  eq(alike(await look(), rgbOf(await tint(p, 904))), true, 'drawn by the graphics card');
+  await p.evaluate(() => { play.game.run('transfer_state = 904'); drawPlay(true); });
+  eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'after the state changed hands');
+  await p.keyboard.press('m');
+  await p.evaluate(() => atlas.painter.gl.getExtension('WEBGL_lose_context').loseContext());
+  await p.waitForFunction(() => !atlas.painter);
+  await p.keyboard.press('m');
+  await p.waitForFunction(() => atlas.data.base && !atlas.fly);
+  eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'the worker takes over');
+});
+
+check('the map asks the server for nothing while it is used', async (p) => {
+  await openMapOf(p);
+  const asked = [];
+  p.on('request', (r) => asked.push(r.url()));
+  await p.mouse.move(640, 400);
+  for (const d of [-300, -300, 200]) await p.mouse.wheel(0, d);
+  await p.keyboard.press('d');
+  await p.evaluate(() => { play.game.play(30); drawPlay(true); });
+  for (const mode of ['relation', 'ideology', 'core', 'industry', 'resources', 'people', 'owner']) await p.click(`[data-p="map-mode"][data-v="${mode}"]`);
+  await p.keyboard.press('m');
+  await p.keyboard.press('m');
+  await p.waitForTimeout(200);
+  eq([asked, await p.evaluate(() => atlas.open)], [[], true]);
+});
+
+check('a state, a country and a town can be found on the map', async (p) => {
+  await openMapOf(p);
+  const find = async (text) => { await p.keyboard.press('Control+f'); await p.keyboard.type(text); return p.evaluate(() => [...document.querySelectorAll('#map-find button b')].map(b => b.textContent)); };
+  eq(await find('hillf'), ['Hillford']);
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !atlas.fly);
+  const town = await p.evaluate(() => { const t = atlas.data.towns.find(t => t.name === 'Hillford'), s = document.querySelector('.map-stage'); return [(t.x - atlas.x) * atlas.k / s.clientWidth, (t.y - atlas.y) * atlas.k / s.clientHeight]; });
+  eq(town.map(v => v > 0.1 && v < 0.9), [true, true], 'the town is in view');
+  eq((await find('903')).length, 1, 'by its number');
+  await p.keyboard.press('Enter');
+  eq(await p.evaluate(() => [atlas.pick, document.getElementById('map-find').classList.contains('hidden')]), [903, true]);
+  await p.waitForFunction(() => !atlas.fly);
+  await p.click('.owner-go');
+  await p.waitForFunction(() => atlas.fly);
+  eq(await find('zzz'), []);
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [atlas.open, document.getElementById('map-find').classList.contains('hidden')]), [true, true], 'Esc closes the search first');
+});
+
+check('the map follows relations, and the name of a country', async (p) => {
+  await openMapOf(p);
+  await p.click('[data-p="map-mode"][data-v="relation"]');
+  const before = await tint(p, 904);
+  eq(await tint(p, 901) === before, false);
+  await p.evaluate(() => { const t = play.game.ownerOf(904); play.game.run(`declare_war_on = { target = ${t} type = annex_everything }`); drawPlay(true); });
+  eq(await tint(p, 904) === before, false, 'at war');
+  await p.waitForFunction(() => atlas.data.names.length > 0);
+  await p.evaluate(() => { play.game.countryName = (t) => `The ${t}`; drawPlay(true); });
+  await p.waitForFunction(() => atlas.data.names.some(n => n.text === 'The DMO'));
+});
+
+check('a building can be ordered on the map', async (p) => {
+  await openMapOf(p);
+  await p.mouse.click(...await onMap(p, 901));
+  await p.click('[data-p="build-at"][data-v="industrial_complex:901"]');
+  eq(await game(p, g => g.economy().queue.map(q => [q.id || q.b, q.state])), [['industrial_complex', 'Capital Region']]);
+});
+
+check('a focus leads to its states on the map', async (p) => {
+  await playMod(p);
+  await p.click('.focus-card[data-id="DMO_border_forts"]');
+  await p.click('[data-p="places"]');
+  await p.waitForFunction(() => atlas.data && !atlas.fly);
+  eq(await p.evaluate(() => [atlas.focus, document.querySelector('.map-key').innerText.includes('Border Forts')]), ['DMO_border_forts', true]);
+});
+
+check('production, trade and training work by hand', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('production'));
+  await p.click('[data-p="unfold"][data-v="gear"]');
+  await p.click('[data-p="make"][data-v="DMO_mountain_gun_equipment"]');
+  const lack = () => game(p, g => Object.keys(g.production().lines.find(l => l.id === 'DMO_mountain_gun_equipment').lack).length);
+  eq(await lack(), 1, 'tungsten is missing');
+  await p.click('[data-p="trade"][data-v="tungsten:1"]');
+  eq(await lack(), 0, 'tungsten is bought');
+  await p.click('[data-p="go"][data-v="army"]');
+  await p.click('[data-p="train"]');
+  eq(await game(p, g => g.army().training.map(t => t.name || t.t)), ['Republican Guard']);
+});
+
+check('cards of a large tree are made when they come into view', async (p) => {
+  await useDraft(p, Array.from({ length: 400 }, (_, i) => node(i, (i % 40) * 2, Math.floor(i / 40))));
+  await p.evaluate(() => { state.scale = 1; state.tx = state.ty = 0; applyTransform(); });
+  const cards = () => p.evaluate(() => document.querySelectorAll('.focus-card').length);
+  eq(await cards() < 200, true, 'at first');
+  await p.evaluate(() => { showFocus(getActiveNodes()[399]); });
+  await p.waitForSelector('.focus-card[data-id="TST_399"]');
+  // A card outside the view follows when its group is moved.
+  await p.evaluate(() => { state.multiIds = new Set(getActiveNodes().map(n => n.id)); document.getElementById('mb-down').click(); state.scale = 0.1; state.tx = state.ty = 0; applyTransform(); });
+  eq([await cards(), await at(p, 'TST_0'), await p.evaluate(() => { const [a, b] = ['TST_0', 'TST_39'].map(id => document.querySelector(`[data-id="${id}"]`).style.top); return a === b; })], [400, [0, 1], true]);
+});
+
+check('a phone shows the map and the state that was tapped', async (p) => {
+  await playMod(p);
+  await p.tap('#play-map');
+  await p.waitForFunction(() => atlas.data && !atlas.fly);
+  await p.touchscreen.tap(...await onMap(p, 902));
+  await p.waitForFunction(() => !atlas.fly);
+  eq(await p.evaluate(() => atlas.pick), 902);
+  const [, y] = await onMap(p, 902);
+  eq(await p.evaluate((y) => y < document.getElementById('drawer').getBoundingClientRect().top, y), true, 'the state is above the sheet');
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.

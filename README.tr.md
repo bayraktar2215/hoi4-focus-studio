@@ -5,6 +5,7 @@
 Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event düzenleyicisi. Bilgisayarında küçük bir sunucu açar; telefon veya tabletten de bağlanıp ağacı sürükleyerek tasarlarsın.
 
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
+- **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -28,6 +29,49 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 `run_studio.cmd`, sunucu kapanırsa yeniden de başlatır.
 
+## Oyunu açmadan oyna
+
+**Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır.
+
+- Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
+- Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
+- Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
+- **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
+- **Harita** (`M`): eyaletler ve sahipleri, modun veya oyunun `map/provinces.bmp` dosyasından çizilir. Eyalet el değiştirince harita da değişir; ilişkileri, yönetimleri, çekirdekleri, sanayiyi, kaynakları ve nüfusu da gösterir. Yaklaştıkça şehirler görünür. `Ctrl+F` eyalet, ülke veya şehir bulur, `W` `A` `S` `D` haritayı kaydırır. Bir eyalete dokununca bilgileri açılır, oraya bina dikebilirsin. Odak da söz ettiği eyaletleri haritada gösterir. Sunucu haritanın resmini yalnızca bir kez paketler; tarayıcı onu saklar ve ekran kartıyla, ekran kartı yoksa arka planda çizer.
+- **Ekonomi**: tüketim malları, inşaat sırası, kaynaklar ve bonuslarıyla araştırma.
+- **Üretim**: verimi ve eksik kaynaklarıyla üretim hatları, stok ve pazardan alınan kaynaklar.
+- **Ordu**: tümen şablonları, insan ve teçhizatla eğitim, eldeki tümenler. Teçhizat ve birlik veren ya da alan etkiler buraya işler, bunları soran koşullar da buradan cevaplanır.
+- **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
+- Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
+- Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
+- **Dünya** panelinde istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
+
+Hesaplanmayanlar: muharebe, ikmal, yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO), ittifak hedefleri ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+
+Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, teçhizat, ordular, harita, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
+
+<details>
+<summary>Kullanılan kurallar</summary>
+
+- Odak, maliyet × 7 gün sürer ve günde 1 Politik Güç harcar. Temel kazanç günde 2'dir.
+- İstikrar, Politik Güç kazancını etkiler: %0'da −%50, %50'de etkisiz, %100'de +%20.
+- İktidar partisinin desteği istikrara en çok %15 ekler. Savaş %20 düşürür.
+- `bypass`, odağı ödülsüz tamamlar. `cancel_if_invalid`, `continue_if_invalid` ve `allow_branch` uygulanır.
+- AI her odağın `ai_will_do` değerini rastgele bir sayıyla çarpar ve en yükseğini alır; son biten odağın devamı 1,5 kat sayılır.
+- Oyunun `common/defines` klasöründe tuttuğu sayılar (odak günü, fabrika hızı, verim, araştırma...) oradan okunur; önce oyununki, sonra modunki. İkisinde de yoksa aşağıdaki değerler kullanılır.
+- Hafızadan veya internetteki rehberlerden yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:
+  - Sivil fabrika günde 5 üretim verir, bir yapıda en çok 15'i çalışır, altyapının her seviyesi inşaatı %20 hızlandırır. Oyunun dosyaları yoksa yapı maliyetleri de hafızadandır.
+  - Askeri fabrika günde 4,5 × hattın verimi kadar üretir; verim %10'dan başlar, %50'ye çıkar. Tersane günde 2,5 üretir. Eksik her birim kaynak üretimi %5 düşürür.
+  - Bir sivil fabrika 8 birim kaynak alır. Diğer ülkeler ellerindekinin yarısını satar.
+  - Tümen, eğitim günleri dolunca ve teçhizatı tamamlanınca göreve hazır olur.
+  - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır. Alt teknolojiler, bağlı oldukları teknolojiden sonra araştırılır.
+  - Oyuncunun ülkesine, bir karar grubuna veya odak ekranına bağlı scripted GUI pencereleri çizilir. Animasyonlar ve `ai_` blokları atlanır.
+  - `mean_time_to_happen` içeren eventler 20 günde bir denenir.
+
+Kurallar `sim.js` içindedir. Oyunda farklı işleyen bir şey görürsen oyuna güven ve bir issue aç.
+
+</details>
+
 ## Ayarlar
 
 Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.example.json` dosyasına bak.
@@ -35,6 +79,7 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | Ayar | Anlamı |
 | --- | --- |
 | `modPath` | Mod klasörü. `common/national_focus` bunun içinde olmalı. Windows'ta `/` kullan ya da `\\` yaz. |
+| `gamePath` | Kurulu oyunun klasörü, **Oyna** sekmesi kullanır. Boşsa Steam klasörlerinde aranır. `false` ise oyunun dosyaları okunmaz. Hiçbiri değiştirilmez. |
 | `language` | `auto` (tarayıcının dili), `tr` veya `en`. Herkes sağ üstten kendi dilini seçebilir. |
 | `openBrowser` | `false` yaparsan `run_studio.cmd` açılışta tarayıcı açmaz. |
 | `host`, `port` | Dinlenecek adres. Yerel ağdan bağlanmak için `host` değerini `0.0.0.0` yap. |
@@ -70,7 +115,7 @@ Komut satırından `--mod`, `--config`, `--data`, `--host`, `--port` ve `--open`
 python -m unittest discover tests
 ```
 
-Sayfa testleri gerçek bir tarayıcıda çalışır: `npm install --no-save playwright` ve `npx playwright install chromium` ister, yoksa atlanır.
+Sayfa testleri gerçek bir tarayıcıda çalışır: `npm install --no-save playwright` ve `npx playwright install chromium` ister, yoksa atlanır. **Oyna** sekmesinin kuralları Node.js ile denenir (`node tests/sim_checks.js`).
 
 ---
 

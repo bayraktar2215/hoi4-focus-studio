@@ -1,7 +1,7 @@
 // Lets the app open without a connection. Icons need no handling here: their URLs carry a
 // version and the browser's own cache keeps them.
-const CACHE_NAME = 'focus-studio-v2';
-const SHELL_URLS = ['/', '/manifest.json', '/icon-192.png'];
+const CACHE_NAME = 'focus-studio-v6';
+const SHELL_URLS = ['/', '/sim.js', '/map.js', '/manifest.json', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

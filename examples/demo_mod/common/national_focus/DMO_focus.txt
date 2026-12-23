@@ -42,6 +42,10 @@ focus_tree = {
 					instant_build = yes
 				}
 			}
+			add_timed_idea = {
+				idea = DMO_building_boom
+				days = 365
+			}
 		}
 	}
 
@@ -81,6 +85,13 @@ focus_tree = {
 		}
 		completion_reward = {
 			army_experience = 10
+			902 = {
+				add_building_construction = {
+					type = anti_air_building
+					level = 1
+					instant_build = yes
+				}
+			}
 		}
 	}
 
@@ -95,6 +106,7 @@ focus_tree = {
 		completion_reward = {
 			add_manpower = 10000
 			add_war_support = 0.05
+			add_ideas = DMO_volunteer_corps
 		}
 	}
 }

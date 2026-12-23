@@ -11,12 +11,14 @@ Pillow is optional: it adds WebP output and PNG/JPG -> DDS conversion.
 
 import argparse
 import base64
+import colorsys
 import gzip
 import hashlib
 import http.cookies
 import json
 import io
 import math
+import mmap
 import os
 import re
 import secrets
@@ -42,6 +44,7 @@ except Exception:
 STUDIO_DIR = Path(__file__).resolve().parent
 APP_HTML = STUDIO_DIR / "app.html"
 SW_JS = STUDIO_DIR / "sw.js"
+SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js"}
 
 # One draft can hold a whole tree plus the snapshot it is compared with.
 MAX_DRAFT_BYTES = 16 * 1024 * 1024
@@ -52,6 +55,7 @@ TAG_PATTERN = r"[A-Z][A-Z0-9]{2}"
 CONFIG: dict = {}
 MOD_ROOT = STUDIO_DIR
 MOD_HAS_GIT = False
+GAME_ROOT: Path | None = None  # the installed game: only read, for what the mod does not contain
 STUDIO_TOKEN = ""
 
 
@@ -121,12 +125,15 @@ def load_config(path: Path) -> dict:
 
 def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) -> None:
     """Point the server at a mod folder and a data folder. Must run before serving."""
-    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN
+    global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN, GAME_ROOT
     global DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR
     global EXPORTS_DIR, EVENT_DRAFTS_DIR, EVENT_PICS_DIR, FAVORITES_FILE
     CONFIG = config
+    _PARSED.clear()
+    _TREE_CACHE.clear()
     MOD_ROOT = mod_root
     MOD_HAS_GIT = is_git_root(mod_root)
+    GAME_ROOT = find_game(config.get("gamePath", ""))
     DRAFTS_DIR = data_dir
     DRAFT_ICONS_DIR = DRAFTS_DIR / "icons"
     ICON_DISK_CACHE_DIR = DRAFTS_DIR / ".icon_cache"
@@ -503,6 +510,7 @@ def save_favorites(favs: list[str]) -> list[str]:
 _DRAFT_ICONS_CACHE: tuple[float, dict[str, Path]] = (0.0, {})
 _DRAFT_ICONS_SIG = ""
 _WORKTREE_CACHE_TTL = 15.0
+_BUNDLE_CHECK_SECONDS = 2.0  # how often the files of the mod are looked at for changes
 _REFS_CACHE: tuple[float, dict | None] = (0.0, None)
 _REFS_CACHE_TTL = 10.0
 _REFS_BUILD_LOCK = threading.Lock()
@@ -563,6 +571,7 @@ _FOCUS_BLOCK_KEYS = {
 }
 
 _LOCK = threading.Lock()
+FOREVER = "private, max-age=31536000, immutable"  # for addresses that name the version of what they give
 _BUILD_LOCKS: dict[str, threading.Lock] = {}
 _TREE_CACHE = {}   # (ref, commit) -> {"trees": ..., "spriteMap": ..., "icons": ..., "leaders": ...}
 _PNG_CACHE = {}    # (ref_or_commit, kind, key) -> bytes
@@ -713,21 +722,34 @@ def validate_ref(ref: str) -> tuple[bool, str, str]:
     return False, "", ""
 
 
-def list_ref_files(ref: str, subdirs: list[str]) -> list[str]:
+def file_versions(ref: str, folders: list[str]) -> dict[str, str]:
+    """path -> something that changes with the content: the blob of a branch, or time and size on disk."""
+    found: dict[str, str] = {}
     if ref == "WORKTREE":
-        files = []
-        for sd in subdirs:
-            base = MOD_ROOT / sd
-            if base.is_dir():
-                for p in base.rglob("*"):
-                    if p.is_file():
-                        files.append(str(p.relative_to(MOD_ROOT)).replace("\\", "/"))
-        return sorted(files)
-    git_rev = git_rev_for_ref(ref)
-    rc, out, _ = run_git_bytes(["ls-tree", "-r", "--name-only", git_rev, "--"] + subdirs)
-    if rc != 0:
-        return []
-    return sorted(line.strip() for line in out.decode("utf-8", errors="replace").splitlines() if line.strip())
+        skip = len(str(MOD_ROOT)) + 1
+        todo = [str(MOD_ROOT / folder) for folder in folders]
+        while todo:
+            try:
+                with os.scandir(todo.pop()) as entries:
+                    for entry in entries:
+                        if entry.is_dir():
+                            todo.append(entry.path)
+                        elif entry.is_file():
+                            st = entry.stat()
+                            found[entry.path[skip:].replace("\\", "/")] = f"{st.st_mtime_ns}-{st.st_size}"
+            except OSError:
+                continue
+        return found
+    rc, out, _ = run_git_bytes(["ls-tree", "-r", "-z", git_rev_for_ref(ref), "--", *folders])
+    for line in out.decode("utf-8", errors="replace").split("\0") if rc == 0 else []:
+        info, _, rel = line.partition("\t")
+        if rel:
+            found[rel] = info.split()[2]
+    return found
+
+
+def list_ref_files(ref: str, subdirs: list[str]) -> list[str]:
+    return sorted(file_versions(ref, subdirs))
 
 
 def read_ref_bytes(ref: str, rel_path: str) -> bytes | None:
@@ -742,6 +764,47 @@ def read_ref_bytes(ref: str, rel_path: str) -> bytes | None:
     git_rev = git_rev_for_ref(ref)
     rc, out, _ = run_git_bytes(["show", f"{git_rev}:{rel_clean}"])
     return out if rc == 0 else None
+
+
+FROM_GAME = "game"  # the version of a file that comes from the installed game
+_PARSED: dict[tuple, dict] = {}  # (kind, path) -> {(version, context): what was read from that file}
+PARSED_VERSIONS = 6  # kept of each file: the disk and the branches somebody is looking at
+
+
+def read_many(ref: str, files: list[tuple[str, str]]) -> list[bytes]:
+    """The content of (path, version) pairs. A branch costs one git process, not one per file."""
+    blobs: dict[str, bytes] = {}
+    wanted = [version for _rel, version in files if version != FROM_GAME] if ref != "WORKTREE" else []
+    if wanted:
+        _rc, out, _ = run_git_bytes(["cat-file", "--batch"], stdin="\n".join(wanted).encode() + b"\n")
+        pos = 0
+        for version in wanted:
+            end = out.find(b"\n", pos)
+            if end < 0:
+                break
+            size = int(out[pos:end].split()[-1])
+            blobs[version] = out[end + 1 : end + 1 + size]
+            pos = end + size + 2
+    return [(read_game_bytes(rel) if version == FROM_GAME else blobs.get(version) if wanted else read_ref_bytes(ref, rel)) or b""
+            for rel, version in files]
+
+
+def parse_files(ref: str, kind: str, files, parse, context: str = "") -> list[tuple[str, object]]:
+    """[(path, parse(text, path))]. A file is read again only when it changes, on every branch that has it."""
+    result, new = {}, []
+    for rel, version in files:
+        known = _PARSED.get((kind, rel), {})
+        result[rel] = known.get((version, context))
+        if result[rel] is None:
+            new.append((rel, version))
+    for (rel, version), raw in zip(new, read_many(ref, new)):
+        result[rel] = parse(raw.decode("utf-8-sig", errors="replace"), rel)
+        with _LOCK:
+            known = _PARSED.setdefault((kind, rel), {})
+            known[version, context] = result[rel]
+            while len(known) > PARSED_VERSIONS:  # oldest first: every save of a file leaves one behind
+                del known[next(iter(known))]
+    return list(result.items())
 
 
 def encode_png_rgba(w: int, h: int, rgba: bytes | bytearray) -> bytes:
@@ -883,6 +946,44 @@ def dds_bytes_to_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
     return w, h, rgba
 
 
+def tga_bytes_to_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
+    """Flags are 24 or 32 bit TGA files, plain (2) or run-length encoded (10)."""
+    if len(data) < 18 or data[2] not in (2, 10) or data[16] not in (24, 32):
+        return None
+    w, h = struct.unpack_from("<HH", data, 12)
+    size, pos = data[16] // 8, 18 + data[0]
+    need = w * h * size
+    if not 0 < w * h <= 4096 * 4096:
+        return None
+    if data[2] == 2:
+        px = data[pos : pos + need]
+    else:
+        px = bytearray()
+        while len(px) < need and pos < len(data):
+            count = (data[pos] & 127) + 1
+            if data[pos] & 128:
+                px += data[pos + 1 : pos + 1 + size] * count
+                pos += 1 + size
+            else:
+                px += data[pos + 1 : pos + 1 + count * size]
+                pos += 1 + count * size
+    if len(px) < need:
+        return None
+    rgba = bytearray(b"\xff") * (w * h * 4)
+    top_down = bool(data[17] & 32)
+    for y in range(h):
+        row = px[(y if top_down else h - 1 - y) * w * size :][: w * size]
+        at = y * w * 4
+        rgba[at : at + w * 4 : 4] = row[2::size]
+        rgba[at + 1 : at + w * 4 : 4] = row[1::size]
+        rgba[at + 2 : at + w * 4 : 4] = row[0::size]
+        if size == 4:
+            rgba[at + 3 : at + w * 4 : 4] = row[3::size]
+    if size == 4 and not any(rgba[3::4]):  # no alpha was drawn: the picture is meant to be opaque
+        rgba[3::4] = b"\xff" * (w * h)
+    return w, h, rgba
+
+
 def sample_bilinear(buf: bytearray, w: int, h: int, fx: float, fy: float) -> list[int]:
     fx = max(0.0, min(w - 1.0001, fx))
     fy = max(0.0, min(h - 1.0001, fy))
@@ -945,6 +1046,12 @@ def build_pwa_icon_192() -> bytes:
 def strip_comments(text: str) -> str:
     cleaned = []
     for line in text.splitlines():
+        if "#" not in line:
+            cleaned.append(line)
+            continue
+        if '"' not in line:
+            cleaned.append(line.split("#", 1)[0])
+            continue
         out = []
         in_str = False
         esc = False
@@ -968,39 +1075,41 @@ def strip_comments(text: str) -> str:
     return "\n".join(cleaned)
 
 
-def parse_yml_into(text: str, out: dict) -> None:
-    for line in text.splitlines():
-        m = re.match(r'^\s+([A-Za-z0-9_.-]+):\d*\s+"(.*)"\s*(?:#.*)?$', line)
-        if m:
-            out[m.group(1)] = m.group(2).replace("\\n", "\n").replace('\\"', '"')
+_LOC_RE = re.compile(r'^[ \t]+([A-Za-z0-9_.-]+):\d*[ \t]+"(.*)"[ \t\r]*(?:#.*)?$', re.M)
 
 
-def parse_gfx_sprites(text: str, sprite_map: dict) -> None:
+def parse_loc(text: str, _rel: str = "") -> dict[str, str]:
+    return {k: v.replace("\\n", "\n").replace('\\"', '"') if "\\" in v else v for k, v in _LOC_RE.findall(text)}
+
+
+def asset_path(path: str) -> str:
+    """gfx/a/b.dds, however the script writes it: gfx//a//b.dds and gfx\\\\a\\\\b.dds are common."""
+    return re.sub(r"[\\/]+", "/", path).lstrip("/")
+
+
+_TEXTURE_RE = re.compile(r'\btexturefile\d?\s*=\s*(?:"([^"\n]+)"|([^\s"}]+))', re.I)
+
+
+def parse_textures(text: str, _rel: str = "") -> list[str]:
+    return [asset_path(a or b) for a, b in _TEXTURE_RE.findall(strip_comments(text))]
+
+
+def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
+    sprites: dict[str, str] = {}
     text = strip_comments(text)
     pat = re.compile(r"\b[Ss]priteType\s*=\s*\{")
     pos = 0
-    while True:
-        m = pat.search(text, pos)
-        if not m:
-            break
-        start = m.end()
-        depth = 1
-        i = start
-        while i < len(text) and depth > 0:
-            if text[i] == "{":
-                depth += 1
-            elif text[i] == "}":
-                depth -= 1
-            i += 1
-        blk = text[start : i - 1]
-        pos = i
+    while m := pat.search(text, pos):
+        pos = find_block_end(text, m.end())
+        blk = text[m.end() : pos - 1]
         nm = re.search(r'name\s*=\s*"([^"]+)"', blk)
         tf = re.search(r'texturefile\s*=\s*"([^"]+)"', blk, re.I)
         if nm and tf:
             sname = nm.group(1)
-            tpath = tf.group(1).replace("\\", "/")
+            tpath = asset_path(tf.group(1))
             if not sname.endswith("_shine"):
-                sprite_map[sname] = tpath
+                sprites[sname] = tpath
+    return sprites
 
 
 def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[dict], str]:
@@ -1178,12 +1287,38 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
     return items, "\n".join(head)
 
 
+# Everything the bundle and the play data are read from.
+SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/english", "gfx/leaders", "gfx/flags",
+                  "gfx/interface/goals", "history/countries", "history/states", "common/ideas", "common/characters",
+                  "common/scripted_effects", "common/scripted_triggers", "common/country_leader", "common/decisions",
+                  "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
+                  "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/technologies",
+                  "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod"]
+
+
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
     with _LOCK:
         cached = _TREE_CACHE.get((ref, commit_key))
-    if cached and (ref != "WORKTREE" or (time.monotonic() - cached["_builtAt"]) < _WORKTREE_CACHE_TTL):
+    if not cached or ref != "WORKTREE" or time.monotonic() - cached["_checkedAt"] < _BUNDLE_CHECK_SECONDS:
         return cached
-    return None
+    if worktree_signature(cached["textures"]) != cached["_signature"]:
+        return None
+    cached["_checkedAt"] = time.monotonic()
+    return cached
+
+
+def descriptor_time() -> int:
+    descriptor = MOD_ROOT / SOURCE_FOLDERS[-1]
+    return descriptor.stat().st_mtime_ns if descriptor.is_file() else 0
+
+
+def worktree_signature(textures: list[str], files: dict | None = None, descriptor: int | None = None) -> tuple:
+    """Changes with the mod on disk. A build passes what it has read, so that a file saved meanwhile counts as new."""
+    if files is None:
+        files = file_versions("WORKTREE", SOURCE_FOLDERS[:-1])
+    return (hash(frozenset(files.items())), worktree_asset_signature(textures, files),
+            descriptor_time() if descriptor is None else descriptor)
 
 
 def build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1196,20 +1331,12 @@ def build_ref_bundle(ref: str, commit_key: str) -> dict:
         return _cached_bundle(ref, commit_key) or _build_ref_bundle(ref, commit_key)
 
 
-def read_localisation(ref: str) -> dict:
-    loc = {}
-    for yml in list_ref_files(ref, ["localisation/english"]):
-        if yml.endswith(".yml"):
-            raw = read_ref_bytes(ref, yml)
-            if raw:
-                parse_yml_into(raw.decode("utf-8-sig", errors="replace"), loc)
-    return loc
-
-
-def worktree_asset_signature(paths) -> str:
-    """Changes whenever a texture on disk changes, so browsers can cache icons by this value."""
-    h = hashlib.blake2b(digest_size=8)
-    for rel in sorted({str(p).replace("\\", "/").lstrip("/") for p in paths}):
+def worktree_asset_signature(textures: list[str], files: dict) -> str:
+    """Changes whenever a picture on disk changes, so browsers can cache it by this value."""
+    h = hashlib.blake2b(repr(sorted((rel, v) for rel, v in files.items() if rel.startswith("gfx/"))).encode(), digest_size=8)
+    for rel in textures:
+        if rel in files:
+            continue
         try:
             st = (MOD_ROOT / rel).stat()
         except OSError:
@@ -1233,32 +1360,31 @@ def tree_tag(stem: str, head: str) -> str:
 
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
-    loc = read_localisation(ref)
-
-    sprite_map = {}
-    for gfx in list_ref_files(ref, ["interface"]):
-        if gfx.endswith(".gfx") and not gfx.endswith("_shine.gfx"):
-            raw = read_ref_bytes(ref, gfx)
-            if raw:
-                parse_gfx_sprites(raw.decode("utf-8-sig", errors="replace"), sprite_map)
+    started = time.monotonic()
+    descriptor = descriptor_time()
+    files = file_versions(ref, SOURCE_FOLDERS)
+    inside = lambda folder, ext: sorted((rel, v) for rel, v in files.items() if rel.startswith(folder + "/") and rel.endswith(ext))
+    loc_files = inside("localisation/english", ".yml")
+    gfx_files = [f for f in inside("interface", ".gfx") if not f[0].endswith("_shine.gfx")]
+    loc, sprite_map = {}, {}
+    for _rel, entries in parse_files(ref, "loc", loc_files, parse_loc):
+        loc.update(entries)
+    for _rel, entries in parse_files(ref, "gfx", gfx_files, parse_gfx_sprites):
+        sprite_map.update(entries)
 
     leaders = {}
-    for lp in list_ref_files(ref, ["gfx/leaders"]):
-        if lp.lower().endswith(".dds"):
+    for lp in sorted(files):
+        if lp.startswith("gfx/leaders/") and lp.lower().endswith(".dds"):
             parts = lp.split("/")
             # gfx/leaders/<TAG>/x.dds; the game also has folders such as gfx/leaders/Europe
             if len(parts) >= 4 and re.fullmatch(TAG_PATTERN, parts[2]):
                 leaders[parts[2]] = lp
 
     trees = {}
-    for fp in list_ref_files(ref, ["common/national_focus"]):
-        if not fp.endswith(".txt"):
-            continue
-        raw = read_ref_bytes(ref, fp)
-        if not raw:
-            continue
-        text = raw.decode("utf-8-sig", errors="replace")
-        parsed, head = parse_focus_tree_text(text, loc, sprite_map)
+    # Titles come from the localisation, so the trees are read again when that changes.
+    context = hashlib.blake2b(repr((loc_files, gfx_files)).encode(), digest_size=8).hexdigest()
+    for fp, (parsed, head) in parse_files(ref, "tree", inside("common/national_focus", ".txt"),
+                                          lambda text, _rel: parse_focus_tree_text(text, loc, sprite_map), context):
         if not parsed:
             continue
         tag = tree_tag(Path(fp).stem, head)
@@ -1279,7 +1405,7 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
             and (MOD_ROOT / v.replace("\\", "/").lstrip("/")).is_file()
         )
     else:
-        existing_goal_files = {p.lower() for p in list_ref_files(ref, ["gfx/interface/goals"])}
+        existing_goal_files = {rel.lower() for rel in files}
         goal_icons = sorted(
             k for k, v in sprite_map.items()
             if "gfx/interface/goals/" in v.lower()
@@ -1294,13 +1420,742 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
         "goalIcons": goal_icons,
         "leaders": leaders,
         "loc": loc,
-        "assetSig": (worktree_asset_signature([*sprite_map.values(), *leaders.values()])
-                     if ref == "WORKTREE" else commit_key),
-        "_builtAt": time.monotonic(),
+        "files": files,
+        "context": context,
+        "assetSig": commit_key,
+        "_builtAt": started,
+        "_checkedAt": started,
     }
+    if ref == "WORKTREE":
+        # Also those that are no plain sprites: backgrounds of windows and bars.
+        bundle["textures"] = sorted({t for _rel, found in parse_files(ref, "textures", gfx_files, parse_textures) for t in found})
+        bundle["_signature"] = worktree_signature(bundle["textures"], files, descriptor)
+        bundle["assetSig"] = bundle["_signature"][1]
     with _LOCK:
         _TREE_CACHE[(ref, commit_key)] = bundle
     return bundle
+
+
+# ------------------------------------------------------------------------- play
+# What the play tab needs to run a tree without the game: the start of the country, its spirits,
+# decisions, characters and states. Files of the mod come first and the installed game fills the gaps,
+# in the way the game itself combines them (same path: the mod wins; replace_path: the folder is the mod's).
+
+def find_game(wanted: object) -> Path | None:
+    """The folder of the installed game. `gamePath: false` in the config turns the search off."""
+    if wanted is False:
+        return None
+    if wanted:
+        folder = Path(str(wanted))
+        return folder.resolve() if (folder / "common").is_dir() else None
+    home = Path.home()
+    steam = [home / ".steam/steam", home / ".local/share/Steam",
+             home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+             home / "Library/Application Support/Steam"]
+    if sys.platform == "win32":
+        import winreg
+        steam = [Path("C:/Program Files (x86)/Steam")]
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+                steam.insert(0, Path(winreg.QueryValueEx(key, "SteamPath")[0]))
+        except OSError:
+            pass
+    for root in steam:
+        libraries = [root]
+        try:
+            listed = (root / "steamapps/libraryfolders.vdf").read_text(encoding="utf-8", errors="replace")
+            libraries += [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', listed)]
+        except OSError:
+            pass
+        for lib in libraries:
+            folder = lib / "steamapps/common/Hearts of Iron IV"
+            if (folder / "common").is_dir():
+                return folder.resolve()
+    return None
+
+
+_GAME_CACHE: dict = {}  # (game folder, what) -> parsed content; the game's files do not change while we run
+_GAME_LOCK = threading.RLock()
+
+
+def from_game(what: str, build):
+    with _GAME_LOCK:
+        key = (GAME_ROOT, what)
+        if key not in _GAME_CACHE:
+            _GAME_CACHE[key] = build()
+        return _GAME_CACHE[key]
+
+
+def read_game_path(rel: str) -> Path | None:
+    if GAME_ROOT is None:
+        return None
+    target = (GAME_ROOT / rel).resolve()
+    return target if GAME_ROOT in target.parents and target.is_file() else None
+
+
+def read_game_bytes(rel: str) -> bytes | None:
+    target = read_game_path(rel)
+    return target.read_bytes() if target else None
+
+
+def game_files(folder: str) -> list[str]:
+    if GAME_ROOT is None or not (GAME_ROOT / folder).is_dir():
+        return []
+    return from_game(f"files {folder}", lambda: sorted(
+        p.relative_to(GAME_ROOT).as_posix() for p in (GAME_ROOT / folder).rglob("*") if p.is_file()))
+
+
+def read_game_tables(folder: str, ext: str, parse) -> dict[str, str]:
+    def build() -> dict[str, str]:
+        table: dict[str, str] = {}
+        for rel in game_files(folder):
+            if rel.endswith(ext) and not rel.endswith("_shine.gfx"):
+                table.update(parse(read_game_bytes(rel).decode("utf-8-sig", errors="replace")))
+        return table
+    return from_game(folder, build) if GAME_ROOT else {}
+
+
+def game_sprites() -> dict[str, str]:
+    return read_game_tables("interface", ".gfx", parse_gfx_sprites)
+
+
+def game_localisation() -> dict[str, str]:
+    return read_game_tables("localisation/english", ".yml", parse_loc)
+
+
+def game_goal_icons() -> list[str]:
+    return sorted(k for k, v in game_sprites().items() if v.lower().startswith("gfx/interface/goals/"))
+
+
+def replaced_folders(ref: str) -> set[str]:
+    raw = read_ref_bytes(ref, "descriptor.mod") or b""
+    text = raw.decode("utf-8-sig", errors="replace")
+    return {p.strip("/").lower() for p in re.findall(r'^\s*replace_path\s*=\s*"([^"]+)"', text, re.M)}
+
+
+def read_events(ref: str, bundle: dict) -> list[dict]:
+    uploaded = list_event_pics()
+    files = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("events/") and rel.endswith(".txt"))
+    parsed = parse_files(ref, "events", files, lambda text, rel: parse_events_text(text, bundle["loc"], rel), bundle["context"])
+    return [{**ev, "hasPic": bool(ev["picture"]) and (ev["picture"] in uploaded or ev["picture"] in bundle["spriteMap"])}
+            for _rel, events in parsed for ev in events]
+
+
+def squeeze(body: str) -> str:
+    """One space for every gap outside quotes: the scripts are only read by the page's parser."""
+    return re.sub(r'("(?:\\.|[^"\\\n])*")|\s+', lambda m: m[1] or " ", body).strip()
+
+
+def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
+    """(name, body) of the top-level blocks of a script, or of the blocks inside each `wrapper = { }`."""
+    top = [(key, body) for key, _op, body, is_block in iter_entries(strip_comments(text)) if is_block]
+    if not wrapper:
+        return top
+    return [(k, b) for key, body in top if key == wrapper for k, _op, b, sub in iter_entries(body) if sub]
+
+
+def parse_ideas(text: str, _rel: str) -> dict[str, dict]:
+    ideas = {}
+    for category, body in blocks_in(text, "ideas"):
+        entries = list(iter_entries(body))
+        kinds = {k for k, _op, v, sub in entries if not sub and v == "yes"}
+        kind = {"designer": True} if "designer" in kinds else {}
+        ideas.update((key, {"cat": category, "law": "law" in kinds, **kind, "body": squeeze(blk)})
+                     for key, _op, blk, is_block in entries if is_block)
+    return ideas
+
+
+def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
+    """What the research screen needs of each technology. Doctrines cost experience and are left out."""
+    constants = dict(re.findall(r"^\s*(@\w+)\s*=\s*([-\d.]+)", text, re.M))
+    techs = {}
+    for name, body in blocks_in(text, "technologies"):
+        tech: dict = {"cost": 1, "year": 0, "folder": "", "cats": [], "to": [], "needs": [], "xor": [], "gives": [], "mods": ""}
+        numbers, doctrine = [], False
+        for key, op, value, is_block in iter_entries(body):
+            low = key.lower()
+            if not is_block:
+                value = constants.get(value, value)
+                if low == "doctrine":
+                    doctrine = value == "yes"
+                elif low in ("research_cost", "start_year"):
+                    tech["cost" if low == "research_cost" else "year"] = script_number(value, 0)
+                elif re.fullmatch(r"-?[\d.]+", value) and low not in ("xp_unlock_cost", "xp_boost_cost", "force_use_small_tech_layout"):
+                    numbers.append(f"{key} {op} {value}")
+            elif low == "folder":
+                tech["folder"] = next((v.strip('"') for k, _o, v, sub in iter_entries(value) if k == "name" and not sub), "")
+            elif low == "path":
+                tech["to"] += [v for k, _o, v, sub in iter_entries(value) if k == "leads_to_tech" and not sub]
+            elif low in ("categories", "xor", "enable_equipments", "sub_technologies"):
+                tech[{"categories": "cats", "xor": "xor", "enable_equipments": "gives"}.get(low, "subs")] = value.split()
+            elif low == "dependencies":
+                tech["needs"] = [k for k, *_rest in iter_entries(value)]
+            elif low == "enable_building":
+                tech["gives"] += [v for k, _o, v, sub in iter_entries(value) if k == "building" and not sub]
+            elif low in ("allow", "allow_branch", "on_research_complete"):
+                tech[low] = squeeze(value)
+        tech["mods"] = " ".join(numbers)
+        if not doctrine:
+            techs[name] = {k: v for k, v in tech.items() if v}
+    return techs
+
+
+NAVAL = re.compile(r"ship|submarine|carrier|convoy|naval|harbou?r")
+
+
+def parse_equipment(text: str, rel: str) -> dict[str, dict]:
+    """What one piece costs. `mod`: a module of a design, `arch`: only stands for its models, `sea`: built in dockyards."""
+    constants = dict(re.findall(r"^\s*(@\w+)\s*=\s*([-\d.]+)", text, re.M))
+    number = lambda v: script_number(constants.get(v, v), 0)
+    numbers = lambda body: {k: number(v) for k, _op, v, sub in iter_entries(body) if not sub}
+    is_module, found = "/modules/" in rel, {}
+    copies = [] if is_module else blocks_in(text, "duplicate_archetypes")
+    for name, body in [*blocks_in(text, "equipment_modules" if is_module else "equipments"), *copies]:
+        top = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(body)}
+        if is_module:
+            item = {"mod": 1, "cost": numbers(top.get("add_stats", "")).get("build_cost_ic"),
+                    "times": numbers(top.get("multiply_stats", "")).get("build_cost_ic"), "res": numbers(top.get("build_cost_resources", ""))}
+        else:
+            item = {"arch": int(top.get("is_archetype") == "yes"), "of": top.get("archetype"), "from": top.get("parent"), "year": number(top.get("year", "")),
+                    "cost": number(top["build_cost_ic"]) if "build_cost_ic" in top else None,
+                    "res": numbers(top["resources"]) if "resources" in top else None,
+                    "on": int(top.get("active") == "yes"), "no": int(top.get("is_buildable") == "no"), "if": squeeze(top.get("can_be_produced", "")),
+                    "kind": top.get("interface_category") or top.get("type", "").split(" ")[0], "parts": top.get("module_slots") and 1}
+            item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
+        # A price of its own may be 0; everything else is left out when it is empty.
+        found[name] = {k: v for k, v in item.items() if v or (v is not None and k in ("cost", "res") and not is_module)}
+    for name, _body in copies:
+        found[name] = {**found[name], "arch": 1, "copy": found[name].pop("of", "")}
+    return found
+
+
+def add_copies(equipment: dict[str, dict]) -> dict[str, dict]:
+    """A copied archetype has the models of its original: light_tank_chassis_1 gives light_tank_destroyer_chassis_1."""
+    for name, item in [(k, v) for k, v in equipment.items() if v.get("copy")]:
+        origin = item.pop("copy")
+        item.setdefault("from", origin)
+        for model, own in [(k, v) for k, v in equipment.items() if v.get("of") == origin and k.startswith(origin)]:
+            equipment.setdefault(name + model[len(origin):], {**own, "of": name, "from": model, "like": model})
+    return equipment
+
+
+def parse_units(text: str, _rel: str) -> dict[str, dict]:
+    """Men, equipment and days of training of each battalion."""
+    units = {}
+    for name, body in blocks_in(text, "sub_units"):
+        top = {k: v for k, _op, v, _sub in iter_entries(body)}
+        units[name] = {"mp": script_number(top.get("manpower", ""), 0), "days": script_number(top.get("training_time", ""), 0),
+                       "need": {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top.get("need", "")) if not sub}}
+    return units
+
+
+def parse_orders(text: str, _rel: str) -> dict:
+    """The armies of a file in history/units: templates, how many divisions use each, and what it runs at once."""
+    orders: dict = {"templates": [], "divisions": {}, "run": ""}
+    for key, body in blocks_in(text):
+        if key == "division_template":
+            orders["templates"].append(squeeze(body))
+        elif key == "units":
+            for kind, _op, division, sub in iter_entries(body):
+                name = next((v.strip('"') for k, _o, v, _s in iter_entries(division) if k == "division_template"), "") if sub and kind == "division" else ""
+                if name:
+                    orders["divisions"][name] = orders["divisions"].get(name, 0) + 1
+        elif key == "instant_effect":
+            orders["run"] += " " + squeeze(body)
+    return orders
+
+
+# The rules that the play tab reads from common/defines, where the game or the mod has them.
+DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREASE", "BASE_TECH_COST", "BASE_YEAR_AHEAD_PENALTY_FACTOR", "BASE_RESEARCH_POINTS_SAVED",
+           "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
+           "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
+           "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT"}
+
+
+def parse_defines(text: str, _rel: str) -> dict[str, float]:
+    text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", "", text, flags=re.S)
+    return {name: script_number(value, 0) for name, value in re.findall(r"\b([A-Z][A-Z_]+)\s*=\s*(-?[\d.]+)", text) if name in DEFINES}
+
+
+_SPRITE_TYPE_RE = re.compile(r"\b(spriteType|corneredTileSpriteType|frameAnimatedSpriteType|progressbartype|maskedShieldType|textSpriteType)\s*=\s*\{", re.I)
+
+
+def parse_gfx_details(text: str, _rel: str = "") -> dict[str, dict]:
+    """Pictures as the windows need them: file, frames in a row, stretched borders, bars."""
+    found, text, pos = {}, strip_comments(text), 0
+    while m := _SPRITE_TYPE_RE.search(text, pos):
+        pos = find_block_end(text, m.end())
+        block = text[m.end() : pos - 1]
+        fields = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(block)}
+        pair = lambda key: [script_number(v, 0) for _k, _op, v, sub in iter_entries(fields.get(key, "")) if not sub]
+        kind = m.group(1).lower()
+        sprite = {"file": asset_path(fields.get("texturefile") or fields.get("texturefile1") or "")}
+        if fields.get("noofframes", "1") != "1":
+            sprite["frames"] = script_number(fields["noofframes"], 1)
+        if kind.startswith("cornered") and pair("bordersize"):
+            sprite["border"] = pair("bordersize")
+        if kind == "progressbartype":
+            sprite["bar"] = [[script_number(x, 0) for x in re.findall(r"[\d.]+", fields.get(k, ""))] for k in ("color", "colortwo")]
+            sprite["under"] = asset_path(fields.get("texturefile2", ""))
+            sprite["up"] = fields.get("horizontal") == "no"
+        if pair("size"):
+            sprite["size"] = pair("size")
+        if fields.get("name"):
+            found[fields["name"]] = sprite
+    return found
+
+
+def parse_gui(text: str, _rel: str = "") -> dict[str, str]:
+    """The windows of an interface file by name."""
+    windows = {}
+    for key, body in blocks_in(text):
+        if key.lower() == "guitypes":
+            for _kind, _op, window, sub in iter_entries(body):
+                name = next((v.strip('"') for k, _o, v, inner in iter_entries(window) if k.lower() == "name" and not inner), "") if sub else ""
+                if name:
+                    windows[name] = squeeze(window)
+    return windows
+
+
+def image_size(raw: bytes) -> tuple[int, int] | None:
+    """Width and height from the first bytes of a picture."""
+    if raw[:4] == b"DDS " and len(raw) >= 20:
+        height, width = struct.unpack_from("<II", raw, 12)
+    elif raw[:8] == b"\x89PNG\r\n\x1a\n" and len(raw) >= 24:
+        width, height = struct.unpack_from(">II", raw, 16)
+    elif len(raw) >= 18 and raw[2] in (2, 10):  # TGA
+        width, height = struct.unpack_from("<HH", raw, 12)
+    else:
+        return None
+    return width, height
+
+
+def parse_decisions(text: str, _rel: str) -> list[tuple[str, str, str]]:
+    return [(category, key, squeeze(blk)) for category, body in blocks_in(text)
+            for key, _op, blk, is_block in iter_entries(body) if is_block]
+
+
+def parse_bookmarks(text: str, _rel: str) -> list[tuple[str, str]]:
+    marks = [{k: v.strip('"') for k, _op, v, sub in iter_entries(body) if not sub} for _name, body in blocks_in(text, "bookmarks")]
+    return [(m.get("name", ""), m["date"]) for m in marks if "date" in m]
+
+
+def meant_for(tag: str, *bodies: str) -> bool:
+    """False when `allowed` or `trigger` names other countries only: that can never happen to `tag`."""
+    allowed = next((v for body in bodies for k, _op, v, sub in iter_entries(body) if sub and k in ("allowed", "trigger")), "")
+    if re.search(r"\bNOT\b", allowed):
+        return True
+    named = re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed)
+    return not named or tag in named
+
+
+def parse_states(text: str, _rel: str) -> list[dict]:
+    states = []
+    for key, body in blocks_in(text):
+        top = {k: v for k, _op, v, _sub in iter_entries(body)}
+        sid = script_number(top.get("id", ""), 0)
+        if key != "state" or not sid:
+            continue
+        entries = list(iter_entries(top.get("history", "")))
+        state = {
+            "id": sid, "name": top.get("name", "").strip('"'), "mp": script_number(top.get("manpower", ""), 0),
+            "cat": top.get("state_category", "").strip('" \n\t'),
+            "owner": next((v for k, _op, v, sub in entries if k == "owner" and not sub), ""),
+            "cores": [v for k, _op, v, sub in entries if k == "add_core_of" and not sub],
+            "b": {k: script_number(v, 0) for name, _op, blk, is_block in entries if name == "buildings" and is_block
+                  for k, _o, v, sub in iter_entries(blk) if not sub},
+        }
+        if "resources" in top:
+            state["r"] = {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top["resources"]) if not sub}
+        later = [[k, squeeze(v)] for k, _op, v, sub in entries if sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", k)]
+        if later:
+            state["later"] = later
+        # For the map alone: the provinces, and the towns among them with their worth.
+        towns = [v.split() for k, _op, v, sub in entries if k == "victory_points" and sub]
+        state["map"] = (" ".join(top.get("provinces", "").split()), [[t[0], script_number(t[1], 0)] for t in towns if len(t) == 2])
+        states.append(state)
+    return states
+
+
+_WORD_RE = re.compile(r"[A-Za-z_][\w.\-]*")
+_EVENT_ID_RE = re.compile(r"[A-Za-z_]\w*\.\d+")
+
+
+def play_library(ref: str, bundle: dict) -> dict:
+    """Everything the play tab may need from a source; kept with the bundle, so made once per change."""
+    with bundle.setdefault("playLock", threading.Lock()):
+        if "play" not in bundle:
+            bundle["play"] = _play_library(ref, bundle)
+        return bundle["play"]
+
+
+def source_files(ref: str, versions: dict[str, str], folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
+    """The files of a folder in the order in which the game reads them, from the mod or else the game."""
+    replaced = replaced_folders(ref)
+    found = {rel.lower(): (rel, FROM_GAME) for rel in game_files(folder) if rel.rsplit("/", 1)[0].lower() not in replaced}
+    found.update((rel.lower(), (rel, v)) for rel, v in versions.items() if rel.startswith(folder + "/"))
+    return [found[k] for k in sorted(found) if k.endswith(ext)]
+
+
+def _play_library(ref: str, bundle: dict) -> dict:
+    def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
+        return source_files(ref, bundle["files"], folder, ext)
+
+    def read(kind: str, folder: str, parse) -> list:
+        return [value for _rel, value in parse_files(ref, kind, files(folder), parse)]
+
+    def blocks(folder: str, wrapper: str = "") -> dict[str, str]:
+        return {name: body for part in read(folder, folder, lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, wrapper)])
+                for name, body in part}
+
+    def joined(kind: str, folder: str, parse) -> list:
+        return [item for part in read(kind, folder, parse) for item in part]
+
+    defined = re.compile(r'\bname\s*=\s*"?([\w.\-]+)')
+    tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
+    return {
+        "countries": files("history/countries"),
+        "ideas": {k: v for part in read("ideas", "common/ideas", parse_ideas) for k, v in part.items()},
+        "effects": blocks("common/scripted_effects"),
+        "triggers": blocks("common/scripted_triggers"),
+        "characters": blocks("common/characters", "characters"),
+        "traits": blocks("common/country_leader", "leader_traits"),
+        "opinions": blocks("common/opinion_modifiers", "opinion_modifiers"),
+        "dynamic": blocks("common/dynamic_modifiers"),
+        "ideologies": blocks("common/ideologies", "ideologies"),
+        "categories": blocks("common/decisions/categories"),
+        "decisions": joined("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)),
+        "states": [{k: v for k, v in s.items() if k != "map"} for s in joined("states", "history/states", parse_states)],
+        "ground": [(s["id"], *s["map"]) for s in joined("states", "history/states", parse_states)],
+        "tags": dict(joined("tags", "common/country_tags", lambda text, _rel: tag_line.findall(strip_comments(text)))),
+        "bookmarks": joined("bookmarks", "common/bookmarks", parse_bookmarks),
+        "onActions": joined("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]),
+        "events": {ev["id"]: ev for ev in read_events(ref, bundle)},
+        "ideaTags": blocks("common/idea_tags", "idea_categories"),
+        "buildings": blocks("common/buildings", "buildings"),
+        "techs": {k: v for part in read("technologies", "common/technologies", parse_technologies) for k, v in part.items()},
+        "resources": list(blocks("common/resources", "resources")),
+        "statics": blocks("common/modifiers"),
+        "bops": blocks("common/bop"),
+        "equipment": add_copies({k: dict(v) for part in read("equipment", "common/units/equipment", parse_equipment) for k, v in part.items()}),
+        "units": {k: v for _rel, part in parse_files(ref, "units", [f for f in files("common/units") if f[0].count("/") == 2], parse_units) for k, v in part.items()},
+        "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
+        "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
+        "guis": blocks("common/scripted_guis", "scripted_gui"),
+        "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
+                                                        lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
+                          if (m := defined.search(body))},
+    }
+
+
+# Windows of the map or of another country's screens have nothing to open them here.
+OWN_WINDOWS = {"player_context", "decision_category", "national_focus_context", "selected_country_context", ""}
+IDEA_SLOTS = {"political_advisor", "theorist", "army_chief", "navy_chief", "air_chief", "high_command", "tank_manufacturer", "naval_manufacturer",
+              "aircraft_manufacturer", "materiel_manufacturer", "industrial_concern", "mobilization_laws", "economy", "trade_laws"}
+_IMAGE_SIZES: dict[tuple, tuple | None] = {}
+
+
+def pick_windows(ref: str, bundle: dict, guis: dict[str, str]) -> dict[str, str]:
+    """The windows that the scripted GUIs open, and the entries of their lists."""
+    wanted = {name for body in guis.values() for name in re.findall(r'\b(?:window_name|entry_container)\s*=\s*"?([\w.\-]+)', body)}
+    if not wanted:
+        return {}
+    inside = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("interface/") and rel.endswith(".gui"))
+    found = {name: body for _rel, windows in parse_files(ref, "gui", inside, parse_gui) for name, body in windows.items() if name in wanted}
+    missing = wanted - found.keys()
+    for rel in game_files("interface") if missing else []:
+        if rel.endswith(".gui"):
+            text = read_game_bytes(rel).decode("utf-8-sig", errors="replace")
+            if any(name in text for name in missing):
+                found.update((name, body) for name, body in parse_gui(text).items() if name in missing)
+    return found
+
+
+def pick_pictures(ref: str, bundle: dict, names: set[str], starts: tuple[str, ...]) -> dict[str, dict]:
+    """Files and sizes of the pictures that the windows can show; `starts` are names that the game completes itself."""
+    wanted = lambda name: name in names or name.startswith(starts)
+    inside = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("interface/") and rel.endswith(".gfx"))
+    found = {name: dict(sprite) for _rel, sprites in parse_files(ref, "gfx_details", inside, parse_gfx_details)
+             for name, sprite in sprites.items() if wanted(name)}
+    if GAME_ROOT and (starts or names - found.keys()):
+        everything = from_game("sprites in detail", lambda: {
+            name: sprite for rel in game_files("interface") if rel.endswith(".gfx")
+            for name, sprite in parse_gfx_details(read_game_bytes(rel).decode("utf-8-sig", errors="replace")).items()})
+        found.update((name, dict(sprite)) for name, sprite in everything.items() if name not in found and wanted(name))
+    if not found:
+        return {}
+    own = {rel.lower(): (rel, v) for rel, v in file_versions(ref, ["gfx"]).items()}
+    files = {}
+    for sprite in found.values():
+        for rel in filter(None, (sprite["file"], sprite.get("under"))):
+            files[rel] = own.get(rel.lower(), (rel, FROM_GAME))
+    new = [f for f in set(files.values()) if f not in _IMAGE_SIZES]
+    for file, raw in zip(new, read_many(ref, new)):
+        _IMAGE_SIZES[file] = image_size(raw)
+    for sprite in found.values():
+        size = _IMAGE_SIZES.get(files.get(sprite["file"]))
+        if size:
+            sprite.update(w=size[0], h=size[1], file=files[sprite["file"]][0])
+    return {name: sprite for name, sprite in found.items() if "w" in sprite or "bar" in sprite}
+
+
+def game_events(wanted: set[str]) -> list[dict]:
+    """Events of the game by id. Its event files are large, so only those that hold one of the ids are parsed."""
+    found = []
+    for rel in game_files("events"):
+        text = read_game_bytes(rel).decode("utf-8-sig", errors="replace")
+        if any(space in text for space in {eid.rsplit(".", 1)[0] + "." for eid in wanted}):
+            found += [ev for ev in parse_events_text(text, game_localisation(), rel) if ev["id"] in wanted]
+    return found
+
+
+def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
+    library = play_library(ref, bundle)
+    own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
+    start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
+    decisions = [d for d in library["decisions"]
+                 if meant_for(tag, d[2]) and meant_for(tag, library["categories"].get(d[0], ""))]
+    repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
+                           r"(daily|weekly|monthly)(_" + tag + r")?)")
+    on_actions = [a for a in library["onActions"] if repeating.fullmatch(a[0])]
+    all_events = library["events"]
+    # Events that fire by themselves in this country; the others follow once something calls them.
+    events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(tag, *ev["extra"])}
+
+    # The texts that can run for this country. Names found in them decide which spirits, characters
+    # and scripts are sent, and what those contain can name more.
+    texts = [start, *(body for _name, body in on_actions), *(" ".join(d) for d in decisions)]
+    texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if t["tag"] == tag]
+    texts += [(_read_raw(folder / f"{tag}.json") or b"").decode("utf-8", errors="replace") for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
+    texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
+    # Laws, designers and advisors can be hired without any script naming them.
+    slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
+    hired = {name: idea for name, idea in library["ideas"].items()
+             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(tag, idea["body"])}
+    guis = {}
+    for name, body in library["guis"].items():
+        parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
+        if parts.get("context_type", "") in OWN_WINDOWS and meant_for(tag, f"allowed = {{ {parts.get('visible', '')} }}"):
+            guis[name] = body
+    windows = pick_windows(ref, bundle, guis)
+    texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
+    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts")
+    picked: dict[str, dict] = {kind: {} for kind in kinds}
+    picked["ideas"].update(hired)
+    words: set[str] = set()
+    while texts:
+        fresh = "\n".join(texts)
+        texts = []
+        new_words = set(_WORD_RE.findall(fresh.replace("\\n", " ").replace("\\t", " "))) - words
+        words |= new_words
+        for kind in kinds:
+            for name in new_words & library[kind].keys():
+                picked[kind][name] = library[kind][name]
+                texts.append(library[kind][name]["body"] if kind == "ideas" else library[kind][name])
+        called = {eid: all_events[eid] for eid in new_words & all_events.keys() - events.keys()}
+        missing = {w for w in new_words if _EVENT_ID_RE.fullmatch(w)} - all_events.keys()
+        if missing and GAME_ROOT:
+            called.update((ev["id"], ev) for ev in game_events(missing))
+        events.update(called)
+        texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
+
+    # The armies a script loads by name, and the texts of the equipment.
+    orders = dict(parse_files(ref, "orders", [library["orders"][w] for w in words & library["orders"].keys()], parse_orders))
+    orders = {rel.rsplit("/", 1)[1][:-4]: value for rel, value in orders.items()}
+    equipment = library["equipment"]
+    tags = {s["owner"] for s in library["states"]} | (words & library["tags"].keys()) | {tag}
+    names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
+    names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
+    names |= {d[0] for d in decisions} | {name for name, _date in library["bookmarks"]}
+    names |= {*slots, *library["ideaTags"], *library["buildings"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
+    names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
+    techs = library["techs"]
+    plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
+             *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
+    loc, game_loc = {}, game_localisation()
+    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")] + list(plain)
+    while todo:
+        key = todo.pop()
+        text = bundle["loc"].get(key, game_loc.get(key))
+        if text is not None and key not in loc:
+            loc[key] = text
+            todo += re.findall(r"\$([\w.\-]+)\$", text)
+            scripted = [n for n in re.findall(r"\b(\w+)\]", text) if n in library["scriptedTexts"] and n not in picked["scriptedTexts"]] if "[" in text else []
+            for name in scripted:  # a text may be chosen by a script, which names more texts
+                body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
+                todo += _WORD_RE.findall(body)
+                asked = [body]
+                while asked:  # its triggers may ask others
+                    for w in _WORD_RE.findall(asked.pop()):
+                        if w in library["triggers"] and w not in picked["triggers"]:
+                            asked.append(picked["triggers"].setdefault(w, library["triggers"][w]))
+    named = [m for text in (*guis.values(), *windows.values(), *loc.values(), *picked["scriptedTexts"].values())
+             for m in re.findall(r"\b(GFX_[\w.\-]+)(\[?)", text)] if guis else []
+    shown, starts = {name for name, more in named if not more}, tuple({name for name, more in named if more})
+    sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
+    pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
+    pictures |= {f"GFX_{n}" for n in slots} | {f"GFX_{n}_medium" for n in techs}
+    pictures |= {f"{start}{w}" for w in words for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_")}
+    flags = [rel for rel in game_files("gfx/flags") + [rel for rel in bundle["files"] if rel.startswith("gfx/flags/")]
+             if rel.count("/") == 2 and rel.rsplit("/", 1)[1].startswith(tag)]
+    return {
+        "tag": tag,
+        "hasGame": GAME_ROOT is not None,
+        "map": map_info(ref, bundle)["v"],
+        "start": start,
+        **picked,
+        "ideologies": library["ideologies"],
+        "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
+        "decisions": decisions,
+        "states": library["states"],
+        "tags": sorted(tags),
+        "bookmarks": library["bookmarks"],
+        "onActions": on_actions,
+        "events": list(events.values()),
+        "ideaTags": library["ideaTags"],
+        "buildings": library["buildings"],
+        "techs": techs,
+        "resources": library["resources"],
+        "equipment": equipment,
+        "units": library["units"],
+        "orders": orders,
+        "defines": library["defines"],
+        "guis": guis,
+        "windows": windows,
+        "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},
+        "loc": loc,
+        "sprites": sorted(pictures & sprites),
+        "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),
+    }
+
+
+def parse_colour(text: str) -> list[int] | None:
+    m = re.search(r"\bcolor\s*=\s*(rgb|hsv360|hsv)?\s*\{([^}]*)\}", text, re.I)
+    parts = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", m[2])] if m else []
+    if len(parts) < 3:
+        return None
+    if (m[1] or "").lower().startswith("hsv"):
+        scale = (360, 100, 100) if m[1].lower() == "hsv360" else (1, 1, 1)
+        parts = [c * 255 for c in colorsys.hsv_to_rgb(*(p / s for p, s in zip(parts, scale)))]
+    return [min(255, round(p)) for p in parts[:3]]
+
+
+def country_colours(ref: str, versions: dict[str, str], tags: dict[str, str]) -> dict[str, list[int]]:
+    listed = [f for f in source_files(ref, versions, "common/countries") if f[0].lower().endswith("/colors.txt")]
+    by_file = {rel.lower(): (rel, FROM_GAME) for rel in game_files("common/countries")} | {rel.lower(): (rel, v) for rel, v in versions.items()}
+    wanted = {tag: by_file[path] for tag, name in tags.items() if (path := f"common/{name.strip()}".lower()) in by_file}
+    own = dict(parse_files(ref, "colour", set(wanted.values()), lambda text, _rel: parse_colour(strip_comments(text)) or 0))
+    colours = {tag: own[rel] for tag, (rel, _v) in wanted.items() if own[rel]}
+    for _rel, found in parse_files(ref, "colours", listed, lambda text, _rel: {k: c for k, b in blocks_in(text) if (c := parse_colour(b))}):
+        colours.update(found)
+    return colours
+
+
+# The map. The server only packs the picture of the provinces, once for each version of the file, and keeps
+# the result on disk. Which point belongs to which state is worked out by the browser (map.js).
+
+MAP_WIDTH = 2816  # half of the game's map: every second pixel is enough for the borders of states
+MAPS_KEPT = 4     # packed pictures on disk, for branches with different maps
+_MAP_PACK_LOCK = threading.Lock()
+
+
+def map_parts(ref: str, bundle: dict) -> list[tuple[str, str]] | None:
+    """The picture of the provinces and the list of their colours, each with its version."""
+    mine = {rel.lower(): (rel, v) for rel, v in bundle["files"].items() if rel.startswith("map/")}
+    find = lambda name: mine.get(f"map/{name}".lower()) or ((f"map/{name}", FROM_GAME) if read_game_path(f"map/{name}") else None)
+    settings = find("default.map")
+    text = strip_comments(read_many(ref, [settings])[0].decode("utf-8-sig", errors="replace")) if settings else ""
+    names = dict(re.findall(r'\b(definitions|provinces)\s*=\s*"([^"]+)"', text))
+    parts = [find(names.get("provinces", "provinces.bmp")), find(names.get("definitions", "definition.csv"))]
+    return None if None in parts else parts
+
+
+def map_info(ref: str, bundle: dict) -> dict:
+    """What the browser needs beside the picture: provinces of each state, colours of the countries, towns.
+    `v` changes with all of it, `picture` with the picture alone; both are empty without a map."""
+    if "map" not in bundle:
+        library, parts = play_library(ref, bundle), map_parts(ref, bundle)
+        info = {"v": "", "picture": ""}
+        if parts and library["ground"]:
+            sizes = [os.stat(read_game_path(rel)) if v == FROM_GAME else None for rel, v in parts]
+            stamp = [(rel, f"{s.st_mtime_ns}-{s.st_size}" if s else v) for (rel, v), s in zip(parts, sizes)]
+            digest = lambda what: hashlib.blake2b(repr(what).encode(), digest_size=10).hexdigest()
+            names, more = bundle["loc"], game_localisation()
+            info = {
+                "picture": digest([1, MAP_WIDTH, ref == "WORKTREE", stamp]),
+                "states": [[sid, provinces] for sid, provinces, _towns in library["ground"]],
+                "towns": [[int(p), worth, names.get(f"VICTORY_POINTS_{p}") or more.get(f"VICTORY_POINTS_{p}") or ""]
+                          for _sid, _provinces, towns in library["ground"] for p, worth in towns if p.isascii() and p.isdigit()],
+                "colours": country_colours(ref, bundle["files"], library["tags"]),
+            }
+            info["v"] = digest(info)
+        bundle["map"] = info
+    return bundle["map"]
+
+
+def pack_picture(image, table: bytes, out) -> bool:
+    """Writes the picture gzipped: width, height and length of the list of provinces, the list itself, then for each
+    row its blues, greens and reds, as the difference to the row above. No point is looked at in Python."""
+    if image[:2] != b"BM" or len(image) < 54 or struct.unpack_from("<H", image, 28)[0] != 24 or struct.unpack_from("<I", image, 30)[0]:
+        return False
+    offset, = struct.unpack_from("<I", image, 10)
+    width, height = struct.unpack_from("<ii", image, 18)
+    upside_down, height = height > 0, abs(height)
+    stride = (width * 3 + 3) & ~3
+    if width < 1 or height < 1 or len(image) < offset + stride * height:
+        return False
+    step = max(1, -(-width // MAP_WIDTH))
+    across, down = width // step, height // step
+    gz = zlib.compressobj(4, zlib.DEFLATED, 31)
+    out.write(gz.compress(struct.pack("<III", across, down, len(table)) + table))
+    line, last = bytearray(across * 3), 0
+    for y in range(0, down * step, step):
+        start = offset + stride * (height - 1 - y if upside_down else y)
+        row = image[start : start + width * 3]
+        for channel in range(3):
+            line[channel * across : (channel + 1) * across] = row[channel :: 3 * step][:across]
+        now = int.from_bytes(line, "little")
+        out.write(gz.compress((now ^ last).to_bytes(across * 3, "little")))
+        last = now
+    out.write(gz.flush())
+    return True
+
+
+def picture_file(version: str) -> Path:
+    return ICON_DISK_CACHE_DIR / f"map-{version}.gz"
+
+
+def make_picture(ref: str, bundle: dict) -> Path | None:
+    """The packed picture on disk. A large file is read piece by piece, so the memory of the server stays small."""
+    version = map_info(ref, bundle)["picture"]
+    if not version:
+        return None
+    target = picture_file(version)
+    with _MAP_PACK_LOCK:
+        if target.is_file():
+            return target
+        picture, listed = map_parts(ref, bundle)
+        table = read_many(ref, [listed])[0]
+        path = read_game_path(picture[0]) if picture[1] == FROM_GAME else MOD_ROOT / picture[0] if ref == "WORKTREE" else None
+        part = target.with_suffix(".part")
+        with open(part, "wb") as out:
+            if path is None:
+                done = pack_picture(read_ref_bytes(ref, picture[0]) or b"", table, out)
+            elif path.stat().st_size < 54:
+                done = False
+            else:
+                with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as image:
+                    done = pack_picture(image, table, out)
+        if not done:
+            part.unlink()
+            return None
+        part.replace(target)
+        for old in sorted(ICON_DISK_CACHE_DIR.glob("map-*.gz"), key=lambda p: p.stat().st_mtime, reverse=True)[MAPS_KEPT:]:
+            try:
+                old.unlink()
+            except OSError:  # being sent just now
+                pass
+    return target
 
 
 def _ordered_fallback_refs(primary_ref: str, source: str, allow_any: bool = False) -> list[dict]:
@@ -1529,6 +2384,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             return "private, max-age=604800, immutable"
         return "private, no-cache"
 
+    def send_file(self, path: Path, ctype: str, cache: str):
+        """A file as it lies on disk; the system copies it, not Python."""
+        with open(path, "rb") as f:
+            self.send_response(200)
+            for name, value in (("Content-Type", ctype), ("Content-Length", str(os.fstat(f.fileno()).st_size)), ("Cache-Control", cache)):
+                self.send_header(name, value)
+            self.end_headers()
+            try:
+                self.wfile.flush()
+                self.connection.sendfile(f)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+                self.close_connection = True
+
     def send_json(self, code: int, obj: object, cache: str | None = None):
         payload = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.send_bytes(code, "application/json; charset=utf-8", payload, cache=cache)
@@ -1568,6 +2436,35 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
             pass
+
+    def send_texture(self, ref: str, rel: str) -> None:
+        """A texture by its path, from the mod or else from the game. Nothing outside gfx/ is served."""
+        rel = asset_path(rel)
+        ext = Path(rel).suffix.lower()
+        parts = rel.split("/")
+        if parts[0].lower() != "gfx" or ".." in parts or ext not in (".dds", ".tga", ".png"):
+            self.send_bytes(400, "text/plain", b"Bad path")
+            return
+        raw = read_ref_bytes(ref, rel) or read_game_bytes(rel)
+        if not raw:
+            self.send_bytes(404, "text/plain", b"Not found")
+            return
+        cache = "private, max-age=3600"
+        if ext == ".png":
+            self.send_bytes(200, "image/png", raw, cache=cache)
+            return
+        want_webp = _HAS_PIL and "image/webp" in (self.headers.get("Accept") or "").lower()
+        key = ("TEXTURE", hashlib.blake2b(raw, digest_size=12).hexdigest())
+        ready = _disk_cache_path(key, "webp" if want_webp else "png")
+        if ready.is_file():
+            self.send_bytes(200, "image/webp" if want_webp else "image/png", ready.read_bytes(), cache=cache)
+            return
+        decoded = tga_bytes_to_rgba(raw) if ext == ".tga" else dds_bytes_to_rgba(raw)
+        if not decoded:
+            self.send_bytes(415, "text/plain", b"Unsupported texture")
+            return
+        ctype, out = encode_icon_with_cache(key, *decoded, want_webp=want_webp)
+        self.send_bytes(200, ctype, out, cache=cache)
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -1666,6 +2563,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                         _PNG_CACHE[mem_ck] = out_b
                     self.send_bytes(200, ctype, out_b, cache=pic_cache)
                 return
+            if bundle is not None and sprite not in bundle["spriteMap"] and sprite in game_sprites():
+                self.send_texture(r_ev, game_sprites()[sprite])
+                return
             # Only check the requested ref (NEVER scan all git branches — prevents 10s stalls on vanilla sprites!)
             if bundle is not None:
                 rel_tex = bundle["spriteMap"].get(sprite)
@@ -1714,6 +2614,10 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"tag": tag, "snapshots": snaps}, cache="no-store")
             return
 
+        if path in SCRIPTS:
+            self.send_bytes(200, "text/javascript; charset=utf-8", SCRIPTS[path].read_bytes(), cache="no-cache")
+            return
+
         if path == "/" or path == "/index.html":
             self.send_bytes(200, "text/html; charset=utf-8", get_app_html_bytes(), cache="no-store")
             return
@@ -1748,6 +2652,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "trees": bundle["trees"],
                     "goalIcons": all_icons,
                     "leaders": sorted(bundle["leaders"].keys()),
+                    "gameIcons": game_goal_icons(),
                     "assetVersion": asset_version(bundle),
                 }
             self.send_cached_json(ck, _build_trees, cache="no-store")
@@ -1757,27 +2662,50 @@ class StudioHandler(BaseHTTPRequestHandler):
             bundle = build_ref_bundle(ref, commit_key)
             built_at = bundle.get("_builtAt", 0.0)
             def _build_events():
-                loc = bundle["loc"]
-                all_evs = []
                 uploaded_pics = list_event_pics()
-                sp_map = bundle["spriteMap"]
-                for ef in list_ref_files(ref, ["events"]):
-                    if not ef.endswith(".txt"):
-                        continue
-                    raw = read_ref_bytes(ref, ef)
-                    if not raw:
-                        continue
-                    for ev in parse_events_text(raw.decode("utf-8-sig", errors="replace"), loc, ef):
-                        pic = ev.get("picture") or ""
-                        ev["hasPic"] = bool(pic and (pic in uploaded_pics or pic in sp_map))
-                        all_evs.append(ev)
                 return {
                     "source": ref_source,
                     "ref": ref,
-                    "events": all_evs,
+                    "events": read_events(ref, bundle),
                     "uploadedPics": sorted(uploaded_pics.keys()),
                 }
             self.send_cached_json(("events", ref, commit_key, built_at), _build_events, cache="no-store")
+            return
+
+        if path == "/api/play":
+            tag = qs.get("tag", [""])[0]
+            if not re.fullmatch(TAG_PATTERN, tag):
+                self.send_json(400, {"error": f"Invalid tag: {tag}"})
+                return
+            bundle = build_ref_bundle(ref, commit_key)
+            drafts = [folder / f"{tag}.json" for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
+            saved = tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in drafts)
+            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, saved, asset_version(bundle)),
+                                  lambda: build_play_data(ref, bundle, tag), cache="no-cache")
+            return
+
+        if path == "/api/map":
+            info = map_info(ref, build_ref_bundle(ref, commit_key))
+            if not info["v"]:
+                self.send_json(404, {"error": "No map"})
+                return
+            self.send_cached_json(("map", info["v"]), lambda: info, cache=FOREVER if qs.get("v", [""])[0] == info["v"] else "private, no-cache")
+            return
+
+        if path == "/api/map/picture":
+            # The name of the file is its version: once it is packed nothing has to be looked up.
+            version = qs.get("v", [""])[0]
+            ready = picture_file(version) if re.fullmatch(r"[0-9a-f]{20}", version) else None
+            if not (ready and ready.is_file()):
+                ready = make_picture(ref, build_ref_bundle(ref, commit_key))
+            if not ready:
+                self.send_json(404, {"error": "No picture"})
+                return
+            self.send_file(ready, "application/gzip", FOREVER if ready == picture_file(version) else "private, no-cache")
+            return
+
+        if path == "/api/gfx":
+            self.send_texture(ref, qs.get("p", [""])[0])
             return
 
         if path == "/api/icons":
@@ -1847,6 +2775,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_bytes(200, ctype, out_bytes, cache=cache_hdr)
                 return
             found = find_sprite_across_refs(sprite, ref, commit_key, ref_source, allow_any=allow_any)
+            if not found and sprite in game_sprites():
+                self.send_texture(ref, game_sprites()[sprite])
+                return
             if not found:
                 self.send_bytes(404, "text/plain", b"Not found")
                 return
@@ -2337,6 +3268,7 @@ def _warm_draft_icons_cache():
             loaded += 1
         print(f"Pre-warmed {loaded} draft icon(s) ({fmt.upper()}, RAM+disk cache).")
         sys.stdout.flush()
+        play_library("WORKTREE", build_ref_bundle("WORKTREE", "WORKTREE"))  # the play tab then opens at once
         _warm_ref_icons_batch("WORKTREE", "WORKTREE")
         sources = list_source_refs()
         for item in sources["github"][:1]:  # the default branch comes first

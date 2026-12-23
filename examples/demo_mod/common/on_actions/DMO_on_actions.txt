@@ -1,0 +1,5 @@
+on_actions = {
+	on_monthly_DMO = {
+		effect = { DMO_collect_taxes = yes }
+	}
+}

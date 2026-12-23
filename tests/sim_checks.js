@@ -1,0 +1,671 @@
+// Checks of the game rules in sim.js, without a browser. test_sim.py runs this file:
+//   node tests/sim_checks.js
+// Prints one line per check and exits with 1 when any of them failed.
+const Sim = require('../sim.js');
+
+const checks = [];
+const check = (name, fn) => checks.push([name, fn]);
+const eq = (got, want, what = '') => {
+  const [a, b] = [got, want].map(v => JSON.stringify(typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v));
+  if (a !== b) throw new Error(`${what} got ${a}, wanted ${b}`);
+};
+
+const focus = (id, more = {}) => ({ id, title: id, cost: 1, groups: [], mutually: [], available: '', bypass: '', reward: '', extra: [], ...more });
+const event = (id, more = {}) => ({ id, type: 'country_event', title: id, desc: '', picture: '', isTriggeredOnly: true, fireOnlyOnce: false, options: [{ label: 'ok', effect: '' }], extra: [], ...more });
+// A country with 50 % stability whose ruling party nobody supports, where political power grows by exactly 2 a day.
+const start = (focuses = [], { play = {}, events = [], options = {}, history = '' } = {}) => Sim.createGame({
+  play: {
+    tag: 'AAA', hasGame: true, start: `capital = 1 set_stability = 0.5 set_war_support = 0.5 ${history || 'set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 }'}`, ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {},
+    ideologies: {}, categories: {}, decisions: [], states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 } }],
+    tags: ['AAA', 'BBB'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [], ...play,
+  },
+  head: '', focuses, events, start: '1936.1.1',
+}, { seed: 1, ...options }).reset();
+const pp = (g) => g.view().pp;
+const status = (g, ...ids) => ids.map(id => g.status(g.byId.get(id))).join(' ');
+
+check('a focus takes seven days per cost and costs one political power a day', () => {
+  const g = start([focus('A', { cost: 5, reward: 'add_political_power = 100' })]);
+  g.play(10);
+  eq(pp(g), 20, 'without a focus');
+  g.begin('A');
+  g.play(34);
+  eq([status(g, 'A'), Math.round(pp(g))], ['active', 54], 'day 34');
+  g.play(1);
+  eq([status(g, 'A'), Math.round(pp(g))], ['done', 155], 'day 35');
+});
+
+check('prerequisites: every group is needed, one of a group is enough', () => {
+  const g = start([focus('A'), focus('B'), focus('C'), focus('D', { groups: [['A', 'B'], ['C']] })]);
+  eq(status(g, 'D'), 'locked');
+  g.complete('B');
+  eq(status(g, 'D'), 'locked', 'one group');
+  g.complete('C');
+  eq(status(g, 'D'), 'open', 'both groups');
+});
+
+check('a completed focus excludes its rivals', () => {
+  const g = start([focus('A', { mutually: ['B'] }), focus('B', { mutually: ['A'] })]);
+  g.complete('A');
+  eq(status(g, 'A', 'B'), 'done excluded');
+});
+
+check('a bypassed focus gives no reward and opens what follows', () => {
+  const g = start([focus('A', { bypass: 'has_country_flag = skip', reward: 'add_political_power = 100', extra: ['bypass_effect = { set_country_flag = skipped }'] }), focus('B', { groups: [['A']] })]);
+  eq(status(g, 'A'), 'open');
+  g.run('set_country_flag = skip');
+  g.day();
+  eq([status(g, 'A', 'B'), pp(g), g.test('has_country_flag = skipped')], ['bypassed open', 2, true]);
+});
+
+check('a focus is cancelled when its requirements stop being met, unless it says otherwise', () => {
+  const need = { cost: 2, available: 'has_war = no' };
+  const g = start([focus('A', need), focus('B', { ...need, extra: ['continue_if_invalid = yes', 'cancel_if_invalid = no'] }), focus('C', { ...need, extra: ['cancel_if_invalid = no'] })]);
+  g.begin('A'); g.play(3); g.setWar('BBB', true); g.day();
+  eq([g.world.focus, status(g, 'A')], [null, 'blocked'], 'cancelled');
+  g.setWar('BBB', false); g.begin('B'); g.play(3); g.setWar('BBB', true); g.play(11);
+  eq(status(g, 'B'), 'done', 'continued');
+  g.setWar('BBB', false); g.begin('C'); g.play(3);
+  const before = g.world.focus.p;
+  g.setWar('BBB', true); g.play(5);
+  eq(g.world.focus.p, before, 'paused');
+  g.setWar('BBB', false); g.play(11);
+  eq(status(g, 'C'), 'done', 'went on');
+});
+
+check('a hidden branch appears when the layout is refreshed', () => {
+  const g = start([focus('A', { extra: ['allow_branch = { has_country_flag = shown }'] }), focus('B', { groups: [['A']] })]);
+  eq(status(g, 'A', 'B'), 'hidden hidden');
+  g.run('set_country_flag = shown');
+  eq(status(g, 'A'), 'hidden', 'before the refresh');
+  g.run('mark_focus_tree_layout_dirty = yes');
+  eq(status(g, 'A', 'B'), 'open locked');
+});
+
+check('triggers combine as in the game', () => {
+  const g = start([], { play: { triggers: { calm: 'has_war = no has_stability > 0.4' } } });
+  const yes = ['always = yes', 'tag = AAA', 'NOT = { tag = BBB }', 'OR = { tag = BBB has_stability > 0.4 }', 'AND = { tag = AAA date < 1937.1.1 }', 'calm = yes', 'NOT = { calm = no }',
+    'if = { limit = { tag = BBB } always = no } else = { tag = AAA }', 'hidden_trigger = { has_political_power < 1 }', 'num_of_civilian_factories = 4', 'BBB = { exists = no }', 'any_owned_state = { state = 1 }',
+    'count_triggers = { amount = 1 tag = AAA tag = BBB }', 'custom_trigger_tooltip = { tooltip = x tag = AAA }', 'has_stability = 0.5'];
+  const no = ['always = no', 'date > 1936.1.1', 'NOT = { tag = AAA tag = BBB }', 'OR = { tag = BBB has_war = yes }', 'has_completed_focus = X', 'calm = no', 'has_idea = X', 'all_owned_state = { NOT = { state = 1 } }'];
+  for (const t of yes) eq(g.test(t), true, t);
+  for (const t of no) eq(g.test(t), false, t);
+});
+
+check('effects: scopes, conditions, chance and scripted effects', () => {
+  const g = start([], { play: { effects: { bonus: 'add_political_power = 7' } } });
+  g.run('if = { limit = { tag = BBB } add_political_power = 1 } else_if = { limit = { tag = AAA } add_political_power = 10 } else = { add_political_power = 100 }');
+  eq(pp(g), 10, 'if');
+  g.run('bonus = yes hidden_effect = { add_political_power = 3 }');
+  eq(pp(g), 20, 'scripted');
+  g.run('BBB = { add_political_power = 99 } 1 = { add_manpower = 5 }');
+  eq(pp(g), 20, 'another country');
+  let hits = 0;
+  for (let i = 0; i < 400; i++) { const was = pp(g); g.run('random_list = { 75 = { add_political_power = 0.01 } 25 = { } }'); if (pp(g) > was) hits++; }
+  if (hits < 260 || hits > 340) throw new Error(`75 % happened ${hits} times in 400`);
+});
+
+check('variables and flags', () => {
+  const g = start();
+  g.run('set_variable = { gold = 5 } add_to_variable = { gold = 3 } multiply_variable = { gold = 2 } set_country_flag = { flag = brief days = 5 value = 1 } set_global_flag = world_flag');
+  eq([g.test('check_variable = { gold = 16 }'), g.test('check_variable = { gold > 20 }'), g.test('has_country_flag = brief'), g.test('has_global_flag = world_flag')], [true, false, true, true]);
+  g.run('add_political_power = gold');
+  eq(pp(g), 16, 'a variable as value');
+  g.play(6);
+  eq(g.test('has_country_flag = brief'), false, 'expired flag');
+});
+
+check('spirits change the country, end in time and laws replace each other', () => {
+  const law = (v) => ({ cat: 'economy', law: true, body: `modifier = { political_power_gain = ${v} }` });
+  const g = start([], { play: { ideas: { calm: { cat: 'country', law: false, body: 'modifier = { stability_factor = 0.1 }' }, low: law(1), high: law(2) } } });
+  g.run('add_timed_idea = { idea = calm days = 10 } add_ideas = low');
+  eq(g.view().stability, 0.6, 'with the spirit');
+  g.run('add_ideas = high');
+  eq(g.view().ideas.map(i => i.id), ['calm', 'high']);
+  g.play(11);
+  eq([g.view().stability, g.view().ideas.map(i => i.id)], [0.5, ['high']], 'after it ended');
+  g.run('swap_ideas = { remove_idea = high add_idea = low } add_ideas = nothing_like_this');
+  eq([g.view().ideas.map(i => i.id), g.problems.size], [['low'], 1]);
+});
+
+check('events: delay, immediate, options with a condition, and what they do', () => {
+  const g = start([], { events: [event('e.1', { extra: ['immediate = { set_country_flag = seen }'], options: [
+    { label: 'no', effect: 'trigger = { tag = BBB } add_political_power = 1' }, { label: 'yes', effect: 'add_political_power = 50 country_event = { id = e.2 days = 2 }' }] }), event('e.2')] });
+  g.run('country_event = { id = e.1 days = 3 }');
+  g.play(2);
+  eq(g.pending, null, 'too early');
+  g.play(1);
+  eq([g.pending.id, g.test('has_country_flag = seen'), g.pending.options.map(o => [o.label, o.open])], ['e.1', true, [['yes', true]]]);
+  const was = pp(g);
+  g.answer(g.pending.options[0].i);
+  eq([g.pending, pp(g) - was], [null, 50]);
+  g.play(2);
+  eq(g.pending.id, 'e.2', 'the next event');
+  g.run('country_event = e.404');
+  eq(g.problems.size, 1, 'a missing event is reported');
+});
+
+check('events that fire by themselves wait for their trigger and fire once', () => {
+  const g = start([], { events: [event('m.1', { isTriggeredOnly: false, fireOnlyOnce: true, extra: ['trigger = { has_country_flag = go }', 'mean_time_to_happen = { days = 1 }'] })] });
+  g.play(100);
+  eq(g.pending, null, 'without the trigger');
+  g.run('set_country_flag = go');
+  for (let i = 0; i < 60 && !g.pending; i++) g.day();
+  eq(g.pending && g.pending.id, 'm.1');
+  g.answer(0);
+  g.play(200);
+  eq(g.pending, null, 'only once');
+});
+
+check('decisions cost political power, last and come back', () => {
+  const g = start([], { play: { categories: { cat: '' }, decisions: [['cat', 'talk', 'cost = 40 days_remove = 10 days_re_enable = 20 available = { has_war = no } complete_effect = { add_stability = 0.05 } remove_effect = { add_war_support = 0.1 } modifier = { political_power_gain = 1 }']] } });
+  eq(g.takeDecision('talk'), false, 'too expensive');
+  g.run('add_political_power = 40');
+  eq([g.takeDecision('talk'), pp(g), g.view().stability], [true, 0, 0.55]);
+  eq(g.view().power.gain, 3, 'its modifier');
+  g.play(11);
+  eq([g.view().warSupport, g.view().power.gain], [0.6, 2], 'after it ended');
+  g.run('add_political_power = 100');
+  eq(g.takeDecision('talk'), false, 'not again yet');
+  g.play(21);
+  eq(g.takeDecision('talk'), true, 'again');
+});
+
+check('a mission fails when its time is up and succeeds when its goal is met', () => {
+  const mission = (id) => ['cat', id, `days_mission_timeout = 20 activation = { has_country_flag = ${id} } available = { has_stability > 0.7 } complete_effect = { set_country_flag = won } timeout_effect = { set_country_flag = lost }`];
+  const make = () => start([], { play: { categories: { cat: '' }, decisions: [mission('m1')] } });
+  const a = make(), b = make();
+  for (const g of [a, b]) { g.run('set_country_flag = m1'); g.play(3); }
+  b.run('add_stability = 0.4');
+  for (const g of [a, b]) g.play(25);
+  eq([a.test('has_country_flag = lost'), a.test('has_country_flag = won')], [true, false], 'failed');
+  eq([b.test('has_country_flag = lost'), b.test('has_country_flag = won')], [false, true], 'won');
+});
+
+check('party support always adds up to 100 % and the government can change', () => {
+  const g = start([], { history: 'set_politics = { ruling_party = democratic last_election = "1933.3.5" election_frequency = 48 elections_allowed = no } set_popularities = { democratic = 60 neutrality = 40 }' });
+  g.run('add_popularity = { ideology = communism popularity = 0.3 }');
+  eq(Object.values(g.view().pop).reduce((a, b) => a + b, 0), 100, 'sum');
+  g.run('set_politics = { ruling_party = communism elections_allowed = no }');
+  eq([g.view().gov, g.test('has_government = communism')], ['communism', true]);
+});
+
+check('a saved game goes on exactly as the original', () => {
+  const focuses = Array.from({ length: 12 }, (_, i) => focus(`F${i}`, { groups: i ? [[`F${(i - 1) >> 1}`]] : [], reward: 'random_list = { 1 = { add_political_power = 5 } 1 = { add_stability = 0.01 } }' }));
+  const g = start(focuses, { events: [event('m.1', { isTriggeredOnly: false, extra: ['mean_time_to_happen = { days = 40 }'], options: [{ label: 'a', effect: 'add_political_power = 1' }, { label: 'b', effect: '' }] })], options: { ai: true } });
+  g.play(40);
+  const saved = g.save();
+  g.play(60);
+  const first = g.save();
+  g.load(saved);
+  g.play(60);
+  eq(g.save(), first);
+});
+
+check('what depends on the map is unknown until the player decides', () => {
+  const g = start([focus('A', { available: 'controls_province = 77' })]);
+  eq([status(g, 'A'), g.unknown.size], ['unsure', 1]);
+  const id = [...g.unknown.keys()][0];
+  g.assume(id, false);
+  eq(status(g, 'A'), 'blocked');
+  g.assume(id, true);
+  eq(status(g, 'A'), 'open');
+  g.run('spawn_the_fleet = yes');
+  eq([...g.missing.keys()], ['spawn_the_fleet'], 'unknown commands are listed');
+});
+
+check('damaged code stops neither the game nor its descriptions', () => {
+  const pieces = ['add_political_power = ', '= = {', 'if = { limit = { ', '} } }', 'random_list = { }', 'set_variable = { }', 'country_event = { }', 'add_ideas = { }', '"open', 'every_country = { limit = { } }', 'add_popularity = yes', '-5', '@x', 'date > soon', 'NOT = yes', 'OR = { }', 'set_politics = { }', 'PREV = { ROOT = { FROM = { } } }', 'division = { a = b }'];
+  let seed = 5;
+  const next = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 400; i++) {
+    const code = Array.from({ length: 1 + next(5) }, () => pieces[next(pieces.length)]).join(' ');
+    const g = start([focus('A', { available: code, reward: code, bypass: code })], { events: [event('e.1', { options: [{ label: 'a', effect: code }], extra: [`trigger = { ${code} }`] })] });
+    try { g.describe(code); g.judge(code); g.complete('A'); g.fireEvent('e.1'); if (g.pending) g.answer(0); g.play(2); g.view(); } catch (e) { throw new Error(`${JSON.stringify(code)}: ${e.message}`); }
+  }
+});
+
+check('a scripted effect that calls itself does not hang', () => {
+  const g = start([], { play: { effects: { loop: 'add_political_power = 1 loop = yes loop = yes' }, triggers: { ring: 'ring = yes' } } });
+  g.run('loop = yes');
+  g.test('ring = yes');
+  g.describe('loop = yes');
+  g.judge('ring = yes');
+  g.run('while_loop_effect = { limit = { always = yes } add_political_power = 1 }');
+});
+
+check('scopes: owner, PREV.PREV and FROM.FROM lead where the game leads', () => {
+  const g = start([], { play: { states: [{ id: 1, name: 'STATE_1', mp: 1000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: {} }, { id: 2, name: 'STATE_2', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }] },
+    events: [event('t.1', { options: [{ label: 'a', effect: 'BBB = { country_event = t.2 }' }] }), event('t.2', { options: [{ label: 'a', effect: 'FROM = { country_event = t.3 }' }] }), event('t.3', { options: [{ label: 'a', effect: 'FROM.FROM = { set_country_flag = far } FROM = { set_country_flag = near }' }] })] });
+  g.run('1 = { owner = { add_political_power = 10 } }');
+  eq(pp(g), 10, 'owner');
+  g.run('BBB = { 2 = { transfer_state_to = PREV.PREV } }');
+  eq(g.view().states, 2, 'PREV.PREV');
+  g.run('country_event = t.1');
+  g.answer(0);
+  g.answer(0);
+  eq([g.test('has_country_flag = far'), g.test('has_country_flag = near'), g.test('BBB = { has_country_flag = near }')], [true, false, true], 'FROM.FROM');
+});
+
+check('global variables belong to nobody, and a dynamic modifier follows its variable', () => {
+  const g = start([], { play: { dynamic: { mood: 'icon = x political_power_gain = pp_var' } } });
+  g.run('set_variable = { global.count = 1 } BBB = { add_to_variable = { global.count = 5 } } 1 = { set_variable = { size = 3 } clear_variable = size }');
+  eq([g.test('check_variable = { global.count = 6 }'), g.test('has_variable = global.count'), g.test('1 = { has_variable = size }')], [true, true, false]);
+  g.run('set_variable = { pp_var = 1 } add_dynamic_modifier = { modifier = mood }');
+  eq(g.view().power.gain, 3);
+  g.run('set_variable = { pp_var = 4 }');
+  eq(g.view().power.gain, 6, 'after the change');
+});
+
+check('lists: adding, reading, looping and scripts written by scripts', () => {
+  const g = start();
+  g.run('add_to_array = { array = global.club value = AAA } add_to_array = { global.club = BBB } add_to_array = { nums = 4 } add_to_array = { nums = 6 }');
+  eq([g.test('is_in_array = { array = global.club value = BBB }'), g.test('check_variable = { nums^num = 2 }'), g.test('check_variable = { nums^1 = 6 }')], [true, true, true]);
+  g.run('for_each_loop = { array = nums value = n add_to_variable = { sum = n } } for_each_scope_loop = { array = global.club set_country_flag = member }');
+  eq([g.view().variables.sum, g.test('BBB = { has_country_flag = member }')], [10, true]);
+  g.run('for_loop_effect = { start = 1 end = 4 value = k add_to_variable = { steps = k } } meta_effect = { text = { set_country_flag = made_[WHAT] } WHAT = "[?nums^0]" }');
+  eq([g.view().variables.steps, g.test('has_country_flag = made_4')], [6, true]);
+  g.run('remove_from_array = { nums = 4 } resize_array = { array = nums value = 0 index = 3 }');
+  eq(g.view().variables.nums, '[6, 0, 0]');
+  g.load(g.save());
+  eq(g.test('check_variable = { nums^num = 3 }'), true, 'saved');
+});
+
+check('events of other countries stay away, those that only mention one do not', () => {
+  const own = (id, trigger, more = '') => event(id, { file: 'x', isTriggeredOnly: false, fireOnlyOnce: true, options: [], extra: [`trigger = { ${trigger} }`, `mean_time_to_happen = { days = 1 ${more} }`] });
+  const g = start([], { events: [own('t.1', 'NOT = { tag = GER }'), own('t.2', 'has_war = no', 'modifier = { factor = 2 original_tag = GER }'), own('t.3', 'tag = GER')] });
+  g.play(400);
+  eq(['t.1', 't.2', 't.3'].map(id => Boolean(g.world.fired[id])), [true, true, false]);
+});
+
+check('chances of a random list can be raised by a modifier', () => {
+  const g = start();
+  for (let i = 0; i < 2000; i++) g.run('random_list = { 10 = { modifier = { add = 10 always = yes } add_to_variable = { hit = 1 } } 80 = { } }');
+  const share = g.view().variables.hit / 2000;
+  if (Math.abs(share - 0.2) > 0.03) throw new Error(`hit ${share}, wanted 0.2`);
+});
+
+check('what was wrong while loading is still reported in every new game', () => {
+  const g = start([focus('A', { available: 'OR = yes', reward: 'random_list = 5' })]);
+  eq(g.problems.size, 2);
+  g.reset();
+  eq(g.problems.size, 2, 'after a new game');
+});
+
+check('the trial plays many games and finds the focus that is never taken', () => {
+  const r = Sim.study({ ...{ play: { tag: 'AAA', start: 'set_stability = 0.5', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, ideologies: {}, categories: {}, decisions: [], states: [], tags: ['AAA'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] } },
+    head: '', events: [], start: '1936.1.1', focuses: [focus('A'), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], aiWillDo: 'factor = 0', extra: ['ai_will_do = { factor = 0 }'] })] }, { runs: 20, until: '1936.6.1' });
+  eq(r.focuses.map(f => [f.id, f.n]), [['A', 20], ['B', 20], ['C', 0]]);
+});
+
+/* ----- government, economy, research, balances of power and windows of the mod */
+
+const STATES = [{ id: 1, name: 'One', mp: 1000000, cat: 'megalopolis', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 6, arms_factory: 4 }, r: { steel: 10 } }];
+const LAWS = {
+  peace: { cat: 'economy', law: true, body: 'default = yes cost = 150 modifier = { consumer_goods_factor = 0.3 }' },
+  total: { cat: 'economy', law: true, body: 'cost = 150 available = { has_war = yes } modifier = { consumer_goods_factor = 0.1 }' },
+  works: { cat: 'industrial_concern', designer: true, body: 'cost = 100 research_bonus = { industry = 0.5 }' },
+};
+const PEOPLE = {
+  anna: 'name = "Anna" advisor = { slot = political_advisor idea_token = anna_pol cost = 150 traits = { clever } } advisor = { slot = theorist idea_token = anna_theory cost = 50 allowed = { always = yes } available = { not_already_hired_except_as = theorist } }',
+  bert: 'name = "Bert" advisor = { slot = political_advisor idea_token = bert_pol cost = 100 }',
+};
+const governed = (more = {}) => start([], { play: { states: STATES, ideas: LAWS, characters: PEOPLE, traits: { clever: 'political_power_factor = 0.5' }, ...more.play }, history: `recruit_character = anna recruit_character = bert ${more.history || ''}`, options: more.options });
+const offer = (g, cat, id) => g.offers(cat).find(o => o.id === id);
+
+check('an advisor costs political power, works while in office and can be dismissed', () => {
+  const g = governed();
+  eq(offer(g, 'political_advisor', 'anna_pol').state, 'poor');
+  eq(g.appoint('anna_pol'), false, 'without power');
+  g.run('add_political_power = 200');
+  const daily = g.view().power.daily;
+  g.appoint('anna_pol');
+  eq([pp(g), g.view().power.daily - daily], [50, 1], 'cost and trait');
+  eq([g.test('has_idea = anna_pol'), g.test('is_political_advisor_hired = yes') !== undefined], [true, true]);
+  eq(offer(g, 'theorist', 'anna_theory').state, 'blocked', 'only one office');
+  g.dismiss('anna_pol');
+  eq([g.view().power.daily - daily, g.test('has_idea = anna_pol')], [0, false], 'dismissed');
+});
+
+check('a law replaces the one before it and waits for its conditions', () => {
+  const g = governed();
+  g.run('add_political_power = 200');
+  eq([g.test('has_idea = peace'), offer(g, 'economy', 'total').state], [true, 'blocked'], 'the default law');
+  g.setWar('BBB', true);
+  g.appoint('total');
+  eq([g.test('has_idea = total'), g.test('has_idea = peace'), pp(g)], [true, false, 50]);
+});
+
+check('consumer goods take civilian factories, the others build', () => {
+  const g = governed();
+  const e = g.economy();
+  eq([e.goods.factories, e.spare], [3, 3], '30 % of ten factories');
+  eq(g.order('industrial_complex', 1, 1), 1, 'added');
+  // 10800 points at 3 factories with 5 points a day each
+  eq(g.economy().queue[0].days, 720);
+  g.play(720);
+  eq([g.view().factories.civ, g.economy().queue.length], [7, 0], 'built');
+});
+
+check('a state has room only for as many buildings as its category allows', () => {
+  const g = governed({ play: { states: [{ ...STATES[0], cat: 'rural' }] } });
+  eq([g.sites('industrial_complex').length, g.order('industrial_complex', 1, 1), g.economy().queue.length], [0, 0, 0]);
+});
+
+const TECHS = {
+  wheels: { cost: 1, year: 1936, folder: 'industry_folder', cats: ['industry'], to: ['engines'], mods: 'political_power_gain = 1' },
+  engines: { cost: 1, year: 1937, folder: 'industry_folder', cats: ['industry'] },
+};
+check('research takes 100 days per cost, more when it is ahead of its time, and opens what follows', () => {
+  const g = governed({ play: { techs: TECHS }, history: 'set_research_slots = 2' });
+  eq(g.techOffers().map(t => [t.id, t.days]), [['wheels', 100]]);
+  g.startResearch('wheels');
+  g.play(99);
+  eq(g.test('has_tech = wheels'), false);
+  g.play(1);
+  eq([g.test('has_tech = wheels'), g.techOffers().map(t => t.id)], [true, ['engines']]);
+  if (!(g.techOffers()[0].days > 150)) throw new Error('1937 is not later than 1936');
+  g.run('add_tech_bonus = { name = x bonus = 1 uses = 1 category = industry }');
+  const { days } = g.techOffers()[0];
+  g.startResearch('engines');
+  eq([g.research().slots.find(s => s.id).days, g.research().bonuses.length], [days, 0], 'the bonus is used up');
+});
+
+const BALANCE = 'initial_value = 0 left_side = L right_side = R range = { id = even min = -0.5 max = 0.5 } side = { id = L range = { id = l_wins min = -1 max = -0.5 modifier = { political_power_gain = 1 } on_activate = { set_country_flag = left_won } } } side = { id = R range = { id = r_wins min = 0.5 max = 1 } }';
+check('a balance of power moves between its ranges, which act on the country', () => {
+  const g = governed({ play: { bops: { scale: BALANCE } }, history: 'set_power_balance = { id = scale }' });
+  const { gain } = g.view().power;
+  g.run('add_power_balance_value = { id = scale value = -0.6 }');
+  eq([g.balances()[0].v, g.balances()[0].ranges.find(r => r.on).id, g.view().power.gain - gain], [-0.6, 'l_wins', 1]);
+  eq([g.test('has_country_flag = left_won'), g.test('power_balance_value = { id = scale value < -0.5 }'), g.test('is_power_balance_in_range = { id = scale range = l_wins }')], [true, true, true]);
+  g.run('add_power_balance_value = { id = scale value = -3 }');
+  eq(g.balances()[0].v, -1, 'not beyond the end');
+});
+
+const PLAY = {
+  guis: { bank: 'context_type = player_context window_name = "bank_window" visible = { has_country_flag = bank_open } effects = { bank_take_click = { add_to_variable = { gold = 10 } add_to_array = { bills = gold } } bank_take_shift_click = { add_to_variable = { gold = 100 } } bill_pay_click = { subtract_from_variable = { gold = bill } } } triggers = { bank_take_click_enabled = { check_variable = { gold < 25 } } bank_note_visible = { check_variable = { gold > 5 } } } dynamic_lists = { bank_bills = { array = bills value = bill entry_container = "bill_entry" } }' },
+  windows: {
+    bank_window: 'name = "bank_window" size = { width = 200 height = 100 } instantTextBoxType = { name = "bank_note" text = "Gold: [?gold]" } buttonType = { name = "bank_take" buttonText = "Take" } gridboxType = { name = "bank_bills" slotsize = { width = 200 height = 20 } }',
+    bill_entry: 'name = "bill_entry" buttonType = { name = "bill_pay" buttonText = "Pay [?bill]" }',
+  },
+};
+check('a window of the mod opens, shows its variables and its buttons work', () => {
+  const g = governed({ play: PLAY });
+  const parts = () => { const all = []; (function walk(n) { all.push(n); (n.kids || []).forEach(walk); })(g.window('bank').root); return all; };
+  const click = (name, how) => g.clickWindow('bank', parts().filter(n => n.clicks && n.key.endsWith(name))[0].key, how);
+  eq(g.windows().length, 0, 'closed');
+  g.run('set_country_flag = bank_open');
+  eq(g.windows().map(w => w.id), ['bank']);
+  eq(parts().some(n => n.text && /^Gold/.test(n.text)), false, 'the note is hidden');
+  click('bank_take'); click('bank_take');
+  eq(g.view().variables.gold, 20);
+  eq(parts().filter(n => n.text).map(n => n.text), ['Gold: 20', 'Take', 'Pay 10', 'Pay 20']);
+  click('bill_pay');
+  eq(g.view().variables.gold, 10, 'the first entry');
+  click('bank_take', 'shift');
+  eq([g.view().variables.gold, parts().find(n => n.key.endsWith('bank_take')).off], [110, true]);
+  click('bank_take');
+  eq(g.view().variables.gold, 110, 'a disabled button does nothing');
+});
+
+check('a saved game keeps its government, buildings, research and balances', () => {
+  const make = () => governed({ play: { techs: TECHS, bops: { scale: BALANCE } }, history: 'set_research_slots = 2 set_power_balance = { id = scale set_value = 0.2 }' });
+  const g = make();
+  g.run('add_political_power = 500');
+  g.appoint('anna_pol'); g.appoint('works'); g.order('arms_factory', 1, 2); g.startResearch('wheels'); g.play(40);
+  const h = make();
+  h.load(g.save());
+  g.play(1000); h.play(1000);
+  const plain = (x) => JSON.stringify({ ...JSON.parse(x.save()), logged: 0 });  // the log itself is not part of a saved game
+  eq(plain(h) === plain(g), true);
+  eq([h.view().factories.mil, h.test('has_tech = wheels')], [6, true]);
+});
+
+check('the computer appoints, builds and researches when it is told to', () => {
+  const g = governed({ play: { techs: TECHS }, history: 'set_research_slots = 1' });
+  g.run('add_political_power = 500');
+  for (const what of ['gov', 'build', 'tech']) g.setAuto(what, true);
+  g.play(120);
+  eq([g.view().ideas.filter(i => i.job).length > 1, g.economy().queue.length > 0, g.test('has_tech = wheels')], [true, true, true]);
+});
+
+check('games of older versions go on, also when the mod has lost a building since', () => {
+  const g = governed({ history: 'set_research_slots = 1' });
+  g.run('add_political_power = 500');
+  g.play(20);
+  const old = JSON.parse(g.save());
+  for (const t in old.c) for (const k of ['men', 'roles', 'que', 'lab', 'bon', 'res', 'bop']) delete old.c[t][k];
+  Object.assign(old, { v: 2 });
+  delete old.auto;
+  const h = governed({ history: 'set_research_slots = 1' });
+  h.load(JSON.stringify(old));
+  h.play(1);
+  eq([h.world.day - h.world.start, h.economy().queue.length], [21, 0]);
+  const yard = { cost: 100, max: 5, shared: false }, own = (buildings) => governed({ play: { buildings } });
+  const k = own({ mint: yard, arms_factory: { ...yard, shared: true } });
+  k.order('mint', 1); k.order('arms_factory', 1);
+  const l = own({ arms_factory: { ...yard, shared: true } });
+  l.load(k.save());
+  eq(l.economy().queue.map(q => q.b), ['arms_factory'], 'what is gone leaves the queue');
+});
+
+check('modifiers follow the variables and values that they are made of', () => {
+  const dynamic = { mine: 'political_power_gain = my_gain', works: 'political_power_gain = num_of_civilian_factories' };
+  const gain = (g) => g.view().power.gain;
+  const g = start([], { play: { dynamic } });
+  g.run('set_variable = { my_gain = 4 } add_dynamic_modifier = { modifier = mine }');
+  eq(gain(g), 6);
+  g.run('set_variable = { my_gain = stability }');
+  eq(gain(g), 2.5, 'a value that asks for the modifiers itself');
+  g.run('set_variable = { my_gain = 9 } clamp_variable = { var = my_gain max = not_set }');
+  eq(gain(g), 2, 'clamped');
+  const h = start([], { play: { dynamic } });
+  h.run('add_dynamic_modifier = { modifier = works }');
+  const before = gain(h);
+  h.run('1 = { add_building_construction = { type = industrial_complex level = 1 instant_build = yes } }');
+  h.day();
+  eq(gain(h) - before, 1, 'one factory more');
+});
+
+check('a sub-technology is researched after its parent, not together with it', () => {
+  const g = governed({ play: { techs: { plane: { cost: 1, subs: ['carrier_plane'] }, carrier_plane: { cost: 1 } } }, history: 'set_research_slots = 1' });
+  eq(g.techOffers().map(t => t.id), ['plane']);
+  g.startResearch('plane');
+  g.play(100);
+  eq([g.test('has_tech = plane'), g.test('has_tech = carrier_plane'), g.techOffers().map(t => t.id)], [true, false, ['carrier_plane']]);
+});
+
+check('an answer to an unknown condition of an advisor counts at once', () => {
+  const g = governed({ play: { characters: { ...PEOPLE, cora: 'advisor = { slot = political_advisor idea_token = cora_pol allowed = { strange_trigger = 1 } cost = 10 }' } }, history: 'recruit_character = cora' });
+  eq(Boolean(offer(g, 'political_advisor', 'cora_pol')), true);
+  g.assume('AAA|strange_trigger = 1', false);
+  eq(Boolean(offer(g, 'political_advisor', 'cora_pol')), false);
+});
+
+check('new traits of a sitting advisor act at once', () => {
+  const g = governed({ play: { traits: { clever: 'political_power_gain = 1', wise: 'political_power_gain = 3' } } });
+  const role = (trait, more = '') => g.run(`add_advisor_role = { character = anna advisor = { slot = theorist idea_token = anna_new cost = 1 traits = { ${trait} } } ${more} }`);
+  const before = g.view().power.gain;
+  role('clever', 'activate = yes');
+  eq(g.view().power.gain - before, 1);
+  role('wise');
+  eq(g.view().power.gain - before, 3);
+});
+
+// A country with ten military factories, two dockyards and some steel.
+const GEAR = {
+  rifle: { arch: 1, cost: 0.5, res: { steel: 1 } }, rifle_1: { of: 'rifle', year: 1934, on: 1 }, rifle_2: { of: 'rifle', from: 'rifle_1', year: 1936, cost: 1, res: { steel: 2 } },
+  gun: { arch: 1, cost: 4, res: { tungsten: 1 } }, gun_1: { of: 'gun', on: 1 }, ship: { arch: 1, cost: 500, sea: 1 }, ship_1: { of: 'ship', on: 1 },
+};
+const armed = ({ play = {}, history = '', b = {}, r = { steel: 40 } } = {}) => start([], {
+  history: `set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 } add_manpower = 10000 ${history}`,
+  play: {
+    equipment: GEAR, techs: { better_rifle: { cost: 1, gives: ['rifle_2'] } }, units: { foot: { mp: 1000, days: 90, need: { rifle: 100 } } },
+    states: [{ id: 1, name: 'STATE_1', mp: 9000000, cat: 'city', owner: 'AAA', cores: ['AAA'], r, b: { industrial_complex: 20, arms_factory: 10, dockyard: 2, ...b } }, { id: 2, name: 'STATE_2', mp: 5, cat: 'city', owner: 'BBB', cores: ['BBB'], r: { tungsten: 40 }, b: {} }], ...play,
+  },
+});
+const TEMPLATE = 'division_template = { name = "Guard" regiments = { foot = { x = 0 y = 0 } foot = { x = 0 y = 1 } } }';
+
+check('a production line makes more as its efficiency grows', () => {
+  const g = armed();
+  eq(g.gearOffers().map(o => o.id), ['gun_1', 'rifle_1', 'ship_1']);
+  g.makeLine('rifle_1');
+  let [l] = g.production().lines;
+  eq([l.n, l.efficiency, l.weekly], [5, 0.1, 5 * 4.5 * 0.1 * 7 / 0.5]);
+  g.play(100);
+  [l] = g.production().lines;
+  eq(Math.abs(l.efficiency - Math.sqrt(0.01 + 2 * 0.001 * 100 * 0.25)) < 0.005, true, `after 100 days: ${l.efficiency}`);
+});
+
+check('a line without its resources is slower until they are bought', () => {
+  const g = armed();
+  g.makeLine('gun_1');
+  let [l] = g.production().lines;
+  eq([l.lack.map(x => x.n), l.penalty], [[5], 0.05]);
+  const spare = g.economy().spare;
+  eq(g.trade('tungsten', 1), true);
+  [l] = g.production().lines;
+  eq([l.lack, l.penalty, spare - g.economy().spare], [[], 0, 1], 'one civilian factory buys eight');
+  g.trade('tungsten', -1);
+  eq(g.production().lines[0].penalty, 0.05, 'given back');
+});
+
+check('a new model is made once its technology is known, and old lines can move to it', () => {
+  const g = armed();
+  g.setAuto('arms', true);
+  eq(g.production().lines.some(l => l.id === 'rifle_1'), true);
+  g.run('set_technology = { better_rifle = 1 }');
+  g.play(100);
+  eq([g.production().lines.some(l => l.id === 'rifle_2'), g.production().lines.some(l => l.id === 'rifle_1')], [true, false]);
+});
+
+check('scripts add to the stockpile and ask about it', () => {
+  const g = armed();
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 300 } add_equipment_to_stockpile = { type = rifle_1 amount = -50 }');
+  eq([g.production().stock.map(s => [s.id, s.n]), g.test('has_equipment = { rifle > 249 }'), g.test('has_equipment = { rifle > 250 }')], [[['rifle_1', 250]], true, false]);
+});
+
+check('a division trains with people and equipment, and joins when both are there', () => {
+  const g = armed({ history: TEMPLATE });
+  const free = g.army().manpower;
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 150 }');
+  g.train('Guard', 1);
+  eq(free - g.army().manpower, 2000, 'people');
+  g.play(120);
+  eq([g.army().divisions, g.army().training[0].armed], [0, 0.75], 'fifty rifles are missing');
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 50 }');
+  g.play(2);
+  eq([g.army().divisions, g.army().training.length, g.test('has_army_size = { size > 0 }')], [1, 0, true]);
+});
+
+check('a cancelled training gives people and equipment back', () => {
+  const g = armed({ history: TEMPLATE }), free = g.army().manpower;
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 150 }');
+  g.train('Guard', 1);
+  g.play(3);
+  eq([g.production().stock.length, g.army().manpower], [0, free - 2000], 'while it trains');
+  g.untrain(0);
+  eq([g.production().stock.map(s => s.n), g.army().training.length, g.army().manpower], [[150], 0, free]);
+});
+
+check('equipment without a price is never made, and one the files do not have is not judged', () => {
+  const g = armed({ play: { equipment: { ...GEAR, free_1: { of: 'free', on: 1 } } } });
+  g.run('add_equipment_production = { equipment = { type = free_1 } requested_factories = 5 } add_equipment_to_stockpile = { type = tank_1 amount = 900 }');
+  eq([g.production().lines.length, [...g.problems.keys()].length], [0, 1]);
+  eq(['tank', 'rifle'].map(k => g.test(`has_equipment = { ${k} > 500 }`)), [null, false]);
+});
+
+check('a missing army file leaves the number of divisions open', () => {
+  const g = armed({ history: 'oob = "AAA_1936"' });
+  eq([g.test('has_army_size = { size > 10 }'), [...g.problems.keys()].length], [null, 1]);
+});
+
+check('efficiency stays below its limit, also when the limit falls', () => {
+  const g = armed({ play: { ideas: { plan: { cat: 'country', body: 'modifier = { production_factory_max_efficiency_factor = 0.4 }' } } } });
+  g.run('add_ideas = plan add_equipment_production = { equipment = { type = rifle_1 } requested_factories = 2 efficiency = 100 }');
+  const seen = [g.production().lines[0].efficiency];
+  g.run('remove_ideas = plan');
+  eq([...seen, g.production().lines[0].efficiency], [0.9, 0.5]);
+});
+
+check('the computer plans anew when it is switched on, with one line for each kind', () => {
+  const g = armed();
+  g.setAuto('arms', true); g.setAuto('arms', false);
+  while (g.production().lines.length) g.dropLine(0);
+  g.setAuto('arms', true);
+  eq(g.production().lines.length > 0, true);
+  const h = armed();
+  h.run('set_technology = { better_rifle = 1 }');
+  h.makeLine('rifle_1'); h.sizeLine(0, 2); h.makeLine('rifle_2');
+  h.setAuto('arms', true);
+  eq(h.world.c.AAA.lines.filter(l => l.e.startsWith('rifle')).map(l => l.e), ['rifle_2']);
+});
+
+check('divisions are dismissed by template, and disbanded ones give back what they had', () => {
+  const g = armed({ history: `${TEMPLATE} create_unit = { division = "name = \\"A\\" division_template = \\"Guard\\"" owner = AAA count = 3 }` }), men = g.army().manpower;
+  g.run('delete_unit = { state = 2 disband = yes }');
+  eq([g.army().divisions, g.missing.has('delete_unit')], [3, true]);
+  g.run('delete_unit = { division_template = "Guard" disband = yes }');
+  eq([g.army().divisions, g.army().manpower - men, g.production().stock.map(s => s.n)], [0, 6000, [600]]);
+});
+
+check('a new design changes the price at once', () => {
+  const g = armed({ play: { equipment: { ...GEAR, sight: { mod: 1, cost: 40 } } } }), make = (m) => g.run(`create_equipment_variant = { name = "Mk" type = rifle_1 modules = { a = ${m} } }`);
+  make('none'); g.makeLine('rifle_1#Mk');
+  const before = g.production().lines[0].weekly;
+  make('sight');
+  eq(g.production().lines[0].weekly < before / 50, true);
+});
+
+check('a game saved before there was an army gets the one of the start', () => {
+  const at = { history: 'oob = "AAA_1936"', play: { orders: { AAA_1936: { templates: ['name = "Guard" regiments = { foot = { x = 0 y = 0 } }'], divisions: { Guard: 12 }, run: '' } } } }, g = armed(at), W = JSON.parse(g.save()), c = W.c.AAA;
+  W.v = 3;
+  for (const k of ['tpl', 'div', 'stock', 'lines', 'trn', 'own', 'imp']) delete c[k];
+  const h = armed(at);
+  h.load(W);
+  eq([h.army().divisions, h.test('has_army_size = { size > 10 }')], [12, true]);
+});
+
+check('production and the army survive saving', () => {
+  const g = armed({ history: TEMPLATE });
+  g.makeLine('rifle_1'); g.trade('tungsten', 1); g.train('Guard', 2); g.play(30);
+  const s = g.save(), h = armed({ history: TEMPLATE });
+  h.load(s);
+  g.play(200); h.play(200);
+  eq(h.save() === g.save(), true);
+});
+
+check('numbers from the defines of the mod replace the usual ones', () => {
+  const g = armed({ play: { defines: { BASE_FACTORY_SPEED_MIL: 9, FOCUS_POINT_DAYS: 1 } } });
+  g.makeLine('rifle_1');
+  eq(g.production().lines[0].weekly, 5 * 9 * 0.1 * 7 / 0.5);
+  const h = start([focus('A', { cost: 5 })], { play: { defines: { FOCUS_POINT_DAYS: 1 } } });
+  h.begin('A');
+  h.play(5);
+  eq(status(h, 'A'), 'done');
+});
+
+check('plain numbers are not taken for states', () => {
+  const g = start([focus('A', { available: 'num_of_controlled_states > 2', reward: 'set_variable = { state_count = 3 } set_variable = { var = state value = 1 }' })], {
+    play: { states: [1, 2, 3].map(id => ({ id, name: `STATE_${id}`, mp: 1, cat: 'city', owner: 'AAA', cores: [], b: {} })) },
+  });
+  eq(g.statesOf('A'), []);
+});
+
+check('the states a focus speaks of are found, chances are not taken for states', () => {
+  const g = start([focus('A', { reward: 'random_list = { 1 = { add_stability = 0.1 } } take = yes', available: 'controls_state = 3' }), focus('B', { reward: 'random_list = { 1 = { } }' })], {
+    play: { effects: { take: 'transfer_state = 2' }, states: [1, 2, 3].map(id => ({ id, name: `STATE_${id}`, mp: 1, cat: 'city', owner: id === 1 ? 'AAA' : 'BBB', cores: [], b: {} })) },
+  });
+  eq([g.statesOf('A').sort(), g.statesOf('B')], [[2, 3], []]);
+  const { moves } = g;
+  g.run('take = yes');
+  eq([g.ownerOf(2), g.moves > moves, g.stateView(2).mine], ['AAA', true, true]);
+});
+
+let failed = 0;
+for (const [name, fn] of checks) {
+  let problem = '';
+  try { fn(); } catch (e) { problem = e.message; failed++; }
+  console.log(`${problem ? 'FAIL' : 'ok  '} ${name}${problem ? `\n       ${problem}` : ''}`);
+}
+process.exit(failed ? 1 : 0);

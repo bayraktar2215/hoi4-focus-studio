@@ -1,0 +1,82 @@
+DMO_home_affairs = {
+	DMO_open_treasury = {
+		cost = 0
+		visible = { NOT = { has_country_flag = DMO_treasury_open } }
+		complete_effect = {
+			hidden_effect = { set_country_flag = DMO_treasury_open }
+			custom_effect_tooltip = DMO_open_treasury_tt
+		}
+		ai_will_do = { factor = 0 }
+	}
+
+	DMO_open_debate = {
+		cost = 25
+		days_re_enable = 45
+		complete_effect = {
+			add_power_balance_value = {
+				id = DMO_power_balance
+				value = -0.1
+			}
+		}
+		ai_will_do = { factor = 1 }
+	}
+
+	DMO_town_meetings = {
+		cost = 40
+		days_remove = 60
+		days_re_enable = 30
+		available = { has_stability < 0.7 }
+		modifier = { stability_weekly = 0.002 }
+		complete_effect = { add_war_support = 0.01 }
+		remove_effect = { add_stability = 0.03 }
+		ai_will_do = {
+			factor = 1
+			modifier = {
+				factor = 5
+				has_stability < 0.4
+			}
+		}
+	}
+
+	DMO_heal_parliament = {
+		cost = 100
+		fire_only_once = yes
+		visible = { has_idea = DMO_divided_parliament }
+		available = {
+			has_completed_focus = DMO_new_constitution
+			has_stability > 0.5
+		}
+		complete_effect = {
+			swap_ideas = {
+				remove_idea = DMO_divided_parliament
+				add_idea = DMO_united_parliament
+			}
+		}
+		ai_will_do = { factor = 20 }
+	}
+
+	DMO_calm_the_streets = {
+		activation = { has_completed_focus = DMO_new_constitution }
+		available = { has_stability > 0.55 }
+		days_mission_timeout = 180
+		fire_only_once = yes
+		is_good = no
+		complete_effect = { add_political_power = 75 }
+		timeout_effect = { add_stability = -0.1 }
+	}
+}
+
+DMO_border_question = {
+	DMO_claim_the_hills = {
+		cost = 75
+		fire_only_once = yes
+		available = {
+			NOT = { has_war = yes }
+			has_war_support > 0.2
+		}
+		complete_effect = {
+			country_event = { id = DMO_events.3 days = 5 }
+		}
+		ai_will_do = { factor = 5 }
+	}
+}

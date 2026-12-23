@@ -1,0 +1,23 @@
+state = {
+	id = 901
+	name = "STATE_901"
+	manpower = 3200000
+	state_category = metropolis
+
+	resources = {
+		steel = 24
+	}
+
+	history = {
+		owner = DMO
+		victory_points = { 1 30 }
+		add_core_of = DMO
+		buildings = {
+			infrastructure = 3
+			industrial_complex = 5
+			arms_factory = 2
+			air_base = 2
+		}
+	}
+	provinces = { 1 2 3 }
+}

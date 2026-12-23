@@ -1,5 +1,7 @@
 """Run with: python -m unittest discover tests"""
 import base64
+import gzip
+import io
 import json
 import re
 import socket
@@ -13,6 +15,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "examples" / "demo_mod"
@@ -25,7 +28,7 @@ class ServerTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.data = Path(cls.tmp.name)
-        config = {"countries": {"DMO": "Demo </script><b>"}}
+        config = {"countries": {"DMO": "Demo </script><b>"}, "gamePath": False}
         server.configure(config, DEMO, cls.data, cls.data / ".studio_token")
         cls.srv = server.QuietThreadingHTTPServer(("127.0.0.1", 0), server.StudioHandler)
         cls.port = cls.srv.server_address[1]
@@ -62,6 +65,47 @@ class ServerTest(unittest.TestCase):
             except (ConnectionResetError, TimeoutError):
                 pass
             return out
+
+    # -------------------------------------------------------------- play tab
+    def test_the_play_tab_gets_what_the_country_uses(self):
+        code, play, hdr = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")
+        self.assertEqual((code, play["tag"], play["hasGame"]), (200, "DMO", False))
+        self.assertIn("DMO_divided_parliament", play["ideas"])
+        self.assertIn("DMO_take_the_hills", play["effects"])
+        self.assertTrue({"DMO_events.1", "DMO_events.4"} <= {ev["id"] for ev in play["events"]})
+        self.assertEqual([s["owner"] for s in play["states"] if s["id"] == 901], ["DMO"])
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
+
+    def test_the_map_is_packed_once_and_kept_by_the_browser(self):
+        version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
+        for path in ("/api/map?ref=WORKTREE", "/api/map/picture?ref=WORKTREE", "/map.js"):
+            self.assertEqual(self.call("GET", path, token=False)[0], 401, path)
+        code, info, hdr = self.call("GET", f"/api/map?ref=WORKTREE&v={version}")
+        self.assertEqual((code, info["v"], sorted(s[0] for s in info["states"])), (200, version, [901, 902, 903, 904, 905]))
+        self.assertIn([1, 30, "Demopolis"], info["towns"])
+        self.assertIn("immutable", hdr["Cache-Control"])
+        # An old version gets the new list, which must not be kept under the old name.
+        code, _info, hdr = self.call("GET", "/api/map?ref=WORKTREE&v=old")
+        self.assertEqual((code, "immutable" in hdr["Cache-Control"]), (200, False))
+        self.assertEqual(self.call("GET", "/api/map?ref=WORKTREE", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        path = f"/api/map/picture?ref=WORKTREE&v={info['picture']}"
+        code, body, hdr = self.call("GET", path)
+        self.assertEqual((code, hdr.get_content_type(), "immutable" in hdr["Cache-Control"], hdr["Content-Encoding"]), (200, "application/gzip", True, None))
+        self.assertGreater(len(set(unpack_map(body)[2])), 10)
+        with mock.patch.object(server, "pack_picture", side_effect=AssertionError("packed twice")), mock.patch.object(server, "build_ref_bundle", side_effect=AssertionError("looked at the mod")):
+            self.assertEqual(self.call("GET", path)[1], body)
+        self.assertEqual(self.call("GET", "/api/map/picture?ref=WORKTREE&v=../../config")[0], 200)
+
+    def test_the_rules_and_flags_are_served_with_the_token_only(self):
+        self.assertEqual(self.call("GET", "/sim.js", token=False)[0], 401)
+        code, body, hdr = self.call("GET", "/sim.js")
+        self.assertEqual((code, hdr.get_content_type()), (200, "text/javascript"))
+        self.assertIn(b"createGame", body)
+        code, body, _ = self.call("GET", "/api/gfx?ref=WORKTREE&p=gfx/flags/DMO.tga")
+        self.assertEqual((code, body[:4] in (b"RIFF", b"\x89PNG")), (200, True))
+        for bad in ("gfx/../descriptor.mod", "../../server.py", "common/ideas/DMO_ideas.txt", "gfx/nothing.tga"):
+            self.assertIn(self.call("GET", f"/api/gfx?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
 
     # -------------------------------------------------------------- access
     def test_every_request_needs_the_token(self):
@@ -178,7 +222,7 @@ class ServerTest(unittest.TestCase):
 
     def test_nested_event_calls_are_not_events(self):
         events = self.call("GET", "/api/events")[1]["events"]
-        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2"])
+        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2", "DMO_events.3", "DMO_events.4"])
         self.assertIn("news_event = { id = DMO_events.2 hours = 6 }", events[0]["options"][1]["effect"])
 
     def test_braces_in_quotes_and_comments(self):
@@ -191,6 +235,252 @@ def dds(pixels: bytes, size=(4, 4), fourcc=b"\0\0\0\0", flags=0x40, bits=32, mas
     struct.pack_into("<4sIIII", header, 0, b"DDS ", 124, 0x1007, size[1], size[0])
     struct.pack_into("<II4sI4I", header, 76, 32, 4 if fourcc.strip(b"\0") else flags, fourcc, bits, *masks)
     return bytes(header) + pixels
+
+
+def bmp(rows):
+    """A picture of 24 bits a pixel, saved from the bottom row up as the game's maps are."""
+    width, stride = len(rows[0]), (len(rows[0]) * 3 + 3) & ~3
+    data = b"".join(b"".join(bytes(rgb[::-1]) for rgb in row).ljust(stride, b"\0") for row in reversed(rows))
+    return b"BM" + struct.pack("<IIIIiiHHIIiiII", 54 + len(data), 0, 54, 40, width, len(rows), 1, 24, 0, len(data), 0, 0, 0, 0) + data
+
+
+def unpack_map(packed):
+    """Size, list of the provinces and colours of the points, as map.js reads them."""
+    raw = gzip.decompress(packed)
+    width, height, listed = struct.unpack_from("<III", raw)
+    rows, points, above = raw[12 + listed :], [], bytes(width * 3)
+    for y in range(height):
+        above = bytes(a ^ b for a, b in zip(rows[y * width * 3 : (y + 1) * width * 3], above))
+        points += zip(above[2 * width :], above[width : 2 * width], above[:width])
+    return (width, height), raw[12 : 12 + listed], points
+
+
+class GameFolderTest(unittest.TestCase):
+    """A small mod on top of a small "game"."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.mod, self.game = root / "mod", root / "game"
+        self.write(self.game, {
+            "common/ideas/a.txt": "ideas = { country = { old_spirit = { modifier = { stability_factor = 0.1 } } shared_spirit = { modifier = { stability_factor = 0.2 } } } }",
+            "common/ideas/b.txt": "ideas = { country = { other_spirit = { } } }",
+            "common/decisions/a.txt": "politics = { old_decision = { cost = 10 } }",
+            "common/country_tags/a.txt": 'TST = "countries/Test.txt"',
+            "history/countries/TST - Test.txt": "capital = 1\nset_stability = 0.3\n",
+            "events/Game.txt": "add_namespace = game\ncountry_event = { id = game.1 is_triggered_only = yes option = { name = game.1.a add_ideas = other_spirit } }",
+            "localisation/english/a_l_english.yml": 'l_english:\n old_spirit:0 "Old Spirit"\n game.1.a:0 "Fine"\n',
+        })
+        self.write(self.mod, {
+            "descriptor.mod": 'name = "Test"\nreplace_path = "common/decisions"\n',
+            "common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.5 } } } }",
+            "common/decisions/z.txt": "politics = { new_decision = { cost = 20 } }",
+            "common/national_focus/t.txt": "focus_tree = { id = t country = { factor = 0 modifier = { add = 10 tag = TST } } focus = { id = TST_a x = 0 y = 0 cost = 1 "
+                                           "completion_reward = { add_ideas = shared_spirit add_ideas = old_spirit country_event = game.1 } } }",
+        })
+        self.configure({"gamePath": str(self.game)})
+        for name, value in (("_BUNDLE_CHECK_SECONDS", 0), ("list_event_pics", dict)):
+            patch = mock.patch.object(server, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    @staticmethod
+    def write(root, files):
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+
+    def configure(self, config):
+        data = Path(self.tmp.name) / "data"
+        server.configure(config, self.mod, data, data / ".studio_token")
+
+    def play(self, ref="WORKTREE", commit="WORKTREE"):
+        return server.build_play_data(ref, server.build_ref_bundle(ref, commit), "TST")
+
+    def test_the_mod_lies_over_the_game(self):
+        play = self.play()
+        self.assertTrue(play["hasGame"])
+        self.assertIn("set_stability = 0.3", play["start"])
+        # A file with the same name replaces the one of the game, as in the game itself.
+        self.assertEqual({k: "0.5" in v["body"] for k, v in play["ideas"].items()}, {"shared_spirit": True, "other_spirit": False})
+        self.assertEqual([d[1] for d in play["decisions"]], ["new_decision"])  # replace_path
+        self.assertEqual([ev["id"] for ev in play["events"]], ["game.1"])
+        self.assertEqual(play["loc"]["game.1.a"], "Fine")
+
+    def test_without_the_game_only_the_mod_is_read(self):
+        for config in ({"gamePath": False}, {"gamePath": str(self.mod / "nowhere")}):
+            self.configure(config)
+            play = self.play()
+            self.assertEqual((play["hasGame"], list(play["ideas"]), play["events"], play["start"]), (False, ["shared_spirit"], [], ""))
+
+    def test_advisors_laws_technologies_and_windows_are_read(self):
+        self.write(self.mod, {
+            "common/ideas/laws.txt": "ideas = { economy = { law = yes calm_economy = { default = yes } } country = { hidden_spirit = { } } "
+                                     "industrial_concern = { designer = yes other_works = { allowed = { tag = OTH } } our_works = { allowed = { tag = TST } } } }",
+            "common/characters/t.txt": "characters = { TST_ann = { name = TST_ann portraits = { civilian = { small = GFX_ann } } "
+                                       "advisor = { slot = political_advisor idea_token = ann_token cost = 100 } } }",
+            "common/technologies/t.txt": "technologies = { @1936 = 0 first_tech = { research_cost = 2 start_year = 1937 path = { leads_to_tech = second_tech } "
+                                         "folder = { name = industry_folder } categories = { industry } research_speed_factor = 0.1 } second_tech = { research_cost = 1 } }",
+            "common/bop/t.txt": "TST_scale = { initial_value = 0.1 left_side = TST_l right_side = TST_r }",
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = player_context window_name = "TST_bank_window" '
+                                          'dynamic_lists = { bills = { array = bills entry_container = "TST_bill" } } } }',
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" iconType = { name = "coin" spriteType = "GFX_coin" } } '
+                               'containerWindowType = { name = "TST_bill" } containerWindowType = { name = "not_ours" } }',
+            "interface/t.gfx": 'spriteTypes = { spriteType = { name = "GFX_coin" texturefile = "gfx/coin.dds" noOfFrames = 2 } spriteType = { name = "GFX_none" texturefile = "gfx/none.dds" } }',
+        })
+        (self.mod / "gfx").mkdir()
+        (self.mod / "gfx/coin.dds").write_bytes(dds(bytes(4 * 8 * 4), size=(8, 4)))
+        self.write(self.mod, {"history/countries/TST - Test.txt": "capital = 1\nrecruit_character = TST_ann\nset_power_balance = { id = TST_scale }\n"})
+        play = self.play()
+        self.assertTrue(play["ideas"]["calm_economy"]["law"])
+        self.assertIn("our_works", play["ideas"])
+        self.assertNotIn("other_works", play["ideas"])  # another country's
+        self.assertIn("ann_token", play["characters"]["TST_ann"])
+        self.assertEqual({k: play["techs"]["first_tech"][k] for k in ("cost", "year", "folder", "to")},
+                         {"cost": 2, "year": 1937, "folder": "industry_folder", "to": ["second_tech"]})
+        self.assertIn("research_speed_factor", play["techs"]["first_tech"]["mods"])
+        self.assertEqual((list(play["bops"]), list(play["guis"]), sorted(play["windows"])), (["TST_scale"], ["TST_bank"], ["TST_bank_window", "TST_bill"]))
+        self.assertEqual(play["pictures"], {"GFX_coin": {"file": "gfx/coin.dds", "frames": 2, "w": 8, "h": 4}})
+
+    def test_pictures_and_texts_of_windows_are_found_however_they_are_written(self):
+        self.write(self.mod, {
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = player_context window_name = "TST_bank_window" '
+                                          'properties = { level = { image = "GFX_level_[?TST_lvl|0]" } } } }',
+            "common/scripted_triggers/t.txt": "outer_check = { inner_check = yes }\ninner_check = { has_war = no }",
+            "common/scripted_localisation/t.txt": "defined_text = { name = GetMood text = { trigger = { outer_check = yes } localization_key = TST_good } }",
+            "localisation/english/w_l_english.yml": 'l_english:\n TST_note:0 "[GetMood]"\n TST_good:0 "Good"\n',
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" background = { name = "bg" quadTextureSprite = "GFX_panel" } '
+                               'iconType = { name = "level" spriteType = "GFX_level_0" } instantTextBoxType = { name = "note" text = "TST_note" } } }',
+            "interface/t.gfx": 'spriteTypes = { spriteType = { name = "GFX_level_0" texturefile = "gfx//interface//level0.dds" } '
+                               'spriteType = { name = "GFX_level_1" texturefile = "gfx\\\\interface\\\\level1.dds" } spriteType = { name = "GFX_other" texturefile = "gfx/interface/level1.dds" } '
+                               'corneredTileSpriteType = { name = "GFX_panel" texturefile = "gfx/interface/panel.dds" borderSize = { x = 1 y = 1 } } }',
+        })
+        (self.mod / "gfx/interface").mkdir(parents=True, exist_ok=True)
+        for name, width in (("level0", 8), ("level1", 8), ("panel", 16)):
+            (self.mod / f"gfx/interface/{name}.dds").write_bytes(dds(bytes(4 * width * 4), size=(width, 4)))
+        play = self.play()
+        self.assertEqual({name: (p["file"], p["w"]) for name, p in play["pictures"].items()},
+                         {"GFX_level_0": ("gfx/interface/level0.dds", 8), "GFX_level_1": ("gfx/interface/level1.dds", 8), "GFX_panel": ("gfx/interface/panel.dds", 16)})
+        self.assertIn("inner_check", play["triggers"])
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(bundle["spriteMap"]["GFX_level_0"], "gfx/interface/level0.dds")
+        version = server.asset_version(bundle)
+        (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
+        self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
+        self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
+    def test_a_mod_without_a_map_has_none(self):
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual((self.play()["map"], server.make_picture("WORKTREE", bundle)), ("", None))
+
+    def test_the_map_of_states_is_read_from_the_provinces(self):
+        bundle = lambda: server.build_ref_bundle("WORKTREE", "WORKTREE")
+        info = lambda: server.map_info("WORKTREE", bundle())
+        sea, a, b, c, waste = (0, 0, 9), (10, 0, 0), (0, 20, 0), (0, 0, 30), (40, 40, 40)
+        table = "0;0;0;0;land;false;unknown;0\n1;0;0;9;sea;true;ocean;0\n2;10;0;0;land;false;hills;1\n3;0;20;0;land;false;hills;1\n4;0;0;30;land;false;hills;1\n5;40;40;40;land;false;hills;1\n"
+        self.write(self.game, {
+            "map/default.map": 'definitions = "definition.csv"\nprovinces = "provinces.bmp"\n',
+            "map/definition.csv": table,
+            "history/states/7-A.txt": "state = { id = 7 provinces = { 2 3 } history = { owner = TST victory_points = { 3 20 } victory_points = { 2 5 } } }",
+            "history/states/9-B.txt": "state = { id = 9 provinces = { 4 } history = { owner = TST } }",
+            "common/countries/colors.txt": "TST = { color = rgb { 200 100 50 } } BAD = { color = { 1 . } } ODD = { color = rgb { a b c } }",
+            "localisation/english/towns_l_english.yml": '\ufeffl_english:\n VICTORY_POINTS_3:0 "Hilltop"\n',
+        })
+        rows = [[sea, a, b], [c, c, waste]]
+        (self.game / "map/provinces.bmp").write_bytes(bmp(rows))
+        first = info()
+        self.assertEqual((first["states"], first["colours"]["TST"]), ([[7, "2 3"], [9, "4"]], [200, 100, 50]))
+        self.assertEqual(sorted(first["towns"]), [[2, 5, ""], [3, 20, "Hilltop"]])
+        picture = lambda: unpack_map(server.make_picture("WORKTREE", bundle()).read_bytes())
+        self.assertEqual(picture(), ((3, 2), table.encode(), [p for row in rows for p in row]))
+        # The mod moves a province to another state: the same picture, another list.
+        self.write(self.mod, {"history/states/7-A.txt": "state = { id = 7 provinces = { 2 } }", "history/states/9-B.txt": "state = { id = 9 provinces = { 3 4 } }"})
+        second = info()
+        self.assertEqual((second["states"], second["picture"], second["v"] == first["v"]), ([[7, "2"], [9, "3 4"]], first["picture"], False))
+        # And draws a map of its own.
+        (self.mod / "map").mkdir()
+        (self.mod / "map/provinces.bmp").write_bytes(bmp([[a, a, a, a]]))
+        self.assertNotEqual(info()["picture"], second["picture"])
+        self.assertEqual(picture()[2], [a] * 4)
+        for broken in (b"not a picture", b"", bmp([[a, a, a, a]])[:-3]):
+            (self.mod / "map/provinces.bmp").write_bytes(broken)
+            self.assertIsNone(server.make_picture("WORKTREE", bundle()))
+
+    def test_a_map_too_wide_for_the_graphics_card_is_halved(self):
+        a, b = (10, 0, 0), (0, 20, 0)
+        for wide, want in ((server.MAP_WIDTH, server.MAP_WIDTH), (server.MAP_WIDTH + 2, server.MAP_WIDTH // 2 + 1)):
+            out = io.BytesIO()
+            self.assertTrue(server.pack_picture(bmp([[a, b] * (wide // 2)] * 2), b"", out))
+            self.assertEqual(unpack_map(out.getvalue())[0][0], want)
+
+    def test_a_copied_archetype_has_the_models_of_its_original(self):
+        self.write(self.mod, {"common/units/equipment/tanks.txt": (
+            "duplicate_archetypes = { heavy_gun = { archetype = heavy build_cost_ic = 9 } } "
+            "equipments = { heavy = { is_archetype = yes build_cost_ic = 5 } heavy_1 = { archetype = heavy year = 1936 } }")})
+        equipment = self.play()["equipment"]
+        self.assertEqual((equipment["heavy_gun"]["cost"], equipment["heavy_gun_1"]["of"], equipment["heavy_gun_1"]["like"]), (9, "heavy_gun", "heavy_1"))
+
+    def test_equipment_units_and_armies_are_read(self):
+        self.write(self.mod, {
+            "common/units/equipment/guns.txt": "@price = 0.5\nequipments = { rifle = { is_archetype = yes is_buildable = no type = infantry build_cost_ic = @price resources = { steel = 2 } } "
+                                               "rifle_1 = { archetype = rifle year = 1936 active = yes } free_rifle = { archetype = rifle parent = rifle_1 build_cost_ic = 0 resources = { } } "
+                                               "boat = { is_archetype = yes interface_category = interface_category_screen_ships module_slots = { front = { } } } }",
+            "common/units/equipment/modules/m.txt": "equipment_modules = { cannon = { add_stats = { build_cost_ic = 40 } multiply_stats = { build_cost_ic = 0.1 } build_cost_resources = { steel = 1 } } }",
+            "common/units/foot.txt": "sub_units = { foot = { manpower = 1000 training_time = 90 need = { rifle = 100 } } }",
+            "history/units/TST_1936.txt": 'division_template = { name = "Guard" regiments = { foot = { x = 0 y = 0 } } } '
+                                          'units = { division = { division_template = "Guard" location = 1 } division = { division_template = "Guard" } } instant_effect = { add_stability = 0.1 }',
+            "history/countries/TST - Test.txt": 'capital = 1\nset_oob = "TST_1936"\n',
+            "common/defines/mod.lua": "NDefines.NProduction.BASE_FACTORY_SPEED_MIL = 6 -- was 4.5\n-- NDefines.NProduction.BASE_FACTORY_SPEED_NAV = 9\n--[[ BASE_FACTORY_SPEED = 1\n]]\nNDefines.NOther.UNKNOWN = 3\n",
+        })
+        self.write(self.game, {"common/defines/00_defines.lua": "NDefines = { NProduction = { BASE_FACTORY_SPEED_MIL = 4.5, BASE_FACTORY_SPEED = 5, }, }"})
+        play = self.play()
+        kit = play["equipment"]
+        self.assertEqual((kit["rifle"]["cost"], kit["rifle"]["res"], kit["rifle"]["arch"], kit["rifle_1"]["of"], kit["rifle_1"]["on"]), (0.5, {"steel": 2}, 1, "rifle", 1))
+        self.assertNotIn("cost", kit["rifle_1"])  # it has the price of its archetype...
+        self.assertEqual((kit["free_rifle"]["cost"], kit["free_rifle"]["res"], kit["free_rifle"]["from"]), (0, {}, "rifle_1"))  # ...this one a price of its own
+        self.assertEqual((kit["boat"]["sea"], kit["boat"]["parts"], kit["cannon"]), (1, 1, {"mod": 1, "cost": 40, "times": 0.1, "res": {"steel": 1}}))
+        self.assertEqual(play["units"], {"foot": {"mp": 1000, "days": 90, "need": {"rifle": 100}}})
+        self.assertEqual((play["orders"]["TST_1936"]["divisions"], play["orders"]["TST_1936"]["run"].strip()), ({"Guard": 2}, "add_stability = 0.1"))
+        self.assertEqual(play["defines"], {"BASE_FACTORY_SPEED_MIL": 6, "BASE_FACTORY_SPEED": 5})
+
+    def test_a_changed_file_is_seen(self):
+        self.assertIn("0.5", self.play()["ideas"]["shared_spirit"]["body"])
+        self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.75 } } } }"})
+        self.assertIn("0.75", self.play()["ideas"]["shared_spirit"]["body"])
+        self.write(self.mod, {"common/ideas/new.txt": "ideas = { country = { old_spirit = { } } }"})
+        self.assertIn("old_spirit", self.play()["ideas"])
+
+    def test_a_file_saved_during_a_build_is_not_missed(self):
+        parse, path = server.parse_focus_tree_text, self.mod / "common/national_focus/t.txt"
+
+        def saved_meanwhile(*args):
+            path.write_text(path.read_text(encoding="utf-8").replace("cost = 1 ", "cost = 22 "), encoding="utf-8")
+            return parse(*args)
+        with mock.patch.object(server, "parse_focus_tree_text", saved_meanwhile):
+            first = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(str(first["trees"]["TST"]["focuses"][0]["cost"]), "1")
+        again = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(str(again["trees"]["TST"]["focuses"][0]["cost"]), "22")
+
+    def test_old_versions_of_a_file_do_not_pile_up(self):
+        for i in range(20):
+            self.write(self.mod, {"localisation/english/b_l_english.yml": f'l_english:\n TST_a:0 "Title {i} {"x" * i}"\n'})
+            bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(bundle["trees"]["TST"]["focuses"][0]["title"], f'Title 19 {"x" * 19}')
+        self.assertLessEqual(max(map(len, server._PARSED.values())), server.PARSED_VERSIONS)
+
+    def test_a_branch_is_read_from_git(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.mod, check=True, capture_output=True)
+        git("init", "-b", "main")
+        git("add", "-A")
+        git("commit", "-m", "first")
+        self.configure({"gamePath": str(self.game)})
+        self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.9 } } } }"})
+        commit = subprocess.run(["git", "rev-parse", "main"], cwd=self.mod, check=True, capture_output=True, text=True).stdout.strip()
+        self.assertIn("0.5", self.play("local/main", commit)["ideas"]["shared_spirit"]["body"])
+        self.assertIn("0.9", self.play()["ideas"]["shared_spirit"]["body"])
 
 
 class DdsTest(unittest.TestCase):

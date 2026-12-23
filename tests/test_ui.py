@@ -22,7 +22,7 @@ HAS_PLAYWRIGHT = NODE and subprocess.run([NODE, "-e", "require('playwright')"], 
 class PageTest(unittest.TestCase):
     def test_page_in_a_browser(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            server.configure({}, ROOT / "examples" / "demo_mod", Path(tmp), Path(tmp) / ".studio_token")
+            server.configure({"gamePath": False}, ROOT / "examples" / "demo_mod", Path(tmp), Path(tmp) / ".studio_token")
             srv = server.QuietThreadingHTTPServer(("127.0.0.1", 0), server.StudioHandler)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:

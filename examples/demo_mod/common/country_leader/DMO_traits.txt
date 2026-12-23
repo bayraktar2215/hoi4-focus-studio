@@ -1,0 +1,5 @@
+leader_traits = {
+	DMO_people_speaker = {
+		stability_factor = 0.05
+	}
+}

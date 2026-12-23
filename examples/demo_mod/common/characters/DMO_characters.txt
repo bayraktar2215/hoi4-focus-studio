@@ -1,0 +1,76 @@
+characters = {
+	DMO_elin_arda = {
+		name = DMO_elin_arda
+		country_leader = {
+			ideology = conservatism
+			traits = { DMO_people_speaker }
+		}
+	}
+	DMO_viktor_sand = {
+		name = DMO_viktor_sand
+		country_leader = {
+			ideology = oligarchism
+			traits = { }
+		}
+	}
+	DMO_selin_moor = {
+		name = DMO_selin_moor
+		portraits = {
+			civilian = { small = "gfx/interface/ideas/DMO_selin_moor.dds" }
+		}
+		advisor = {
+			slot = political_advisor
+			idea_token = DMO_selin_moor
+			allowed = { original_tag = DMO }
+			traits = { DMO_silver_tongue }
+			cost = 150
+			ai_will_do = { factor = 3 }
+		}
+	}
+	DMO_oskar_brandt = {
+		name = DMO_oskar_brandt
+		portraits = {
+			civilian = { small = "gfx/interface/ideas/DMO_oskar_brandt.dds" }
+		}
+		advisor = {
+			slot = political_advisor
+			idea_token = DMO_oskar_brandt
+			allowed = { original_tag = DMO }
+			traits = { DMO_master_builder }
+			cost = 100
+			ai_will_do = { factor = 2 }
+		}
+	}
+	DMO_ingrid_falk = {
+		name = DMO_ingrid_falk
+		portraits = {
+			civilian = { small = "gfx/interface/ideas/DMO_ingrid_falk.dds" }
+		}
+		advisor = {
+			slot = political_advisor
+			idea_token = DMO_ingrid_falk
+			allowed = { original_tag = DMO }
+			available = {
+				has_completed_focus = DMO_border_forts
+				not_already_hired_except_as = political_advisor
+			}
+			traits = { DMO_iron_hand }
+			cost = 150
+			on_add = { add_war_support = 0.05 }
+		}
+	}
+	DMO_theo_lind = {
+		name = DMO_theo_lind
+		portraits = {
+			army = { small = "gfx/interface/ideas/DMO_theo_lind.dds" }
+		}
+		advisor = {
+			slot = theorist
+			idea_token = DMO_theo_lind
+			ledger = army
+			allowed = { original_tag = DMO }
+			traits = { DMO_old_strategist }
+			cost = 100
+		}
+	}
+}

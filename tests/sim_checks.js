@@ -1077,6 +1077,7 @@ check('elsewhere the winner of a civil war goes on as the country itself', () =>
   eq([g.countryView('BBB').gov, g.stateView(6).owner], ['fascism', r]);
   g.run('annex_country = { target = BBB }', r);
   eq([g.countryView('BBB').gov, g.stateView(6).owner, g.stateView(4).owner, g.world.c.BBB.wars, Boolean(g.world.c[r].gone)], ['democratic', 'BBB', 'BBB', [], true]);
+  eq([g.stateView(6).rule || null, g.world.c.BBB.wing !== g.world.c[r].wing || !g.world.c[r].wing], [null, true], 'at home, and nothing is shared');
   g.play(5);
 });
 
@@ -1200,8 +1201,44 @@ check('a country that was weakened and then loses its land has no factories, not
   for (const t of ['BBB', 'CCC']) for (const k of ['civ', 'mil', 'nav', 'all']) eq(g.countryView(t).factories[k] >= 0, true, `${t} ${k}`);
 });
 
+check('who had a state on the first day of a later start is at home there', () => {
+  const play = { states: ROW.ids.map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 4 ? 'AAA' : 'BBB', cores: [id < 4 ? 'AAA' : 'BBB'], vp: 5, b: { industrial_complex: 5 }, later: id === 5 ? [['1939.1.1', 'owner = CCC']] : [] })) };
+  const g = atWar({ play }), rule = () => (g.stateView(5).rule || null);
+  const taken = () => { g.run('transfer_state = 5', 'DDD'); const there = Boolean(rule()); g.run('transfer_state = 5', 'CCC'); return [there, rule()]; };
+  g.reset({ seed: 1, start: '1939.8.1' });
+  eq([g.stateView(5).owner, rule()], ['CCC', null], 'the first day');
+  eq(taken(), [true, null], 'back again');
+  g.load(g.save());
+  eq(taken(), [true, null], 'and in a game that was loaded');
+  g.reset({ seed: 1, start: '1936.1.1' });
+  g.run('transfer_state = 5', 'CCC');
+  eq(Boolean(rule()), true, 'from the earlier start on it is foreign land');
+});
+
+check('a core makes taken land its own', () => {
+  const g = atWar();
+  g.run('transfer_state = 7', 'AAA');
+  eq(Boolean(g.stateView(7).rule), true);
+  g.run('7 = { add_core_of = AAA }');
+  eq(g.stateView(7).rule || null, null);
+});
+
+check('guards who fall are lost once, and foreign land sends few men, whoever holds it', () => {
+  const men = (g, t) => { let lo = 0, hi = 4e7; g.setLive(true); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (g.test(`has_army_manpower = { size > ${m} }`, t)) lo = m; else hi = m; } g.setLive(false); return hi; };
+  const g = atWar({ theirs: 1 });
+  g.run('transfer_state = 7', 'BBB');
+  const whole = men(g, 'BBB'), was = g.country('BBB').mp;
+  g.world.s[7].rst = 100; g.world.s[7].cmp = 0;
+  const before = g.country('BBB').dead || 0;
+  g.play(28);
+  const lost = g.country('BBB').dead - before;
+  eq([lost > 0, g.country('BBB').mp], [true, was], 'counted once');
+  g.run('7 = { add_core_of = BBB }');
+  eq(men(g, 'BBB') > whole * 1.2, true, 'its own people come');
+});
+
 check('a country can be pushed from outside, and what was done can be taken back', () => {
-  const g = atWar({ mine: 6, theirs: 6 });
+  const g = atWar({ mine: 6, theirs: 6, play: { ideas: { draft: { cat: 'country', law: false, body: 'modifier = { conscription = 0.05 }' } } } });
   const was = g.save(), figures = () => { const c = g.countryView('BBB'); return [c.factories.all, c.divisions]; }, [works, troops] = figures();
   eq(g.meddle('more', 'BBB'), true);
   const [more, larger] = figures();
@@ -1211,6 +1248,18 @@ check('a country can be pushed from outside, and what was done can be taken back
   g.meddle('less', 'BBB');
   const [fewer, smaller] = figures();
   eq([fewer < works, smaller < troops], [true, true], 'weaker');
+  // Its men are fewer too, also where nothing had been added to them before.
+  g.load(was);
+  g.run('add_ideas = draft', 'BBB');
+  g.country('BBB').mp = 0;
+  const men = g.nationView('BBB').manpower;
+  g.meddle('less', 'BBB');
+  eq([men > 0, g.nationView('BBB').manpower < men, g.nationView('BBB').manpower >= 0], [true, true, true], 'fewer men');
+  // Who joins another alliance does not follow its overlord any more.
+  g.load(was);
+  g.run('puppet = CCC', 'BBB');
+  g.run('create_faction = "East"', 'DDD');
+  eq([g.country('CCC').lord, g.meddle('join', 'CCC', g.country('DDD').fac), g.country('CCC').lord, g.country('CCC').fac === g.country('DDD').fac], ['BBB', true, '', true], 'a free ally');
   g.load(was);
   const rule = g.meddling('BBB').rules[0][0];
   eq([g.meddle('rule', 'BBB', rule), g.country('BBB').gov, g.meddle('rule', 'BBB', rule)], [true, rule, false], 'another government');

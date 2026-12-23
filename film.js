@@ -66,7 +66,7 @@
       const text = dayText(Math.floor(day)), said = headline(), now = performance.now();
       if (title.textContent !== text) title.textContent = text;
       if (caption.textContent !== said) caption.textContent = said;
-      if (document.activeElement !== line || playing) line.value = day;
+      line.value = day;
       line.setAttribute('aria-valuetext', text);
       if (!all && now - told < 160) return;
       told = now;
@@ -153,7 +153,7 @@
       const done = Math.round((day - from) / (to - from) * 100);
       if (tape.done !== done) { tape.done = done; button('save').title = T('Kaydediliyor: %{0}', done); caption.dataset.tape = T('Kaydediliyor: %{0}', done); }
     }
-    function finish(keep) {
+    function finish(keep, shown = true) {
       const { recorder, parts, kind } = tape;
       tape = null;
       playing = false;
@@ -165,6 +165,7 @@
         host.toast(T('Video indirildi'));
       };
       if (recorder.state !== 'inactive') recorder.stop();
+      if (!shown) return;
       draw(true);
       buttons();
     }
@@ -173,7 +174,7 @@
 
     function close() {
       if (atlas.film !== me) return;
-      if (tape) finish(false);
+      if (tape) finish(false, false);  // the game may be gone already: nothing is drawn any more
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', seen);
       atlas.film = null;

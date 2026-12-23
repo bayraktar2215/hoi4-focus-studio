@@ -1153,6 +1153,84 @@ check('without a mod: the film shows the world of every day, also after going ba
   eq(await p.evaluate(() => [atlas.film, play.clock > 0]), [null, true]);
 });
 
+// Whether the film fits the world: today it shows who holds what, its days follow each other, and none is later than today.
+const filmFits = (p) => p.evaluate(() => { const { film, game } = play, { day } = game.world; return [film.ids.every((id, i) => film.tags[film.now[i]] === game.holderOf(id)), film.rows.every((r, i) => !i || r[0] > film.rows[i - 1][0]), film.rows.every(r => r[0] <= day), film.from <= day]; });
+const FITS = [true, true, true, true];
+const readAgain = async (p) => { await p.reload(); await p.waitForFunction(() => play.game && !play.loading && !play.waiting && atlas.data); };
+
+check('without a mod: the film survives going back, a page that is closed early, and a save without it', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1938.9.1');
+  const shape = () => p.evaluate(() => { const { from, rows, tags, first } = packFilm(play.film, play.game.world.day); return JSON.stringify([from, rows, tags, first]); });
+  // Back, closed, opened again: what came after that day was another story.
+  await p.evaluate(() => goTo(play.points.findIndex(x => x.day > FocusSim.dayOf('1937.10.1'))));
+  await readAgain(p);
+  eq(await filmFits(p), FITS, 'gone back and opened again');
+  await rushTo(p, '1938.6.1');
+  eq(await filmFits(p), FITS, 'played on');
+  // Closed again before the map was there: nothing is lost.
+  await p.evaluate(() => saveGame());
+  const had = await shape();
+  let let_go;
+  const held = new Promise(r => { let_go = r; });
+  await p.route('**/api/map?*', async (route) => { await held; await route.continue().catch(() => {}); });
+  await p.reload();
+  await p.waitForFunction(() => play.game && play.waiting && !play.film);
+  await p.evaluate(() => saveGame());
+  let_go();
+  await p.unroute('**/api/map?*');
+  await readAgain(p);
+  eq(await shape() === had, true, 'closed before the map was read');
+  // One of another map with as many states does not fit.
+  eq(await p.evaluate(() => { const kept = packFilm(play.film, play.game.world.day), { ids } = play.film; startFilm([ids[1], ids[0], ...ids.slice(2)], kept); const n = play.film.rows.length; startFilm(ids, kept); return [kept.rows.length > 0, n, play.film.rows.length === kept.rows.length]; }), [true, 0, true], 'another map');
+  // A save without a film: it begins on the day of the save, or on an earlier one that is gone back to.
+  await p.evaluate(() => { play.film = null; startFilm(atlas.data.ids); });
+  eq(await p.evaluate(() => [play.film.from === play.game.world.day, play.film.rows.length]), [true, 0]);
+  await p.evaluate(() => goTo(play.points.findIndex(x => x.day > FocusSim.dayOf('1937.3.1'))));
+  await rushTo(p, '1937.12.1');
+  eq(await filmFits(p), FITS, 'back before its first day');
+});
+
+check('without a mod: while the film is shown nothing else happens to the world', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1937.12.1');
+  // What was done today is in it.
+  await p.evaluate(() => act('x', g => g.meddle('split', 'SOV')));
+  await p.evaluate(() => { const ready = openFilm(); startClock(); return ready; });  // the clock was started while the film was on its way
+  eq(await p.evaluate(() => { atlas.film.run(false); atlas.film.step(1e6); return [play.clock, play.film.ids.every((id, i) => (atlas.film.holder(i) || '') === (play.game.holderOf(id) || ''))]; }), [0, true], 'today');
+  // A click on its line leaves the keys to the film.
+  const line = await p.locator('.film-line input').boundingBox();
+  await p.mouse.click(line.x + line.width * 0.4, line.y + line.height / 2);
+  const at = await p.evaluate(() => atlas.film.day);
+  await p.keyboard.press('ArrowRight');
+  eq(await p.evaluate((at) => [Math.round(atlas.film.day - at), Math.round(Number(document.querySelector('.film-line input').value) - atlas.film.day), atlas.film.playing], at), [30, 0, false], 'a month on');
+  await p.keyboard.press('Space');
+  eq(await p.evaluate(() => atlas.film.playing), true, 'space');
+  await p.keyboard.press('Space');
+  // The search of the map stays closed; an order, another day or a chosen state end the film.
+  await p.keyboard.press('Control+f');
+  eq(await p.evaluate(() => [Boolean(atlas.film), $('map-find').checkVisibility()]), [true, false], 'no search');
+  const ends = async (what, run) => { await p.evaluate(() => atlas.film || openFilm()); await p.waitForFunction(() => atlas.film); await p.evaluate(run); eq(await p.evaluate(() => atlas.film), null, what); };
+  await ends('a state', () => pickState(play.film.ids[0]));
+  await ends('a push', () => act('x', g => g.meddle('more', 'SWE')));
+  await ends('a day', () => advance(play.game.world.day + 1, false));
+});
+
+check('without a mod: another world may be chosen while the film is being recorded', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1938.4.1');
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => atlas.film);
+  await p.click('.film [data-f="save"]');
+  await p.waitForFunction(() => atlas.film.taping && play.film.rows.some(r => atlas.film.day - r[0] > 1 && atlas.film.day - r[0] < 25), null, { polling: 'raf', timeout: 20000 });
+  await p.evaluate(() => { choosePlay('world', 'TUR'); switchTab('play'); });
+  await p.waitForFunction(() => play.game && play.tag === 'TUR' && !play.loading && !play.waiting, null, { timeout: 15000 });
+  eq(await p.evaluate(() => [atlas.film, document.querySelector('.film')]), [null, null]);
+});
+
 check('without a mod: who watches can push a country and take it back', async (p) => {
   await watchAll(p);
   await rushTo(p, '1936.4.10');

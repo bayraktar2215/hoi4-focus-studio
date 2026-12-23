@@ -432,9 +432,11 @@
       const focus = mindOf(t).focus ? FOCUS_POWER : 0;
       return { gain, factor, stability: effect, focus, daily: gain * Math.max(0, 1 + factor + effect) - focus };
     }
+    // How many of its people a state sends: from land that was taken few come.
+    const willing = (s, t) => (taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1);
     function manpower(t) {
       let people = 0;
-      for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += (s.mp || 0) * (taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1); }
+      for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += (s.mp || 0) * willing(s, t); }
       return Math.max(0, Math.round(people * mod(t, 'conscription') * (1 + mod(t, 'conscription_factor')) + country(t).mp));
     }
 
@@ -1256,9 +1258,9 @@
       add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) s.slots += valueOf(n, c); }; },
       set_state_category: v => (c) => { const s = writeState(c.s); if (s && v in SLOTS) { s.slots += SLOTS[v] - (SLOTS[s.cat] || 0); s.cat = v; } },
       set_state_name: v => (c) => { const s = writeState(c.s); if (s) s.label = text(isList(v) ? '' : v) || (isList(v) ? s.label : v); },
-      add_core_of: v => { const t = toTag(v); return (c) => { const s = writeState(c.s); if (s && !s.cores.includes(t(c))) s.cores.push(t(c)); }; },
+      add_core_of: v => { const t = toTag(v); return (c) => { const s = writeState(c.s); if (s && !s.cores.includes(t(c))) { s.cores.push(t(c)); athome(s, c.s); } }; },
       remove_core_of: v => { const t = toTag(v); return (c) => { const s = writeState(c.s); if (s) s.cores = s.cores.filter(x => x !== t(c)); }; },
-      add_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s && !s.cores.includes(landlord(c))) s.cores.push(landlord(c)); }; },
+      add_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s && !s.cores.includes(landlord(c))) { s.cores.push(landlord(c)); athome(s, id(c)); } }; },
       remove_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s) s.cores = s.cores.filter(x => x !== landlord(c)); }; },
       add_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), true); }, remove_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), false); }, add_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), true); }, remove_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), false); },
       owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') cede(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
@@ -2569,7 +2571,7 @@
 
     const guess = (t) => Math.max(1, Math.round(factoriesOf(t).mil * 1.2 + peopleOf(t) / 8e6 + 1));
     const startArmy = (t) => { const a = lumps[(nations.get(t) || {}).oob]; if (!a || !a.at) return null; let n = 0; for (const id in a.at) n += sizeOf({ d: a.at[id] }); return n; };
-    const peopleOf = (t) => { let n = 0; for (const id of ownedBy(t)) if (holder(id) === t) n += stateOf(id).mp || 0; return n; };
+    const peopleOf = (t) => { let n = 0; for (const id of ownedBy(t)) if (holder(id) === t) { const s = stateOf(id); n += (s.mp || 0) * willing(s, t); } return n; };
     // Divisions of any country. In peace an army that nobody has called up grows with the factories.
     function divisionsOf(t) {
       const c = country(t);
@@ -3445,10 +3447,13 @@
       return (W.dice >>> 0) / 4294967296;
     }
     /* occupation: whose people belong to somebody else, goes along with the new masters over the years, or against them */
+    // Its holder has a core there now: nothing to settle any more.
+    function athome(s, id) { if (taken(s) && s.cores.includes(holder(id))) { delete s.cmp; delete s.rst; } }
+    const firstOwner = (id) => W.home[id] || (baseStates.get(id) || {}).owner;
     // Somebody else moves in: it begins anew. Its own people and the country that had it on the first day are at home.
     function settleIn(s, id, t) {
       if (!W.running) return;
-      if (!s.cores.length || s.cores.includes(t) || (baseStates.get(id) || {}).owner === t) { delete s.cmp; delete s.rst; } else { s.cmp = 0; s.rst = 10; }
+      if (!s.cores.length || s.cores.includes(t) || firstOwner(id) === t) { delete s.cmp; delete s.rst; } else { s.cmp = 0; s.rst = 10; }
     }
     // Who could free it: the country it belongs to while that fights, or a friend at its side.
     function hopeOf(s, h) {
@@ -3476,7 +3481,8 @@
         w.rst = round2(goal > rst ? Math.min(goal, rst + own.rise) : Math.max(goal, rst - 5));
         if (w.rst > 25) {  // guards that do not come home
           const men = Math.round((w.rst - 25) * (s.mp || 0) / 1e6);
-          c.mp -= men; c.dead = (c.dead || 0) + men;
+          if (h === tag) c.mp -= men;  // what the others have lost is taken off when their men are counted
+          c.dead = (c.dead || 0) + men;
         }
         if (w.rst >= RESTLESS && hope && !guarded && warKnown && luck() < 0.25) rise(id, h, hope);
       }
@@ -3736,7 +3742,7 @@
       const ruler = groupOf(get(v, 'ruling_party', ''));
       if (ruler && ruler !== side) setRuler(t, ruler);
       x.mp = Math.round(Math.max(0, old.mp) * size); old.mp -= x.mp;
-      for (const id of gone) { giveState(id, r); const s = writeState(id); if (!s.cores.includes(r)) s.cores.push(r); }
+      for (const id of gone) { const s = writeState(id); if (!s.cores.includes(r)) s.cores.push(r); giveState(id, r); }
       x.cap = gone.includes(asked) ? asked : gone.reduce((a, b) => (weight(b) > weight(a) ? b : a));
       if (warKnown) {
         // Of every army the same share goes over; so do planes, and ships.
@@ -3775,7 +3781,8 @@
         for (const id of lands) giveState(id, loser);
         for (const id of held) setHolder(id, loser);
         setRuler(loser, gov);
-        Object.assign(b, { pop: { ...pop }, leads: { ...b.leads, ...heads }, wing, navy, on: Math.max(1, W.day) });
+        const own = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);  // a list that both kept would count the losses of one for the other
+        Object.assign(b, { pop: { ...pop }, leads: { ...b.leads, ...own(heads) }, wing: own(wing), navy: own(navy), on: Math.max(1, W.day) });
         for (const id in held2) if (!(id in b.ideas) && (ideaOf(id) || {}).law) b.ideas[id] = held2[id];
         for (const [id, s] of army) post(loser, holder(id) === loser ? id : chief(loser), s.d, s.o, s.h, s.g);
         touch(loser);
@@ -4240,7 +4247,8 @@
       if (what === 'more' || what === 'less') {
         const f = factoriesOf(t), sign = what === 'more' ? 1 : -1, part = (n, least) => sign * Math.min(sign > 0 ? Infinity : n, Math.max(least, Math.round(n * 0.25)));
         for (const [b, n] of [['industrial_complex', f.civ], ['arms_factory', f.mil]]) c.offs[b] = (c.offs[b] || 0) + part(n, 2);
-        c.mp = Math.max(0, c.mp + sign * Math.max(20000, Math.round(manpower(t) * 0.25)));
+        const men = manpower(t), some = Math.max(20000, Math.round(men * 0.25));
+        c.mp += sign > 0 ? some : -Math.min(men, some);
         if (warKnown) {
           if (t !== tag) raise(t); else muster();
           const stacks = Object.keys(c.arm), all = stacks.reduce((n, id) => n + sizeOf(c.arm[id]), 0), count = {};
@@ -4282,6 +4290,7 @@
       if (what === 'join') {
         const f = W.fac[v];
         if (!f || c.fac === v || f.in.some(x => atWar(x, t))) return false;
+        if (c.lord && !f.in.includes(c.lord)) setLord(t, '');  // it does not follow its overlord any more
         join(t, v);
         return said(T('{0} bir ittifaka katıldı: {1}', name, plain(v)));
       }
@@ -5208,7 +5217,7 @@
       W = {
         v: 6, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: Number((play.bookmarks || []).find(b => b[2] && dayOf(b[1]) === start)?.[2]) || 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
-        live: (o.live ?? options.live) ? 1 : 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], past: 0, late: [], running: false, quiet: true, auto: { ...(o.auto || {}) }, great: [], mile: {},
+        live: (o.live ?? options.live) ? 1 : 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], past: 0, late: [], running: false, quiet: true, auto: { ...(o.auto || {}) }, great: [], mile: {}, home: {},
       };
       if (watched) W.ai = true;
       readNations(start);
@@ -5232,6 +5241,8 @@
       if (!Object.keys(me.pop).length) me.pop[me.gov] = 100;
       startLaws();
       if (warKnown) { settleNations(); muster(); }
+      // Who has what on the first day, where a later start differs from the files of the states.
+      for (const id in W.s) { const b = baseStates.get(Number(id)); if (b && b.owner !== W.s[id].owner) W.home[id] = W.s[id].owner; }
       W.past = deedsBefore(start);
       rankPowers();
       W.running = true; W.quiet = Boolean(options.quiet);
@@ -5284,6 +5295,7 @@
       forget();
       if (W.v < 5) Object.assign(W, { live: 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0 });  // before wars were fought
       if (!W.great) Object.assign(W, { great: [], mile: {} });
+      if (!W.home) W.home = {};
       for (const t in W.c) W.c[t] = { ...blank(t), ...W.c[t] };
       for (const id in W.s) { const b = baseStates.get(Number(id)); if (b) W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl }, ...W.s[id] }; else delete W.s[id]; }
       if (!W.great.length) rankPowers();

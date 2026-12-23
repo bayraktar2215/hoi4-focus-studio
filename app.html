@@ -4440,7 +4440,7 @@
     play.begin = null;
     play.game = game;
     closeFilm();
-    Object.assign(play, { screens: null, screen: '', film: null });
+    Object.assign(play, { screens: null, screen: '', film: null, filmKept: null });
     play.points = [{ day: game.world.day, label: T('Oyunun başı'), s: game.save() }];
     play.cut = 0;
     play.book = null;
@@ -4456,9 +4456,10 @@
         toast(T('Kayıtlı oyun açılamadı, yeni oyun başladı'));
       }
     }
+    play.filmKept = (before && before.film) || null;  // until the map is read; the page may be left before
     play.terms = game.world.deal ? fairTerms() : {};
     play.told = game.log.length;
-    play.waiting = data.map && game.warKnown ? readMap(mapKey()).then((m) => { const s = game.save(); game.setGround(m.ground); game.load(s); if (play.game === game) startFilm(m.ground.ids, before && before.film); }, () => {}).then(() => {
+    play.waiting = data.map && game.warKnown ? readMap(mapKey()).then((m) => { const s = game.save(); game.setGround(m.ground); game.load(s); if (play.game === game) startFilm(m.ground.ids, play.filmKept); }, () => {}).then(() => {
       if (play.game !== game) return;
       play.waiting = null;
       if (state.tab === 'play') drawPlay(true);
@@ -4475,7 +4476,7 @@
   // Of a long diary the end is kept, and every great moment.
   const packGame = (whole = false) => {
     const { world, log } = play.game, from = whole ? 0 : Math.max(0, log.length - 1500), s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
-    return { s, log: from ? [...log.slice(0, from).filter(x => x.s).slice(-200), ...log.slice(from)] : log.slice(), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), full: play.full, mine: play.mine, ...(play.film ? { film: packFilm(play.film) } : {}), ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
+    return { s, log: from ? [...log.slice(0, from).filter(x => x.s).slice(-200), ...log.slice(from)] : log.slice(), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), full: play.full, mine: play.mine, ...(play.film || play.filmKept ? { film: play.film ? packFilm(play.film, world.day) : play.filmKept } : {}), ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
   };
   const PLAY_STORE = `${STORAGE_KEY}:play:`;
   function savedGame() {
@@ -4609,11 +4610,14 @@
   /* The film of the world: who holds what, written down whenever it changes. film.js plays it back. */
   // tags: who has held anything, first: who held each state at the beginning, rows: [day, state, holder, state, holder, ...], both by their places in the lists.
   function startFilm(ids, kept) {
-    const { game } = play, fits = kept && kept.n === ids.length;
+    const { game } = play, fits = kept && kept.mark === markOf(ids) && kept.from <= game.world.day;
     const film = play.film = { ids, moves: -1, from: fits ? kept.from : game.world.day, tags: fits ? kept.tags : [], first: fits ? kept.first : [], rows: fits ? kept.rows : [], now: [], last: game.world.day };
+    play.filmKept = null;
     if (!fits) film.first = ids.map(id => placeOf(film, game.holderOf(id)));
-    replayFilm(film);
+    keepFilm();
   }
+  // The film knows the states by their places in the list: with another list it begins anew.
+  const markOf = (ids) => ids.reduce((n, id) => (Math.imul(n, 31) + id) | 0, ids.length);
   const placeOf = (film, tag) => { const i = film.tags.indexOf(tag || ''); return i >= 0 ? i : film.tags.push(tag || '') - 1; };
   function replayFilm(film) {
     film.now = film.first.slice();
@@ -4622,7 +4626,8 @@
   function keepFilm() {
     const { film, game } = play, { day } = game.world;
     if (!film) return;
-    if (film.last >= day) {  // time was turned back: what came after was another story
+    if (day < film.from) { startFilm(film.ids); return; }  // back to a time before the film began
+    if (film.last >= day) {  // time was turned back, or this day is looked at again: what came after was another story
       while (film.rows.length && film.rows[film.rows.length - 1][0] >= day) film.rows.pop();
       replayFilm(film);
       film.moves = -1;
@@ -4639,7 +4644,7 @@
     }
     if (row.length > 1) film.rows.push(row);
   }
-  const packFilm = ({ ids, from, tags, first, rows }) => ({ n: ids.length, from, tags, first, rows });
+  const packFilm = ({ ids, from, tags, first, rows }, day) => ({ mark: markOf(ids), from, tags, first, rows: rows.filter(r => r[0] <= day) });
   // Shown on the map from the first day to this one, whatever the mode.
   let filmReady = null;
   async function openFilm() {
@@ -4648,11 +4653,14 @@
     if (!atlas.open) openMap();
     if (isSheet()) hidePanel();
     try { await Promise.all([loadedMap(), filmReady || (filmReady = loadScript('/film.js', 'film.js'))]); } catch (_) { filmReady = null; toast(T('Film açılamadı'), true); return; }
+    if (!play.game || !play.film || !atlas.open || !atlas.data || atlas.film) return;
+    pauseClock();  // it may have been started while the file was on its way
+    keepFilm();    // with what was done today
     const { game, film } = play;
-    if (!atlas.open || !atlas.data || atlas.film || !film) return;
     if (!film.rows.length) { toast(T('Henüz el değiştiren eyalet yok. Biraz zaman geçince filmi izleyebilirsin.')); return; }
     closeMoments();
     tellState(null);
+    findOnMap(false);
     if (!isSheet()) hidePanel();
     window.FocusFilm({
       T, view: mapView, atlas, film, today: game.world.day, news: (play.book || game.log).filter(x => x.s && x.day <= game.world.day), dayText, escapeHtml, ic, toast, blend, pack,
@@ -4666,6 +4674,7 @@
   // One day. False when the player has to do something, or with `every` also when a focus ended.
   function step(every = false) {
     const { game } = play, { world } = game;
+    closeFilm();
     settle();
     if (play.plan.size && !world.focus) followPlan();
     game.day();
@@ -4745,6 +4754,7 @@
   // Everything the player does goes through here, so that it can be taken back.
   function act(label, run) {
     if (!play.game) return;
+    closeFilm();  // it ends where the world is no longer
     mark(label);
     run(play.game);
     handleStops(false);
@@ -5842,6 +5852,7 @@
   }
   // Puts the colours of the states on the map, and the names of who holds them.
   function dressMap(m, changed = true) {
+    if (!play.game) return;
     // A country can get another name without a change on the map.
     const names = [...m.numbers.keys()].map(t => (t ? play.game.countryName(t) : '')), said = names.join('\n');
     if (changed || said !== m.said) nameMap(m, names, said);
@@ -6219,7 +6230,7 @@
   }
   function findOnMap(on) {
     const [field, out] = mapFind.children, open = on === undefined ? mapFind.classList.contains('hidden') : on;
-    if (open && !atlas.data) return;
+    if (open && (!atlas.data || atlas.film)) return;
     mapFind.classList.toggle('hidden', !open);
     press($('map-search'), open);
     if (open) { field.focus(); field.select(); } else if (mapFind.contains(document.activeElement)) field.blur();
@@ -6257,6 +6268,7 @@
   function pickState(id, more = false) {
     const { game } = play;
     if (!game) { atlas.pick = 0; return; }  // another world is on its way
+    if (id) closeFilm();
     if (atlas.aim && id) { giveOrder(id); return; }
     if (game.world.deal && play.panel === 'peace' && id) {  // at the peace table a state is taken or left
       const owner = game.ownerOf(id);
@@ -6335,7 +6347,7 @@
     if (id > 0) pickState(id, e.shiftKey); else if (!id && atlas.pick) hidePanel();
   });
   // As in the game: the right button sends the picked troops.
-  mapStage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = atlas.data && !noHover.matches ? stateAt(e.offsetX, e.offsetY) : 0; if (id && atlas.troops.size) giveOrder(id); });
+  mapStage.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = atlas.data && !noHover.matches ? stateAt(e.offsetX, e.offsetY) : 0; if (id && atlas.troops.size && !atlas.film) giveOrder(id); });
   mapStage.addEventListener('pointerleave', () => tellState(null));
   mapStage.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -7762,7 +7774,7 @@
       return;
     }
     const inField = e.target.closest && e.target.closest('input, textarea, select');
-    if (inField) return;
+    if (inField && !(atlas.film && inField.closest('.film'))) return;  // the line of the film leaves its keys to the film
     if (state.tab === 'play' && play.moment) {  // the window has the keys; what lies behind it gets none
       if (plain && [' ', 'Enter', 'ArrowRight'].includes(key) && !(tabbed && e.target.closest('button'))) { e.preventDefault(); if (!e.repeat) nextMoment(); }
       return;

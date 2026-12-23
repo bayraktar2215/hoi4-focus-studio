@@ -482,13 +482,51 @@ class GameFolderTest(unittest.TestCase):
         self.write(self.mod, {"common/ideas/new.txt": "ideas = { country = { old_spirit = { } } }"})
         self.assertIn("old_spirit", self.play()["ideas"])
 
+    def test_a_tree_takes_in_shared_focuses_of_another_file_and_a_file_can_hold_many_trees(self):
+        focus = lambda name, more="", kind="focus": f"{kind} = {{ id = {name} x = 1 y = 1 cost = 1 {more} }}\n"
+        tree = lambda name, country, body: f"focus_tree = {{\nid = {name}\ncountry = {{ factor = 0 modifier = {{ add = 10 {country} }} }}\n{body}}}\n"
+        folder = self.mod / "common/national_focus"
+        (folder / "a_shared.txt").write_text(
+            focus("SH_root", kind="shared_focus") + focus("SH_next", "prerequisite = { focus = SH_root } relative_position_id = SH_root", "shared_focus")
+            + focus("SH_other", kind="shared_focus") + focus("JO_root", kind="joint_focus"), encoding="utf-8")
+        (folder / "many.txt").write_text(
+            tree("one", "tag = AAA", focus("AAA_x", "relative_position_id = SH_root") + "shared_focus = SH_root\njoint_focus = JO_root\n")
+            + tree("two", "OR = { tag = BBB original_tag = CCC }", focus("BBB_x")) + tree("later", "tag = BBB has_country_flag = turned", focus("BBB_y")), encoding="utf-8")
+        trees = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]
+        ids = {k: [f["id"] for f in t["focuses"]] for k, t in trees.items()}
+        self.assertEqual(ids["AAA"], ["AAA_x", "SH_root", "JO_root", "SH_next"])
+        self.assertEqual({f["id"]: (f["x"], f["y"], f.get("kind", "")) for f in trees["AAA"]["focuses"]},
+                         {"AAA_x": (2, 2, ""), "SH_root": (1, 1, "shared_focus"), "JO_root": (1, 1, "joint_focus"), "SH_next": (2, 2, "shared_focus")})
+        self.assertEqual((ids["BBB"], ids["CCC"], trees["CCC"]["like"], trees["BBB"]["tag"]), (["BBB_x"], ["BBB_x"], "BBB", "BBB"))
+        self.assertEqual([f.get("from", "") for f in trees["AAA"]["focuses"]], ["", *["common/national_focus/a_shared.txt"] * 3])
+        self.assertIn(["BBB_y"], ids.values())
+        self.assertIn(["SH_other"], ids.values())  # nobody takes it in: shown by itself
+        self.assertIn("TST_a", ids["TST"])
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        issues = server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]
+        self.assertEqual([i[2:] for i in issues if i[1] == "no-tree"], [["common/national_focus/a_shared.txt", 3, "SH_other"]])
+
+    def test_the_continuous_focuses_of_a_country_reach_the_page(self):
+        self.write(self.mod, {"common/continuous_focus/c.txt": """continuous_focus_palette = {
+\tid = ours country = { factor = 0 modifier = { add = 5 original_tag = TST } }
+\tfocus = { id = TST_drill daily_cost = 1 modifier = { army_attack_factor = 0.1 no_such_thing = 1 } select_effect = { no_such_command = yes } }
+}
+continuous_focus_palette = { id = theirs country = { factor = 0 modifier = { add = 5 original_tag = AAA } } focus = { id = AAA_drill } }
+"""})
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        found = server.build_play_data("WORKTREE", bundle, "TST", "en")["palettes"]
+        self.assertEqual([p.split()[2] for p in found], ["ours"])
+        issues = server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]
+        self.assertEqual({(i[1], i[3], i[4]) for i in issues if i[2].endswith("continuous_focus/c.txt")},
+                         {("no-modifier", 3, "no_such_thing"), ("no-command", 3, "no_such_command"), ("no-text", 3, "TST_drill"), ("no-text", 5, "AAA_drill")})
+
     def test_a_file_saved_during_a_build_is_not_missed(self):
-        parse, path = server.parse_focus_tree_text, self.mod / "common/national_focus/t.txt"
+        parse, path = server.read_focus_file, self.mod / "common/national_focus/t.txt"
 
         def saved_meanwhile(*args):
             path.write_text(path.read_text(encoding="utf-8").replace("cost = 1 ", "cost = 22 "), encoding="utf-8")
             return parse(*args)
-        with mock.patch.object(server, "parse_focus_tree_text", saved_meanwhile):
+        with mock.patch.object(server, "read_focus_file", saved_meanwhile):
             first = server.build_ref_bundle("WORKTREE", "WORKTREE")
         self.assertEqual(str(first["trees"]["TST"]["focuses"][0]["cost"]), "1")
         again = server.build_ref_bundle("WORKTREE", "WORKTREE")

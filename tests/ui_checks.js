@@ -962,6 +962,16 @@ check('a file saved in an editor reaches the running game', async (p) => {
   await p.waitForFunction(() => play.trial && play.trial.strange.some(x => x.key === 'add_politcal_power'));
 });
 
+check('a saved file is noticed while the page stays in view, and time runs on', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.begin('DMO_new_constitution'); stopHere(); play.speed = 0; startClock(); });
+  eq(await p.evaluate(() => play.clock > 0), true, 'time runs');
+  await changed(p, '/api/version', (json) => { json.version += '-new'; });
+  await changed(p, '/api/trees', (json) => { json.version += '-new'; misspelt(json); });
+  await p.waitForFunction(() => play.game && play.data.focuses.some(f => /add_politcal_power/.test(f.reward)), null, { timeout: 12000 });
+  await p.waitForFunction(() => play.clock > 0 && !play.waiting);
+});
+
 check('without a mod: a civil war is on the map and in the headlines', async (p) => {
   await p.waitForSelector('.pick-card');
   await chosen(p, 'SPR');

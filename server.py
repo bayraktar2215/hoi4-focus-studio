@@ -1121,31 +1121,33 @@ def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
 
 
 def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[dict], str]:
-    """Returns (focuses, head).
+    """(focuses, head) of a text that holds one tree: `head` is the focus_tree block without its focuses."""
+    trees, loose = read_focus_file(text, loc, sprite_map)
+    return lay_out([f for _head, focuses in trees for f in focuses] + loose), trees[0][0] if trees else ""
 
-    Everything a focus contains is kept: known fields under their own name, the rest verbatim in
-    `extra`, so that a tree can be exported again without losing effects. `head` is the
-    focus_tree block without its focuses.
-    """
-    found: list[tuple[str, str]] = []  # (kind, body)
-    head: list[str] = []
-    heads_seen = 0
+
+def read_focus_file(text: str, loc: dict, sprite_map: dict) -> tuple[list[tuple[str, list[dict]]], list[dict]]:
+    """([(head, focuses) of each tree], the focuses outside of them: shared and joint ones). Places are not worked out yet: see lay_out."""
     kinds = ("focus", "shared_focus", "joint_focus")
+    trees, loose = [], []
     for key, _op, body, is_block in iter_entries(strip_comments(text)):
-        if not is_block:
-            continue
-        if key == "focus_tree":
-            heads_seen += 1
+        if is_block and key == "focus_tree":
+            head, found = [], []
             for k2, op2, v2, b2 in iter_entries(body):
                 if b2 and k2 in kinds:
                     found.append((k2, v2))
-                elif heads_seen == 1:
+                else:
                     head.append(raw_entry(k2, op2, v2, b2))
-        elif key in kinds:
-            found.append((key, body))
+            trees.append(("\n".join(head), read_focuses(found, loc, sprite_map)))
+        elif is_block and key in kinds:
+            loose.append((key, body))
+    return trees, read_focuses(loose, loc, sprite_map)
 
+
+def read_focuses(found: list[tuple[str, str]], loc: dict, sprite_map: dict) -> list[dict]:
+    """Everything a focus contains is kept: known fields under their own name, the rest verbatim in `extra`, so
+    that a tree can be exported again without losing effects."""
     items = []
-    by_id = {}
     for kind, blk in found:
         scalar: dict[str, str] = {}
         blocks: dict[str, list[str]] = {}
@@ -1256,8 +1258,13 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
         if kind != "focus":
             obj["kind"] = kind
         items.append(obj)
-        by_id[fid] = obj
+    return items
 
+
+def lay_out(raw: list[dict]) -> list[dict]:
+    """The same focuses with their places on the tree: some are given relative to another focus."""
+    items = [dict(f) for f in raw]
+    by_id = {f["id"]: f for f in items}
     resolved = {}
 
     def resolve_xy(fid: str, seen: set | None = None) -> tuple[int, int]:
@@ -1292,7 +1299,59 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
             it["x"] += sx
             it["y"] += sy
 
-    return items, "\n".join(head)
+    return items
+
+
+_SHARED_RE = re.compile(r"^\s*(?:shared|joint)_focus\s*=\s*\"?([\w.\-]+)\"?\s*$", re.M)
+
+
+def with_shared(head: str, focuses: list[dict], shared: dict[str, tuple[str, dict]], file: str) -> list[dict]:
+    """A tree with the shared focuses that its head names, and all that follow from those. `from`: the file they are in, if it is another."""
+    have = {f["id"] for f in focuses}
+    todo, found = _SHARED_RE.findall(head), []
+    if not todo:
+        return focuses
+    followers: dict[str, list[str]] = {}
+    for fid, (_home, f) in shared.items():
+        for parent in {p for group in f["prereqs"] for p in group}:
+            followers.setdefault(parent, []).append(fid)
+    while todo:
+        fid = todo.pop(0)
+        if fid in shared and fid not in have:
+            have.add(fid)
+            home, f = shared[fid]
+            found.append(f if home == file else {**f, "from": home})
+            todo += followers.get(fid, [])
+    return focuses + found
+
+
+def tree_weight(head: str, tag: str) -> float:
+    """How much a tree is meant for a country at the start of a game: its `country` block. What only the game can know counts as not so."""
+    def holds(entries: str, either: bool = False) -> bool:
+        said = []
+        for k, _op, v, is_block in iter_entries(entries):
+            if k in ("tag", "original_tag"):
+                said.append(v == tag)
+            elif is_block and k.upper() in ("OR", "AND"):
+                said.append(holds(v, k.upper() == "OR"))
+            elif is_block and k.upper() == "NOT":
+                said.append(not holds(v, True))
+            elif k not in ("factor", "add", "base"):
+                said.append(False)
+        return (any if either else all)(said) if said else True
+
+    for key, _op, body, is_block in iter_entries(head):
+        if key != "country" or not is_block:
+            continue
+        weight, seen = 1.0, False
+        for k, _op2, v, sub in iter_entries(body):
+            if k in ("factor", "base") and not sub:
+                weight, seen = script_number(v, 1), True
+            elif k == "modifier" and sub and holds(v):
+                for k2, _op3, v2, _sub2 in iter_entries(v):
+                    weight = weight + script_number(v2, 0) if k2 == "add" else weight * script_number(v2, 1) if k2 == "factor" else weight
+        return weight if seen or weight != 1.0 else 0.0
+    return 0.0
 
 
 # Everything the bundle and the play data are read from.
@@ -1366,6 +1425,9 @@ def asset_version(bundle: dict) -> str:
     return f"{bundle['assetSig']}.{DECODER_VERSION}-{_DRAFT_ICONS_SIG}"
 
 
+_TAG_IN_HEAD_RE = re.compile(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b")
+
+
 def tree_tag(stem: str, head: str) -> str:
     """The country of a focus file: from a name such as GER_focus, or else from the tree itself."""
     prefix = stem.split("_")[0]
@@ -1377,6 +1439,45 @@ def tree_tag(stem: str, head: str) -> str:
 
 def tree_id(head: str) -> str:
     return next((v.strip('"') for k, _op, v, is_block in iter_entries(head) if k == "id" and not is_block), "")
+
+
+def arrange_trees(files) -> dict[str, dict]:
+    """The trees of all files: key -> tree. A country finds its own under its tag; its other trees go under their id or file name."""
+    files = [(fp, trees, loose) for fp, (trees, loose) in files]
+    home = {f["id"]: (fp, f) for fp, _trees, loose in files for f in loose if f.get("kind")}
+    found = []  # (tag, file, head, focuses, weight)
+    used: set[str] = set()
+    for fp, trees, loose in files:
+        stem = Path(fp).stem
+        # Shared focuses in the file of a tree are shown with it, also where the tree forgets to name them.
+        named = [(head, with_shared(head, own, home, fp)) for head, own in trees]
+        if len(named) == 1:
+            have = {f["id"] for f in named[0][1]}
+            named = [(named[0][0], named[0][1] + [f for f in loose if f["id"] not in have])]
+        used |= {f["id"] for _head, own in named for f in own if f.get("kind")}
+        for head, own in named:
+            tag = tree_tag(stem if len(named) == 1 else "", head) if len(named) == 1 or _TAG_IN_HEAD_RE.search(head) else tree_tag(stem, head)
+            if own:
+                found.append((tag, fp, head, lay_out(own), tree_weight(head, tag)))
+    for fp, trees, loose in files:  # a file of shared focuses that no tree takes in is shown by itself
+        if len(trees) != 1 and (left := [f for f in loose if f["id"] not in used]):
+            found.append((tree_tag(Path(fp).stem, ""), fp, "", lay_out(left), -1.0))
+    best = {}
+    for entry in found:
+        if entry[0] not in best or entry[4] > best[entry[0]][4]:
+            best[entry[0]] = entry
+    result: dict[str, dict] = {}
+    for entry in found:
+        tag, fp, head, focuses, _weight = entry
+        stem, first = Path(fp).stem, best[tag] is entry
+        key = tag if first else next(k for k in (stem, tree_id(head), *(f"{stem}_{n}" for n in range(2, 999))) if k and k not in result and k not in best)
+        result[key] = {"tag": tag, "file": fp, "label": country_label(tag) if first else key, "head": head, "focuses": focuses}
+    # One tree can serve many countries: `country = { modifier = { add = 10 OR = { tag = A tag = B } } }`.
+    for tag, fp, head, focuses, weight in found:
+        for other in dict.fromkeys(_TAG_IN_HEAD_RE.findall(head)):
+            if other not in result and tree_weight(head, other) > 0:
+                result[other] = {"tag": other, "file": fp, "label": country_label(other), "head": head, "focuses": focuses, "like": next(k for k, t in result.items() if t["focuses"] is focuses)}
+    return result
 
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1400,23 +1501,9 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
             if len(parts) >= 4 and re.fullmatch(TAG_PATTERN, parts[2]):
                 leaders[parts[2]] = lp
 
-    trees = {}
     # Titles come from the localisation, so the trees are read again when that changes.
     context = hashlib.blake2b(repr((loc_files, gfx_files)).encode(), digest_size=8).hexdigest()
-    for fp, (parsed, head) in parse_files(ref, "tree", inside("common/national_focus", ".txt"),
-                                          lambda text, _rel: parse_focus_tree_text(text, loc, sprite_map), context):
-        if not parsed:
-            continue
-        tag = tree_tag(Path(fp).stem, head)
-        # Two files may belong to one country: the second is listed under its file name.
-        key = tag if tag not in trees else Path(fp).stem
-        trees[key] = {
-            "tag": tag,
-            "file": fp,
-            "label": country_label(tag) if key == tag else key,
-            "head": head,
-            "focuses": parsed,
-        }
+    trees = arrange_trees(parse_files(ref, "tree", inside("common/national_focus", ".txt"), lambda text, _rel: read_focus_file(text, loc, sprite_map), context))
 
     if ref == "WORKTREE":
         goal_icons = sorted(
@@ -2349,6 +2436,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
         "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
+        "palettes": joined("palettes", "common/continuous_focus", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "continuous_focus_palette"]),
         "scorers": blocks("common/scorers/country"),
         "chances": blocks("common/mtth"),
         "collections": blocks("common/collections"),
@@ -2498,6 +2586,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
     hired = {name: idea for name, idea in library["ideas"].items()
              if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(anyone, idea["body"])}
+    # Focuses that go on and on. The page weighs them again: a script may turn a country towards another palette.
+    palettes = [p for p in library["palettes"] if full or re.search(r"\bdefault\s*=\s*yes\b", p) or meant_for(anyone, p) and (tree_weight(p, tag) > 0 or tag in p)]
+    texts += palettes
     guis = {}
     for name, body in library["guis"].items():
         parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
@@ -2605,6 +2696,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "start": start,
         **picked,
         **institutions,
+        "palettes": palettes,
         "ideologies": library["ideologies"],
         "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
         "decisions": decisions,
@@ -3282,7 +3374,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "source": ref_source,
                     "ref": ref,
                     "commit": commit_key,
-                    "trees": bundle["trees"],
+                    "trees": {k: {**t, "focuses": []} if "like" in t else t for k, t in bundle["trees"].items()},  # sent once
                     "version": f"{commit_key}{built_at}",
                     "goalIcons": all_icons,
                     "leaders": sorted(bundle["leaders"].keys()),

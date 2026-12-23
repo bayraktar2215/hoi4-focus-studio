@@ -15,9 +15,10 @@ NAMES_FILE = Path(__file__).with_name("script_names.json")
 # Which blocks of a file hold what; the same words mean the same in every folder.
 CONDITIONS = set("""available visible allowed allowed_civil_war bypass cancel cancel_trigger remove_trigger activation allow_branch trigger
     limit target_trigger target_root_trigger enable do_effect highlight_states_trigger custom_cost_trigger can_take_level can_lose_level
-    state_trigger available_trigger visible_trigger can_be_adopted can_be_removed equipment_allowed""".split())
+    state_trigger available_trigger visible_trigger can_be_adopted can_be_removed equipment_allowed joint_trigger show_major""".split())
 COMMANDS = set("""completion_reward select_effect bypass_effect complete_effect remove_effect cancel_effect timeout_effect immediate after effect
-    on_add on_remove country_effects scientist_effects facility_state_effects state_effects reward""".split())
+    on_add on_remove country_effects scientist_effects facility_state_effects state_effects reward complete_tooltip
+    completion_reward_joint_originator completion_reward_joint_member""".split())
 CHANCES = set("ai_will_do ai_chance mean_time_to_happen weight score ai_weight".split())
 MODIFIERS = set("""modifier modifiers targeted_modifier state_modifiers country_modifiers hidden_modifier non_shared_modifier
     corps_commander_modifier field_marshal_modifier""".split())

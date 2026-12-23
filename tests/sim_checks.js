@@ -1960,6 +1960,61 @@ check('only a part of the army may be special forces', () => {
   g.run('add_ideas = more'); eq([g.army().elite.left, g.train('Sea', 5)], [10, true]);
 });
 
+check('every modifier can be traced to where it comes from', () => {
+  const ideas = { up: { cat: 'country', body: 'modifier = { stability_factor = 0.05 army_attack_factor = 0.1 operative_slot = 1 }' }, down: { cat: 'country', body: 'modifier = { stability_factor = -0.05 }' } };
+  const g = start([], { play: { ideas, techs: { drill: { cost: 1, mods: 'army_attack_factor = 0.05' } } } });
+  g.run('add_ideas = up add_ideas = down set_technology = { drill = 1 }');
+  const of = (key) => g.ledger().find(x => x.key === key);
+  eq(of('stability_factor').parts.map(x => x.name).sort(), ['down', 'up']);
+  eq([of('army_attack_factor').parts.length, of('army_attack_factor').grade, of('operative_slot').grade], [2, 'near', 'none']);
+  near(g.sums().stabilityParts.reduce((n, x) => n + x[1], 0), g.sums().stability);
+  for (const x of g.ledger()) near(g.sums().mods[x.key] || 0, { stability_factor: 0, army_attack_factor: 0.15, operative_slot: 1 }[x.key], x.key);
+});
+
+const PALETTE = `id = common default = yes focus = { id = drill daily_cost = 2 modifier = { army_attack_factor = 0.1 } select_effect = { set_country_flag = drilling } cancel_effect = { clr_country_flag = drilling } }
+  focus = { id = study available = { has_stability > 0.9 } modifier = { research_speed_factor = 0.1 } }`;
+const TEN = Array.from({ length: 11 }, (_, i) => ({ id: `F${i}`, x: i, y: 0, cost: 1, prereqs: [], mutually: [], reward: '' }));
+
+check('a continuous focus opens after ten others, costs power every day and ends when another focus begins', () => {
+  const g = start(TEN, { play: { palettes: [PALETTE, 'id = other country = { factor = 0 modifier = { add = 5 tag = BBB } } focus = { id = theirs }'] }, history: 'set_stability = 0.5' });
+  eq(g.steadyView().list.map(x => [x.id, x.cost, Boolean(x.stop)]), [['drill', 2, true], ['study', 1, true]]);
+  for (let i = 0; i < 10; i++) g.complete(`F${i}`);
+  eq(g.steadyView().list.map(x => [x.id, Boolean(x.stop)]), [['drill', false], ['study', true]]);
+  g.run('add_political_power = 100');
+  const day = () => { const at = pp(g); g.play(1); return pp(g) - at; }, free = day();
+  eq([g.carryOn('study'), g.carryOn('drill'), g.sums().mods.army_attack_factor, flagsOf(g)], [false, true, 0.1, ['drilling']]);
+  near(free - day(), 2);
+  eq(g.begin('F10'), true);
+  eq([g.steadyView().now, g.sums().mods.army_attack_factor || 0, flagsOf(g)], ['', 0, []]);
+});
+
+check('a focus that cannot be met is bypassed only if it says so, and some cannot be given up', () => {
+  const f = (id, extra) => ({ id, x: 0, y: 0, cost: 1, prereqs: [], mutually: [], reward: '', available: 'has_war = yes', bypass: 'has_country_flag = skip', extra });
+  const g = start([f('strict', []), f('open', ['bypass_if_unavailable = yes']), { ...f('fixed', ['cancelable = no']), available: '' }]);
+  g.run('set_country_flag = skip'); g.play(1);
+  eq(['strict', 'open', 'fixed'].map(id => g.status(g.byId.get(id))), ['blocked', 'bypassed', 'bypassed']);
+  const h = start([{ ...f('fixed', ['cancelable = no']), available: '' }]);
+  h.begin('fixed'); h.abandon();
+  eq([h.canAbandon(), h.world.focus.id], [false, 'fixed']);
+});
+
+check('a joint focus is done for all that take part, each with its own reward', () => {
+  const g = start([{ id: 'J', kind: 'joint_focus', x: 0, y: 0, cost: 1, prereqs: [], mutually: [], reward: 'set_country_flag = all', extra: ['joint_trigger = { is_in_faction_with = FROM }', 'completion_reward_joint_originator = { set_country_flag = first }', 'completion_reward_joint_member = { set_country_flag = member }'] }], { play: twoLands() });
+  g.run('create_faction = pact add_to_faction = BBB');
+  g.complete('J');
+  eq([flagsOf(g), flagsOf(g, 'BBB'), Boolean(g.world.c.BBB.done.J)], [['all', 'first'], ['all', 'member'], true]);
+});
+
+check('great news reach only those that they are meant for', () => {
+  const news = (id, extra) => ({ id, type: 'news_event', title: id, isTriggeredOnly: true, options: [{ label: 'ok', effect: '' }], extra: ['major = yes', ...extra] });
+  const g = start([], { play: twoLands(), events: [news('n.1', []), news('n.2', ['show_major = { tag = CCC }']), news('n.3', ['show_major = { tag = AAA }']), news('n.4', ['fire_for_sender = no'])] });
+  for (const id of ['n.1', 'n.2', 'n.3', 'n.4']) g.run(`BBB = { news_event = ${id} }`);
+  g.run('news_event = n.4');
+  const seen = [];
+  while (g.pending) { seen.push(g.pending.id); g.answer(0); }
+  eq(seen, ['n.1', 'n.3', 'n.4']);
+});
+
 check('what the engine says it simulates is in its code, and nothing of the game is unknown to it', () => {
   const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '..', 'sim.js'), 'utf8'), names = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'script_names.json'), 'utf8'));
   let code = src;

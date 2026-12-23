@@ -1,0 +1,8 @@
+# Focuses that go on and on: open to every country once it has finished ten others.
+# name | available | Political Power a day | how much the computer likes it | what it changes | Turkish | English
+WORLD_steady_building | | 1 | base = 3 modifier = { factor = 0.3 has_war = yes } | production_speed_buildings_factor = 0.1 | Kesintisiz İmar | Building Without Pause
+WORLD_steady_arsenal | | 1 | base = 1 modifier = { factor = 4 has_war = yes } | industrial_capacity_factory = 0.05 | Üç Vardiya | Three Shifts
+WORLD_steady_study | | 1 | base = 2 | research_speed_factor = 0.04 | Işıklar Sönmesin | Lights On at Night
+WORLD_steady_drill | | 1 | base = 1 modifier = { factor = 2 has_war = yes } | training_time_factor = -0.15 | Talim Ayları | Months of Drill
+WORLD_steady_shipyards | num_of_naval_factories > 0 | 1 | base = 1 | industrial_capacity_dockyard = 0.1 | Tersanelerde Gece Mesaisi | Night Work in the Yards
+WORLD_steady_calm | has_war = no | 1 | base = 1 modifier = { factor = 3 has_stability < 0.4 } | stability_weekly = 0.001 | Ortak Sofra | One Table

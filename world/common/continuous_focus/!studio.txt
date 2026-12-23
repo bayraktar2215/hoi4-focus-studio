@@ -1,0 +1,43 @@
+# Made by tools/world/rules.py.
+continuous_focus_palette = {
+	id = world_steady
+	default = yes
+	focus = {
+		id = WORLD_steady_building
+		daily_cost = 1
+		modifier = { production_speed_buildings_factor = 0.1 }
+		ai_will_do = { base = 3 modifier = { factor = 0.3 has_war = yes } }
+	}
+	focus = {
+		id = WORLD_steady_arsenal
+		daily_cost = 1
+		modifier = { industrial_capacity_factory = 0.05 }
+		ai_will_do = { base = 1 modifier = { factor = 4 has_war = yes } }
+	}
+	focus = {
+		id = WORLD_steady_study
+		daily_cost = 1
+		modifier = { research_speed_factor = 0.04 }
+		ai_will_do = { base = 2 }
+	}
+	focus = {
+		id = WORLD_steady_drill
+		daily_cost = 1
+		modifier = { training_time_factor = -0.15 }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
+	}
+	focus = {
+		id = WORLD_steady_shipyards
+		daily_cost = 1
+		available = { num_of_naval_factories > 0 }
+		modifier = { industrial_capacity_dockyard = 0.1 }
+		ai_will_do = { base = 1 }
+	}
+	focus = {
+		id = WORLD_steady_calm
+		daily_cost = 1
+		available = { has_war = no }
+		modifier = { stability_weekly = 0.001 }
+		ai_will_do = { base = 1 modifier = { factor = 3 has_stability < 0.4 } }
+	}
+}

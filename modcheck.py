@@ -51,11 +51,18 @@ CHANGES = re.compile(r"[\[\]@^?:]|^(yes|no)$")  # names that are put together wh
 
 def read_script(text: str, rel: str) -> dict:
     """What one script file defines and names, and what is wrong in it: every entry with its line."""
-    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": [], "apart": [], "quiet": []}
+    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": [], "apart": [], "quiet": [], "loose": [], "taken": []}
     root = nest(text, found["issues"])
     folder = rel.rsplit("/", 1)[0]
     if folder == "common/national_focus":
         read_focuses(root, found)
+    elif folder == "common/continuous_focus":
+        for k, v, _line in root:
+            for key, body, at in v if k == "continuous_focus_palette" and isinstance(v, list) else []:
+                if key == "focus" and isinstance(body, list) and isinstance(value(body, "id"), str):
+                    found["texts"].append((value(body, "id"), at))
+                    if isinstance(value(body, "icon"), str) and value(body, "icon"):
+                        found["pics"].append((value(body, "icon"), at))
     elif folder == "events" or folder.startswith("events/"):
         read_events(root, found)
     elif folder.startswith("common/ideas"):
@@ -227,10 +234,14 @@ def read_focuses(root: list, found: dict) -> None:
                 found["defs"].append(("tree", name, line))
             else:
                 found["issues"].append(("bad", "no-id", line, "focus_tree"))
-            found["refs"] += [("focus", x, at) for key, x, at in v if key == "shared_focus" and isinstance(x, str)]
+            found["refs"] += [("focus", x, at) for key, x, at in v if key in ("shared_focus", "joint_focus") and isinstance(x, str)]
+            found["taken"] += [x for key, x, _at in v if key in ("shared_focus", "joint_focus") and isinstance(x, str)]
         for key, body, at in v if k == "focus_tree" else [(k, v, line)]:
             if key in FOCUS_KINDS and isinstance(body, list):
                 read_focus(body, at, found)
+                if k != "focus_tree" and isinstance(value(body, "id"), str):
+                    parents = [x for key2, group, _l in body if key2 == "prerequisite" and isinstance(group, list) for k2, x, _l2 in group if k2 == "focus" and isinstance(x, str)]
+                    found["loose"].append((value(body, "id"), at, parents))
 
 
 def read_focus(body: list, line: int, found: dict) -> None:
@@ -418,6 +429,15 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
     for rel, found in scripts:
         issues += [["warn", "one-sided", rel, line, a, b] for a, b, line in found["apart"] if b in defs["focus"] and (b, a) not in apart]
         issues += [["maybe", "not-called", rel, line, name] for name, line in found["quiet"] if name not in called]
+
+    # A shared focus is seen only where a tree names it, or one before it.
+    taken, before = {x for _rel, found in scripts for x in found["taken"]}, {name: parents for _rel, found in scripts for name, _line, parents in found["loose"]}
+    more = True
+    while more:
+        more = {name for name, parents in before.items() if name not in taken and any(p in taken for p in parents)}
+        taken |= more
+    for rel, found in scripts:
+        issues += [["warn" if sure else "maybe", "no-tree", rel, line, name] for name, line, _parents in found["loose"] if name not in taken]
 
     own = {kind: {name for _rel, found in scripts for k, name, _line in found["defs"] if k == kind} | set(known.get(kind, ())) for kind in ("effect", "trigger", "modifier", "building", "ideology")}
     slips, used = modcode.judge(scripts, own, said or {})

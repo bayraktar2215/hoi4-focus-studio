@@ -2571,6 +2571,8 @@
       for (const w of lineWork(c)) for (const r in w.g.res) free[r] = (free[r] || 0) - w.g.res[r] * w.n;
       return [...new Set([...resourceNames, ...Object.keys(all), ...Object.keys(free)])].map(id => ({ id, name: resourceName(id), n: all[id] || 0, free: free[id] || 0, imports: c.imp[id] || 0, more: spareFactories(tag) > 0 && (c.imp[id] || 0) * PER_TRADE < market(id) }));
     }
+    // How long a building takes with the factories that are free; null when there are none.
+    const buildDays = (b, id) => { const n = Math.min(PER_PROJECT, spareFactories(tag)); return n > 0 ? Math.ceil(buildCost(b, id) / (n * buildSpeed(b, id))) : null; };
     const priceOf = (g) => Object.entries(g.res).map(([r, n]) => ({ name: resourceName(r), n }));
     const api = {
       tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
@@ -2641,7 +2643,7 @@
         };
       },
       buildings: () => [...yards].map(([id, y]) => ({ id, name: buildingName(id), cost: y.cost })),
-      sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: Math.ceil(buildCost(b, id) / Math.max(1, Math.min(PER_PROJECT, spareFactories(tag)) * buildSpeed(b, id))) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
+      sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: buildDays(b, id) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
       order, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
       setAuto(what, on) { W.auto[what] = on; if (!on) return; if (what === 'arms' && gear.size) planMaking(); if (what === 'army' && armyKnown) planArmy(); if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); },
       hasGear: gear.size > 0, hasArmy: armyKnown, perTrade: PER_TRADE, trade,
@@ -2685,7 +2687,7 @@
         return {
           id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: plain(text(s.cat) || s.cat.replace(/_/g, ' ')), slots: own ? slotsOf(s) : s.slots, used,
           buildings: Object.entries(s.b).filter(([, n]) => n).map(([b, n]) => ({ id: b, name: buildingName(b), n })), resources: Object.entries(s.r || {}).filter(([, n]) => n).map(([r, n]) => ({ id: r, name: resourceName(r), n })),
-          sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: Math.ceil(buildCost(b, id) / Math.max(1, Math.min(PER_PROJECT, spareFactories(tag)) * buildSpeed(b, id))) })).filter(x => x.room > 0) : [],
+          sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
           queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
         };
       },

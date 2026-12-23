@@ -500,7 +500,7 @@
     .play-card { border: 1px solid var(--line); border-radius: 10px; background: #1b2129; padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; }
     .play-card.can { border-color: #4d9169; } .play-card.hot { border-color: var(--amber); }
     .play-card > .top { display: flex; align-items: center; gap: 9px; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; } button.top { cursor: pointer; }
-    .play-card .top > span:not(.idea-pic) { flex: 1; min-width: 0; } .play-card .top b { display: block; } .play-card small { color: var(--muted); }
+    .play-card .top > span:not(.idea-pic, .count) { flex: 1; min-width: 0; } .play-card .top b { display: block; } .play-card small:not(.c-R) { color: var(--muted); }
     .bars { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--field); } .bars i { display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
     .log-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--gold-2); }
@@ -565,7 +565,7 @@
     .owner { display: inline-flex; align-items: center; gap: 7px; } .owner i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); flex: none; }
     .count { display: flex; align-items: center; gap: 4px; flex: none; } .count .btn { width: 25px; height: 25px; min-height: 0; padding: 0; } .top > .count { margin-left: auto; } .count b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
     .stock { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 12.5px; } .stock b { font-variant-numeric: tabular-nums; text-align: right; } .stock .short { color: var(--red); }
-    .goods { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; font-size: 12.5px; } .goods small { color: var(--muted); }
+    .goods { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; font-size: 12.5px; } .goods small { color: var(--muted); } .goods .short { color: var(--red); font-weight: 600; }
 
     @media (max-width: 1240px) {
       .brand span, #palette-btn kbd { display: none; }
@@ -2480,7 +2480,7 @@
     unseen.clear();
     nodesLayer.innerHTML = '';
     for (const f of nodes) unseen.set(f.id, { f, total: same.get(`${f.x},${f.y}`).length });
-    fillView();
+    queueMicrotask(fillView);  // the caller may move the view first
     renderStatus(nodes);
     if (state.tab === 'play') dressTree();
     renderCardsHighlight();
@@ -4671,7 +4671,7 @@
   // What the country digs up, what is left of it, and what it buys for civilian factories.
   function resourcesHtml(list) {
     const { game } = play;
-    return `<div class="goods">${list.map(r => `<span>${escapeHtml(r.name)}</span><span>${T('{0} boşta', number.format(r.free))} <small>/ ${number.format(r.n + r.imports * game.perTrade)}</small></span>
+    return `<div class="goods">${list.map(r => `<span>${escapeHtml(r.name)}</span><span>${r.free < 0 ? `<b class="short">${T('{0} eksik', number.format(-r.free))}</b>` : T('{0} boşta', number.format(r.free))} <small>/ ${number.format(r.n + r.imports * game.perTrade)}</small></span>
       <span class="count">${button('trade', `${r.id}:-1`, '', { icon: 'minus', cls: 'btn-icon btn-xs', title: T('Alımı azalt'), off: !r.imports })}<b>${r.imports ? `+${r.imports * game.perTrade}` : 0}</b>${button('trade', `${r.id}:1`, '', { icon: 'plus', cls: 'btn-icon btn-xs', title: T('Pazardan al'), off: !r.more })}</span>`).join('')}</div>
       <small class="muted">${T('Pazardan alınan her {0} birim, bir sivil fabrikayı meşgul eder.', game.perTrade)}</small>`;
   }
@@ -4734,7 +4734,7 @@
         ${figuresHtml([[T('Sivil fabrika'), e.civ], [T('Askeri fabrika'), e.mil], [T('Tersane'), e.nav]])}
         ${block(T('Sivil fabrikaların işi'), `<div class="col"><div class="bars">${parts.map(([, n, c]) => `<i style="width:${n / Math.max(1, e.civ) * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${parts.map(([name, n, c]) => `<span><i style="background:${c}"></i>${name} ${n}</span>`).join('')}</div><small class="muted">${T('Tüketim malları bütün fabrikaların {0} kadarını ister. İnşaat hızı {1}.', percent(e.goods.share), percent(e.speed))}</small></div>`)}
         ${block(T('İnşaat sırası'), `<div class="col">${autoHtml('build', e.auto, T('Ne yapılacağını bilgisayar seçsin'))}${e.queue.map(row).join('') || `<span class="muted">${T('Sırada bir şey yok.')}</span>`}</div>`)}
-        ${game.statesKnown ? block(T('Yeni yapı'), `<div class="col"><div class="row">${choice('building', pick, kinds.map(k => [k.id, k.name]), T('Yapı'))}${sites.length ? choice('site', site, sites.map(s => [s.id, `${game.plain(s.name)} · ${T('{0} yer, {1} gün', s.room, number.format(s.days))}`]), T('Eyalet')) : ''}</div>
+        ${game.statesKnown ? block(T('Yeni yapı'), `<div class="col"><div class="row">${choice('building', pick, kinds.map(k => [k.id, k.name]), T('Yapı'))}${sites.length ? choice('site', site, sites.map(s => [s.id, `${game.plain(s.name)} · ${s.days ? T('{0} yer, {1} gün', s.room, number.format(s.days)) : T('{0} yer var', s.room)}`]), T('Eyalet')) : ''}</div>
           ${sites.length ? `<div class="row">${[1, 3].map(n => button('build', n, T('{0} tane yap', n), { icon: 'plus', cls: n === 1 ? 'btn-primary' : '' })).join('')}</div>` : `<span class="muted">${T('Bu yapı için boş yeri olan eyalet yok.')}</span>`}</div>`) : `<div class="note-box">${T('Modda bu ülkenin eyaletleri bulunamadı, inşaat yapılamaz.')}</div>`}
         ${e.resources.length ? block(T('Kaynaklar'), `${resourcesHtml(e.resources)}${e.exported ? ` <small class="muted">${T('Ticaret yasası kendi kaynağının {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}
         <p class="muted" style="margin:0;">${T('Yakıt ve ikmal hesaplanmaz.')}</p>`, ''];
@@ -4782,7 +4782,7 @@
       const { game } = play, s = game.stateView(Number(id));
       if (!s) return null;
       const owner = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
-      const site = (b) => `<button class="tech" type="button" data-p="build-at" data-v="${escapeHtml(b.b)}:${s.id}"><b>${escapeHtml(b.name)}</b><span>${T('{0} gün', number.format(b.days))}</span><small>${T('{0} yer var', b.room)}</small></button>`;
+      const site = (b) => `<button class="tech" type="button" data-p="build-at" data-v="${escapeHtml(b.b)}:${s.id}"><b>${escapeHtml(b.name)}</b><span>${b.days ? T('{0} gün', number.format(b.days)) : T('Boş fabrika yok')}</span><small>${T('{0} yer var', b.room)}</small></button>`;
       const goal = (f) => `<button class="tech" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><b>${paint(f.title)}</b><small style="color:${PLAY_COLORS[f.status] || 'inherit'}">${STATE_TEXT[f.status] || ''}</small></button>`;
       return [game.plain(s.name), `
         <div class="row" style="justify-content:space-between;">${s.owner ? owner(s.owner, s.ownerName) : T('Sahipsiz')}<span class="pill">${escapeHtml(s.category)}</span></div>

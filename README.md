@@ -37,15 +37,18 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
+- **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show cores, industry, resources and population. Pick a state to see and build in it; a focus shows the states it speaks of.
 - **Economy**: consumer goods, the construction queue, resources and research with its bonuses.
+- **Production**: lines with their efficiency and missing resources, the stockpile, and resources bought on the market.
+- **Army**: division templates, training with men and equipment, and the divisions you have. Effects that give or take equipment and units count here, and so do conditions that ask about them.
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
-- Appointments, construction and research can each be left to the computer.
+- Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
 - **World** lets you run any script or fire any event to test it.
 
-Not simulated: the map, combat, equipment production, trade, supply, doctrines, special projects, military industrial organizations, faction goals and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. Effects such as units or equipment are written to the log only. The report lists every command the studio does not know, so nothing is skipped silently.
+Not simulated: combat, supply, fuel, commanders, doctrines, special projects, military industrial organizations, faction goals and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
-The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, ideologies, texts and icons. Without them the studio only knows what your mod contains.
+The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, equipment, armies, the map, ideologies, texts and icons. Without them the studio only knows what your mod contains.
 
 <details>
 <summary>Rules used</summary>
@@ -55,8 +58,12 @@ The game's own files are read as well when the game is found (see `gamePath`): s
 - The ruling party's support adds up to 15% stability. War takes 20%.
 - `bypass` completes a focus without its reward. `cancel_if_invalid`, `continue_if_invalid` and `allow_branch` are followed.
 - The AI multiplies each focus's `ai_will_do` by a random number and takes the highest; a focus right after the last one counts 1.5 times.
-- Taken from memory, not checked against the current game version:
+- Numbers that the game keeps in `common/defines` (days of a focus, speed of factories, efficiency, research...) are read from there, first the game's and then the mod's. The usual values below are used where neither has them.
+- Taken from memory or from guides on the web, not checked against the current game version:
   - A civilian factory gives 5 production a day, at most 15 work on one building, and each level of infrastructure makes construction 20% faster. Without the game's files, the building costs are from memory too.
+  - A military factory gives 4.5 production a day times the efficiency of its line, which starts at 10% and grows to 50%. A dockyard gives 2.5; each missing unit of a resource takes 5%.
+  - One civilian factory buys 8 units of a resource. Other countries offer half of what they have.
+  - A division joins when its days of training are over and all of its equipment is there.
   - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower. Sub-technologies are researched after their parent.
   - Scripted windows for the player's country, a decision category or the focus screen are drawn. Animations and the `ai_` blocks are left out.
   - Events with `mean_time_to_happen` are drawn every 20 days.

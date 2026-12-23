@@ -1145,5 +1145,7 @@
  "Üretim hattını kapat": "Close the production line",
  "İnsan gücü yetmiyor": "Not enough manpower",
  "İnşaat, üretim, ordu ve araştırma": "Construction, production, army and research",
- "İşareti kaldır": "Remove the mark"
+ "İşareti kaldır": "Remove the mark",
+ "Boş fabrika yok": "No free factory",
+ "{0} eksik": "{0} short"
 }

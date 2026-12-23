@@ -37,15 +37,18 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
 - Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
 - **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
+- **Harita** (`M`): eyaletler ve sahipleri, modun veya oyunun `map/provinces.bmp` dosyasından çizilir. Eyalet el değiştirince harita da değişir; çekirdekleri, sanayiyi, kaynakları ve nüfusu da gösterir. Bir eyalete dokununca bilgileri açılır, oraya bina dikebilirsin. Odak da söz ettiği eyaletleri haritada gösterir.
 - **Ekonomi**: tüketim malları, inşaat sırası, kaynaklar ve bonuslarıyla araştırma.
+- **Üretim**: verimi ve eksik kaynaklarıyla üretim hatları, stok ve pazardan alınan kaynaklar.
+- **Ordu**: tümen şablonları, insan ve teçhizatla eğitim, eldeki tümenler. Teçhizat ve birlik veren ya da alan etkiler buraya işler, bunları soran koşullar da buradan cevaplanır.
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
-- Atamaları, inşaatı ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
+- Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
 - **Dünya** panelinde istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
 
-Hesaplanmayanlar: harita, çatışma, teçhizat üretimi, ticaret, ikmal, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO), ittifak hedefleri ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Birlik veya teçhizat veren etkiler yalnızca günlüğe yazılır. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Hesaplanmayanlar: muharebe, ikmal, yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO), ittifak hedefleri ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
-Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
+Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, teçhizat, ordular, harita, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
 
 <details>
 <summary>Kullanılan kurallar</summary>
@@ -55,8 +58,12 @@ Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerl
 - İktidar partisinin desteği istikrara en çok %15 ekler. Savaş %20 düşürür.
 - `bypass`, odağı ödülsüz tamamlar. `cancel_if_invalid`, `continue_if_invalid` ve `allow_branch` uygulanır.
 - AI her odağın `ai_will_do` değerini rastgele bir sayıyla çarpar ve en yükseğini alır; son biten odağın devamı 1,5 kat sayılır.
-- Hafızadan yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:
+- Oyunun `common/defines` klasöründe tuttuğu sayılar (odak günü, fabrika hızı, verim, araştırma...) oradan okunur; önce oyununki, sonra modunki. İkisinde de yoksa aşağıdaki değerler kullanılır.
+- Hafızadan veya internetteki rehberlerden yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:
   - Sivil fabrika günde 5 üretim verir, bir yapıda en çok 15'i çalışır, altyapının her seviyesi inşaatı %20 hızlandırır. Oyunun dosyaları yoksa yapı maliyetleri de hafızadandır.
+  - Askeri fabrika günde 4,5 × hattın verimi kadar üretir; verim %10'dan başlar, %50'ye çıkar. Tersane günde 2,5 üretir. Eksik her birim kaynak üretimi %5 düşürür.
+  - Bir sivil fabrika 8 birim kaynak alır. Diğer ülkeler ellerindekinin yarısını satar.
+  - Tümen, eğitim günleri dolunca ve teçhizatı tamamlanınca göreve hazır olur.
   - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır. Alt teknolojiler, bağlı oldukları teknolojiden sonra araştırılır.
   - Oyuncunun ülkesine, bir karar grubuna veya odak ekranına bağlı scripted GUI pencereleri çizilir. Animasyonlar ve `ai_` blokları atlanır.
   - `mean_time_to_happen` içeren eventler 20 günde bir denenir.

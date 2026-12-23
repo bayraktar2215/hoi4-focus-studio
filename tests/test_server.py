@@ -613,6 +613,16 @@ class StartTest(unittest.TestCase):
         self.assertIn(f"--port {port + 1}", run.stderr)
         self.assertNotIn("Traceback", run.stderr)
 
+    def test_the_repository_carries_no_pictures_or_sounds_but_its_own(self):
+        """A file of the game must never slip in. A new picture of our own is added to this list by hand."""
+        try:
+            files = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a git checkout")
+        media = re.compile(r"\.(dds|png|jpe?g|tga|bmp|gif|webp|ico|psd|ttf|otf|woff2?|fnt|ogg|wav|mp3|bank|mesh|anim|shader|gz|zip|7z|rar)$", re.I)
+        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp)|world/map/provinces\.gz")
+        self.assertEqual([f for f in files if media.search(f) and not own.fullmatch(f)], [])
+
     def test_it_starts_without_a_mod(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, socket.socket() as free:
             free.bind(("127.0.0.1", 0))

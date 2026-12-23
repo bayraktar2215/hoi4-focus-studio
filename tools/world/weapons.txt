@@ -27,7 +27,7 @@ motorized_equipment_1 | 1936 | 2.5 | steel 1 rubber 1 | hd 0.1 sp 12 | Kamyon | 
 mechanized_equipment_1 | 1940 | 8 | steel 2 rubber 1 | ha 5 de 20 br 5 ap 10 ar 10 hd 0.5 sp 8 | Yarı Paletli I | Half-Track I
 mechanized_equipment_2 | 1942 | 10 | steel 3 rubber 1 | ha 8 de 26 br 8 ap 20 ar 20 hd 0.6 sp 9 | Yarı Paletli II | Half-Track II
 = light_tank_equipment | armor | Hafif Tank | Light Tank
-gw_tank_equipment | 1918 | 8 | steel 2 | sa 8 ha 4 de 3 br 20 ap 10 ar 10 hd 0.7 sp 4 | Büyük Savaş Tankı | Great War Tank
+gw_tank_equipment | 1918 | 8 | steel 2 | sa 8 ha 4 de 3 br 20 ap 10 ar 10 hd 0.7 sp 4 | Birinci Dünya Savaşı Tankı | First World War Tank
 light_tank_equipment_1 | 1934 | 8 | steel 2 | sa 13 ha 4 de 4 br 26 ap 10 ar 10 hd 0.8 sp 10 | Hafif Tank I | Light Tank I
 light_tank_equipment_2 | 1936 | 9 | steel 2 | sa 16 ha 6 de 5 br 34 ap 30 ar 15 hd 0.8 sp 12 | Hafif Tank II | Light Tank II
 light_tank_equipment_3 | 1940 | 11 | steel 3 | sa 19 ha 10 de 6 br 42 ap 52 ar 30 hd 0.8 sp 12 | Hafif Tank III | Light Tank III
@@ -40,7 +40,7 @@ heavy_tank_equipment_1 | 1936 | 25 | steel 4 chromium 1 | sa 18 ha 12 de 8 br 40
 heavy_tank_equipment_2 | 1941 | 25 | steel 4 chromium 2 | sa 24 ha 20 de 10 br 56 ap 100 ar 110 hd 0.95 sp 5 | Ağır Tank II | Heavy Tank II
 heavy_tank_equipment_3 | 1943 | 27 | steel 5 chromium 2 | sa 30 ha 28 de 12 br 70 ap 140 ar 140 hd 0.95 sp 6 | Ağır Tank III | Heavy Tank III
 = fighter_equipment | air | Avcı Uçağı | Fighter
-fighter_equipment_0 | 1933 | 20 | aluminium 1 | | Savaş Arası Avcı | Interwar Fighter
+fighter_equipment_0 | 1933 | 20 | aluminium 1 | | Çift Kanatlı Avcı | Biplane Fighter
 fighter_equipment_1 | 1936 | 22 | aluminium 2 rubber 1 | | Avcı I | Fighter I
 fighter_equipment_2 | 1940 | 24 | aluminium 3 rubber 1 | | Avcı II | Fighter II
 fighter_equipment_3 | 1944 | 28 | aluminium 4 rubber 1 | | Avcı III | Fighter III
@@ -51,7 +51,7 @@ CAS_equipment_2 | 1940 | 24 | aluminium 3 rubber 1 | | Yakın Destek Uçağı II
 nav_bomber_equipment_1 | 1936 | 22 | aluminium 2 rubber 1 | | Deniz Bombardıman Uçağı I | Naval Bomber I
 nav_bomber_equipment_2 | 1940 | 26 | aluminium 3 rubber 1 | | Deniz Bombardıman Uçağı II | Naval Bomber II
 = tac_bomber_equipment | air | Taktik Bombardıman Uçağı | Tactical Bomber
-tac_bomber_equipment_0 | 1933 | 30 | aluminium 2 | | Savaş Arası Bombardıman Uçağı | Interwar Bomber
+tac_bomber_equipment_0 | 1933 | 30 | aluminium 2 | | Eski Bombardıman Uçağı | Old Bomber
 tac_bomber_equipment_1 | 1936 | 33 | aluminium 2 rubber 1 | | Taktik Bombardıman Uçağı I | Tactical Bomber I
 tac_bomber_equipment_2 | 1940 | 36 | aluminium 3 rubber 1 | | Taktik Bombardıman Uçağı II | Tactical Bomber II
 = strat_bomber_equipment | air | Stratejik Bombardıman Uçağı | Strategic Bomber

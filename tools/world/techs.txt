@@ -2,10 +2,10 @@
 # A line that begins with = opens a folder of the research screen. `x name` in `after`: only one of the two can be had.
 
 = infantry_folder | Piyade | Infantry
-infantry_weapons | | 1918 | 0.5 | infantry_weapons | | infantry_equipment_0 | Eski Piyade Silahları | Early Infantry Weapons
+infantry_weapons | | 1918 | 0.5 | infantry_weapons | | infantry_equipment_0 | Eski Tüfekler | Old Rifles
 infantry_weapons1 | infantry_weapons | 1936 | 1.5 | infantry_weapons | | infantry_equipment_1 | Piyade Silahları I | Infantry Weapons I
 infantry_weapons2 | infantry_weapons1 | 1939 | 1.5 | infantry_weapons | | infantry_equipment_2 | Piyade Silahları II | Infantry Weapons II
-improved_infantry_weapons | infantry_weapons2 | 1941 | 1.5 | infantry_weapons | army_attack_factor = 0.03 | | Geliştirilmiş Tüfekler | Improved Small Arms
+improved_infantry_weapons | infantry_weapons2 | 1941 | 1.5 | infantry_weapons | army_attack_factor = 0.03 | | Yarı Otomatik Tüfekler | Self-Loading Rifles
 advanced_infantry_weapons | improved_infantry_weapons | 1942 | 2 | infantry_weapons | | infantry_equipment_3 | Saldırı Tüfekleri | Assault Rifles
 support_weapons | infantry_weapons1 | 1936 | 1 | support_tech infantry_weapons | army_defence_factor = 0.03 | | Destek Silahları I | Support Weapons I
 support_weapons2 | support_weapons | 1938 | 1 | support_tech infantry_weapons | army_defence_factor = 0.03 | | Destek Silahları II | Support Weapons II
@@ -32,7 +32,7 @@ tech_maintenance_company | tech_military_police | 1938 | 1 | support_tech | army
 tech_signal_company | tech_maintenance_company | 1939 | 1 | support_tech | army_org_factor = 0.04 | | Muhabere Bölüğü | Signal Company
 
 = armour_folder | Zırhlı | Armour
-gwtank | | 1918 | 0.5 | armor cat_light_armor | | gw_tank_equipment | Büyük Savaş Tankı | Great War Tank
+gwtank | | 1918 | 0.5 | armor cat_light_armor | | gw_tank_equipment | Birinci Dünya Savaşı Tankı | First World War Tank
 early_light_tank | gwtank | 1934 | 1 | armor cat_light_armor | | light_tank_equipment_1 | Hafif Tank I | Light Tank I
 basic_light_tank | early_light_tank | 1936 | 1.5 | armor cat_light_armor | | light_tank_equipment_2 | Hafif Tank II | Light Tank II
 improved_light_tank | basic_light_tank | 1940 | 2 | armor cat_light_armor | | light_tank_equipment_3 | Hafif Tank III | Light Tank III
@@ -44,8 +44,8 @@ improved_heavy_tank | basic_heavy_tank | 1941 | 2 | armor cat_heavy_armor | | he
 advanced_heavy_tank | improved_heavy_tank | 1943 | 2 | armor cat_heavy_armor | | heavy_tank_equipment_3 | Ağır Tank III | Heavy Tank III
 
 = artillery_folder | Topçu | Artillery
-gw_artillery | | 1918 | 0.5 | artillery | | artillery_equipment_1 | Büyük Savaş Topçusu | Great War Artillery
-interwar_artillery | gw_artillery | 1936 | 1 | artillery | army_attack_factor = 0.03 | | Savaş Arası Topçu | Interwar Artillery
+gw_artillery | | 1918 | 0.5 | artillery | | artillery_equipment_1 | Eski Sahra Topu | Old Field Gun
+interwar_artillery | gw_artillery | 1936 | 1 | artillery | army_attack_factor = 0.03 | | Yenilenmiş Sahra Topu | Rebuilt Field Gun
 artillery1 | interwar_artillery | 1939 | 1.5 | artillery | | artillery_equipment_2 | Topçu I | Artillery I
 artillery2 | artillery1 | 1940 | 1.5 | artillery | army_attack_factor = 0.03 | | Topçu II | Artillery II
 artillery3 | artillery2 | 1942 | 1.5 | artillery | | artillery_equipment_3 | Topçu III | Artillery III
@@ -80,7 +80,7 @@ landing_craft | transport | 1940 | 2 | naval_equipment tp_tech | army_speed_fact
 improved_ship_hull | basic_destroyer | 1938 | 1.5 | naval_equipment | industrial_capacity_dockyard = 0.1 | | Kaynaklı Gövde | Welded Hulls
 
 = air_techs_folder | Hava | Air
-early_fighter | | 1933 | 0.5 | air_equipment light_air light_fighter | | fighter_equipment_0 | Savaş Arası Avcı | Interwar Fighter
+early_fighter | | 1933 | 0.5 | air_equipment light_air light_fighter | | fighter_equipment_0 | Çift Kanatlı Avcı | Biplane Fighter
 fighter1 | early_fighter | 1936 | 1.5 | air_equipment light_air light_fighter | | fighter_equipment_1 | Avcı I | Fighter I
 fighter2 | fighter1 | 1940 | 2 | air_equipment light_air light_fighter | | fighter_equipment_2 | Avcı II | Fighter II
 fighter3 | fighter2 | 1944 | 2 | air_equipment light_air light_fighter | | fighter_equipment_3 | Avcı III | Fighter III
@@ -88,21 +88,21 @@ CAS1 | early_fighter | 1936 | 1.5 | air_equipment light_air cas_bomber | | CAS_e
 CAS2 | CAS1 | 1940 | 2 | air_equipment light_air cas_bomber | | CAS_equipment_2 | Yakın Destek Uçağı II | Close Air Support II
 naval_bomber1 | CAS1 | 1936 | 1.5 | air_equipment light_air naval_bomber | | nav_bomber_equipment_1 | Deniz Bombardıman Uçağı I | Naval Bomber I
 naval_bomber2 | naval_bomber1 | 1940 | 2 | air_equipment light_air naval_bomber | | nav_bomber_equipment_2 | Deniz Bombardıman Uçağı II | Naval Bomber II
-early_bomber | | 1933 | 0.5 | air_equipment medium_air tactical_bomber | | tac_bomber_equipment_0 | Savaş Arası Bombardıman Uçağı | Interwar Bomber
+early_bomber | | 1933 | 0.5 | air_equipment medium_air tactical_bomber | | tac_bomber_equipment_0 | Eski Bombardıman Uçağı | Old Bomber
 tactical_bomber1 | early_bomber | 1936 | 1.5 | air_equipment medium_air tactical_bomber | | tac_bomber_equipment_1 | Taktik Bombardıman Uçağı I | Tactical Bomber I
 tactical_bomber2 | tactical_bomber1 | 1940 | 2 | air_equipment medium_air tactical_bomber | | tac_bomber_equipment_2 | Taktik Bombardıman Uçağı II | Tactical Bomber II
 strategic_bomber1 | early_bomber | 1936 | 2 | air_equipment heavy_air | | strat_bomber_equipment_1 | Stratejik Bombardıman Uçağı I | Strategic Bomber I
 strategic_bomber2 | strategic_bomber1 | 1940 | 2 | air_equipment heavy_air | | strat_bomber_equipment_2 | Stratejik Bombardıman Uçağı II | Strategic Bomber II
 
 = electronics_folder | Mühendislik | Engineering
-electronic_mechanical_engineering | | 1936 | 1 | electronics | research_speed_factor = 0.03 | | Elektromekanik Mühendislik | Electromechanical Engineering
+electronic_mechanical_engineering | | 1936 | 1 | electronics | research_speed_factor = 0.03 | | Röleler ve Devreler | Relays and Circuits
 radio | electronic_mechanical_engineering | 1936 | 1.5 | electronics | army_org_factor = 0.03 | | Telsiz | Radio
-radio_detection | radio | 1937 | 1.5 | electronics radar_tech | | radar_station | Radyo Algılama | Radio Detection
-decimetric_radar | radio_detection | 1939 | 2 | electronics radar_tech | army_defence_factor = 0.02 | | Desimetrik Radar | Decimetric Radar
-mechanical_computing | electronic_mechanical_engineering | 1936 | 1.5 | electronics computing_tech | research_speed_factor = 0.03 | | Mekanik Hesaplama | Mechanical Computing
-computing_machine | mechanical_computing | 1938 | 2 | electronics computing_tech | research_speed_factor = 0.05 | | Hesap Makinesi | Computing Machine
-improved_computing_machine | computing_machine | 1940 | 2 | electronics computing_tech | research_speed_factor = 0.07 | | Geliştirilmiş Hesap Makinesi | Improved Computing Machine
-advanced_computing_machine | improved_computing_machine | 1943 | 2 | electronics computing_tech | research_speed_factor = 0.1 | | İleri Hesap Makinesi | Advanced Computing Machine
+radio_detection | radio | 1937 | 1.5 | electronics radar_tech | | radar_station | İlk Radar | First Radar
+decimetric_radar | radio_detection | 1939 | 2 | electronics radar_tech | army_defence_factor = 0.02 | | Kısa Dalga Radar | Shortwave Radar
+mechanical_computing | electronic_mechanical_engineering | 1936 | 1.5 | electronics computing_tech | research_speed_factor = 0.03 | | Mekanik Hesaplayıcı | Mechanical Calculator
+computing_machine | mechanical_computing | 1938 | 2 | electronics computing_tech | research_speed_factor = 0.05 | | Bilgisayar I | Computer I
+improved_computing_machine | computing_machine | 1940 | 2 | electronics computing_tech | research_speed_factor = 0.07 | | Bilgisayar II | Computer II
+advanced_computing_machine | improved_computing_machine | 1943 | 2 | electronics computing_tech | research_speed_factor = 0.1 | | Bilgisayar III | Computer III
 basic_encryption | mechanical_computing | 1936 | 1 | electronics encryption_tech | army_org_factor = 0.02 | | Şifreleme | Encryption
 basic_decryption | mechanical_computing | 1936 | 1 | electronics decryption_tech | army_attack_factor = 0.02 | | Şifre Çözme | Decryption
 experimental_rockets | radio_detection | 1943 | 3 | rocketry electronics | industrial_capacity_factory = 0.02 | | Deneysel Roketler | Experimental Rockets
@@ -110,27 +110,27 @@ atomic_research | improved_computing_machine | 1940 | 4 | nuclear electronics | 
 nuclear_reactor | atomic_research | 1943 | 5 | nuclear electronics | | nuclear_reactor | Nükleer Reaktör | Nuclear Reactor
 
 = industry_folder | Sanayi | Industry
-basic_machine_tools | | 1936 | 1 | industry | production_factory_max_efficiency_factor = 0.1 | | Temel Takım Tezgâhları | Basic Machine Tools
-improved_machine_tools | basic_machine_tools | 1937 | 1.5 | industry | production_factory_max_efficiency_factor = 0.1 | | Gelişmiş Takım Tezgâhları | Improved Machine Tools
-advanced_machine_tools | improved_machine_tools | 1939 | 2 | industry | production_factory_max_efficiency_factor = 0.1 | | İleri Takım Tezgâhları | Advanced Machine Tools
-assembly_line_production | advanced_machine_tools | 1941 | 2 | industry | production_factory_max_efficiency_factor = 0.1 | | Montaj Hattı Üretimi | Assembly Line Production
-flexible_line | assembly_line_production | 1943 | 2 | industry | production_factory_efficiency_gain_factor = 0.2 | | Esnek Hat | Flexible Line
-concentrated_industry | basic_machine_tools x dispersed_industry | 1936 | 1.5 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Yoğun Sanayi I | Concentrated Industry I
-concentrated_industry2 | concentrated_industry | 1937 | 1.5 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Yoğun Sanayi II | Concentrated Industry II
-concentrated_industry3 | concentrated_industry2 | 1939 | 2 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Yoğun Sanayi III | Concentrated Industry III
-concentrated_industry4 | concentrated_industry3 | 1941 | 2 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Yoğun Sanayi IV | Concentrated Industry IV
-dispersed_industry | basic_machine_tools x concentrated_industry | 1936 | 1.5 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Dağınık Sanayi I | Dispersed Industry I
-dispersed_industry2 | dispersed_industry | 1937 | 1.5 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Dağınık Sanayi II | Dispersed Industry II
-dispersed_industry3 | dispersed_industry2 | 1939 | 2 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Dağınık Sanayi III | Dispersed Industry III
-dispersed_industry4 | dispersed_industry3 | 1941 | 2 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Dağınık Sanayi IV | Dispersed Industry IV
+basic_machine_tools | | 1936 | 1 | industry | production_factory_max_efficiency_factor = 0.1 | | Takım Tezgâhları I | Machine Tools I
+improved_machine_tools | basic_machine_tools | 1937 | 1.5 | industry | production_factory_max_efficiency_factor = 0.1 | | Takım Tezgâhları II | Machine Tools II
+advanced_machine_tools | improved_machine_tools | 1939 | 2 | industry | production_factory_max_efficiency_factor = 0.1 | | Takım Tezgâhları III | Machine Tools III
+assembly_line_production | advanced_machine_tools | 1941 | 2 | industry | production_factory_max_efficiency_factor = 0.1 | | Yürüyen Bant | Moving Belt
+flexible_line | assembly_line_production | 1943 | 2 | industry | production_factory_efficiency_gain_factor = 0.2 | | Hızlı Kalıp Değişimi | Quick Retooling
+concentrated_industry | basic_machine_tools x dispersed_industry | 1936 | 1.5 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Büyük Fabrikalar I | Large Works I
+concentrated_industry2 | concentrated_industry | 1937 | 1.5 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Büyük Fabrikalar II | Large Works II
+concentrated_industry3 | concentrated_industry2 | 1939 | 2 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Büyük Fabrikalar III | Large Works III
+concentrated_industry4 | concentrated_industry3 | 1941 | 2 | industry | industrial_capacity_factory = 0.15 global_building_slots_factor = 0.2 | | Büyük Fabrikalar IV | Large Works IV
+dispersed_industry | basic_machine_tools x concentrated_industry | 1936 | 1.5 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Yayılmış Fabrikalar I | Scattered Works I
+dispersed_industry2 | dispersed_industry | 1937 | 1.5 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Yayılmış Fabrikalar II | Scattered Works II
+dispersed_industry3 | dispersed_industry2 | 1939 | 2 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Yayılmış Fabrikalar III | Scattered Works III
+dispersed_industry4 | dispersed_industry3 | 1941 | 2 | industry | industrial_capacity_factory = 0.1 production_factory_start_efficiency_factor = 0.05 global_building_slots_factor = 0.2 | | Yayılmış Fabrikalar IV | Scattered Works IV
 construction1 | | 1936 | 1 | industry construction_tech | production_speed_buildings_factor = 0.1 | | İnşaat I | Construction I
 construction2 | construction1 | 1937 | 1.5 | industry construction_tech | production_speed_buildings_factor = 0.1 | | İnşaat II | Construction II
 construction3 | construction2 | 1939 | 2 | industry construction_tech | production_speed_buildings_factor = 0.1 | | İnşaat III | Construction III
 construction4 | construction3 | 1941 | 2 | industry construction_tech | production_speed_buildings_factor = 0.1 | | İnşaat IV | Construction IV
-excavation1 | | 1936 | 1 | industry excavation_tech | local_resources_factor = 0.1 | | Kazı I | Excavation I
-excavation2 | excavation1 | 1937 | 1.5 | industry excavation_tech | local_resources_factor = 0.1 | | Kazı II | Excavation II
-excavation3 | excavation2 | 1939 | 2 | industry excavation_tech | local_resources_factor = 0.1 | | Kazı III | Excavation III
-excavation4 | excavation3 | 1941 | 2 | industry excavation_tech | local_resources_factor = 0.1 | | Kazı IV | Excavation IV
+excavation1 | | 1936 | 1 | industry excavation_tech | local_resources_factor = 0.1 | | Madencilik I | Mining I
+excavation2 | excavation1 | 1937 | 1.5 | industry excavation_tech | local_resources_factor = 0.1 | | Madencilik II | Mining II
+excavation3 | excavation2 | 1939 | 2 | industry excavation_tech | local_resources_factor = 0.1 | | Madencilik III | Mining III
+excavation4 | excavation3 | 1941 | 2 | industry excavation_tech | local_resources_factor = 0.1 | | Madencilik IV | Mining IV
 fuel_refining | excavation1 | 1936 | 1 | industry synth_resources | local_resources_factor = 0.02 | fuel_silo | Yakıt Rafinerisi | Fuel Refining
 synth_oil_experiments | fuel_refining | 1936 | 1.5 | industry synth_resources | | synthetic_refinery | Sentetik Yakıt | Synthetic Oil
 rubber_processing | synth_oil_experiments | 1938 | 2 | industry synth_resources | production_speed_synthetic_refinery_factor = 0.15 | | Sentetik Kauçuk | Synthetic Rubber

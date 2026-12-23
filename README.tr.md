@@ -62,7 +62,7 @@ Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klas
 - **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
 - Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
 
-Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.
+Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.
 
 <details>
 <summary>Kullanılan kurallar</summary>
@@ -136,4 +136,11 @@ Sayfa testleri gerçek bir tarayıcıda çalışır: `npm install --no-save play
 
 ---
 
-Hearts of Iron IV, Paradox Interactive'in ticari markasıdır. Bu proje resmi değildir ve oyuna ait dosya içermez.
+## Yasal uyarı
+
+- Bu, resmî olmayan ve ücretsiz bir hayran projesidir. Paradox Interactive ile bağlantısı yoktur; Paradox tarafından desteklenmemiş veya onaylanmamıştır. Hearts of Iron IV ve Paradox Interactive sahiplerinin ticari markalarıdır, burada yalnızca aracın ne işe yaradığını anlatmak için geçer.
+- Depoda oyuna ait dosya yoktur: görsel, ses, yazı tipi, metin veya betik. Örnek modun görselleri bu proje için çizildi, hazır dünyanın haritası Natural Earth verisinden geliyor.
+- Oyun kuruluysa stüdyo dosyalarını yalnızca kendi bilgisayarında okur. Bu dosyaları depoya ekleme, başkalarına dağıtma.
+- Betiklerde geçen adlar (`civilian_economy`, `infantry_equipment_1` gibi) modların kullanmak zorunda olduğu adlardır. Ekranda görünen adlar bu proje için yazıldı; "Hafif Tank I" gibi sıradan terimler yine de aynı olabilir.
+- Stüdyoyla yaptığın modlar Paradox'un [Kullanıcı Sözleşmesi](https://legal.paradoxplaza.com/eula)'ne tabidir: ücretsiz olmalı, ticari amaç taşımamalıdır.
+- [MIT lisansı](LICENSE) bu projenin kendi kodunu ve verisini kapsar, oyun üzerinde hak vermez.

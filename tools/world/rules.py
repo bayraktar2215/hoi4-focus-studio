@@ -18,7 +18,7 @@ FULL = {"sa": "soft_attack", "ha": "hard_attack", "de": "defense", "br": "breakt
 SEA = {"convoy", "submarine", "screen_ship", "capital_ship"}
 # name in the scripts: Turkish | English
 WORDS = {
-    "democratic": "Demokrasi | Democracy", "communism": "Komünizm | Communism", "fascism": "Faşizm | Fascism", "neutrality": "Tarafsızlık | Non-Aligned",
+    "democratic": "Demokrasi | Democracy", "communism": "Komünizm | Communism", "fascism": "Faşizm | Fascism", "neutrality": "Tarafsızlık | Neutrality",
     "conservatism": "Muhafazakârlık | Conservatism", "liberalism": "Liberalizm | Liberalism", "socialism": "Sosyal Demokrasi | Social Democracy",
     "marxism": "Marksizm | Marxism", "leninism": "Leninizm | Leninism", "stalinism": "Stalinizm | Stalinism", "anti_revisionism": "Revizyonizm Karşıtlığı | Anti-Revisionism",
     "nazism": "Nasyonal Sosyalizm | National Socialism", "fascism_ideology": "Faşizm | Fascism", "falangism": "Falanjizm | Falangism", "rexism": "Reksizm | Rexism",
@@ -26,7 +26,7 @@ WORDS = {
     "oil": "Petrol | Oil", "aluminium": "Alüminyum | Aluminium", "rubber": "Kauçuk | Rubber", "tungsten": "Tungsten | Tungsten", "steel": "Çelik | Steel", "chromium": "Krom | Chromium",
     "WORLD_axis": "Mihver | The Axis", "WORLD_comintern": "Komintern | The Comintern", "WORLD_balkan_pact": "Balkan Paktı | The Balkan Pact",
     "WORLD_between_the_seas": "Denizler Arası İttifak | The Intermarium", "WORLD_united_front": "Birleşik Cephe | The United Front", "WORLD_own_alliance_name": "[ROOT.GetName] İttifakı | [ROOT.GetName] Alliance",
-    "WORLD_1936": "Fırtınadan Önce | Before the Storm", "WORLD_1939": "Savaşın Eşiğinde | On the Brink of War",
+    "WORLD_1936": "Barışın Son Yılları | The Last Years of Peace", "WORLD_1939": "Savaşın Eşiğinde | On the Brink of War",
     "WORLD_ethiopia": "Etiyopya'nın ilhakı | The annexation of Ethiopia",
     "Infantry Division": "Piyade Tümeni | Infantry Division", "Cavalry Division": "Süvari Tümeni | Cavalry Division", "Motorized Division": "Motorize Tümen | Motorized Division",
     "Armoured Division": "Zırhlı Tümen | Armoured Division", "Brigade": "Tugay | Brigade",

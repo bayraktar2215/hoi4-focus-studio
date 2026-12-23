@@ -1015,6 +1015,9 @@
         <tr><td><kbd>Esc</kbd></td><td>Pencereyi, seçimi veya paneli kapat</td></tr>
         <tr><td><kbd>?</kbd></td><td>Bu yardımı aç</td></tr>
       </tbody></table>
+      <h3>Bu proje hakkında</h3>
+      <p>Resmî olmayan, ücretsiz bir hayran projesidir. Paradox Interactive ile bağlantısı yoktur, onun tarafından desteklenmemiş veya onaylanmamıştır. Hearts of Iron IV ve Paradox Interactive sahiplerinin ticari markalarıdır.</p>
+      <p>Stüdyoda oyuna ait dosya yoktur. Oyun kuruluysa dosyaları yalnızca bu bilgisayarda okunur. Yaptığın modları ücretsiz paylaş, oyunun dosyalarını dağıtma.</p>
     </div>
   </div>
 
@@ -4686,7 +4689,7 @@
       else if (play.plan.size) html = `<span><b>${T('Koşulların sağlanması bekleniyor')}</b>${goal}</span>${stop}`;
       else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>`;
     }
-    if (playNow.shown !== html && !play.held) { playNow.shown = html; playNow.innerHTML = html; }
+    if (playNow.shown !== html && !underFinger()) { playNow.shown = html; playNow.innerHTML = html; }
     playNow.classList.toggle('wait', wait);
   }
 
@@ -4750,6 +4753,7 @@
     for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report']) $(id).disabled = !game;
     $('play-new').disabled = !game && !CFG.readyWorld;
     if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; closeMap(); } return; }
+    play.missed = false;
     const changed = drawCards(), v = game.view(), running = play.clock > 0;
     if (now || performance.now() - play.drawn > 240) play.forces = forcesNow();
     drawHud(v);
@@ -5290,20 +5294,23 @@
     if (play.screen && !now.has(play.screen)) play.screen = playScreen.classList.contains('hidden') || !now.size ? '' : [...now.keys()][0];
     const shown = play.screen && game.window(play.screen), box = playScreen.querySelector('.screen-stage > div');
     const wasHidden = playScreen.classList.contains('hidden');
+    let fit = wasHidden || box.owner !== play.screen;
     playScreen.classList.toggle('hidden', !shown);
     press($('play-screens'), Boolean(shown));
-    if (!shown) { box.shown = ''; tipFor(null); return; }
+    if (!shown) { box.shown = box.drawn = ''; tipFor(null); return; }
     const tabs = [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join(''), row = playScreen.querySelector('.screen-tabs');
-    if (row.shown !== tabs && !play.held) { row.shown = tabs; row.innerHTML = tabs; }
+    if (row.shown !== tabs && !underFinger()) { row.shown = tabs; row.innerHTML = tabs; }
     put(playScreen.querySelector('.screen-note'), shown.skipped.length ? T('Bu ekrandaki şu parçalar çizilemiyor: {0}', shown.skipped.join(', ')) : '');
     const html = partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
-    if (box.shown !== html && !play.held) {
+    if (box.shown !== html && !underFinger()) {
       const held = box.contains(document.activeElement) ? document.activeElement.dataset.w : '';
+      fit = fit || box.drawn !== play.screen;  // filled only now, after a finger was lifted
       box.shown = html;
       box.innerHTML = html;
+      box.drawn = play.screen;
       if (held) { const again = [...box.querySelectorAll('button[data-w]')].find(b => b.dataset.w === held); if (again) again.focus({ preventScroll: true }); }
     }
-    if (wasHidden || box.owner !== play.screen) { box.owner = play.screen; tipFor(null); if (isSheet()) hidePanel(); fitScreen(); }
+    if (fit) { box.owner = play.screen; tipFor(null); if (isSheet()) hidePanel(); fitScreen(); }
   }
   // Shows the whole window, as large as it fits.
   function fitScreen() {
@@ -6031,7 +6038,7 @@
   }
   // While time runs the open panel follows, but never while a button or field in it is being used.
   function drawPanel(now) {
-    if (!play.panel || play.held) return;
+    if (!play.panel || underFinger()) return;
     if (!now && drawer.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) return;
     const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind](id);
     if (!content) { hidePanel(); return; }
@@ -6040,9 +6047,11 @@
     play.html = html;
     showDrawer(kind === 'focus' ? id : play.panel, content[0], content[1], content[2]);
   }
-  // Between press and release a button must stay the same element, or the browser reports no click.
+  // Between press and release a button must stay the same element, or the browser reports no click. What was left out
+  // meanwhile is drawn on release: while time stands still nothing else would do it.
+  function underFinger() { if (play.held) play.missed = true; return play.held; }
   for (const el of [drawer, playNow, playScreen]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
-  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; }, 0); });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; if (play.missed) drawPlay(true); }, 0); });
 
   /* ----- the computer plays many games */
 

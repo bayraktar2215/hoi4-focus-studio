@@ -3,28 +3,28 @@
 # `= category` opens a list; `*` marks the law a country has when nothing else is said. `r x 0.1`: research bonus.
 
 = mobilization_laws
-disarmed_nation | | conscription = 0.01 | Silahsız Ülke | Disarmed Nation
-* volunteer_only | | conscription = 0.015 | Yalnızca Gönüllüler | Volunteers Only
-limited_conscription | available = { has_war_support > 0.15 } | conscription = 0.025 | Sınırlı Askerlik | Limited Conscription
-extensive_conscription | available = { OR = { has_war_support > 0.4 has_war = yes } } | conscription = 0.05 production_speed_buildings_factor = -0.05 | Yaygın Askerlik | Extensive Conscription
-service_by_requirement | available = { has_war = yes has_war_support > 0.4 } | conscription = 0.1 industrial_capacity_factory = -0.1 production_speed_buildings_factor = -0.1 training_time_factor = 0.1 | Gereğince Hizmet | Service by Requirement
-all_adults_serve | available = { has_war = yes has_war_support > 0.6 } | conscription = 0.2 industrial_capacity_factory = -0.3 production_speed_buildings_factor = -0.3 training_time_factor = 0.2 | Bütün Yetişkinler | All Adults Serve
-scraping_the_barrel | available = { has_war = yes surrender_progress > 0.2 } | conscription = 0.25 industrial_capacity_factory = -0.4 production_speed_buildings_factor = -0.4 training_time_factor = 0.5 | Son Kaynaklar | Scraping the Barrel
+disarmed_nation | | conscription = 0.01 | Ordusuz Ülke | No Standing Army
+* volunteer_only | | conscription = 0.015 | Gönüllü Ordu | Volunteer Army
+limited_conscription | available = { has_war_support > 0.15 } | conscription = 0.025 | Kısa Süreli Askerlik | Short Service
+extensive_conscription | available = { OR = { has_war_support > 0.4 has_war = yes } } | conscription = 0.05 production_speed_buildings_factor = -0.05 | Genel Askerlik | General Conscription
+service_by_requirement | available = { has_war = yes has_war_support > 0.4 } | conscription = 0.1 industrial_capacity_factory = -0.1 production_speed_buildings_factor = -0.1 training_time_factor = 0.1 | Savaş Celbi | Wartime Call-Up
+all_adults_serve | available = { has_war = yes has_war_support > 0.6 } | conscription = 0.2 industrial_capacity_factory = -0.3 production_speed_buildings_factor = -0.3 training_time_factor = 0.2 | Herkes Silah Altına | Everyone Under Arms
+scraping_the_barrel | available = { has_war = yes surrender_progress > 0.2 } | conscription = 0.25 industrial_capacity_factory = -0.4 production_speed_buildings_factor = -0.4 training_time_factor = 0.5 | Son Yedekler | The Last Reserves
 
 = economy
-undisturbed_isolation | available = { has_war = no has_war_support < 0.3 } | consumer_goods_expected_value = 0.5 production_speed_arms_factory_factor = -0.4 production_speed_buildings_factor = -0.1 | Tam Yalıtılmışlık | Undisturbed Isolation
-isolation | available = { has_war = no } | consumer_goods_expected_value = 0.4 production_speed_arms_factory_factor = -0.35 | Yalıtılmışlık | Isolation
-* civilian_economy | | consumer_goods_expected_value = 0.35 production_speed_arms_factory_factor = -0.3 | Barış Ekonomisi | Civilian Economy
-low_economic_mobilisation | available = { has_war_support > 0.15 } | consumer_goods_expected_value = 0.3 production_speed_arms_factory_factor = -0.1 | Erken Seferberlik | Early Mobilization
-partial_economic_mobilisation | available = { OR = { has_war_support > 0.3 has_war = yes } } | consumer_goods_expected_value = 0.25 production_speed_arms_factory_factor = 0.1 | Kısmî Seferberlik | Partial Mobilization
+undisturbed_isolation | available = { has_war = no has_war_support < 0.3 } | consumer_goods_expected_value = 0.5 production_speed_arms_factory_factor = -0.4 production_speed_buildings_factor = -0.1 | Dünyaya Kapalı | Closed to the World
+isolation | available = { has_war = no } | consumer_goods_expected_value = 0.4 production_speed_arms_factory_factor = -0.35 | İçe Dönük Ekonomi | Looking Inward
+* civilian_economy | | consumer_goods_expected_value = 0.35 production_speed_arms_factory_factor = -0.3 | Barış Ekonomisi | Peacetime Economy
+low_economic_mobilisation | available = { has_war_support > 0.15 } | consumer_goods_expected_value = 0.3 production_speed_arms_factory_factor = -0.1 | İlk Hazırlıklar | First Preparations
+partial_economic_mobilisation | available = { OR = { has_war_support > 0.3 has_war = yes } } | consumer_goods_expected_value = 0.25 production_speed_arms_factory_factor = 0.1 | Silahlanma | Rearmament
 war_economy | available = { OR = { has_war = yes threat > 0.3 } has_war_support > 0.4 } | consumer_goods_expected_value = 0.2 production_speed_arms_factory_factor = 0.2 industrial_capacity_factory = 0.05 | Savaş Ekonomisi | War Economy
-tot_economic_mobilisation | available = { has_war = yes has_war_support > 0.7 } | consumer_goods_expected_value = 0.1 production_speed_arms_factory_factor = 0.3 industrial_capacity_factory = 0.1 conscription_factor = -0.05 | Topyekûn Seferberlik | Total Mobilization
+tot_economic_mobilisation | available = { has_war = yes has_war_support > 0.7 } | consumer_goods_expected_value = 0.1 production_speed_arms_factory_factor = 0.3 industrial_capacity_factory = 0.1 conscription_factor = -0.05 | Her Şey Cephe İçin | Everything for the Front
 
 = trade_laws
-free_trade | available = { NOT = { has_government = communism } } | min_export = 0.8 production_speed_buildings_factor = 0.15 research_speed_factor = 0.1 industrial_capacity_factory = 0.1 | Serbest Ticaret | Free Trade
-* export_focus | | min_export = 0.5 production_speed_buildings_factor = 0.1 research_speed_factor = 0.05 industrial_capacity_factory = 0.05 | Dışsatım Ağırlıklı | Export Focus
-limited_exports | | min_export = 0.25 production_speed_buildings_factor = 0.05 research_speed_factor = 0.01 | Sınırlı Dışsatım | Limited Exports
-closed_economy | | min_export = 0 | Kapalı Ekonomi | Closed Economy
+free_trade | available = { NOT = { has_government = communism } } | min_export = 0.8 production_speed_buildings_factor = 0.15 research_speed_factor = 0.1 industrial_capacity_factory = 0.1 | Açık Pazar | Open Markets
+* export_focus | | min_export = 0.5 production_speed_buildings_factor = 0.1 research_speed_factor = 0.05 industrial_capacity_factory = 0.05 | Önce Dışsatım | Exports First
+limited_exports | | min_export = 0.25 production_speed_buildings_factor = 0.05 research_speed_factor = 0.01 | İzinli Dışsatım | Licensed Exports
+closed_economy | | min_export = 0 | Kendine Yeterlik | Self-Sufficiency
 
 = political_advisor
 WORLD_tireless_secretary | | political_power_factor = 0.15 | Yorulmak Bilmez Müsteşar | The Tireless Secretary

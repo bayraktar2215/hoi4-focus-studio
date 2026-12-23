@@ -84,7 +84,7 @@ focus_tree = {
 		completion_reward = { diplomatic_relation = { country = SOV relation = non_aggression_pact active = yes } add_political_power = 80 }
 	}
 	focus = {
-		id = GER_danzig_or_war
+		id = GER_corridor_ultimatum
 		icon = GFX_goal_generic_attack_allies
 		x = 36
 		y = 5
@@ -100,7 +100,7 @@ focus_tree = {
 		x = 34
 		y = 6
 		cost = 5
-		prerequisite = { focus = GER_danzig_or_war }
+		prerequisite = { focus = GER_corridor_ultimatum }
 		available = { has_war = yes }
 		completion_reward = { create_wargoal = { type = puppet_wargoal_focus target = DEN } create_wargoal = { type = puppet_wargoal_focus target = NOR } }
 	}
@@ -110,7 +110,7 @@ focus_tree = {
 		x = 36
 		y = 6
 		cost = 5
-		prerequisite = { focus = GER_danzig_or_war }
+		prerequisite = { focus = GER_corridor_ultimatum }
 		available = { has_war_with = FRA }
 		completion_reward = { create_wargoal = { type = annex_everything target = BEL } create_wargoal = { type = annex_everything target = HOL } create_wargoal = { type = annex_everything target = LUX } army_experience = 25 }
 	}
@@ -120,7 +120,7 @@ focus_tree = {
 		x = 38
 		y = 6
 		cost = 10
-		prerequisite = { focus = GER_danzig_or_war }
+		prerequisite = { focus = GER_corridor_ultimatum }
 		available = { date > 1941.1.1 }
 		completion_reward = { create_wargoal = { type = annex_everything target = SOV } add_war_support = 0.05 }
 	}

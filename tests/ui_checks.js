@@ -486,6 +486,22 @@ check('a phone shows the government, the economy and the windows of the mod', as
   eq(await game(p, g => g.view().variables.DMO_treasury), 260);
 });
 
+check('what changes under a finger is drawn once it is lifted', async (p) => {
+  await playMod(p);
+  await p.click('#play-gov');
+  await p.evaluate(() => {
+    document.getElementById('drawer').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    PLAY_ACTIONS.decide('DMO_open_treasury');
+  });
+  eq(await p.evaluate(() => document.querySelector('.screen-stage > div').children.length), 0, 'while it is down');
+  await p.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup')));
+  await p.waitForSelector('.screen-stage > div > *');
+  eq(await p.evaluate(() => {
+    const r = document.querySelector('.screen-stage > div > *').getBoundingClientRect(), s = document.querySelector('.screen-stage').getBoundingClientRect();
+    return [r.left >= s.left - 1, r.right <= s.right + 1, Math.abs((r.left + r.right) / 2 - (s.left + s.right) / 2) < 3];
+  }), [true, true, true], 'fits, in the middle');
+});
+
 check('the AI trial shows on every card how often a focus is taken', async (p) => {
   await playMod(p);
   await p.click('#play-report');

@@ -62,7 +62,7 @@ When the game's files are not found, the studio uses a world of its own (the fol
 - **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
 - Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
 
-It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.
+It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.
 
 <details>
 <summary>Rules used</summary>
@@ -136,4 +136,11 @@ The page is tested in a real browser. That needs `npm install --no-save playwrig
 
 ---
 
-Hearts of Iron IV is a trademark of Paradox Interactive. This project is unofficial and contains no files from the game.
+## Legal notice
+
+- This is an unofficial, free fan project. It is not affiliated with, sponsored, endorsed or approved by Paradox Interactive. Hearts of Iron IV and Paradox Interactive are trademarks of their owner and are named here only to say what the tool is for.
+- The repository contains no files from the game: no pictures, sounds, fonts, texts or scripts. The pictures of the demo mod were drawn for this project, and the map of the ready-made world comes from Natural Earth.
+- If the game is installed, the studio reads its files on your own computer only. Do not add them to this repository or pass them on.
+- The names used in scripts (`civilian_economy`, `infantry_equipment_1` and so on) are the ones that mods have to use. The names shown on the screen were written for this project; ordinary terms such as "Light Tank I" can still be the same.
+- Mods that you make with the studio fall under Paradox's [User Agreement](https://legal.paradoxplaza.com/eula): they have to be free and non-commercial.
+- The [MIT licence](LICENSE) covers this project's own code and data. It gives no rights to the game.

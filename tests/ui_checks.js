@@ -904,6 +904,76 @@ check('without a mod: the map shows who rules the sky and the sea', async (p) =>
   }
 });
 
+// The answer of a route, with something changed in it.
+const changed = (p, path, change) => p.route((u) => u.pathname === path, async (route) => {
+  const res = await route.fetch(), json = await res.json();
+  change(json);
+  await route.fulfill({ json });
+});
+const misspelt = (json) => { const f = Object.values(json.trees).flatMap(t => t.focuses).find(x => /add_political_power/.test(x.reward)); f.reward = f.reward.replace('add_political_power', 'add_politcal_power'); };
+const typed = async (p, line) => {
+  await p.fill('#play-line', line);
+  await p.press('#play-line', 'Enter');
+  return p.evaluate(() => { const { list, bad } = play.typed[play.typed.length - 1]; return [list.join(' | '), bad]; });
+};
+
+check('the report names the mistakes in the files of the mod and the misspelt commands', async (p) => {
+  await changed(p, '/api/trees', misspelt);
+  await changed(p, '/api/check', (json) => { json.issues.unshift(['bad', 'unknown', 'events/DMO_events.txt', 12, 'focus', 'DMO_nowhere', 'DMO_somewhere']); });
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  await p.click('#play-report');
+  await p.waitForFunction(() => play.trial && play.check && !$('drawer-body').textContent.includes('Reading'));
+  const text = await p.innerText('#drawer-body');
+  for (const part of ['events/DMO_events.txt', 'Line 12', 'DMO_nowhere', 'Did you mean DMO_somewhere?', 'add_politcal_power', 'Did you mean add_political_power?']) eq(text.includes(part), true, part);
+  eq(await p.evaluate(() => Number(($('play-report').querySelector('.badge, .count') || {}).textContent) >= 2), true, 'the badge of the button');
+});
+
+check('the command line runs a line, tells what changed and says what is wrong with it', async (p) => {
+  await playMod(p);
+  await p.click('#play-world');
+  await p.evaluate(() => PLAY_ACTIONS.go('tools'));
+  const start = await game(p, g => g.world.day);
+  eq(/Political Power: \d+ → \d+/.test((await typed(p, 'add_political_power = 50'))[0]), true, 'an effect');
+  eq(await typed(p, 'add_politcal_power = 50'), ['add_politcal_power is not recognised. Did you mean add_political_power?', true]);
+  eq(await typed(p, '? has_war = yes'), ['False', true]);
+  eq((await typed(p, 'day 3'))[1], false);
+  eq(await game(p, g => g.world.day) - start, 3, 'days');
+  eq((await typed(p, 'event nowhere.1'))[1], true);
+  eq((await typed(p, 'focus DMO_new_constitution'))[1], false);
+  eq(await game(p, g => g.status(g.byId.get('DMO_new_constitution'))), 'done');
+  await p.press('#play-line', 'ArrowUp');
+  eq(await p.inputValue('#play-line'), 'focus DMO_new_constitution', 'the line before');
+});
+
+check('a file saved in an editor reaches the running game', async (p) => {
+  await playMod(p);
+  await game(p, (g) => { g.play(40); while (g.pending) g.answer(0); });
+  const day = await game(p, g => g.world.day);
+  await changed(p, '/api/version', (json) => { json.version += '-new'; });
+  await changed(p, '/api/trees', (json) => { json.version += '-new'; misspelt(json); });
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.waitForFunction(() => play.game && !play.waiting && play.data.focuses.some(f => /add_politcal_power/.test(f.reward)));
+  eq(await game(p, g => g.world.day), day, 'the day');
+  await p.waitForFunction(() => play.trial && play.trial.strange.some(x => x.key === 'add_politcal_power'));
+});
+
+check('without a mod: a civil war is on the map and in the headlines', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await chosen(p, 'SPR');
+  await p.click('#play-world');
+  await p.evaluate(() => PLAY_ACTIONS.go('tools'));
+  await p.fill('#play-line', 'civil war communism 0.4');
+  await p.press('#play-line', 'Enter');
+  const [name, wars] = await game(p, (g) => { const r = Object.keys(g.world.c).find(t => g.world.c[t].was); return [g.countryName(r), g.world.c[r].wars]; });
+  eq([name, wars], ['Spain (Communism)', ['SPR']]);
+  await p.evaluate(() => PLAY_ACTIONS.go('war'));
+  eq((await p.innerText('#drawer-body')).includes('Spain (Communism)'), true, 'in the war room');
+  await p.evaluate(() => { for (let i = 0; i < 30; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
+});
+
 check('a phone fits every page of the war and the economy', async (p) => {
   await playMod(p);
   await p.evaluate(() => play.game.setWar('DMN', true));

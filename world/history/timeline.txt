@@ -2,11 +2,15 @@
 timeline = {
 	day = { date = 1936.3.7 tag = GER focus = GER_rhineland }
 	day = { date = 1936.5.9 tag = ITA name = WORLD_day_1936_5_9_ITA available = { has_war_with = ETH } effect = { annex_country = { target = ETH transfer_troops = no } add_named_threat = { threat = 3 name = WORLD_ethiopia } } }
+	day = { date = 1936.7.18 tag = SPR name = WORLD_day_1936_7_18_SPR available = { has_civil_war = no has_war = no has_government = democratic } effect = { start_civil_war = { ideology = fascism ruling_party = democratic size = 0.55 capital = 5156 states = { 5156 5155 5150 5152 5162 5161 5160 5159 5163 5164 } } random_other_country = { limit = { original_tag = SPR has_government = fascism } create_country_leader = { name = "Francisco Franco" ideology = falangism } PREV = { add_ai_strategy = { type = front_control id = PREV execute_order = no } } } } }
 	day = { date = 1936.8.1 tag = GER focus = GER_four_year_plan }
 	day = { date = 1936.10.25 tag = GER name = WORLD_day_1936_10_25_GER available = { is_in_faction = no ITA = { has_government = fascism is_in_faction = no } } effect = { create_faction = WORLD_axis diplomatic_relation = { country = ITA relation = non_aggression_pact } } }
+	day = { date = 1936.11.8 tag = SPR name = WORLD_day_1936_11_8_SPR available = { has_civil_war = yes } effect = { random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = no } } add_manpower = 50000 } }
 	day = { date = 1936.12.1 tag = USA focus = USA_second_new_deal }
 	day = { date = 1937.1.10 tag = SOV focus = SOV_second_plan }
+	day = { date = 1937.4.1 tag = SPR name = WORLD_day_1937_4_1_SPR available = { has_civil_war = yes } effect = { random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = yes } add_manpower = 60000 } } }
 	day = { date = 1937.6.1 tag = JAP focus = JAP_national_mobilisation }
+	day = { date = 1937.6.20 tag = SPR name = WORLD_day_1937_6_20_SPR available = { has_civil_war = yes } effect = { random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ai_strategy = { type = front_control id = SPR execute_order = no } } } }
 	day = { date = 1937.7.7 tag = JAP name = WORLD_day_1937_7_7_JAP available = { country_exists = CHI NOT = { has_war_with = CHI } } effect = { declare_war_on = { target = CHI type = annex_everything } } }
 	day = { date = 1937.7.8 tag = CHI name = WORLD_day_1937_7_8_CHI available = { has_war_with = JAP } effect = { add_ideas = CHI_endless_land } }
 	day = { date = 1937.8.20 tag = CHI focus = CHI_united_front available = { has_war = yes } }
@@ -15,6 +19,7 @@ timeline = {
 	day = { date = 1938.2.12 tag = JAP name = WORLD_day_1938_2_12_JAP available = { has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 } } effect = { add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } } }
 	day = { date = 1938.3.12 tag = GER focus = GER_anschluss }
 	day = { date = 1938.4.14 tag = JAP name = WORLD_day_1938_4_14_JAP available = { has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 } } effect = { add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } } }
+	day = { date = 1938.6.1 tag = SPR name = WORLD_day_1938_6_1_SPR available = { has_civil_war = yes } effect = { random_other_country = { limit = { original_tag = SPR has_government = fascism } add_manpower = 150000 create_unit = { division = "division_template = \"Infantry Division\"" owner = THIS count = 10 } } create_unit = { division = "division_template = \"Infantry Division\"" owner = SPR count = 3 } } }
 	day = { date = 1938.6.1 tag = ENG focus = ENG_shadow_factories }
 	day = { date = 1938.6.1 tag = FRA focus = FRA_new_arms }
 	day = { date = 1938.6.14 tag = JAP name = WORLD_day_1938_6_14_JAP available = { has_war_with = CHI CHI = { has_capitulated = no surrender_progress > 0.3 } } effect = { add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } } }
@@ -24,10 +29,12 @@ timeline = {
 	day = { date = 1938.11.1 tag = SOV focus = SOV_factories_of_the_urals }
 	day = { date = 1938.11.5 tag = JAP name = WORLD_day_1938_11_5_JAP available = { has_war_with = CHI CHI = { has_capitulated = no } } effect = { add_ai_strategy = { type = front_control id = CHI execute_order = no } MAN = { add_ai_strategy = { type = front_control id = CHI execute_order = no } } } }
 	day = { date = 1938.11.6 tag = CHI name = WORLD_day_1938_11_6_CHI available = { has_war_with = JAP } effect = { add_ai_strategy = { type = front_control id = JAP execute_order = no } add_ai_strategy = { type = front_control id = MAN execute_order = no } add_ai_strategy = { type = front_control id = MEN execute_order = no } } }
+	day = { date = 1938.12.23 tag = SPR name = WORLD_day_1938_12_23_SPR available = { has_civil_war = yes } effect = { add_ideas = SPR_empty_depots random_other_country = { limit = { original_tag = SPR has_government = fascism } add_ideas = SPR_help_from_abroad add_ai_strategy = { type = front_control id = SPR execute_order = yes } } } }
 	day = { date = 1939.1.1 tag = SOV focus = SOV_end_of_the_purge }
 	day = { date = 1939.3.15 tag = GER focus = GER_end_of_czechoslovakia }
 	day = { date = 1939.3.16 tag = HUN name = WORLD_day_1939_3_16_HUN available = { SLO = { owns_state = 73 } } effect = { transfer_state = 73 73 = { add_core_of = HUN } } }
 	day = { date = 1939.3.23 tag = GER focus = GER_memel }
+	day = { date = 1939.3.28 tag = SPR name = WORLD_day_1939_3_28_SPR available = { has_civil_war = yes } effect = { random_other_country = { limit = { original_tag = SPR has_government = fascism } annex_country = { target = SPR transfer_troops = no } } } }
 	day = { date = 1939.3.31 tag = ENG name = WORLD_day_1939_3_31_ENG available = { country_exists = POL has_war = no } effect = { swap_ideas = { remove_idea = ENG_memory_of_the_trenches add_idea = ENG_steady_resolve } add_war_support = 0.15 give_guarantee = POL give_guarantee = ROM give_guarantee = GRE } }
 	day = { date = 1939.3.31 tag = FRA name = WORLD_day_1939_3_31_FRA available = { country_exists = POL has_war = no } effect = { give_guarantee = POL give_guarantee = ROM give_guarantee = GRE } }
 	day = { date = 1939.4.7 tag = ITA focus = ITA_albania }

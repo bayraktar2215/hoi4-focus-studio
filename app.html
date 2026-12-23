@@ -358,7 +358,7 @@
     .stat b { display: block; font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
     .issue { border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 9px; padding: 9px 11px; background: var(--field); }
     .issue.bad { border-left-color: var(--red); } .issue.good { border-left-color: var(--green); } .issue.info { border-left-color: var(--blue); }
-    .issue .chip-wrap { margin-top: 7px; }
+    .issue .chip-wrap { margin-top: 7px; } .issue > button, .list-row > button.mono { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; } .issue > button:not(.mono), .issue > button span { font: inherit; } .issue > button:hover { text-decoration: underline; }
     .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
     .toast {
       position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 400; display: none; align-items: center; gap: 12px;
@@ -1723,8 +1723,23 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { draftStore.saveNow(); eventStore.saveNow(); }
-    else { draftStore.pull(); eventStore.pull(); }
+    else { draftStore.pull(); eventStore.pull(); lookForChanges(); }
   });
+  window.addEventListener('focus', () => lookForChanges());
+  // Whoever saves a file in an editor and comes back finds the page up to date; a running game goes on where it was.
+  let lookedAt = 0, lookTimer = 0;
+  async function lookForChanges() {
+    clearTimeout(lookTimer);
+    if (state.source !== 'local' || !state.refData.version) return;
+    if (state.loading || Date.now() - lookedAt < 1500) { lookTimer = setTimeout(lookForChanges, 1500); return; }  // too soon, but not forgotten
+    lookedAt = Date.now();
+    const { ref, refData } = state;
+    try {
+      const res = await fetch(`/api/version?ref=${encodeURIComponent(ref)}`, { cache: 'no-store' });
+      if (!res.ok || (await res.json()).version === refData.version || state.ref !== ref || state.refData !== refData || state.loading) return;
+      if (await loadRefTrees(ref)) toast(play.game || play.before ? T('Mod dosyaları değişti. Oyun kaldığı yerden sürüyor.') : T('Mod dosyaları değişti, yenileri okundu.'));
+    } catch (_) { /* the server is off: the next return asks again */ }
+  }
   window.addEventListener('beforeunload', (e) => {
     if ([draftStore, eventStore].some(x => { const st = x.status(); return st.dirty.length && st.storageFull; })) e.preventDefault();
   });
@@ -4134,7 +4149,7 @@
     game: null, data: null, nodes: [], sprites: new Set(), sign: '', mod: null,
     loading: false, error: '', request: 0,
     clock: 0, last: 0, debt: 0, resume: false,           // `resume`: time goes on after the answer to an event
-    shown: [], lines: new Map(), bar: null,              // what the cards show now
+    shown: [], lines: new Map(), bar: null, typed: [], typedAt: 0,              // what the cards show now
     points: [], cut: 0, book: null,                      // moments to go back to; `cut` is the one shown
     plan: new Set(), goal: '',                           // focuses that are taken one after another
     panel: '', html: '', drawn: 0, held: false, open: '', inputs: {},
@@ -4365,6 +4380,8 @@
       play.waiting = null;
       if (state.tab === 'play') drawPlay(true);
     }) : null;
+    // The mistakes are looked for once the game stands, when nothing else is waiting.
+    if (play.src !== 'world') setTimeout(() => { if (play.game === game) lookOver(); }, 1200);
   }
   // Time does not run before the map is read. False: `go` is called when it is.
   const whenReady = (go) => { if (play.waiting) play.waiting.then(() => { if (play.game) go(); }); return !play.waiting; };
@@ -4756,7 +4773,11 @@
     playEvent.firstElementChild.focus({ preventScroll: true });  // not a button: space must not answer by accident
   }
 
-  const issueCount = () => play.game.missing.size + play.game.problems.size;
+  // On the button of the report: what went wrong in the game, and the mistakes found in the files.
+  const issueCount = () => play.game.missing.size + play.game.problems.size + (play.src === 'mod' && play.check ? play.check.issues.filter(i => i[0] === 'bad').length : 0)
+    + (play.src !== 'world' && play.trial && !play.trial.failed ? play.trial.wrong.length + play.trial.strange.filter(isWrong).length : 0);
+  // Without the files of the game a name that nobody knows may still be a script of the game itself.
+  const isWrong = (x) => !x.real && Boolean(x.near || x.misplaced || play.data.play.hasGame);
   // `now`: also what is otherwise drawn only a few times a second.
   function drawPlay(now = false) {
     const { game } = play, on = Boolean(game) && state.tab === 'play';
@@ -5286,6 +5307,10 @@
       const step = [[-0.1, '−10'], [0.1, '+10']];
       const flags = (list) => Object.keys(list).map(f => `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(f)}</span>`).join('');
       return [T('Deneme araçları'), `${worldTabs('tools')}
+        ${block(T('Komut satırı'), `<div class="col"><textarea class="textarea code" id="play-line" rows="${Math.min(8, Math.max(2, (play.inputs.code || '').split('\n').length))}" spellcheck="false" autocapitalize="off" data-keep="code" placeholder="add_stability = 0.05" aria-label="${T('Komut satırı')}">${escapeHtml(play.inputs.code || '')}</textarea>
+          <div class="row">${button('run', '', T('Çalıştır'), { icon: 'play', cls: 'btn-primary' })}<small class="muted">${T('Enter çalıştırır, Shift+Enter alt satıra geçer, ↑ öncekini getirir.')}</small></div>
+          ${linesHtml()}</div>`)}
+        ${section('play-commands', 'help', T('Yazabileceklerin'), '', false, `<p class="muted" style="margin:0;">${T('Etki kodunu olduğu gibi yazabilirsin. Kısa yollar:')}</p><div class="col" style="gap:3px;">${SHORT_LINES.map(([, how, what]) => `<div class="list-row"><button type="button" class="mono" data-p="again-line" data-v="${escapeHtml(how)}">${escapeHtml(how)}</button><span class="muted">${what}</span></div>`).join('')}</div>`)}
         ${block(T('Savaşlar'), v.wars.length ? `<div class="col">${v.wars.map(t => `<div class="list-row"><span>${escapeHtml(game.countryName(t))}</span>${button('peace', t, T('Barış yap'))}</div>`).join('')}</div>` : `<span class="muted">${T('Ülke barışta.')}</span>`)}
         ${named.length ? `<div class="row" style="flex-wrap:nowrap;"><select class="select" style="flex:1;min-width:0;" data-keep="war" aria-label="${T('Ülke Seç')}">${options(named, 'war')}</select>${button('war', '', T('Savaş başlat'), { icon: 'swords' })}</div>` : ''}
         ${block(T('Durumu değiştir'), `<div class="col">
@@ -5295,7 +5320,6 @@
           ${adjust('threat', T('Dünya gerginliği'), T('%{0}', number.format(v.threat)), [[-10, '−10'], [10, '+10']])}</div>`)}
         ${block(T('Event çıkar'), `<div class="row" style="flex-wrap:nowrap;"><input class="input" style="flex:1;min-width:0;" list="play-events" placeholder="TAG_events.1" spellcheck="false" ${keep('event')} aria-label="${T('Event ID (ad.numara)')}" />${button('fire', '', T('Çıkar'), { icon: 'news' })}</div>
           <datalist id="play-events">${game.eventIds().slice(0, 1500).map(id => `<option value="${escapeHtml(id)}">${escapeHtml(game.plain(game.eventName(id)))}</option>`).join('')}</datalist>`)}
-        ${block(T('Etki kodu dene'), `<div class="col"><textarea class="textarea code" rows="4" spellcheck="false" data-keep="code" placeholder="add_stability = 0.05" aria-label="${T('Etki kodu dene')}">${escapeHtml(play.inputs.code || '')}</textarea>${button('run', '', T('Çalıştır'), { icon: 'play' })}</div>`)}
         ${section('play-flags', 'flag', T('Flag ve değişkenler'), String(Object.keys(v.flags).length + Object.keys(v.globals).length + Object.keys(v.variables).length), false,
           `<div class="chip-wrap">${flags(v.flags) + flags(v.globals) || none()}</div>${Object.keys(v.variables).length ? `<div class="mono" style="font-size:11.5px;">${Object.entries(v.variables).map(([k, x]) => `${escapeHtml(k)} = ${typeof x === 'number' ? fine.format(x) : escapeHtml(String(x))}`).join('<br>')}</div>` : ''}`)}`, ''];
     },
@@ -5326,10 +5350,13 @@
       const asked = [...new Set([...game.unknown.keys(), ...set])].slice(0, 60);
       const rows = asked.map(id => { const x = game.explainAssumption(id), v = game.assumptions[id]; return { t: x.scope && x.scope !== game.countryName(game.tag) ? `${x.scope}: ${x.t}` : x.t, ok: v === undefined ? null : v, id }; });
       const issue = (cls, text) => `<div class="issue ${cls}">${text}</div>`;
+      if (play.src !== 'world') lookOver();
+      const misspelt = missing.length ? new Set(game.strangeNames().filter(x => !x.real).map(x => x.key)) : null;
       return [T('Rapor'), `
+        ${play.src === 'world' ? '' : checkHtml() + trialHtml()}
         ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
         ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
-        ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Oyunda çalışırlar, burada yalnızca gösterilirler.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span><div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
+        ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Bu oyunda sıra bunlara geldi, stüdyo hesaplamadan geçti.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span>${misspelt.has(x.key) ? ` <span style="color:var(--red)">${T('Tanınmıyor, yazımını kontrol et')}</span>` : ''}<div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
         ${studyHtml()}`, ''];
     },
   };
@@ -6164,6 +6191,165 @@
   for (const el of [drawer, playNow, playScreen]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; if (play.missed) drawPlay(true); }, 0); });
 
+  /* ----- what is wrong in the mod: its files, and everything in it tried once */
+
+  const KIND_NAMES = { focus: T('odak ID\'si'), event: T('event ID\'si'), idea: T('milli ruh'), decision: T('karar'), category: T('karar kategorisi'), character: T('karakter'), tech: T('teknoloji'), dynamic: T('dinamik modifier'), opinion: T('ilişki modifier'), tree: T('odak ağacı') };
+  function issueText([, what, , , ...n]) {
+    const meant = (name) => (name ? ` ${T('Şunu mu demek istedin: {0}?', name)}` : '');
+    switch (what) {
+      case 'open': return n[0] ? T('{0} bloğunun parantezi kapanmıyor', n[0]) : T('Açılan parantez kapanmıyor');
+      case 'extra': return T('Fazladan kapanan parantez');
+      case 'quote': return T('Tırnak kapanmıyor');
+      case 'equals': return T('{0} adından sonra = eksik', n[0]);
+      case 'no-id': return T('{0} bloğunda id yok', n[0]);
+      case 'no-place': return T('{0}: x veya y yok', n[0]);
+      case 'no-cost': return T('{0}: cost yok, oyun varsayılanı kullanır', n[0]);
+      case 'itself': return T('{0} kendisini gösteriyor ({1})', n[0], n[1]);
+      case 'twice': return T('Bu {0} iki kez tanımlı: {1}. İlki: {2}', KIND_NAMES[n[0]], n[1], n[2]);
+      case 'unknown': return T('Böyle bir {0} yok: {1}.', KIND_NAMES[n[0]], n[1]) + meant(n[2]);
+      case 'namespace': return T('add_namespace = {0} satırı yok, bu eventler çalışmaz', n[1]);
+      case 'no-option': return T('{0}: hiç seçenek (option) yok', n[0]);
+      case 'no-title': return T('{0}: başlık (title) yok', n[0]);
+      case 'no-desc': return T('{0}: açıklama (desc) yok', n[0]);
+      case 'no-name': return T('{0}: seçeneğin adı (name) yok', n[0]);
+      case 'every-day': return T('{0}: koşulu ve is_triggered_only satırı yok, sürekli çıkar', n[0]);
+      case 'no-text': return T('Metni yazılmamış: {0}', n[0]);
+      case 'no-picture': return T('Resmi tanımlı değil: {0}', n[0]);
+      case 'no-file': return T('{0} için dosya yok: {1}', n[0], n[1]);
+      case 'bom': return T('Dosya "UTF-8 with BOM" olarak kaydedilmemiş, oyun metinleri okumaz');
+      case 'loc-name': return T('Dosya adı _l_english.yml gibi bitmeli, oyun bu dosyayı okumaz');
+      case 'loc-lang': return T('Başlık l_{0}, dosya adı ise {1} diyor', n[0], n[1]);
+      case 'loc-head': return T('İlk satırda l_english: gibi bir dil başlığı yok');
+      case 'loc-line': return T('Bu satır okunamıyor: {0}', n[0]);
+      case 'loc-quote': return T('{0}: metin tırnak içinde değil', n[0]);
+      case 'loc-twice': return T('Bu metin iki kez yazılmış: {0}. İlki: {1}', n[0], n[1]);
+      default: return [what, ...n].join(' ');
+    }
+  }
+  const SURE_NAMES = { bad: T('Hata'), warn: T('Uyarı'), maybe: T('Belki') };
+
+  function foundMore() { if (state.tab !== 'play' || !play.game) return; if (play.panel === 'report') drawPanel(true); drawPlay(true); }
+  // Asks once for every state of the files: the server answers from what it knows, and only for what has changed.
+  async function lookOver() {
+    const { data } = play, key = `${state.ref}|${state.refData.version || ''}`;
+    if (play.src === 'mod' && play.checkOf !== key) {
+      play.checkOf = key;
+      try {
+        const res = await fetch(`/api/check?ref=${encodeURIComponent(state.ref)}`), found = await res.json();
+        if (!res.ok) throw new Error(found.error || `HTTP ${res.status}`);
+        if (play.checkOf === key) play.check = found;
+      } catch (e) { play.check = { failed: e.message, issues: [] }; }
+      foundMore();
+    }
+    if (play.trialOf === data) return;
+    play.trialOf = data;
+    play.trial = null;
+    const worker = new Worker('/sim.js'), done = (trial) => { worker.terminate(); if (play.trialOf !== data) return; play.trial = trial; foundMore(); };
+    worker.onerror = (e) => done({ failed: e.message || 'sim.js' });
+    worker.onmessage = async ({ data: m }) => {
+      if (m.error) { done({ failed: m.error }); return; }
+      if (!m.result) return;
+      const { result } = m, names = result.strange.map(x => x.key).slice(0, 60);
+      result.places = {};
+      if (play.src === 'mod' && names.length) try { result.places = await (await fetch(`/api/find?ref=${encodeURIComponent(state.ref)}&${names.map(n => `word=${encodeURIComponent(n)}`).join('&')}`)).json(); } catch (_) { /* then without the lines */ }
+      done(result);
+    };
+    worker.postMessage({ data, all: true, options: { words: DICT } });
+  }
+
+  const fileLine = (file, line) => `<span class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(file)}:${line}</span>`;
+  function checkHtml() {
+    const { check } = play;
+    if (play.src !== 'mod') return '';
+    if (!check) return block(T('Mod dosyaları'), `<span class="muted">${T('Dosyalar okunuyor...')}</span>`);
+    if (check.failed) return block(T('Mod dosyaları'), `<div class="issue bad">${escapeHtml(check.failed)}</div>`);
+    const count = (level) => check.issues.filter(i => i[0] === level).length, only = play.inputs.issues || 'all', list = check.issues.filter(i => only === 'all' || i[0] === only);
+    if (!check.issues.length) return block(T('Mod dosyaları'), `<div class="issue good">${T('{0} dosyada hata bulunmadı.', number.format(check.files))}</div>`);
+    const most = Number(play.inputs.issuesShown || 60), files = new Map();
+    for (const i of list.slice(0, most)) (files.get(i[2]) || files.set(i[2], []).get(i[2])).push(i);
+    for (const rows of files.values()) rows.sort((a, b) => a[3] - b[3]);
+    const row = (i) => {
+      const id = i[1] === 'unknown' ? '' : i.slice(4).find(x => play.game.byId.has(x));
+      const words = `<span><b class="muted" style="font-weight:600;">${T('Satır {0}', i[3])}</b> · ${escapeHtml(issueText(i))}</span>`;
+      return `<div class="issue ${i[0] === 'bad' ? 'bad' : i[0] === 'maybe' ? 'info' : ''}" style="padding:6px 9px;">${id ? `<button type="button" data-p="focus" data-v="${escapeHtml(id)}" style="text-align:left;">${words}</button>` : words}</div>`;
+    };
+    return block(`<span>${T('Mod dosyaları')}</span>`, `<div class="seg" role="group" aria-label="${T('Gösterilenler')}">${[['all', T('Hepsi'), check.issues.length], ...['bad', 'warn', 'maybe'].map(l => [l, SURE_NAMES[l], count(l)])].map(([v, name, n]) => `<button class="btn btn-sm ${only === v ? 'on' : ''}" type="button" aria-pressed="${only === v}" data-p="issues" data-v="${v}">${name} · ${number.format(n)}</button>`).join('')}</div>
+      ${count('maybe') && !check.sure ? `<p class="muted" style="margin:7px 0 0;">${T('"Belki" olanlar modda yok. Oyunun kendisinde varsa sorun değildir.')}</p>` : ''}
+      <div class="col" style="margin-top:8px;">${[...files].map(([file, rows]) => `<div class="col" style="gap:4px;"><span class="mono" style="font-size:11.5px;word-break:break-all;">${escapeHtml(file)}</span>${rows.map(row).join('')}</div>`).join('') || none()}</div>
+      <div class="row" style="margin-top:8px;">${list.length > most ? button('more-issues', String(most + 200), T('{0} tane daha', number.format(list.length - most)), {}) : ''}${button('copy-issues', '', T('Listeyi kopyala'), { icon: 'copy' })}</div>`);
+  }
+  // Where something comes from: 'focus:ID' becomes a button to that focus.
+  function fromHtml(from) {
+    const [kind, id] = from.split(/:(.*)/s);
+    if (kind === 'focus' && play.game.byId.has(id)) return `<span class="chip"><button type="button" data-p="focus" data-v="${escapeHtml(id)}">${escapeHtml(play.game.plain(play.game.focusName(id)))}</button></span>`;
+    return `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(id)}</span>`;
+  }
+  function trialHtml() {
+    const { trial } = play, title = T('Her şey bir kez denendi');
+    if (!trial) return block(T('Her şeyi dene'), `<span class="muted">${T('Odaklar, kararlar ve eventler tek tek çalıştırılıyor...')}</span>`);
+    if (trial.failed) return block(T('Her şeyi dene'), `<div class="issue bad">${escapeHtml(trial.failed)}</div>`);
+    const wrong = trial.strange.filter(x => !x.real).sort((a, b) => isWrong(b) - isWrong(a)), other = trial.strange.filter(x => x.real);
+    const chips = (list) => `<div class="chip-wrap">${list.slice(0, 6).map(fromHtml).join('')}${list.length > 6 ? `<span class="muted">+${list.length - 6}</span>` : ''}</div>`;
+    const odd = (x) => `<div class="issue ${x.real ? 'info' : isWrong(x) ? 'bad' : ''}"><b class="mono">${escapeHtml(x.key)}</b> ${x.real ? '' : escapeHtml(x.misplaced ? (x.kind === 'effect' ? T('bir koşul, etkilerin arasında çalışmaz.') : T('bir etki, koşulların arasında çalışmaz.')) : x.near ? T('tanınmıyor. Şunu mu demek istedin: {0}?', x.near) : play.data.play.hasGame ? T('tanınmıyor. Yazımını kontrol et.') : T('tanınmıyor. Oyunun kendi scripted effect veya trigger dosyalarındaysa sorun değildir.'))}
+      ${(trial.places[x.key] || []).slice(0, 4).map(([file, line]) => `<div>${fileLine(file, line)}</div>`).join('')}${x.from.length ? chips(x.from) : ''}</div>`;
+    return block(title, `<p class="muted" style="margin:0 0 7px;">${T('{0} ödül, karar ve seçenek ilk günün dünyasında tek tek çalıştırıldı.', number.format(trial.count))}</p>
+      <div class="col">${trial.wrong.slice(0, 60).map(x => `<div class="issue bad">${paint(x.text)}${chips(x.from)}</div>`).join('')}${wrong.map(odd).join('')}${trial.wrong.length + wrong.length ? '' : `<div class="issue good">${T('Hepsi sorunsuz çalıştı.')}</div>`}</div>
+      ${other.length ? section('play-other', 'code', T('Oyunda var, burada hesaplanmıyor'), String(other.length), false, `<div class="col">${other.map(odd).join('')}</div>`) : ''}`);
+  }
+
+  /* ----- the command line */
+
+  // A dot stands for the letters that people write with and without their dots and hooks.
+  const SHORT_LINES = [
+    [/^(\?|ko.ul|test)\s*(.+)$/is, '? has_war = yes', T('koşulu sorar')],
+    [/^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i, 'event ID', T('event çıkarır')],
+    [/^(?:odak|focus)\s+(\S+)$/i, T('odak ID'), T('odağı hemen bitirir')],
+    [/^(?:karar|decision)\s+(\S+)$/i, T('karar ID'), T('kararı bedelsiz alır')],
+    [/^(?:fikir|idea)\s+(\S+)$/i, T('fikir ID'), T('milli ruhu ekler')],
+    [/^(?:tek|tech)\s+(\S+)$/i, T('tek ID'), T('teknolojiyi verir')],
+    [/^(?:g.n|day)\s+(\d+)$/i, T('gün 30'), T('gün ilerletir')],
+    [/^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i, T('tarih 1939.9.1'), T('o güne gider')],
+    [/^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i, T('savaş TAG'), T('savaş başlatır')],
+    [/^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i, T('barış TAG'), T('savaşı bitirir')],
+    [/^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i, T('eyalet 49 TAG'), T('eyaleti o ülkeye verir')],
+    [/^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i, T('iç savaş communism 0.4'), T('ülkeni ikiye böler')],
+  ];
+  function runLine(line) {
+    const { game } = play, lines = play.typed, at = SHORT_LINES.findIndex(([test]) => test.test(line)), m = at < 0 ? null : SHORT_LINES[at][0].exec(line), up = (s) => String(s || '').toUpperCase();
+    const say = (list, bad = false) => { lines.push({ line, day: game.world.day, list, bad }); if (lines.length > 40) lines.shift(); };
+    const known = (ok, what) => { if (!ok) say([T('Böyle bir {0} yok: {1}.', what, m[1])], true); return ok; };
+    if (at === 0) { const list = game.why(m[2]), r = game.test(m[2]); say([r === true ? T('Doğru') : r === false ? T('Yanlış') : T('Bilinmiyor')], r === false); lines[lines.length - 1].needs = list; return; }
+    // Time stops where an answer is needed: then the line says for what.
+    const travel = (day) => {
+      if (!whenReady(() => { travel(day); drawPanel(true); })) return;
+      goToDay(day);
+      const { world, pending } = play.game;
+      say([dayText(world.day), ...(world.day >= day ? [] : [pending ? T('Cevap bekleyen event: {0}', pending.id) : T('Senden bir karar beklendiği için burada durdu.')])]);
+    };
+    if (at === 6) { travel(game.world.day + Number(m[1])); return; }
+    if (at === 7) { travel(Math.max(FocusSim.dayOf(m[1]), game.world.start)); return; }
+    let run;
+    if (at === 1) { if (!known(game.eventIds().includes(m[1]), KIND_NAMES.event)) return; run = g => (m[2] ? g.run(`${up(m[2])} = { country_event = ${m[1]} }`) : g.fireEvent(m[1])); }
+    else if (at === 2) { if (!known(game.byId.has(m[1]), KIND_NAMES.focus)) return; run = g => { if (g.world.focus && g.world.focus.id === m[1]) g.world.focus = null; g.complete(m[1]); }; }
+    else if (at === 3) { if (!known(game.decisions.has(m[1]), KIND_NAMES.decision)) return; run = g => g.run(`activate_decision = ${m[1]}`); }
+    else if (at === 4) run = g => g.run(`add_ideas = ${m[1]}`);
+    else if (at === 5) run = g => g.run(`set_technology = { ${m[1]} = 1 }`);
+    else if (at === 8 || at === 9) { if (!known(play.data.play.tags.includes(up(m[1])) && up(m[1]) !== game.tag, T('ülke'))) return; run = g => g.setWar(up(m[1]), at === 8); }
+    else if (at === 10) run = g => g.run(`${up(m[2]) || g.tag} = { transfer_state = ${m[1]} }`);
+    else if (at === 11) run = g => g.run(`start_civil_war = { ideology = ${m[1]} size = ${m[2] || 0.5} }`);
+    else run = g => g.run(line);
+    const before = game.look(), wrong = new Set(game.problems.keys());
+    let failed = '';
+    act(line.slice(0, 60), (g) => { try { run(g); } catch (e) { failed = e.message; } });
+    const list = failed ? [] : game.changes(before);
+    const odd = at < 0 ? game.strangeNames().filter(x => new RegExp(`(^|[^\\w.])${x.key.replace(/[^\w]/g, '\\$&')}($|[^\\w.])`).test(line)) : [];
+    const notes = [...odd.map(x => (x.real ? T('{0} oyunda var, burada hesaplanmıyor.', x.key) : x.misplaced ? T('{0} burada çalışmaz: etki ile koşul karışmış.', x.key) : x.near ? T('{0} tanınmıyor. Şunu mu demek istedin: {1}?', x.key, x.near) : T('{0} tanınmıyor.', x.key))), ...[...game.problems.keys()].filter(x => !wrong.has(x)), ...(failed ? [failed] : [])];
+    say([...notes, ...(list.length || notes.length ? list.slice(0, 40) : [T('Çalıştı ama hiçbir şey değişmedi.')])], notes.length > odd.filter(x => x.real).length);
+  }
+  function linesHtml() {
+    return `<div class="col" style="gap:5px;">${[...play.typed].reverse().slice(0, 12).map(x => `<div class="issue ${x.bad ? 'bad' : 'good'}" style="padding:7px 10px;"><button type="button" class="mono" data-p="again-line" data-v="${escapeHtml(x.line)}" title="${T('Yeniden yaz')}" style="text-align:left;word-break:break-word;font-size:12px;">${escapeHtml(x.line)}</button><div>${x.list.map(t => `<div>${paint(t)}</div>`).join('')}</div>${x.needs && x.needs.length ? needsHtml(x.needs) : ''}</div>`).join('')}</div>`;
+  }
+
   /* ----- the computer plays many games */
 
   function studyHtml() {
@@ -6212,7 +6398,7 @@
         drawPlay(true);
       };
       play.workers.push(worker);
-      worker.postMessage({ data: play.data, options: { runs, until, assume, seed: seed + first * 7919 } });
+      worker.postMessage({ data: play.data, options: { runs, until, assume, words: DICT, seed: seed + first * 7919 } });
       first += runs;
     }
     drawPlay(true);
@@ -6295,10 +6481,20 @@
       act(T('Event çıkar'), g => g.fireEvent(id));
     },
     run() {
-      const code = (play.inputs.code || '').trim(), before = play.game.missing.size;
-      if (!code) { toast(T('Önce etki kodunu yaz'), true); return; }
-      act(T('Etki kodu dene'), g => g.run(code));
-      toast(play.game.missing.size > before ? T('Çalıştı, bazı komutlar hesaplanmadı') : T('Etki çalıştı'));
+      const code = (play.inputs.code || '').trim();
+      if (!code) { toast(T('Önce bir komut yaz'), true); return; }
+      runLine(code);
+      play.inputs.code = '';
+      play.typedAt = 0;
+      drawPanel(true);
+    },
+    'again-line'(v) { play.inputs.code = v; drawPanel(true); const el = $('play-line'); el.focus(); el.setSelectionRange(v.length, v.length); },
+    issues(v) { play.inputs.issues = v; play.inputs.issuesShown = ''; drawPanel(true); },
+    'more-issues'(v) { play.inputs.issuesShown = v; drawPanel(true); },
+    'copy-issues'() {
+      const only = play.inputs.issues || 'all';
+      copyText(play.check.issues.filter(i => only === 'all' || i[0] === only).map(i => `${i[2]}:${i[3]}: ${SURE_NAMES[i[0]]}: ${issueText(i)}`).join('\n'));
+      toast(T('Liste kopyalandı'));
     },
     day: (v) => goToDay(Number(v)),
     later: (v) => goToDay(play.game.world.day + Number(v)),
@@ -6403,6 +6599,21 @@
       PLAY_ACTIONS[b.dataset.p](b.dataset.v, b);
     });
   }
+  drawer.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'play-line' || e.isComposing) return;
+    const old = play.typed, { value, selectionStart } = e.target;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      PLAY_ACTIONS.run();
+      if ($('play-line')) $('play-line').focus();
+    } else if ((e.key === 'ArrowUp' && !value.slice(0, selectionStart).includes('\n')) || (e.key === 'ArrowDown' && play.typedAt)) {
+      const at = Math.max(0, Math.min(old.length, (play.typedAt || 0) + (e.key === 'ArrowUp' ? 1 : -1)));
+      if (at === (play.typedAt || 0)) return;
+      e.preventDefault();
+      play.typedAt = at;
+      PLAY_ACTIONS['again-line'](at ? old[old.length - at].line : '');
+    }
+  });
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;

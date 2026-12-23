@@ -796,7 +796,7 @@ def read_many(ref: str, files: list[tuple[str, str]]) -> list[bytes]:
             for rel, version in files]
 
 
-def parse_files(ref: str, kind: str, files, parse, context: str = "") -> list[tuple[str, object]]:
+def parse_files(ref: str, kind: str, files, parse, context: str = "", raw_bytes: bool = False) -> list[tuple[str, object]]:
     """[(path, parse(text, path))]. A file is read again only when it changes, on every branch that has it."""
     result, new = {}, []
     for rel, version in files:
@@ -805,7 +805,7 @@ def parse_files(ref: str, kind: str, files, parse, context: str = "") -> list[tu
         if result[rel] is None:
             new.append((rel, version))
     for (rel, version), raw in zip(new, read_many(ref, new)):
-        result[rel] = parse(raw.decode("utf-8-sig", errors="replace"), rel)
+        result[rel] = parse(raw if raw_bytes else raw.decode("utf-8-sig", errors="replace"), rel)
         with _LOCK:
             known = _PARSED.setdefault((kind, rel), {})
             known[version, context] = result[rel]
@@ -1328,7 +1328,12 @@ def worktree_signature(textures: list[str], files: dict | None = None, descripto
             descriptor_time() if descriptor is None else descriptor)
 
 
-def build_ref_bundle(ref: str, commit_key: str) -> dict:
+def build_ref_bundle(ref: str, commit_key: str, look: bool = False) -> dict:
+    """What the mod holds. look: see now whether a file has changed, also when that was asked a moment ago."""
+    if look:
+        with _LOCK:
+            if known := _TREE_CACHE.get((ref, commit_key)):
+                known["_checkedAt"] = -_BUNDLE_CHECK_SECONDS
     cached = _cached_bundle(ref, commit_key)
     if cached:
         return cached
@@ -1520,6 +1525,23 @@ def read_game_tables(folder: str, ext: str, parse) -> dict[str, str]:
                 table.update(parse(read_game_bytes(rel).decode("utf-8-sig", errors="replace")))
         return table
     return from_game(folder, build) if GAME_ROOT else {}
+
+
+_DOC_NAME_RE = re.compile(r"^#{1,4}[ \t]+`?([a-z][a-z0-9_]+)`?[ \t]*$|<h\d[^>]*>\s*([a-z][a-z0-9_]+)\s*</h\d>", re.MULTILINE)
+
+
+def game_words() -> dict[str, list[str]]:
+    """The names of all effects and triggers, as the documentation folder of an installed game lists them."""
+    def build() -> dict[str, list[str]]:
+        found: dict[str, set[str]] = {"effect": set(), "trigger": set()}
+        for rel in game_files("documentation"):
+            name = rel.rsplit("/", 1)[1].lower()
+            kind = "effect" if name.startswith("effect") else "trigger" if name.startswith("trigger") else ""
+            if kind and name.endswith((".md", ".html")):
+                text = read_game_bytes(rel).decode("utf-8", errors="replace")
+                found[kind].update(a or b for a, b in _DOC_NAME_RE.findall(text))
+        return {kind: sorted(names) for kind, names in found.items() if len(names) > 50}  # fewer: written in another way
+    return from_game("words", build) if GAME_ROOT and not READY_MADE else {}
 
 
 def game_sprites() -> dict[str, str]:
@@ -1908,6 +1930,43 @@ def parse_states(text: str, _rel: str) -> list[dict]:
 
 _WORD_RE = re.compile(r"[A-Za-z_][\w.\-]*")
 _EVENT_ID_RE = re.compile(r"[A-Za-z_]\w*\.\d+")
+
+
+CHECKED_FOLDERS = ["common", "events", "history", "interface", "localisation"]
+
+
+def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
+    """What is wrong in the files of the mod. Only those that changed since the last time are read."""
+    import modcheck
+    inside = lambda ends, *folders: sorted((rel, v) for rel, v in files.items() if rel.endswith(ends) and rel.startswith(folders))
+    scripts = parse_files(ref, "check", inside(".txt", "common/", "events/", "history/"), modcheck.read_script)
+    locs = parse_files(ref, "check loc", inside(".yml", "localisation/"), modcheck.read_loc, raw_bytes=True)
+    sprites = parse_files(ref, "check gfx", inside(".gfx", "interface/"), modcheck.read_sprites)
+    library = play_library(ref, bundle)
+    known = {"event": library["events"], "idea": library["ideas"], "decision": {d[1] for d in library["decisions"]}, "category": library["categories"],
+             "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"]}
+    if GAME_ROOT:
+        ids = read_game_tables("common/national_focus", ".txt", lambda text: dict.fromkeys(re.findall(r"\bid\s*=\s*([\w.\-]+)", strip_comments(text)), ""))
+        known.update(focus=ids, tree=ids, text=game_localisation())
+    on_disk = ref == "WORKTREE"
+    has_file = lambda rel: not on_disk or rel in files or (MOD_ROOT / rel).is_file() or read_game_path(rel) is not None
+    sure = bool(GAME_ROOT) and not READY_MADE
+    issues = modcheck.check(scripts, locs, sprites, known, set(game_sprites()) | set(list_draft_icons()), has_file, sure)
+    return {"files": len(scripts) + len(locs) + len(sprites), "sure": sure, "count": len(issues), "issues": issues[:3000]}
+
+
+def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, list]:
+    """Where a word stands in the scripts of the mod: {word: [[file, line], ...]}, the first few of each."""
+    found: dict[str, list] = {w: [] for w in words}
+    pattern = re.compile(r"(?<![\w.])(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + r")(?![\w.])")
+    scripts = sorted((rel, v) for rel, v in files.items() if rel.endswith(".txt") and rel.startswith(("common/", "events/", "history/")))
+    for at in range(0, len(scripts), 200):
+        for (rel, _v), raw in zip(scripts[at : at + 200], read_many(ref, scripts[at : at + 200])):
+            text = strip_comments(raw.decode("utf-8-sig", errors="replace"))
+            for m in pattern.finditer(text):
+                if len(found[m[1]]) < 8:
+                    found[m[1]].append([rel, text.count("\n", 0, m.start()) + 1])
+    return found
 
 
 def play_library(ref: str, bundle: dict) -> dict:
@@ -2305,6 +2364,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
     return {
         "tag": tag,
         "hasGame": GAME_ROOT is not None and not READY_MADE,
+        "words": game_words(),
         **({"readyMade": True, "tree": ready, "history": history} if READY_MADE else {}),
         "map": map_info(ref, bundle, lang)["v"],
         "start": start,
@@ -2975,6 +3035,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "ref": ref,
                     "commit": commit_key,
                     "trees": bundle["trees"],
+                    "version": f"{commit_key}{built_at}",
                     "goalIcons": all_icons,
                     "leaders": sorted(bundle["leaders"].keys()),
                     "gameIcons": game_goal_icons(),
@@ -2997,6 +3058,20 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_cached_json(("events", ref, commit_key, built_at), _build_events, cache="no-store")
             return
 
+        if path == "/api/version":  # asked when somebody comes back to the page: has a file been saved since?
+            self.send_json(200, {"version": f"{commit_key}{build_ref_bundle(ref, commit_key, look=True).get('_builtAt', 0.0)}"}, cache="no-store")
+            return
+
+        if path in ("/api/check", "/api/find"):
+            bundle = build_ref_bundle(ref, commit_key)
+            files = file_versions(ref, CHECKED_FOLDERS)
+            now = hashlib.blake2b(repr(sorted(files.items())).encode(), digest_size=8).hexdigest()
+            if path == "/api/check":
+                self.send_cached_json(("check", ref, now, asset_version(bundle)), lambda: check_mod(ref, bundle, files), cache="no-cache")
+                return
+            words = tuple(w for w in dict.fromkeys(qs.get("word", [])) if re.fullmatch(r"[\w.\-]{2,120}", w))[:60]
+            self.send_cached_json(("find", ref, now, words), lambda: find_words(ref, files, list(words)) if words else {}, cache="no-cache")
+            return
         if path == "/api/play":
             tag = qs.get("tag", [""])[0]
             if not re.fullmatch(TAG_PATTERN, tag):

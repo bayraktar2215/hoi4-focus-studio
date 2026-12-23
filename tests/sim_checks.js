@@ -1004,6 +1004,81 @@ check('land without an owner is no country', () => {
   eq(Boolean(g.world.c['']), false);
 });
 
+check('a misspelt command is told apart from one that is only not simulated', () => {
+  const odd = (reward, play = {}) => start([focus('A', { reward })], { play }).strangeNames().map(x => [x.kind, x.key, x.real, x.misplaced, x.near, x.from[0]]);
+  eq(odd('add_politcal_power = 5'), [['effect', 'add_politcal_power', false, false, 'add_political_power', 'focus:A']]);
+  eq(odd('if = { limit = { has_waar = yes } add_stability = 0.1 }'), [['trigger', 'has_waar', false, false, 'has_war', 'focus:A']]);
+  eq(odd('add_ace = { name = x }').map(x => x.slice(1, 3)), [['add_ace', true]], 'the game has it');
+  eq(odd('has_war = yes').map(x => x.slice(1, 4)), [['has_war', false, true]], 'a condition among the effects');
+  eq(odd('my_own_script = yes'), [['effect', 'my_own_script', false, false, '', 'focus:A']]);
+  eq(odd('my_own_script = yes', { effects: { my_own_script: 'add_stability = 0.1' } }), [], 'a script of the mod');
+  eq(odd('brand_new_effect = 1', { words: { effect: ['brand_new_effect'] } }).map(x => x[2]), [true], 'from the documentation of the game');
+});
+
+check('everything is tried once, each on the first day', () => {
+  const mod = { play: { tag: 'AAA', start: 'capital = 1', ideas: {}, effects: {}, triggers: {}, scriptedTexts: {}, traits: {}, tech: {}, opinions: {}, characters: {}, ideologies: {}, categories: {}, decisions: [], states: [], tags: ['AAA'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] },
+    head: '', focuses: [focus('A', { reward: 'add_political_power = 10 country_event = nowhere.1' }), focus('B', { reward: 'add_stability = 0.1' })], events: [event('t.1', { options: [{ label: 'x', effect: 'add_ideas = no_such_idea' }] })], start: '1936.1.1' };
+  const r = Sim.tryAll(mod), said = Object.fromEntries(r.wrong.map(x => [x.text, x.from]));
+  eq(r.count >= 3, true, `${r.count} tried`);
+  eq([said['Event bulunamadı: nowhere.1'], said['Milli ruh bulunamadı: no_such_idea']], [['focus:A'], ['event:t.1']]);
+  const english = Sim.tryAll(mod, { words: { 'Event bulunamadı: {0}': 'No such event: {0}' } }).wrong.map(x => x.text);
+  holds(english.includes('No such event: nowhere.1'), `in English: ${english}`);
+});
+
+check('what a command has changed is told in words', () => {
+  const g = atWar(), told = (code, scope) => { const old = g.look(); g.run(code, scope); return g.changes(old).join(' | '); };
+  holds(/Politik Güç: 0 → 50/.test(told('add_political_power = 50')), 'power');
+  holds(/AAA.*→.*BBB|BBB/.test(told('BBB = { transfer_state = 2 }')), 'a state changes hands');
+  holds(/x_flag/.test(told('set_country_flag = x_flag')), 'a flag');
+  holds(/ateşkes: CCC/.test(told('set_truce = { target = CCC days = 30 }')), 'a truce');
+  eq(told('if = { limit = { always = no } add_stability = 0.1 }'), '');
+});
+
+check('a truce, rules, compliance and the like are kept and asked for', () => {
+  const g = atWar({ live: true });
+  g.run('set_truce = { target = BBB days = 20 } set_rule = { can_create_factions = no } add_to_tech_sharing_group = club add_nuclear_bombs = 2 2 = { add_compliance = 30 add_resistance = 10 set_demilitarized_zone = yes set_building_level = { type = arms_factory level = 1 } }');
+  g.load(g.save());
+  eq(['has_truce_with = BBB', 'can_declare_war_on = BBB', 'has_rule = can_create_factions', 'has_rule = can_puppet', 'is_in_tech_sharing_group = club', 'num_of_nukes = 2', '2 = { compliance = 30 }', '2 = { resistance > 9 is_demilitarized_zone = yes }', '2 = { non_damaged_building_level = { building = arms_factory level < 2 } }'].map(c => g.test(c)),
+    [true, false, false, null, true, true, true, true, true]);
+  g.play(25);
+  eq([g.test('has_truce_with = BBB'), g.test('can_declare_war_on = BBB')], [false, true], 'the truce has ended');
+  eq([g.test('strength_ratio = { tag = BBB ratio > 1 }'), g.test('ic_ratio = { tag = BBB ratio < 1 }'), g.test('state_population_k = 3000', 1)], [true, true, true]);
+});
+
+check('whoever changes sides brings the troops home', () => {
+  const g = atWar({ others: { CCC: { at: { 7: { Guard: 2 }, 8: { Guard: 1 } }, t: { Guard: GUARD } } } });
+  g.run('puppet = CCC', 'DDD');
+  g.setWar('BBB', true); g.play(2);
+  g.run('set_autonomy = { target = CCC autonomy_state = autonomy_puppet }', 'AAA');
+  for (const id in g.world.c.CCC.arm) holds(['CCC', 'AAA'].includes(g.holderOf(+id)), `CCC stands at ${id} of ${g.holderOf(+id)}`);
+});
+
+check('a civil war splits the lands, the army and the planes, and one side gets it all', () => {
+  const g = atWar({ mine: 12 }), men = (t) => Object.values(g.world.c[t].arm).reduce((n, a) => n + Object.values(a.d).reduce((x, y) => x + y, 0), 0), before = men('AAA');
+  g.run('start_civil_war = { ideology = communism size = 0.4 states = { 3 } }');
+  const r = Object.keys(g.world.c).find(t => g.world.c[t].was === 'AAA');
+  eq([g.stateView(3).owner, g.countryView(r).gov, g.test('has_civil_war = yes'), g.test('original_tag = AAA', r), g.test('is_dynamic_country = yes', r), g.test('has_war_with = AAA', r)], [r, 'communism', true, true, true, true]);
+  eq(men('AAA') + men(r), before, 'nobody is lost');
+  eq(men(r), Math.round(before * 0.4), 'two fifths go over');
+  holds(!g.warView().enemies.length || g.world.c.AAA.wars.includes(r), 'they fight');
+  const saved = g.save();
+  g.run(`annex_country = { target = ${r} }`);
+  eq([g.stateView(3).owner, g.world.c.AAA.wars, g.test('has_civil_war = yes'), g.world.over || 0], ['AAA', [], false, 0], 'the country wins');
+  g.load(saved);
+  g.run('annex_country = { target = AAA }', r);
+  eq([g.stateView(1).owner, Boolean(g.world.over)], [r, true], 'the played country is lost');
+});
+
+check('elsewhere the winner of a civil war goes on as the country itself', () => {
+  const g = atWar();
+  g.run('start_civil_war = { ideology = democratic size = 0.5 states = { 6 } }', 'BBB');
+  const r = Object.keys(g.world.c).find(t => g.world.c[t].was === 'BBB');
+  eq([g.countryView('BBB').gov, g.stateView(6).owner], ['fascism', r]);
+  g.run('annex_country = { target = BBB }', r);
+  eq([g.countryView('BBB').gov, g.stateView(6).owner, g.stateView(4).owner, g.world.c.BBB.wars, Boolean(g.world.c[r].gone)], ['democratic', 'BBB', 'BBB', [], true]);
+  g.play(5);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

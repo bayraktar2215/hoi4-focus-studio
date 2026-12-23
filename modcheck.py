@@ -1,0 +1,371 @@
+"""Reads the files of a mod and says what is wrong in them, with the file and the line.
+
+Every file is read by itself (`read_script`, `read_loc`), which the server remembers until the file changes. Only the
+last step (`check`) looks at all of them together, so after saving one file the answer comes at once."""
+from __future__ import annotations
+
+import difflib
+import re
+from collections import defaultdict
+
+TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|"|[{}]|[<>=!]=?|[^\s{}=<>!"#]+')
+EVENT_KINDS = ("country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event")
+FOCUS_KINDS = ("focus", "shared_focus", "joint_focus")
+
+# Where a name stands that something else has to define: key -> kind. A block names it under one of the keys behind it.
+NAMED = {
+    **dict.fromkeys(EVENT_KINDS, ("event", ("id",))),
+    **dict.fromkeys(("has_completed_focus", "complete_national_focus", "unlock_national_focus", "uncomplete_national_focus"), ("focus", ("focus",))),
+    "focus_progress": ("focus", ("focus",)),
+    **dict.fromkeys(("add_ideas", "remove_ideas", "has_idea"), ("idea", ("",))),
+    "add_timed_idea": ("idea", ("idea",)), "modify_timed_idea": ("idea", ("idea",)),
+    "swap_ideas": ("idea", ("add_idea", "remove_idea")),
+    **dict.fromkeys(("activate_decision", "remove_decision", "has_decision", "activate_mission", "remove_mission", "has_active_mission", "unlock_decision_tooltip"), ("decision", ("decision",))),
+    "activate_targeted_decision": ("decision", ("decision",)), "remove_targeted_decision": ("decision", ("decision",)),
+    **dict.fromkeys(("recruit_character", "retire_character", "has_character"), ("character", ("character",))),
+    "promote_character": ("character", ("character",)),
+    "has_tech": ("tech", ("",)),
+    "add_dynamic_modifier": ("dynamic", ("modifier",)), "remove_dynamic_modifier": ("dynamic", ("modifier",)), "has_dynamic_modifier": ("dynamic", ("modifier",)),
+    "add_opinion_modifier": ("opinion", ("modifier",)), "remove_opinion_modifier": ("opinion", ("modifier",)), "reverse_add_opinion_modifier": ("opinion", ("modifier",)),
+    "load_focus_tree": ("tree", ("tree",)),
+}
+CHANGES = re.compile(r"[\[\]@^?:]|^(yes|no)$")  # names that are put together while playing
+
+
+def read_script(text: str, rel: str) -> dict:
+    """What one script file defines and names, and what is wrong in it: every entry with its line."""
+    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": []}
+    root = nest(text, found["issues"])
+    folder = rel.rsplit("/", 1)[0]
+    if folder == "common/national_focus":
+        read_focuses(root, found)
+    elif folder == "events" or folder.startswith("events/"):
+        read_events(root, found)
+    elif folder.startswith("common/ideas"):
+        read_ideas(root, found)
+    elif folder == "common/decisions/categories":
+        found["defs"] += [("category", k, line) for k, v, line in root if isinstance(v, list)]
+    elif folder == "common/decisions":
+        for cat, v, line in root:
+            if isinstance(v, list):
+                found["refs"].append(("category", cat, line))
+                for k, body, at in v:
+                    if isinstance(body, list) and k not in ("icon", "picture", "visible", "available", "allowed", "priority"):
+                        found["defs"].append(("decision", k, at))
+                        if not isinstance(value(body, "name", ""), str) or not value(body, "name", ""):
+                            found["texts"].append((k, at))
+                        elif isinstance(value(body, "name"), str):
+                            found["texts"].append((value(body, "name"), at))
+    elif folder == "common/characters":
+        for k, v, _line in root:
+            if k == "characters" and isinstance(v, list):
+                found["defs"] += [("character", n, at) for n, body, at in v if isinstance(body, list)]
+    elif folder == "common/technologies":
+        for k, v, _line in root:
+            if k == "technologies" and isinstance(v, list):
+                found["defs"] += [("tech", n, at) for n, body, at in v if isinstance(body, list)]
+    else:
+        kind = {"common/scripted_effects": "effect", "common/scripted_triggers": "trigger", "common/dynamic_modifiers": "dynamic"}.get(folder)
+        if kind:
+            found["defs"] += [(kind, k, line) for k, v, line in root if isinstance(v, list)]
+        elif folder == "common/opinion_modifiers":
+            found["defs"] += [("opinion", n, at) for k, v, _line in root if k == "opinion_modifiers" and isinstance(v, list) for n, _body, at in v]
+    walk(root, found["refs"], top=True)
+    return found
+
+
+def nest(text: str, issues: list) -> list:
+    """The script as nested lists of (key, value, line); a value without a key has the key ''."""
+    root: list = []
+    stack: list = [(root, 0, "")]
+    items, key, key_line, equals = root, None, 0, False
+    line, last = 1, 0
+    for m in TOKEN.finditer(text):
+        t = m.group()
+        line += text.count("\n", last, m.start())
+        last = m.start()
+        c = t[0]
+        if c == "#":
+            continue
+        if t == '"':
+            issues.append(("bad", "quote", line))
+            continue
+        if c == "{":
+            inner: list = []
+            items.append((key if equals else "", inner, key_line if equals else line))
+            if key is not None and not equals:  # `focus {` is read by the game, but it is nearly always a slip
+                items[-1] = (key, inner, key_line)
+                if not key.startswith(("rgb", "hsv")):
+                    issues.append(("warn", "equals", key_line, key))
+            stack.append((items, line, key or ""))
+            items, key, equals = inner, None, False
+        elif c == "}":
+            if key is not None:
+                items.append((key, "", key_line) if equals else ("", key, key_line))
+            key, equals = None, False
+            if len(stack) == 1:
+                issues.append(("bad", "extra", line))
+            else:
+                items = stack.pop()[0]
+        elif c in "<>=!":
+            if key is not None:
+                equals = True
+        else:
+            word = t[1:-1] if c == '"' else t
+            if equals:
+                items.append((key, word, key_line))
+                key, equals = None, False
+            else:
+                if key is not None:
+                    items.append(("", key, key_line))
+                key, key_line = word, line
+    if key is not None:
+        items.append(("", key, key_line))
+    for _items, at, name in stack[1:]:  # the outermost first: that is where the search begins
+        issues.append(("bad", "open", at, name))
+    return root
+
+
+def value(items, key: str, default=None):
+    return next((v for k, v, _line in items if k == key), default) if isinstance(items, list) else default
+
+
+def line_of(items: list, key: str, default: int) -> int:
+    return next((line for k, _v, line in items if k == key), default)
+
+
+def walk(items: list, refs: list, top: bool = False) -> None:
+    for k, v, line in items:
+        kind = NAMED.get(k)
+        if kind and not (top and k in EVENT_KINDS):  # at the top of a file it is the event itself
+            for word, at in named_in(v, kind[1], line):
+                if word and not CHANGES.search(word):
+                    refs.append((kind[0], word, at))
+        if isinstance(v, list):
+            walk(v, refs)
+
+
+def named_in(v, keys: tuple, line: int):
+    if isinstance(v, str):
+        return [(v, line)]
+    return [(x, at) for k, x, at in v if k in keys and isinstance(x, str)]
+
+
+def read_focuses(root: list, found: dict) -> None:
+    for k, v, line in root:
+        if not isinstance(v, list):
+            continue
+        if k == "focus_tree":
+            name = value(v, "id", "")
+            if isinstance(name, str) and name:
+                found["defs"].append(("tree", name, line))
+            else:
+                found["issues"].append(("bad", "no-id", line, "focus_tree"))
+            found["refs"] += [("focus", x, at) for key, x, at in v if key == "shared_focus" and isinstance(x, str)]
+        for key, body, at in v if k == "focus_tree" else [(k, v, line)]:
+            if key in FOCUS_KINDS and isinstance(body, list):
+                read_focus(body, at, found)
+
+
+def read_focus(body: list, line: int, found: dict) -> None:
+    name = value(body, "id", "")
+    if not isinstance(name, str) or not name:
+        found["issues"].append(("bad", "no-id", line, "focus"))
+        return
+    found["defs"].append(("focus", name, line_of(body, "id", line)))
+    text = value(body, "text", "")
+    found["texts"].append((text if isinstance(text, str) and text else name, line_of(body, "id", line)))
+    if value(body, "x") is None or value(body, "y") is None:
+        found["issues"].append(("warn", "no-place", line, name))
+    if value(body, "cost") is None:
+        found["issues"].append(("warn", "no-cost", line, name))
+    for key, v, at in body:
+        if key in ("prerequisite", "mutually_exclusive") and isinstance(v, list):
+            named = [(x, l) for k, x, l in v if k == "focus" and isinstance(x, str)]
+            found["refs"] += [("focus", x, l) for x, l in named]
+            if any(x == name for x, _l in named):
+                found["issues"].append(("bad", "itself", at, name, key))
+        elif key == "relative_position_id" and isinstance(v, str):
+            found["refs"].append(("focus", v, at))
+        elif key == "icon" and isinstance(v, str) and v:
+            found["pics"].append((v, at))
+        elif key == "icon" and isinstance(v, list) and isinstance(value(v, "value"), str):
+            found["pics"].append((value(v, "value"), at))
+
+
+def read_events(root: list, found: dict) -> None:
+    for k, v, line in root:
+        if k == "add_namespace" and isinstance(v, str):
+            found["spaces"].append(v)
+        elif k in EVENT_KINDS and isinstance(v, list):
+            name = value(v, "id", "")
+            if not isinstance(name, str) or not name:
+                found["issues"].append(("bad", "no-id", line, k))
+                continue
+            at = line_of(v, "id", line)
+            found["defs"].append(("event", name, at))
+            hidden = value(v, "hidden") == "yes"
+            options = [(body, l) for key, body, l in v if key == "option" and isinstance(body, list)]
+            if not hidden:
+                if not options:
+                    found["issues"].append(("bad", "no-option", at, name))
+                for key in ("title", "desc"):
+                    texts = [(x, l) for kk, x, l in v if kk == key]
+                    if not texts:
+                        found["issues"].append(("warn", "no-" + key, at, name))
+                    for x, l in texts:
+                        x = value(x, "text", "") if isinstance(x, list) else x
+                        if isinstance(x, str) and x:
+                            found["texts"].append((x, l))
+                for body, l in options:
+                    names = [x for kk, x, _l in body if kk == "name"]
+                    if not names:
+                        found["issues"].append(("warn", "no-name", l, name))
+                    for x in names:
+                        x = value(x, "text", "") if isinstance(x, list) else x
+                        if x:
+                            found["texts"].append((x, l))
+            if isinstance(value(v, "picture"), str):
+                found["pics"].append((value(v, "picture"), line_of(v, "picture", at)))
+            if value(v, "is_triggered_only") != "yes" and value(v, "mean_time_to_happen") is None and value(v, "trigger") is None:
+                found["issues"].append(("warn", "every-day", at, name))
+
+
+def read_ideas(root: list, found: dict) -> None:
+    for k, v, _line in root:
+        if k != "ideas" or not isinstance(v, list):
+            continue
+        for cat, ideas, _at in v:
+            for name, body, at in ideas if isinstance(ideas, list) else []:
+                if not isinstance(body, list):
+                    continue
+                found["defs"].append(("idea", name, at))
+                text = value(body, "name", "")
+                if cat != "hidden_ideas":
+                    found["texts"].append((text if isinstance(text, str) and text else name, at))
+                pic = value(body, "picture", "")
+                if isinstance(pic, str) and pic:
+                    found["pics"].append((pic if pic.startswith("GFX_") else "GFX_idea_" + pic, line_of(body, "picture", at)))
+
+
+LOC_LINE = re.compile(r'^[ \t]*([^\s:"#]+):\d*[ \t]*(.*)$')
+
+
+def read_loc(raw: bytes, rel: str) -> dict:
+    """The keys of a localisation file with their lines, and the slips that make the game skip them."""
+    issues, keys = [], []
+    if not raw.startswith(b"\xef\xbb\xbf"):
+        issues.append(("bad", "bom", 1))
+    text = raw.decode("utf-8-sig", errors="replace")
+    named = re.search(r"_l_(\w+)\.yml$", rel)
+    if not named:
+        issues.append(("bad", "loc-name", 1))
+    lang = ""
+    for n, line in enumerate(text.split("\n"), 1):
+        line = line.rstrip("\r")
+        bare = line.strip()
+        if not bare or bare[0] == "#":
+            continue
+        head = re.fullmatch(r"l_(\w+):\s*(?:#.*)?", bare)
+        if head:
+            lang = head[1]
+            if named and named[1] != lang:
+                issues.append(("bad", "loc-lang", n, lang, named[1]))
+            continue
+        if not lang:
+            issues.append(("bad", "loc-head", n))
+            lang = named[1] if named else "?"
+        m = LOC_LINE.match(line)
+        if not m:
+            issues.append(("bad", "loc-line", n, bare[:80]))
+            continue
+        rest = m[2].strip()
+        if not rest.startswith('"') or '"' not in rest[1:]:
+            issues.append(("bad", "loc-quote", n, m[1]))
+        keys.append((m[1], n))
+    return {"issues": issues, "keys": keys, "lang": lang}
+
+
+def read_sprites(text: str, _rel: str) -> dict:
+    """The pictures an interface file names: (name, file, line)."""
+    issues: list = []
+    pics = []
+    todo = nest(text, issues)
+    while todo:
+        k, v, line = todo.pop()
+        if not isinstance(v, list):
+            continue
+        if k.lower().endswith("spritetype") or k.lower() == "progressbartype":
+            low = {kk.lower(): x for kk, x, _l in v if isinstance(x, str)}
+            if low.get("name"):
+                pics.append((low["name"], re.sub(r"[\\/]+", "/", low.get("texturefile", "")).lstrip("/"), line))
+        else:
+            todo += v
+    return {"issues": issues, "sprites": pics}
+
+
+KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", "dynamic", "opinion", "tree")
+ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree"}  # defined twice, one of them is lost
+
+
+def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool) -> list:
+    """All that is wrong, as [level, what, file, line, ...names]. `known`: what the game itself defines, by kind.
+    `sure`: the game's files were read, so a name that is nowhere is a mistake and not only a question."""
+    issues = [[i[0], i[1], rel, *i[2:]] for part in (scripts, locs, sprites) for rel, found in part for i in found["issues"]]
+    defs: dict[str, dict] = {k: {} for k in KINDS}
+    spaces, unnamed = {s for _rel, found in scripts for s in found["spaces"]}, set()
+    for rel, found in scripts:
+        for kind, name, line in found["defs"]:
+            if kind not in defs:
+                continue
+            first = defs[kind].setdefault(name, (rel, line))
+            if first != (rel, line) and kind in ONCE:
+                issues.append(["bad", "twice", rel, line, kind, name, f"{first[0]}:{first[1]}"])
+            space = name.rsplit(".", 1)[0]
+            if kind == "event" and space not in spaces and not name.isdigit() and (rel, space) not in unnamed:
+                unnamed.add((rel, space))  # one line for all events of a file
+                issues.append(["bad", "namespace", rel, line, name, space])
+
+    # Names that nothing defines
+    near: dict = {}
+    for rel, found in scripts:
+        for kind, name, line in found["refs"]:
+            if name in defs[kind] or name in known.get(kind, ()):
+                continue
+            if (kind, name) not in near:
+                # The number of an event says nothing about which one was meant.
+                close = difflib.get_close_matches(name, defs[kind], 1, 0.86) if kind != "event" and len(defs[kind]) < 6000 else []
+                near[kind, name] = close[0] if close else ""
+            ours = kind == "event" and name.rsplit(".", 1)[0] in spaces
+            issues.append(["bad" if sure or ours or near[kind, name] else "maybe", "unknown", rel, line, kind, name, near[kind, name]])
+
+    # Texts and pictures
+    langs: dict[str, set] = defaultdict(set)
+    seen: dict = {}
+    for rel, found in locs:
+        langs[found["lang"]].update(k for k, _n in found["keys"])
+        for key, n in found["keys"]:
+            first = seen.setdefault((found["lang"], key), (rel, n))
+            if first != (rel, n) and "/replace/" not in rel and "/replace/" not in first[0]:
+                issues.append(["warn", "loc-twice", rel, n, key, f"{first[0]}:{first[1]}"])
+    texts = set().union(*langs.values()) if langs else set()
+    told = set()
+    for rel, found in scripts:
+        for key, line in found["texts"]:
+            if key in texts or key in told or key in known.get("text", ()) or " " in key or CHANGES.search(key):
+                continue
+            told.add(key)
+            issues.append(["warn", "no-text", rel, line, key])
+    drawn = {name for _rel, found in sprites for name, _file, _line in found["sprites"]}
+    for rel, found in scripts:
+        for name, line in found["pics"]:
+            if name not in drawn and name not in pictures and not (name.startswith("GFX_") is False and "GFX_" + name in drawn):
+                issues.append(["warn" if sure else "maybe", "no-picture", rel, line, name])
+    for rel, found in sprites:
+        for name, file, line in found["sprites"]:
+            if file and not has_file(file):
+                issues.append(["warn" if sure else "maybe", "no-file", rel, line, name, file])
+
+    order = {"bad": 0, "warn": 1, "maybe": 2}
+    issues.sort(key=lambda i: (order[i[0]], i[2], i[3]))
+    return issues

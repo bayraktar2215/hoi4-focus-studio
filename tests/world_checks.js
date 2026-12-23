@@ -55,6 +55,18 @@ check('history takes its course, and only while it is on', () => {
   eq(news(until(off, '1939.12.1')), 0, 'headlines without history');
 });
 
+check('Spain breaks in two in 1936 and is one country again in 1939', () => {
+  for (const seed of [3, 5]) {
+    const g = until(game('SWE', '1936.1.1', seed), '1937.3.1'), rebels = Object.keys(g.world.c).find(t => g.world.c[t].was === 'SPR');
+    eq([g.countryView('SPR').gov, g.world.c.SPR.wars, g.countryView(rebels).gov], ['democratic', [rebels], 'fascism'], 'in the war');
+    const saved = g.save(), other = game('SWE', '1936.1.1', 9);
+    other.load(saved);
+    for (const x of [g, other]) until(x, '1939.4.5');
+    eq([g.countryView('SPR').gov, g.countryView('SPR').wars, Boolean(g.world.c[rebels].gone)], ['fascism', [], true], 'after it');
+    eq(other.countryView('SPR').states, g.countryView('SPR').states, 'the same after loading');
+  }
+});
+
 check('the country you play makes its own history', () => {
   const g = Sim.createGame(data.GER, { live: true });
   g.reset({ seed: 3, start: '1936.1.1' });

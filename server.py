@@ -1302,9 +1302,10 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
                   "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/state_category", "common/occupation_laws", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod",
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map",
                   "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
-                  "common/equipment_groups"]
+                  "common/equipment_groups", "common/game_rules", "common/scorers", "common/mtth", "common/autonomous_states", "common/continuous_focus", "common/collections", "common/script_constants",
+                  "descriptor.mod"]  # which stays the last one
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1821,6 +1822,22 @@ def parse_nation(text: str, _rel: str) -> list[list]:
     return [[date, facts] for date, facts in sorted(found.items(), key=lambda x: [int(n) for n in x[0].split(".") if n]) if facts]
 
 
+# The moments that the engine knows (sim.js calls them): blocks of on_actions for other moments never run in the play tab.
+MOMENTS = set("""startup daily weekly monthly war peace declare_war war_relation_added capitulation capitulation_immediate uncapitulation annex subject_annexed subject_free
+    subject_autonomy_level_change puppet release_as_puppet release_as_free liberate government_change ruling_party_change ruling_party_change_immediate new_term_election force_government
+    before_peace_conference_start peaceconference_started peaceconference_ended state_control_changed create_faction faction_formed join_faction offer_join_faction leave_faction
+    assume_faction_leadership guarantee justifying_wargoal_pulse generate_wargoal wargoal_expire nuke_drop naval_invasion send_volunteers recall_volunteers border_war_lost coup_succeeded
+    civil_war_end civil_war_end_before_annexation government_exiled exile_government_reinstated unit_leader_created unit_leader_level_up army_leader_won_combat army_leader_lost_combat""".split())
+_DAYS_RE = re.compile(r"on_(?:daily|weekly|monthly)_(" + TAG_PATTERN + ")")
+
+
+def runs_here(name: str, tag: str, full: bool) -> bool:
+    """Whether a block of on_actions can ever run in the game of this country."""
+    if own := _DAYS_RE.fullmatch(name):
+        return full or own[1] == tag
+    return name.startswith("on_") and name[3:] in MOMENTS
+
+
 # The rules that the play tab reads from common/defines, where the game or the mod has them.
 DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREASE", "BASE_TECH_COST", "BASE_YEAR_AHEAD_PENALTY_FACTOR", "BASE_RESEARCH_POINTS_SAVED",
            "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
@@ -2195,6 +2212,59 @@ def pick_institutions(library: dict, tag: str) -> dict[str, dict[str, str]]:
     return kept
 
 
+def usual_option(rule: str) -> str:
+    """The option that a game rule has when nobody chose another one."""
+    parts = [(k, v) for k, _op, v, is_block in iter_entries(rule) if is_block and k in ("default", "option")]
+    body = next((v for k, v in parts if k == "default"), parts[0][1] if parts else "")
+    return next((v.strip('"') for k, _op, v, is_block in iter_entries(body) if k == "name" and not is_block), "")
+
+
+def parse_constants(text: str, _rel: str) -> dict[str, str]:
+    """The values that scripts read as `constant:category.entry.key`."""
+    found: dict[str, str] = {}
+
+    def walk(body: str, name: str) -> None:
+        for k, _op, v, is_block in iter_entries(body):
+            if is_block and k != "schema":
+                walk(v, f"{name}.{k}")
+            elif k and not is_block:
+                found[f"{name}.{k}"] = v.strip('"')
+    for category, body in blocks_in(text):
+        walk(body, category)
+    return found
+
+
+def parse_regions(text: str, _rel: str) -> list[tuple[int, str]]:
+    found = []
+    for key, body in blocks_in(text):
+        parts = {k: v for k, _op, v, _sub in iter_entries(body)} if key == "strategic_region" else {}
+        if parts.get("id", "").isdigit():
+            found.append((int(parts["id"]), parts.get("provinces", "")))
+    return found
+
+
+def state_places(ref: str, bundle: dict, states: list[dict], regions: list[tuple[int, str]]) -> dict:
+    """The strategic region and the continent of every state, as far as the map says them: {"region": {id: state ids}, "continent": {name: state ids}}."""
+    first = {s["map"][0].split()[0]: s["id"] for s in states if s["map"][0].split()}
+    found: dict[str, dict] = {"region": {}, "continent": {}}
+    if parts := map_parts(ref, bundle):
+        for number, provinces in regions:
+            if here := sorted(first[p] for p in provinces.split() if p in first):
+                found["region"][str(number)] = here
+        text = next((b.decode("utf-8-sig", errors="replace") for b in read_many(ref, [("map/continent.txt", bundle["files"].get("map/continent.txt", FROM_GAME))]) if b), "")
+        names = next((body.split() for key, body in blocks_in(text) if key == "continents"), [])
+        of = parse_files(ref, "continents", [parts[1]], lambda text, _rel: {row[0]: row[7].strip() for line in text.splitlines() if len(row := line.split(";")) > 7 and row[4] == "land"})[0][1]
+        for province, sid in first.items():
+            n = int(of.get(province, "0") or 0) if of.get(province, "0").isdigit() else 0
+            if 0 < n <= len(names):
+                found["continent"].setdefault(names[n - 1], []).append(sid)
+    elif READY_MADE:
+        known = {s["id"] for s in states}
+        for name, body in blocks_in((read_game_bytes("map/continents.txt") or b"").decode("utf-8")):
+            found["continent"][name] = [int(n) for n in body.split() if int(n) in known]
+    return found
+
+
 def _play_library(ref: str, bundle: dict) -> dict:
     def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
         return source_files(ref, bundle["files"], folder, ext)
@@ -2268,6 +2338,14 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
+        "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
+        "scorers": blocks("common/scorers/country"),
+        "chances": blocks("common/mtth"),
+        "collections": blocks("common/collections"),
+        "constants": {k: v for part in read("constants", "common/script_constants", parse_constants) for k, v in part.items()},
+        "autonomy": {m[1]: body for body in joined("autonomy", "common/autonomous_states", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "autonomy_state"])
+                     if (m := re.search(r'\bid\s*=\s*"?([\w.\-]+)', body))},
+        "places": state_places(ref, bundle, states, joined("regions", "map/strategicregions", parse_regions)),
         **{kind: blocks(folder) for kind, folder in INSTITUTIONS.items()},
         "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
                                                         lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
@@ -2394,10 +2472,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
     decisions = [d for d in library["decisions" if not calm else "ownDecisions"]
                  if meant_for(anyone, d[2]) and meant_for(anyone, library["categories"].get(d[0], ""))]
-    repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
-                           r"(daily|weekly|monthly)(_" + (TAG_PATTERN if full else tag) + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
-                           r"peaceconference_ended|state_control_changed|create_faction|join_faction|guarantee)")
-    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if repeating.fullmatch(a[0])]
+    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if runs_here(a[0], tag, full)]
     all_events = library["events"]
     # Events that fire by themselves in this country; the others follow once something calls them.
     events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(anyone, *ev["extra"])}
@@ -2428,7 +2503,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
         texts += [" ".join(n for _date, facts in value for n in facts.get("men", ())) for _rel, value in
                   parse_files(ref, "nation", files, lambda text, rel: parse_nation(strip_comments(text), rel))]
-    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts")
+    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts", "scorers", "chances", "collections")
     picked: dict[str, dict] = {kind: {} for kind in kinds}
     picked["ideas"].update(hired)
     words: set[str] = set()
@@ -2541,6 +2616,10 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "nations": nations,
         "armies": armies,
         "defines": library["defines"],
+        "gameRules": {k: v for k, v in library["gameRules"].items() if k in words},
+        "constants": {k: v for k, v in library["constants"].items() if k in words or k.split(".")[0] in words},
+        "autonomy": library["autonomy"],
+        "places": library["places"],
         "guis": guis,
         "windows": windows,
         "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},

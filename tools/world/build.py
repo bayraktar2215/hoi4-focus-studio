@@ -28,6 +28,7 @@ OUT = HERE.parent.parent / "world"
 OWN_IDS = 5001  # states without a well-known number begin here
 SLOTS = {"small_island": 1, "pastoral": 1, "rural": 2, "town": 4, "large_town": 5, "city": 6, "large_city": 8, "metropolis": 10, "megalopolis": 12}
 MOST_BUILT = 20  # factories in one state: with 25 places at most, some stay free
+MIDDLE_EAST = ("Turkey", "Syria", "Lebanon", "Israel", "Palestine", "Jordan", "Iraq", "Iran", "Saudi Arabia", "Yemen", "Oman", "United Arab Emirates", "Qatar", "Bahrain", "Kuwait", "Cyprus", "Northern Cyprus")
 SPIRITS = {"SOV": "SOV_great_purge", "ENG": "ENG_memory_of_the_trenches", "FRA": "FRA_divided_republic", "USA": "USA_great_depression", "CHI": "CHI_army_of_warlords"}
 SPIRITS_1939 = {"SOV": "", "ENG": "ENG_steady_resolve", "FRA": "FRA_divided_republic", "USA": "USA_recovery", "CHI": "CHI_reformed_army"}  # in their place
 FACTIONS = {"Allies": "WORLD_allies", "Chinese United Front": "WORLD_united_front"}
@@ -311,6 +312,22 @@ def main(source: Path) -> None:
             lines[lines.index(next(x for x in lines if x.startswith("\thistory")))] += f" add_extra_state_shared_building_slots = {extra}"
         text.append("\n".join(lines) + "\n\t}\n\tprovinces = { " + " ".join(str(first_of[i] + k + 10) for k in range(len(mine))) + " }\n}\n")
     write("history/states/!studio.txt", "".join(text))
+
+    # The continent of every state, by the country of today that most of it lies in. Russia ends at the Urals.
+    continent = {}
+    for r in geo.dbf(source / "ne_10m_admin_0_countries" / "ne_10m_admin_0_countries.dbf"):
+        name = {"Oceania": "australia", "Seven seas (open ocean)": r["REGION_UN"].replace("Americas", "south_america")}.get(r["CONTINENT"], r["CONTINENT"])
+        continent[r["ADM0_A3"]] = "middle_east" if r["ADMIN"] in MIDDLE_EAST else name.lower().replace(" ", "_")
+    unit, most = world["unit"], {}
+    on = (cell > 0) & (unit > 0)
+    for (i, u), n in zip(*(x.tolist() for x in np.unique(np.stack([cell[on], unit[on]], 1), axis=0, return_counts=True))):
+        most[i] = max(most.get(i, (0, 0)), (n, u))
+    lies = defaultdict(list)
+    for i, s in enumerate(states, 1):
+        of = world["units"][most[i][1] - 1]["adm0_a3"] if i in most else ""
+        lies["asia" if of == "RUS" and not 0 < s["xy"][0] / geo.SCALE + geo.WEST < 60 else continent.get(of, "")].append(s["id"])
+    print("without a continent:", [s["tr"] for s in states if s["id"] in lies[""]])
+    write("map/continents.txt", "# Made by tools/world/build.py.\n" + "".join(f"{k} = {{ {' '.join(map(str, v))} }}\n" for k, v in sorted(lies.items()) if k))
 
     # Which states touch, for the armies at the borders
     touch = defaultdict(set)

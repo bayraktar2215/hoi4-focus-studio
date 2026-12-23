@@ -601,7 +601,7 @@ check('the map asks the server for nothing while it is used', async (p) => {
   await openMapOf(p);
   await p.waitForFunction(() => play.trial && play.check);  // the mod is checked in the background; that is not the map
   const asked = [];
-  p.on('request', (r) => asked.push(r.url()));
+  p.on('request', (r) => { if (!r.url().includes('/api/version')) asked.push(r.url()); });  // whether a file was saved is asked now and then, map or not
   await p.mouse.move(640, 400);
   for (const d of [-300, -300, 200]) await p.mouse.wheel(0, d);
   await p.keyboard.press('d');
@@ -970,6 +970,19 @@ check('a saved file is noticed while the page stays in view, and time runs on', 
   await changed(p, '/api/trees', (json) => { json.version += '-new'; misspelt(json); });
   await p.waitForFunction(() => play.game && play.data.focuses.some(f => /add_politcal_power/.test(f.reward)), null, { timeout: 12000 });
   await p.waitForFunction(() => play.clock > 0 && !play.waiting);
+});
+
+check('without a mod: a continuous focus opens after ten others and can be begun and ended', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await chosen(p, 'TUR');
+  await p.click('#play-now [data-v="steady"]');
+  eq(await p.$$eval('#drawer-body .play-card [data-p="steady"]', list => list.map(b => b.disabled)), Array(6).fill(true));
+  await p.evaluate(() => { for (const f of [...play.game.byId.values()].slice(0, 10)) play.game.complete(f.id); while (play.game.pending) play.game.answer(0); drawPlay(true); });
+  await p.click('#drawer-body [data-v="WORLD_steady_drill"]');
+  eq(await game(p, (g) => [g.world.steady, g.sums().mods.training_time_factor]), ['WORLD_steady_drill', -0.15]);
+  await p.waitForFunction(() => /Months of Drill/.test(document.querySelector('#play-now').innerText));
+  await p.click('#drawer-body .play-card.can [data-p="steady"]');
+  eq(await game(p, (g) => g.world.steady), '');
 });
 
 check('without a mod: a civil war is on the map and in the headlines', async (p) => {

@@ -5,7 +5,8 @@
 Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event düzenleyicisi. Bilgisayarında küçük bir sunucu açar; telefon veya tabletten de bağlanıp ağacı sürükleyerek tasarlarsın.
 
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
-- **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini, savaşlarını, diplomasisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
+- **Oyna** sekmesi: modunu oyunu açmadan dener. Yalnızca modunun ve senin yaptığın olur; eyaletlerdeki yapı yuvalarından savaşlara kadar her şeyi kurcalayabilirsin
+- **Senaryolar**: adımlardan ve beklentilerden oluşan testler; mod değişince kendileri çalışır, bozulan yeri gösterir
 - **Hazır dünya**: oyun kurulu olmasa da, hatta modun olmasa da 1936 veya 1939'dan başlayıp istediğin ülkeyi oynayabilirsin
 - **Gözlemci modu**: bütün ülkeleri yapay zekâ oynar, sen haritadan izlersin; büyük dönüm noktaları **süper event** olarak ekrana gelir
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
@@ -34,6 +35,11 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 ## Oyunu açmadan oyna
 
 **Oyna** sekmesi (`5` tuşu) modundaki veya taslağındaki ağacı oyunun takviminde çalıştırır. Taslakta yaptığın değişiklik, süren oyuna hemen yansır. Modun yoksa **Hazır** düğmesi, seçtiğin ülkeyi stüdyonun kendi odak ağacıyla oynatır.
+
+Üstteki iki düğme dünyanın nasıl davranacağını belirler:
+
+- **Sakin** (varsayılan): bir deneme ortamı. Hiçbir ülke kendiliğinden bir şey yapmaz, oyunun kendi eventleri ve tarihî gidişat çalışmaz. Gördüğün her değişiklik modundan veya senden gelir.
+- **Canlı**: öteki ülkeler de ittifak kurar, üretir ve savaşır. Süren oyun birinden ötekine geçer, kaybolmaz.
 
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
@@ -69,16 +75,23 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, bazen hiç yenilmez. Oyun kuruluysa odak ağacını yalnızca modunda ağacı olan ülkeler oynar.
 
 ### Modunu dene
-### Modunu dene
+
+**Deneme** düğmesi (`T`) üç sayfalık bir laboratuvar açar:
+
+- **Eyalet**: eyaletin yapı yuvalarını tek tek gösterir: dolu, hasarlı, inşa edilen, boş ve kilitli. Yuvaya dokunup bina ekler, yıkar, hasar verir, onarır veya dönüştürürsün. Yuva sayısının nereden geldiğini satır satır yazar: eyalet kategorisi, teknoloji, yasa, modifier. Kategoriyi, nüfusu, kaynakları, çekirdekleri, sahibini, bayrakları, değişkenleri ve modifier'ları da değiştirebilirsin.
+- **Senaryolar**: "şu odağı bitir, 30 gün geçir, istikrar 0,5'ten büyük olmalı" gibi testler yazarsın. Yaptıklarından, bir odaktan veya bir karardan kendisi de yazar. Tıklayarak yaptıklarının çoğu da satır olarak yazılır: odağı bırakmak, danışman, kuruluş özelliği, özel proje, üretim, ticaret, doktrin. Yazılamayanlar açıklama satırı olarak kalır. Dosyalar değişince hepsi yeniden çalışır. Senaryolar `drafts/` klasöründe durur, modun değişmez.
+- **Araçlar**: koşullara bakma, bedelsiz yap, hemen araştır, hemen inşa et gibi kolaylıklar.
 
 - **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Kurumlar** (`K`): modundaki askeri sanayi kuruluşlarını, özel projeleri, istihbarat teşkilatını ve ittifak hedeflerini çalıştırır. Kuruluşların özellik ağacını ve politikalarını, projelerin deneme ödüllerini, teşkilatın geliştirmelerini ve ittifak şablonlarını ekrandan seçersin. Her birinin yanında, koşula bakmadan denemek için ayrı bir düğme vardır.
+- **Ağaç değişimi**: `load_focus_tree` gerçekten yeni ağaca geçer, ekrandaki ağaç da değişir. `←` eskisini geri getirir.
 - **Her şeyi dene**: her odak ödülünü, kararı ve event seçeneğini oyunun bir kopyasında birer kez çalıştırır, yanlış yazılmış komutları bulur. Süren oyunun değişmez.
 - **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
 - **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. İşgal yasaları ve garnizon şablonları yoktur; direnişi eyaletteki birlikler bastırır. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Garnizon şablonları yoktur; direnişi eyaletteki birlikler bastırır. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
 
-Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Hesaplanmayanlar: ajanlar, operasyonlar ve baskınlar. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Mod dosyalarında yazmayan sayılar, örneğin bir kuruluşun büyümesi için gereken fon veya bir projenin kuruluş süresi, stüdyonun tahminidir ve ekranda öyle belirtilir. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
 ### Hazır dünya
 

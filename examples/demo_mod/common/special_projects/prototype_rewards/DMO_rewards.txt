@@ -1,0 +1,9 @@
+DMO_reward_early_warning = {
+	threshold = { min = 0 max = 100 }
+	weight = { base = 1 }
+	option = {
+		token = DMO_warning_shared
+		default = yes
+		iteration_output = { country_effects = { navy_experience = 5 } }
+	}
+}

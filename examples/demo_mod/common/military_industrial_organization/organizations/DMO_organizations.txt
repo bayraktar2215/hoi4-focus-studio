@@ -1,0 +1,74 @@
+# A maker of small arms, and a second one that is made from it and says only what is different
+@small = 0.05
+@large = 0.1
+
+DMO_harbour_works_organization = {
+	name = DMO_harbour_works_organization
+	allowed = { original_tag = DMO }
+	task_capacity = 2
+	equipment_type = { DMO_rifle_equipment }
+	research_categories = { infantry_weapons }
+
+	initial_trait = {
+		name = DMO_steady_hands
+		equipment_bonus = { soft_attack = @small }
+		production_bonus = { production_capacity_factor = @small }
+	}
+
+	trait = {
+		token = DMO_better_barrels
+		name = DMO_better_barrels
+		position = { x = 1 y = 0 }
+		equipment_bonus = { soft_attack = @large }
+	}
+	trait = {
+		token = DMO_spare_parts
+		name = DMO_spare_parts
+		any_parent = { DMO_better_barrels }
+		mutually_exclusive = { DMO_fine_steel }
+		relative_position_id = DMO_better_barrels
+		position = { x = -1 y = 1 }
+		production_bonus = { production_cost_factor = -0.1 }
+	}
+	trait = {
+		token = DMO_fine_steel
+		name = DMO_fine_steel
+		any_parent = { DMO_better_barrels }
+		mutually_exclusive = { DMO_spare_parts }
+		relative_position_id = DMO_better_barrels
+		position = { x = 1 y = 1 }
+		equipment_bonus = { defense = @large breakthrough = @small }
+		on_complete = { FROM = { add_political_power = 25 } }
+	}
+	trait = {
+		token = DMO_open_workshop
+		name = DMO_open_workshop
+		special_trait_background = yes
+		parent = { traits = { DMO_spare_parts DMO_fine_steel } num_parents_needed = 1 }
+		relative_position_id = DMO_better_barrels
+		position = { x = 0 y = 2 }
+		available = { FROM = { num_of_military_factories > 2 } }
+		organization_modifier = { military_industrial_organization_task_capacity = 1 }
+	}
+}
+
+DMO_hill_foundry_organization = {
+	name = DMO_hill_foundry_organization
+	include = DMO_harbour_works_organization
+	allowed = { original_tag = DMO }
+	delete_included_values = { equipment_type }
+	equipment_type = { DMO_gun_equipment }
+	remove_trait = { DMO_spare_parts DMO_fine_steel DMO_open_workshop }
+	override_trait = {
+		token = DMO_better_barrels
+		equipment_bonus = { soft_attack = 0.15 }
+	}
+	add_trait = {
+		token = DMO_long_shifts
+		name = DMO_long_shifts
+		any_parent = { DMO_better_barrels }
+		relative_position_id = DMO_better_barrels
+		position = { x = 0 y = 1 }
+		production_bonus = { production_capacity_factor = @large }
+	}
+}

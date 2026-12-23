@@ -73,4 +73,11 @@ characters = {
 			cost = 100
 		}
 	}
+	DMO_mira_solheim = {
+		name = DMO_mira_solheim
+		scientist = {
+			traits = { }
+			skills = { DMO_field_research = 2 }
+		}
+	}
 }

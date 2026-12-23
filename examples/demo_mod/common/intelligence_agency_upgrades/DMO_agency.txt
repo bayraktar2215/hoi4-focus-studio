@@ -1,0 +1,16 @@
+DMO_agency_branch = {
+	DMO_code_room = {
+		picture = GFX_DMO_code_room
+		level = { modifier = { encryption_factor = 0.1 political_power_factor = 0.02 } }
+		level = { modifier = { encryption_factor = 0.1 research_speed_factor = 0.02 } }
+		modifiers_during_progress = { civilian_factory_use = 2 }
+	}
+	DMO_harbour_watch = {
+		picture = GFX_DMO_harbour_watch
+		available = { has_done_agency_upgrade = DMO_code_room }
+		level = {
+			modifier = { navy_intel_factor = 0.1 }
+			complete_effect = { add_war_support = 0.02 }
+		}
+	}
+}

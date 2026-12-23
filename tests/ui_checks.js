@@ -405,7 +405,7 @@ check('going back to a day keeps what was done before it, and a failed reload ke
 
 check('panels of the play tab: a decision, the world and code of your own', async (p) => {
   await playMod(p);
-  await p.click('#play-world');
+  await p.click('#play-lab');
   await p.click('#drawer [data-p="go"][data-v="tools"]');
   await p.fill('#drawer textarea', 'add_political_power = 200\nadd_ideas = no_such_spirit\nmake_it_rain = yes');
   await p.click('[data-p="run"]');
@@ -811,6 +811,7 @@ check('without a mod: a country is chosen, played and found again', async (p) =>
 });
 
 check('without a mod: the headlines pass by, and history can be turned off', async (p) => {
+  await p.click('#pick-world [data-calm=""]');
   await chosen(p, 'SWE');
   await p.evaluate(() => { play.game.begin(play.nodes.find(n => play.game.status(play.game.byId.get(n.id)) === 'open').id); while (!play.game.log.some(x => x.kind === 'news')) play.game.day(); drawPlay(true); });
   eq(await p.evaluate(() => [$('play-news').classList.contains('on'), $('play-news').textContent.length > 12]), [true, true]);
@@ -1267,9 +1268,10 @@ check('without a mod: a state may be chosen on the map while another world is be
 });
 
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
-  await p.waitForSelector('.pick-card');
+  await p.click('#pick-world [data-calm=""]');
   await p.check('#pick-full');
   await chosen(p, 'TUR');
+  for (const way of ['calm', 'live']) { await p.click(`#play-mode-${way}`); await p.waitForFunction((way) => !play.loading && !play.waiting && play.game && play.calm === (way === 'calm'), way, { timeout: 15000 }); }
   await p.evaluate(() => { for (let i = 0; i < 200; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
   eq(await p.evaluate(() => [play.src, play.full, play.game.watched, Object.keys(play.game.world.c.TUR.done).length, play.game.nationView('GER').done.length > 1, play.nodes.length > 30]), ['world', true, false, 0, true, true]);
 });
@@ -1314,6 +1316,218 @@ check('a phone fits every page of the war and the economy', async (p) => {
   }
 });
 
+/* ----- trying a mod: the quiet world, the laboratory of a state, scenarios */
+
+const lot = (p) => p.evaluate(() => ['full', 'hurt', 'busy', 'free'].map(k => document.querySelectorAll(`#drawer .lot.${k}`).length));
+check('the laboratory fills, damages and empties the places of a state, and every step can be taken back', async (p) => {
+  await playMod(p);
+  await p.keyboard.press('t');
+  await p.waitForSelector('#drawer .lots');
+  eq(await lot(p), [7, 0, 0, 3], 'as the state begins');
+  await p.click('#drawer .lot.free');
+  await p.click('#drawer [data-p="lab"][data-v*="type = arms_factory level = 1 instant_build"]');
+  eq(await lot(p), [8, 0, 0, 2], 'one more');
+  await p.click('#drawer .lot.full[data-v="arms_factory"]');
+  await p.click('#drawer [data-p="lab"][data-v="damage_building = { type = arms_factory damage = 1 }"]');
+  eq(await lot(p), [7, 1, 0, 2], 'one is damaged');
+  await p.click('#drawer [data-p="lab"][data-v="add_building_construction = { type = arms_factory level = 1 }"]');
+  eq(await lot(p), [7, 1, 1, 1], 'one is being built');
+  await p.click('#drawer [data-p="hurry-all"]');
+  await p.click('#drawer [data-p="mend"]');
+  eq(await lot(p), [9, 0, 0, 1], 'finished and repaired');
+  await p.fill('#drawer [data-level="arms_factory"]', '0');
+  await p.press('#drawer [data-level="arms_factory"]', 'Enter');
+  eq((await lot(p))[0], 5, 'a number is typed');
+  for (let i = 0; i < 3; i++) await p.click('#drawer [data-p="undo"]');
+  eq(await lot(p), [7, 1, 1, 1], 'three steps back');
+  eq(await p.evaluate(() => [doneLines().length, play.did.length]), [3, 6], 'what was taken back does not count');
+  await p.selectOption('#drawer [data-cat]', 'town');
+  eq(await p.evaluate(() => play.game.stateLab(901).cat), 'town');
+});
+
+check('the laboratory finds a state, and its modifiers, flags and owner can be changed', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('slots'));
+  await p.fill('#drawer [data-keep="stateFind"]', '903');
+  await p.click('#drawer [data-p="lab-state"]');
+  eq(await p.evaluate(() => [play.panel, play.game.stateLab(903).places.total]), ['slots:903', await p.evaluate(() => play.game.stateLab(903).places.total)]);
+  const before = await p.evaluate(() => play.game.stateLab(903).places.total);
+  await p.evaluate(() => { document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); });
+  await p.fill('#drawer [data-keep="ownMod"]', 'local_building_slots = 2');
+  await p.click('#drawer [data-p="add-mod"]');
+  eq(await p.evaluate(() => play.game.stateLab(903).places.total), before + 2, 'a modifier of my own');
+  await p.fill('#drawer [data-keep="labFlag"]', 'my_flag');
+  await p.click('#drawer [data-p="add-flag"]');
+  eq(await p.evaluate(() => play.game.stateLab(903).flags), ['my_flag']);
+  await p.selectOption('#drawer [data-keep="labTag"]', 'DMO');
+  await p.click('#drawer [data-p="lab-tag"][data-v="give"]');
+  eq(await p.evaluate(() => play.game.ownerOf(903)), 'DMO');
+});
+
+check('a scenario is written from what was done and from a focus, runs in a worker and tells what went wrong', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { openPanel('slots:901'); labRun('add_building_construction = { type = arms_factory level = 1 instant_build = yes }'); });
+  await p.click('#drawer [data-p="state-test"]');
+  await p.waitForFunction(() => !play.testing && [...play.tests.values()].some(r => r.ok && r.asked > 1));
+  eq(await p.evaluate(() => scenarios().map(x => /\? 901 = \{ arms_factory > 2 \}/.test(x.text))), [true], 'what was built is asked for');
+  await p.fill('#drawer [data-keep="testFocus"]', 'DMO_state_industry');
+  await p.click('#drawer [data-p="test-focus"]');
+  await p.waitForFunction(() => !play.testing && play.tests.size === 2);
+  eq(await p.evaluate(() => [...play.tests.values()].map(r => r.ok)), [true, true]);
+  await p.fill('#drawer [data-test]', 'focus DMO_state_industry\n? has_idea = DMO_not_there');
+  await p.click('#drawer .btn-primary[data-p="test"][data-v]:not([data-v=""])');
+  await p.waitForSelector('#drawer .step-line.no');
+  eq(await p.textContent('#play-lab .badge'), '1');
+  await p.click('#drawer [data-p="test-all"]');
+  await p.waitForFunction(() => !play.testing && play.tests.size === 6);
+  eq(await p.evaluate(() => [...play.tests.values()].filter(r => !r.ok).length), 1, 'one for every other focus, and all of them hold');
+});
+
+check('the quiet world leaves everything to the mod and me; the living one goes on from there', async (p) => {
+  await playMod(p);
+  eq(await p.evaluate(() => [play.calm, play.game.world.live, play.game.world.calm, $('play-mode-calm').classList.contains('on')]), [true, 0, 1, true]);
+  await p.evaluate(() => { play.game.run('add_political_power = 77'); });
+  const pp = await p.evaluate(() => play.game.view().pp);
+  await p.click('#play-mode-live');
+  await p.waitForFunction(() => !play.loading && play.game && !play.game.world.calm);
+  eq(await p.evaluate(() => [play.calm, play.game.world.live, play.game.view().pp]), [false, 1, pp], 'the same game');
+  await p.evaluate(() => saveGame());
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await p.evaluate(() => play.calm), false, 'a saved game keeps its world');
+});
+
+check('a phone fits every page of the laboratory', async (p) => {
+  await playMod(p);
+  for (const page of ['slots', 'tests', 'tools']) {
+    await p.evaluate((v) => { PLAY_ACTIONS.go(v); document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); }, page);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
+// What was done, written as a scenario and run in a world of its own, leads to the same place.
+const repeats = async (p, ...asked) => {
+  const [text, wrong] = await p.evaluate((asked) => {
+    const text = `${typedText()}\n${asked.map(x => `? ${x}`).join('\n')}`;
+    const [r] = FocusSim.runScenarios(forWorker(text), { list: [{ id: 'x', name: 'x', text, start: startText(), seed: play.seed }] });
+    return [text, r.steps.filter(s => !s.ok).map(s => `${s.text}: ${(s.list || []).join(' ')}`)];
+  }, asked);
+  eq(wrong, [], text);
+  return text;
+};
+check('an organization grows, takes its traits and works on a production line', async (p) => {
+  await playMod(p);
+  await p.click('#play-inst');
+  await p.click('[data-v="orgs:DMO_harbour_works_organization"]');
+  await p.click('.mio-tree [data-v="trait:DMO_better_barrels"]');
+  eq(await p.isDisabled('[data-p="org-grow"]'), true, 'the size is missing');
+  await p.click('[data-p="org-fund"]');
+  await p.click('[data-p="org-grow"]');
+  eq(await p.locator('.mio-tree .done').count(), 1);
+  eq(await p.locator('.mio-tree .excluded, .mio-tree .poor').count() > 0, true, 'the next ones ask for another size');
+  await p.click('.mio-tree [data-v="trait:DMO_open_workshop"]');
+  await p.click('[data-p="org-give"]');
+  eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').room), 3, 'a trait that is given to try works at once');
+  await p.click('[data-p="org-task"]');
+  eq(await p.evaluate(() => play.game.production().lines[0].org), 'DMO_harbour_works_organization');
+  await p.evaluate(() => openPanel('production'));
+  await p.selectOption('[data-engage="line:0"]', '');
+  eq(await p.evaluate(() => play.game.production().lines[0].org || ''), '', 'the line can be taken away from it');
+const mine = 'DMO_harbour_works_organization';
+  eq(await p.evaluate(() => doneLines().map(x => x.line)), [`mio:${mine} = { add_mio_funds = 500 }`, `trait ${mine} DMO_better_barrels`, `mio:${mine} = { complete_mio_trait = DMO_open_workshop }`, `maker 1 ${mine}`, 'maker 1'], 'a scenario can repeat it');
+  await repeats(p, `mio:${mine} = { is_mio_trait_completed = DMO_open_workshop }`, `mio:${mine} = { is_mio_trait_completed = DMO_better_barrels }`);
+  for (let i = 0; i < 6; i++) await p.evaluate(() => PLAY_ACTIONS.undo());
+  eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').size), 1, 'every step was taken back');
+});
+
+check('a special project asks what its prototype shall bring, the agency grows and a faction has goals', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => play.game.reset({ start: startText(), seed: play.seed = 3 }));  // what a prototype brings is left to chance
+  await p.evaluate(() => openPanel('projects'));
+  await p.click('[data-v="project:DMO_storm_signals"]');
+  await p.click('[data-p="project-start"]');
+  eq(await p.evaluate(() => play.game.projects().list.find(x => x.id === 'DMO_storm_signals').state), 'active');
+  await p.evaluate(() => { for (let i = 0; i < 20 && !play.game.projects().ask.length; i++) advance(play.game.world.day + 20, false); });
+  await p.click('[data-p="prize"]');
+  eq(await p.evaluate(() => play.game.projects().ask.length), 0);
+  if (await p.locator('[data-p="project-end"]').count() === 0) await p.click('[data-v="project:DMO_storm_signals"]');
+  await p.click('[data-p="project-end"]');
+  eq(await p.evaluate(() => play.game.projects().list.map(x => x.state)), ['done', 'poor'], 'the next one needs a breakthrough');
+  await p.click('[data-p="field-point"]');
+  eq(await p.evaluate(() => play.game.projects().list[1].state), 'open');
+  await p.click('[data-p="go"][data-v="agency"]');
+  await p.click('[data-p="spy-now"]');
+  await p.click('[data-v="spy:DMO_code_room"]');
+  await p.click('[data-p="spy"]');
+  await p.evaluate(() => advance(play.game.world.day + 31, false));
+  eq(await p.evaluate(() => play.game.agency().upgrades.map(u => u.n)), [1, 0]);
+  await p.click('[data-p="go"][data-v="pact"]');
+  await p.click('[data-p="mold"]');
+  eq(await p.evaluate(() => play.game.pact().name !== ''), true);
+  await p.click('[data-v="goal:DMO_goal_strong_lakes"]');
+  await p.click('[data-p="goal-end"]');
+  eq(await p.evaluate(() => play.game.pact().goals[0].ok), true);
+  const text = await repeats(p, 'is_special_project_completed = sp:DMO_storm_signals', 'agency_upgrade_number = 1', 'has_intelligence_agency = yes');
+  for (const x of [/^project DMO_storm_signals/m, /^prize 1/m, /scientist = /, /^create_intelligence_agency = yes$/m, /^agency DMO_code_room$/m]) eq(x.test(text), true, `${x} in ${text}`);
+});
+
+check('what the player gives up or cannot be repeated is written down, and a state finds its own steps', async (p) => {
+  await playMod(p);
+  const [one, two] = await p.evaluate(() => play.nodes.filter(n => play.game.status(play.game.byId.get(n.id)) === 'open').map(n => n.id));
+  await p.evaluate(([one, two]) => { PLAY_ACTIONS.begin(one); advance(play.game.world.day + 3, false); PLAY_ACTIONS.begin(two || one); act('Something else', () => {}); runLine('DMN = { set_state_controller = 901 }'); runLine('903 = { set_state_flag = other }'); }, [one, two]);
+  eq(await p.evaluate(() => typedText().split('\n')), [`begin ${one}`, 'day 3', 'abandon', `begin ${two || one}`, '# Something else (a scenario cannot repeat this)', 'DMN = { set_state_controller = 901 }', '903 = { set_state_flag = other }']);
+  eq(await p.evaluate(() => typedText('901').split('\n').filter(x => !/^days? /.test(x))), ['DMN = { set_state_controller = 901 }']);
+  await repeats(p);
+});
+
+check('names from a mod are shown as text and never run', async (p) => {
+  const bad = '<img src=x onerror="window.pwned = 1">" onmouseover="window.pwned = 2';
+  await changed(p, '/api/play', (json) => {
+    json.techs.DMO_steel_frames.lv = { arms_factory: 3 }; json.techs.DMO_steel_frames.name = bad;
+    for (const k of ['DMO_steel_frames', 'DMO_institute', 'STATE_901', 'DMO_harbour_works_organization', 'DMO_storm_signals', 'DMO_code_room', 'DMO_better_barrels']) json.loc[k] = bad;
+  });
+  await playMod(p);
+  for (const page of ['slots:901', 'orgs', 'orgs:DMO_harbour_works_organization', 'projects', 'agency', 'pact', 'tests', 'tools', 'economy', 'research', 'production']) {
+    await p.evaluate((v) => { openPanel(v); document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); }, page);
+    if (page === 'slots:901') { await p.click('#drawer .lot.free'); eq(await p.evaluate(() => $('drawer-body').textContent.includes('<img src=x')), true, 'the name is there'); }
+    eq(await p.evaluate(() => [document.querySelectorAll('#drawer img[src="x"], #drawer [onmouseover], #drawer [onerror]').length, window.pwned]), [0, undefined], page);
+  }
+});
+
+check('a tree that is loaded while playing takes the place of the old one, and goes with the way back', async (p) => {
+  await playMod(p);
+  const ids = () => p.evaluate(() => [play.game.treeId(), play.nodes.map(n => n.id).slice(0, 2).join(), document.querySelectorAll('.focus-card').length > 0]), before = await ids();
+  await p.evaluate(() => {
+    const nodes = [0, 1].map(i => ({ ...state.refData.trees.DMO.focuses[0], id: `NEW_${i}`, title: `New ${i}`, x: i * 2, y: i, prereqs: i ? [['NEW_0']] : [], mutually: [], available: '', bypass: '', extra: [], reward: 'add_political_power = 5' }));
+    play.data.woods.second = { head: 'id = second', tree: { focuses: nodes }, get focuses() { return nodes.map(costed); } };
+    act('x', g => g.run('load_focus_tree = second'));
+  });
+  eq(await ids(), ['second', 'NEW_0,NEW_1', true]);
+  await p.evaluate(() => PLAY_ACTIONS.begin('NEW_0'));
+  await p.evaluate(() => advance(play.game.world.day + 400, false));
+  eq(await p.evaluate(() => play.game.status(play.game.byId.get('NEW_0'))), 'done');
+  eq(await p.evaluate(() => forWorker('NEW').woods.second === undefined && Boolean(forWorker('load second').woods.second.focuses[1].groups.length)), true, 'a worker gets only the trees it needs');
+  await p.evaluate(() => { while (play.points.length > 1 && play.game.treeId()) PLAY_ACTIONS.undo(); });
+  eq(await ids(), before);
+});
+
+check('a phone fits every page of the institutions', async (p) => {
+  await playMod(p);
+  eq(await p.isVisible('#play-inst'), true);
+  for (const [page, open] of [['orgs', ''], ['orgs:DMO_harbour_works_organization', 'trait:DMO_fine_steel'], ['projects', 'project:DMO_storm_signals'], ['agency', 'spy:DMO_code_room'], ['pact', 'goal:DMO_goal_strong_lakes']]) {
+    await p.evaluate(([v, w]) => { PLAY_ACTIONS.go(v); if (w) PLAY_ACTIONS.unfold(w); }, [page, open]);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
+check('without a mod: the ready-made world has no institutions and shows no button for them', async (p) => {
+  await p.waitForSelector('.pick-card[data-tag="TUR"]');
+  await chosen(p, 'TUR');
+  eq(await p.isVisible('#play-inst'), false);
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.
@@ -1328,7 +1542,7 @@ check('a phone fits every page of the war and the economy', async (p) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     // The checks share one server: their saves must not meet each other's drafts.
-    await page.route(/\/api\/(event_)?drafts/, (route) => route.fulfill(
+    await page.route(/\/api\/((event_)?drafts|scenarios)/, (route) => route.fulfill(
       { json: route.request().method() === 'GET' ? { drafts: {}, versions: {}, snapshots: [] } : { ok: true, version: String(Math.random()) } }));
     let problem = '';
     try {

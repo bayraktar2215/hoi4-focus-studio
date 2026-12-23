@@ -22,4 +22,9 @@ leader_traits = {
 		random = no
 		production_speed_industrial_complex_factor = 0.05
 	}
+
+	DMO_patient = {
+		random = no
+		research_speed_factor = 0.01
+	}
 }

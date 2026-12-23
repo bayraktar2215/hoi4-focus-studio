@@ -5,7 +5,8 @@
 A focus tree and event editor for Hearts of Iron IV mods that runs in your browser. It starts a small server on your computer; you can also connect from a phone or tablet and design the tree by dragging.
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
-- **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
+- **Play** tab: try your mod without opening the game. Only what the mod and you do happens, and you can poke at everything from the building slots of a state to its wars
+- **Scenarios**: tests made of steps and expectations. They run by themselves when the mod changes and show what broke
 - **Ready-made world**: play any country from 1936 or 1939 without the game installed, even without a mod
 - **Observer mode**: the AI plays every country and you watch on the map; the great turning points come on screen as **super events**
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
@@ -34,6 +35,11 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 ## Play without the game
 
 The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game's calendar. Changes you make to the draft reach the running game at once. Without a mod, **Ready** plays the country you choose with the studio's own focus tree.
+
+Two buttons at the top decide how the world behaves:
+
+- **Quiet** (the default): a place for testing. No country does anything by itself, and the game's own events and the course of history do not run. Every change you see comes from your mod or from you.
+- **Living**: the other countries form factions, produce and fight. A running game goes from one to the other and is not lost.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
@@ -69,16 +75,23 @@ The **Observer mode** card where you choose a country, or the **Observer** butto
 Even with the historical course every game ends differently: Germany is sometimes beaten in 1944 and sometimes never. With the game installed, only countries that have a tree in your mod play one.
 
 ### Try your mod
-### Try your mod
+
+The **Testing** button (`T`) opens a laboratory with three pages:
+
+- **State**: shows the building slots of a state one by one: filled, damaged, under construction, empty and locked. Tap a slot to add, remove, damage, repair or convert a building. It lists where the number of slots comes from: state category, technology, law, modifier. You can also change the category, population, resources, cores, owner, flags, variables and modifiers.
+- **Scenarios**: write tests such as "finish this focus, let 30 days pass, stability has to be above 0.5". The studio can also write one from what you did, from a focus or from a decision. Most of what you do with a click becomes a line as well: giving up a focus, advisors, traits of organizations, special projects, production, trade, doctrines. What cannot be written stays as a comment. All of them run again when a file changes. They are kept in `drafts/`; your mod stays as it is.
+- **Tools**: ignore conditions, make everything free, research at once, build at once.
 
 - **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
+- **Institutions** (`K`): runs the military industrial organizations, special projects, intelligence agency and faction goals of your mod. You choose the traits and policies of organizations, the prototype rewards of projects, the upgrades of the agency and the faction templates on screen. Each has a second button that gives it at once, whatever its conditions are.
+- **Another tree**: `load_focus_tree` really changes to the new tree, on screen as well. `←` brings the old one back.
 - **Try everything**: runs every focus reward, decision and event option once on a copy of the game and finds misspelt commands. Your running game stays as it is.
 - **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
 - **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
 
-Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. There are no occupation laws or garrison templates; the troops in a state hold resistance down. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. There are no garrison templates; the troops in a state hold resistance down. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
 
-Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+Not simulated: operatives, operations and raids. A condition that depends on them is shown as unknown and you choose its answer. Numbers that the files of a mod do not hold, such as the funds an organization needs to grow or the time it takes to set up a project, are estimates of the studio and are marked as such on screen. The report lists every command the studio does not know, so nothing is skipped silently.
 
 ### The ready-made world
 

@@ -131,7 +131,7 @@ def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) ->
     """Point the server at a mod folder and a data folder. Must run before serving."""
     global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN, GAME_ROOT, READY_MADE
     global DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR
-    global EXPORTS_DIR, EVENT_DRAFTS_DIR, EVENT_PICS_DIR, FAVORITES_FILE
+    global EXPORTS_DIR, EVENT_DRAFTS_DIR, SCENARIOS_DIR, EVENT_PICS_DIR, FAVORITES_FILE
     CONFIG = config
     _PARSED.clear()
     _TREE_CACHE.clear()
@@ -147,11 +147,12 @@ def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) ->
     SNAPSHOTS_DIR = DRAFTS_DIR / ".snapshots"
     EXPORTS_DIR = DRAFTS_DIR / "exports"
     EVENT_DRAFTS_DIR = DRAFTS_DIR / ".events"
+    SCENARIOS_DIR = DRAFTS_DIR / ".scenarios"
     EVENT_PICS_DIR = DRAFTS_DIR / "event_pics"
     FAVORITES_FILE = DRAFTS_DIR / ".favorites.json"
     for folder in (
         DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR,
-        EXPORTS_DIR, EVENT_DRAFTS_DIR, EVENT_PICS_DIR,
+        EXPORTS_DIR, EVENT_DRAFTS_DIR, SCENARIOS_DIR, EVENT_PICS_DIR,
     ):
         folder.mkdir(parents=True, exist_ok=True)
     STUDIO_TOKEN = get_or_create_token(token_file)
@@ -1299,9 +1300,11 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "gfx/interface/goals", "history/countries", "history/states", "common/ideas", "common/characters",
                   "common/scripted_effects", "common/scripted_triggers", "common/country_leader", "common/decisions",
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
-                  "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/technologies",
+                  "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/state_category", "common/occupation_laws", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod"]
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod",
+                  "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
+                  "common/equipment_groups"]
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1369,6 +1372,10 @@ def tree_tag(stem: str, head: str) -> str:
         return prefix
     m = re.search(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", head)
     return m.group(1) if m else stem[:3].upper()
+
+
+def tree_id(head: str) -> str:
+    return next((v.strip('"') for k, _op, v, is_block in iter_entries(head) if k == "id" and not is_block), "")
 
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1576,9 +1583,17 @@ def squeeze(body: str) -> str:
     return re.sub(r'("(?:\\.|[^"\\\n])*")|\s+', lambda m: m[1] or " ", body).strip()
 
 
+_CONSTANT_RE = re.compile(r"^\s*@(\w+)\s*=\s*([-\d.]+)", re.M)
+
+
 def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
     """(name, body) of the top-level blocks of a script, or of the blocks inside each `wrapper = { }`."""
-    top = [(key, body) for key, _op, body, is_block in iter_entries(strip_comments(text)) if is_block]
+    text = strip_comments(text)
+    if "@" in text:  # the constants of a file: @small = 0.05
+        constants = dict(_CONSTANT_RE.findall(text))
+        if constants:
+            text = re.sub(r"(?<![\w@])@(\w+)(?!\s*=)", lambda m: constants.get(m[1], m[0]), text)
+    top = [(key, body) for key, _op, body, is_block in iter_entries(text) if is_block]
     if not wrapper:
         return top
     return [(k, b) for key, body in top if key == wrapper for k, _op, b, sub in iter_entries(body) if sub]
@@ -1625,7 +1640,10 @@ def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
             elif low == "dependencies":
                 tech["needs"] = [k for k, *_rest in iter_entries(value)]
             elif low == "enable_building":
-                tech["gives"] += [v for k, _o, v, sub in iter_entries(value) if k == "building" and not sub]
+                made = {k: v for k, _o, v, sub in iter_entries(value) if not sub}
+                if made.get("building"):
+                    tech["gives"].append(made["building"])
+                    tech.setdefault("lv", {})[made["building"]] = script_number(made.get("level", "1"), 1)
             elif low in ("allow", "allow_branch", "on_research_complete"):
                 tech[low] = squeeze(value)
             elif re.search(r"infantry|army|armou?r|tank|mobile|motor|mech|artill|cavalry", low):
@@ -1672,6 +1690,7 @@ def parse_equipment(text: str, rel: str) -> dict[str, dict]:
                     "res": numbers(top["resources"]) if "resources" in top else None,
                     "on": int(top.get("active") == "yes"), "no": int(top.get("is_buildable") == "no"), "if": squeeze(top.get("can_be_produced", "")),
                     "kind": top.get("interface_category") or top.get("type", "").split(" ")[0], "parts": top.get("module_slots") and 1}
+            item["ty"] = " ".join(dict.fromkeys(w for w in f"{top.get('type', '')} {top.get('interface_category', '')}".replace("{", " ").replace("}", " ").split() if w))
             item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
             item["w"] = {short: number(top[key]) for key, short in FIGHT_VALUES.items() if key in top} if not item["sea"] else None
         # A price of its own may be 0; everything else is left out when it is empty.
@@ -1807,7 +1826,8 @@ DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREA
            "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
            "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
            "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT", "LAND_COMBAT_ORG_DAMAGE_MODIFIER", "LAND_COMBAT_STR_DAMAGE_MODIFIER",
-           "LAND_COMBAT_ORG_DICE_SIZE", "LAND_COMBAT_STR_DICE_SIZE", "BASE_CHANCE_TO_AVOID_HIT", "CHANCE_TO_AVOID_HIT_AT_NO_DEF"}
+           "LAND_COMBAT_ORG_DICE_SIZE", "LAND_COMBAT_STR_DICE_SIZE", "BASE_CHANCE_TO_AVOID_HIT", "CHANCE_TO_AVOID_HIT_AT_NO_DEF",
+           "MAX_SHARED_SLOTS", "INFRASTRUCTURE_RESOURCE_BONUS"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -1895,6 +1915,8 @@ def meant_for(tag: str, *bodies: str) -> bool:
 
 
 PROVINCE_BUILDINGS = {"naval_base", "bunker", "coastal_bunker"}
+# What the history of a state says once, in a place of its own; all the rest there is script that runs on the first day.
+STATE_HISTORY = {"owner", "controller", "add_core_of", "victory_points", "buildings"}
 
 
 def parse_states(text: str, _rel: str) -> list[dict]:
@@ -1918,19 +1940,38 @@ def parse_states(text: str, _rel: str) -> list[dict]:
         later = [[k, squeeze(v)] for k, _op, v, sub in entries if sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", k)]
         if later:
             state["later"] = later
+        first = [f"{k} {op} {{ {squeeze(v)} }}" if sub else f"{k} {op} {v}" for k, op, v, sub in entries
+                 if k and k not in STATE_HISTORY and not (sub and re.fullmatch(r"[\d.]+", k))]
+        if first:
+            state["do"] = " ".join(first)
+        held = next((v for k, _op, v, sub in entries if k == "controller" and not sub), "")
+        if held and held != state["owner"]:
+            state["con"] = held
+        if top.get("impassable") == "yes":
+            state["no"] = 1
+        if "buildings_max_level_factor" in top:
+            state["bf"] = script_number(top["buildings_max_level_factor"], 1)
         # For the map alone: the provinces, and the towns among them with their worth.
         towns = [v.split() for k, _op, v, sub in entries if k == "victory_points" and sub]
         state["map"] = (" ".join(top.get("provinces", "").split()), [[t[0], script_number(t[1], 0)] for t in towns if len(t) == 2])
         worth = sum(max(0, t[1]) for t in state["map"][1])
         if worth:
             state["vp"] = worth
+            state["tw"] = [t for t in state["map"][1] if t[1] > 0]
         # Ports count together; of the fortresses the usual level counts, since a front meets most of them.
         built: dict[str, list] = {}
+        places: dict[str, dict] = {}  # province -> its own buildings
         for name, _op, blk, is_block in entries:
-            for _province, _o, inner, sub in iter_entries(blk) if name == "buildings" and is_block else ():
+            for province, _o, inner, sub in iter_entries(blk) if name == "buildings" and is_block else ():
                 for k, _o2, v, deeper in iter_entries(inner) if sub else ():
+                    if not deeper:
+                        places.setdefault(province, {})[k] = script_number(v, 0)
                     if k in PROVINCE_BUILDINGS and not deeper:
                         built.setdefault(k, []).append(script_number(v, 0))
+        if places:
+            state["pb"] = places
+        if state["map"][0]:
+            state["p"] = state["map"][0]
         for k, levels in built.items():
             state["b"][k] = sum(levels) if k == "naval_base" else round(sum(levels) / len(levels))
         states.append(state)
@@ -1953,7 +1994,9 @@ def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
     sprites = parse_files(ref, "check gfx", inside(".gfx", "interface/"), modcheck.read_sprites)
     library = play_library(ref, bundle)
     known = {"event": library["events"], "idea": library["ideas"], "decision": {d[1] for d in library["decisions"]}, "category": library["categories"],
-             "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"]}
+             "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"],
+             "org": library["orgs"], "policy": library["orgPolicies"], "spec": library["specs"], "reward": library["rewards"], "project": library["projects"],
+             "upgrade": agency_upgrades(library["agency"]), "goal": library["alliances"], "rule": library["alliances"], "template": library["alliances"]}
     if GAME_ROOT:
         ids = read_game_tables("common/national_focus", ".txt", lambda text: dict.fromkeys(re.findall(r"\bid\s*=\s*([\w.\-]+)", strip_comments(text)), ""))
         known.update(focus=ids, tree=ids, text=game_localisation())
@@ -2116,6 +2159,42 @@ def ready_countries(ref: str, bundle: dict, lang: str) -> dict:
     return {"dates": dates, "countries": sorted(countries, key=lambda c: (-max(sum(a[2:5]) for a in c["at"].values()), c["tag"]))}
 
 
+def coastal_provinces(ref: str, bundle: dict) -> set[str]:
+    """Provinces by the sea, as the list of the map says; empty where only the packed picture is there."""
+    parts = map_parts(ref, bundle)
+    if not parts:
+        return set()
+    return parse_files(ref, "coast", [parts[1]], lambda text, _rel: {
+        row[0] for line in text.splitlines() if len(row := line.split(";")) > 5 and row[4] == "land" and row[5].strip().lower() == "true"})[0][1]
+
+
+# Military industrial organizations, special projects, the intelligence agency and what a faction wants.
+INSTITUTIONS = {
+    "orgs": "common/military_industrial_organization/organizations", "orgPolicies": "common/military_industrial_organization/policies",
+    "projects": "common/special_projects/projects", "rewards": "common/special_projects/prototype_rewards",
+    "specs": "common/special_projects/specialization", "agency": "common/intelligence_agency_upgrades",
+    "alliances": "common/factions", "gearGroups": "common/equipment_groups",
+}
+
+
+def agency_upgrades(branches: dict[str, str]) -> set[str]:
+    return {name for body in branches.values() for name, _op, _inner, is_block in iter_entries(body) if is_block}
+
+
+def pick_institutions(library: dict, tag: str) -> dict[str, dict[str, str]]:
+    """Those that a country can have, and what they are built on."""
+    kept = {kind: dict(library[kind]) for kind in INSTITUTIONS}
+    for kind in ("orgs", "projects"):
+        kept[kind] = {k: v for k, v in library[kind].items() if meant_for(tag, v)}
+        todo = list(kept[kind].values())
+        while todo:  # one may be made from another, which only others can have
+            for name in re.findall(r"\binclude\s*=\s*([\w.\-]+)", todo.pop()):
+                if name in library[kind] and name not in kept[kind]:
+                    kept[kind][name] = library[kind][name]
+                    todo.append(library[kind][name])
+    return kept
+
+
 def _play_library(ref: str, bundle: dict) -> dict:
     def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
         return source_files(ref, bundle["files"], folder, ext)
@@ -2130,6 +2209,13 @@ def _play_library(ref: str, bundle: dict) -> dict:
     def joined(kind: str, folder: str, parse) -> list:
         return [item for part in read(kind, folder, parse) for item in part]
 
+    def own_and_all(kind: str, folder: str, parse) -> tuple[list, list]:
+        parts = list(parse_files(ref, kind, files(folder), parse))
+        origin = {rel: v for rel, v in files(folder)}
+        return [x for rel, part in parts if origin[rel] != FROM_GAME for x in part], [x for _rel, part in parts for x in part]
+
+    own_decisions, decisions = own_and_all("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel))
+    own_actions, actions = own_and_all("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")])
     states, numbers = [s for part in read("states", "history/states", parse_states) for s in part], {}
     countries, bookmarks = files("history/countries"), files("common/bookmarks")
     if READY_MADE:
@@ -2137,6 +2223,9 @@ def _play_library(ref: str, bundle: dict) -> dict:
         told = {rel.rsplit("/", 1)[1][:3] for rel, v in countries if v != FROM_GAME}
         countries = [(rel, v) for rel, v in countries if v != FROM_GAME or rel.rsplit("/", 1)[1][:3] not in told]
         bookmarks = [b for b in bookmarks if b[1] != FROM_GAME] or bookmarks
+    coast = coastal_provinces(ref, bundle)
+    for s in states if coast else ():
+        s["sea"] = " ".join(p for p in s["map"][0].split() if p in coast)
     ideas = {k: v for part in read("ideas", "common/ideas", parse_ideas) for k, v in part.items()}
     if READY_MADE:  # the ready-made focuses give spirits; a mod with ideas of its own only does not lose those
         for rel in game_files("common/ideas"):
@@ -2157,15 +2246,19 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "dynamic": blocks("common/dynamic_modifiers"),
         "ideologies": blocks("common/ideologies", "ideologies"),
         "categories": blocks("common/decisions/categories"),
-        "decisions": joined("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)),
+        "decisions": decisions,
+        "ownDecisions": own_decisions,
         "states": [{k: v for k, v in s.items() if k != "map"} for s in states],
         "ground": [(s["id"], *s["map"]) for s in states],
         "tags": dict(joined("tags", "common/country_tags", lambda text, _rel: tag_line.findall(strip_comments(text)))),
         "bookmarks": [mark for _rel, part in parse_files(ref, "bookmarks", bookmarks, parse_bookmarks) for mark in part],
-        "onActions": joined("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]),
+        "onActions": actions,
+        "ownActions": own_actions,
         "events": {ev["id"]: ev for ev in read_events(ref, bundle)},
         "ideaTags": blocks("common/idea_tags", "idea_categories"),
         "buildings": blocks("common/buildings", "buildings"),
+        "stateCats": blocks("common/state_category", "state_categories"),
+        "occupation": blocks("common/occupation_laws", "occupation_laws"),
         "techs": {k: v for part in read("technologies", "common/technologies", parse_technologies) for k, v in part.items()},
         "resources": list(blocks("common/resources", "resources")),
         "statics": blocks("common/modifiers"),
@@ -2175,6 +2268,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
+        **{kind: blocks(folder) for kind, folder in INSTITUTIONS.items()},
         "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
                                                         lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
                           if (m := defined.search(body))},
@@ -2282,27 +2376,28 @@ def drafts_of(tag: str, full: bool = False) -> list[Path]:
     return sorted(p for folder in folders for p in folder.glob("*.json")) if full else [folder / f"{tag}.json" for folder in folders]
 
 
-def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False) -> dict:
-    """full: the other countries play their own trees, events and decisions too, as they do for who only watches."""
+def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False, calm: bool = False) -> dict:
+    """full: the other countries play their own trees, events and decisions too, as they do for who only watches.
+    calm: a laboratory for the mod. What the game or the ready-made world would let happen by itself is left out."""
     library = play_library(ref, bundle)
     watching = tag == OBSERVER
     full = full or watching
     anyone = OBSERVER if full else tag
     ready = ready_tree(library, tag, lang) if READY_MADE and not watching else None
     trees = ready_trees(library, lang) if READY_MADE and full else {}
-    history = ready_history(library, tag, lang, full)
+    history = [] if calm else ready_history(library, tag, lang, full)
     own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
     start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
     if all(v == FROM_GAME for _rel, v in own):
         start = renumber(start, library["numbers"])
     if READY_MADE and not any(re.search(r"\b(corps_commander|field_marshal|navy_leader)\b", library["characters"].get(w, "")) for w in set(_WORD_RE.findall(start))):
         start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
-    decisions = [d for d in library["decisions"]
+    decisions = [d for d in library["decisions" if not calm else "ownDecisions"]
                  if meant_for(anyone, d[2]) and meant_for(anyone, library["categories"].get(d[0], ""))]
     repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
                            r"(daily|weekly|monthly)(_" + (TAG_PATTERN if full else tag) + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
                            r"peaceconference_ended|state_control_changed|create_faction|join_faction|guarantee)")
-    on_actions = [a for a in library["onActions"] if repeating.fullmatch(a[0])]
+    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if repeating.fullmatch(a[0])]
     all_events = library["events"]
     # Events that fire by themselves in this country; the others follow once something calls them.
     events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(anyone, *ev["extra"])}
@@ -2325,6 +2420,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
             guis[name] = body
     windows = pick_windows(ref, bundle, guis)
     texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
+    texts += [s["do"] for s in library["states"] if "do" in s]
+    institutions = pick_institutions(library, anyone)
+    texts += [body for blocks in institutions.values() for body in blocks.values()]
     tags = {s["owner"] for s in library["states"]}
     if full:  # whoever leads or advises any of them
         files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
@@ -2334,6 +2432,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     picked: dict[str, dict] = {kind: {} for kind in kinds}
     picked["ideas"].update(hired)
     words: set[str] = set()
+    # The trees that a script can load, by their own id. The country of the page has its files in the texts already.
+    trees_by_id = {tree_id(t["head"]): t for t in bundle["trees"].values()}
+    loads: list[str] = []
     while texts:
         fresh = "\n".join(texts)
         texts = []
@@ -2343,6 +2444,10 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
             for name in new_words & library[kind].keys():
                 picked[kind][name] = library[kind][name]
                 texts.append(library[kind][name]["body"] if kind == "ideas" else library[kind][name])
+        for name in new_words & trees_by_id.keys():
+            loads.append(name)
+            if not full and trees_by_id[name]["tag"] != tag:
+                texts.append(json.dumps(trees_by_id[name]["focuses"], ensure_ascii=False))
         called = {eid: all_events[eid] for eid in new_words & all_events.keys() - events.keys()}
         missing = {w for w in new_words if _EVENT_ID_RE.fullmatch(w)} - all_events.keys()
         if missing and GAME_ROOT:
@@ -2367,8 +2472,11 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     names |= {facts["faction"] for value in nations.values() for _date, facts in value if facts.get("faction")}
     names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
     names |= {d[0] for d in decisions} | {name for name, *_rest in library["bookmarks"]}
-    names |= {*slots, *library["ideaTags"], *library["buildings"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
+    names |= {*slots, *library["ideaTags"], *library["buildings"], *library["stateCats"], *library["occupation"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
     names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
+    names |= {name for blocks in institutions.values() for name in blocks}
+    names |= {f"{name}_{token}" for name, body in institutions["orgs"].items() for token in re.findall(r"\btoken\s*=\s*([\w.\-]+)", body)}
+    names |= {f"{tag}_{n}" for kind in ("orgs", "projects") for n in institutions[kind]}
     techs = library["techs"]
     plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
              *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
@@ -2411,6 +2519,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "map": map_info(ref, bundle, lang)["v"],
         "start": start,
         **picked,
+        **institutions,
         "ideologies": library["ideologies"],
         "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
         "decisions": decisions,
@@ -2419,8 +2528,11 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "bookmarks": library["bookmarks"],
         "onActions": on_actions,
         "events": list(events.values()),
+        "loads": sorted(loads),
         "ideaTags": library["ideaTags"],
         "buildings": library["buildings"],
+        "stateCats": library["stateCats"],
+        "occupation": library["occupation"],
         "techs": techs,
         "resources": library["resources"],
         "equipment": equipment,
@@ -2953,6 +3065,11 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"drafts": docs, "versions": versions}, cache="no-store")
             return
 
+        if path == "/api/scenarios":
+            docs, versions = load_all_docs(SCENARIOS_DIR)
+            self.send_json(200, {"drafts": docs, "versions": versions}, cache="no-store")
+            return
+
         if path == "/api/drafts":
             docs, versions = load_all_docs(DRAFTS_DIR)
             self.send_json(200, {"drafts": docs, "versions": versions}, cache="no-store")
@@ -3020,7 +3137,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_bytes(404, "text/plain", b"Not found")
             return
 
-        m_snap_get = re.match(r"^/api/(drafts|event_drafts)/(" + TAG_PATTERN + r")/snapshots$", path)
+        m_snap_get = re.match(r"^/api/(drafts|event_drafts|scenarios)/(" + TAG_PATTERN + r")/snapshots$", path)
         if m_snap_get:
             kind, tag = m_snap_get.groups()
             sdir = SNAPSHOTS_DIR / (self.doc_folders(kind)[1] + tag)
@@ -3120,11 +3237,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": f"Invalid tag: {tag}"})
                 return
             bundle = build_ref_bundle(ref, commit_key)
-            full = qs.get("full", [""])[0] == "1" or tag == OBSERVER
+            full, calm = qs.get("full", [""])[0] == "1" or tag == OBSERVER, qs.get("calm", [""])[0] == "1" and tag != OBSERVER
             saved = tuple((p.name, p.stat().st_mtime_ns if p.is_file() else 0) for p in drafts_of(tag, full))
             lang = self.language()
-            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, full, saved, asset_version(bundle)),
-                                  lambda: build_play_data(ref, bundle, tag, lang, full), cache="no-cache")
+            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, full, calm, saved, asset_version(bundle)),
+                                  lambda: build_play_data(ref, bundle, tag, lang, full, calm), cache="no-cache")
             return
 
         if path == "/api/countries":
@@ -3357,7 +3474,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"ok": True, "focuses": focuses, "head": head})
             return
 
-        m_snap_post = re.match(r"^/api/(drafts|event_drafts)/(" + TAG_PATTERN + r")/snapshots$", path)
+        m_snap_post = re.match(r"^/api/(drafts|event_drafts|scenarios)/(" + TAG_PATTERN + r")/snapshots$", path)
         if m_snap_post:
             payload = self.read_json(MAX_DRAFT_BYTES)
             if payload is None:
@@ -3375,7 +3492,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"ok": True, "id": snap_id, "label": label, "nodeCount": doc_size(draft_obj)})
             return
 
-        m_snap_res = re.match(r"^/api/(drafts|event_drafts)/(" + TAG_PATTERN + r")/snapshots/restore$", path)
+        m_snap_res = re.match(r"^/api/(drafts|event_drafts|scenarios)/(" + TAG_PATTERN + r")/snapshots/restore$", path)
         if m_snap_res:
             payload = self.read_json(64 * 1024)
             if payload is None:
@@ -3466,7 +3583,7 @@ class StudioHandler(BaseHTTPRequestHandler):
     @staticmethod
     def doc_folders(kind: str) -> tuple[Path, str]:
         """(folder with the drafts, prefix of their snapshot folder)"""
-        return (DRAFTS_DIR, "") if kind == "drafts" else (EVENT_DRAFTS_DIR, "events/")
+        return {"drafts": (DRAFTS_DIR, ""), "event_drafts": (EVENT_DRAFTS_DIR, "events/"), "scenarios": (SCENARIOS_DIR, "scenarios/")}[kind]
 
     def decode_upload(self, payload: dict, max_bytes: int) -> tuple[bytes, str] | None:
         ext = str(payload.get("ext") or ".png").lower()
@@ -3553,7 +3670,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if not authed:
             self.send_json(401, {"error": "Unauthorized"})
             return
-        m = re.match(r"^/api/(drafts|event_drafts)/(" + TAG_PATTERN + r")$", parsed.path)
+        m = re.match(r"^/api/(drafts|event_drafts|scenarios)/(" + TAG_PATTERN + r")$", parsed.path)
         if not m:
             self.send_json(404, {"error": "Not found"})
             return
@@ -3561,7 +3678,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         data = self.read_json(MAX_DRAFT_BYTES)
         if data is None:
             return
-        if not isinstance(data.get("nodes" if kind == "drafts" else "events"), list):
+        if not isinstance(data.get({"drafts": "nodes", "event_drafts": "events", "scenarios": "tests"}[kind]), list):
             self.send_json(400, {"error": "Invalid draft"})
             return
         if not data.get("updatedAt"):

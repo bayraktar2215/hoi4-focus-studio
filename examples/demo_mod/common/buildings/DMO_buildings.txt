@@ -1,0 +1,12 @@
+# The place where special projects are worked on. It takes no building slot.
+buildings = {
+	DMO_institute = {
+		base_cost = 9000
+		icon_frame = 1
+		value = 5
+		damage_factor = 0.1
+		level_cap = { state_max = 1 }
+		specialization = DMO_field_research
+		always_shown = yes
+	}
+}

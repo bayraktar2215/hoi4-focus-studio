@@ -1,0 +1,3 @@
+DMO_field_research = {
+	color = { 90 160 200 }
+}

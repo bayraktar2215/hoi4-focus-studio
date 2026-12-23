@@ -5059,7 +5059,8 @@
   function dropPainter() {
     atlas.painter = null;
     mapGl.classList.add('hidden');
-    if (atlas.data && atlas.open) { atlas.data.dressed = false; tintMap(); }
+    if (atlas.data) atlas.data.dressed = false;
+    tintMap();
   }
 
   const mapKey = () => `${state.ref}|${play.data.play.map}`;
@@ -5368,7 +5369,7 @@
     const box = [Math.min(...some.map(i => m.x0[i])), Math.min(...some.map(i => m.y0[i])), Math.max(...some.map(i => m.x1[i])), Math.max(...some.map(i => m.y1[i]))];
     const W = mapStage.clientWidth, H = mapStage.clientHeight, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * 0.4, W / (box[2] - box[0] + 1) / room, (H - 150) / (box[3] - box[1] + 1) / room));
     // Not more of the outside than there has to be; the bars above and below may cover it.
-    const within = (at, all, seen, before, after) => (all + before + after <= seen ? at : Math.max(-before, Math.min(all + after - seen, at)));
+    const within = (at, all, seen, before, after) => (all + before + after <= seen ? (all - seen + after - before) / 2 : Math.max(-before, Math.min(all + after - seen, at)));
     const to = { k, x: within((box[0] + box[2]) / 2 - W / 2 / k, m.w, W / k, 0, 0), y: within((box[1] + box[3]) / 2 - (H - 40) / 2 / k, m.h, H / k, 50 / k, 130 / k) };
     if (smooth) flyTo(to, 420); else { Object.assign(atlas, to, { fly: null }); askMap(); }
     return true;

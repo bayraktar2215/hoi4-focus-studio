@@ -22,13 +22,13 @@ const packed = (rows, table) => {
   return zlib.gzipSync(Buffer.concat([head, list, ...lines.map((line, y) => (y ? line.map((v, i) => v ^ lines[y - 1][i]) : line))]));
 };
 // The worker, and a function that gives it a job.
-const worker = (picture) => {
+const worker = (...pictures) => {
   const waiting = new Map(), self = { postMessage: ({ no, answer, error }) => { const [done, fail] = waiting.get(no); if (error) fail(new Error(error)); else done(answer); } };
   class ImageData { constructor(width, height) { this.data = new Uint8ClampedArray(width * height * 4); this.width = width; this.height = height; } }
   vm.runInNewContext(source, {
     self, setTimeout, performance, Response, DecompressionStream, TextDecoder, ImageData,
     createImageBitmap: async (image) => ({ points: [...new Uint32Array(image.data.buffer)], width: image.width }),
-    fetch: async () => (picture ? new Response(picture) : new Response('', { status: 404 })),
+    fetch: async () => { const picture = pictures.shift(); return picture ? new Response(picture) : new Response('', { status: 404 }); },
   });
   let no = 0;
   return (job, data) => new Promise((done, fail) => { waiting.set(++no, [done, fail]); self.onmessage({ data: { job, no, ...data } }); });
@@ -93,6 +93,17 @@ check('without a graphics card only what changed is painted again, with the same
   eq([before[0], before[7]], [red, blue]);
   eq(before[3] !== red, true, 'the border');
   eq(await paint(twice, looks.after), await paint(once, looks.after));
+});
+
+check('another map takes the place of the one before', async () => {
+  const ask = worker(packed(drawn('aacc', 'aacc'), TABLE), packed(drawn('cccaaa', 'cccaaa', 'cccaaa'), TABLE)), red = 0xff0000ff, blue = 0xffff0000;
+  const view = { x: 0, y: 0, k: 10, scale: 10, W: 40, H: 20, wide: 1 }, look = () => ({ fill: Uint32Array.from([0, red, blue, 0]), own: Uint16Array.from([0, 2, 3, 65535]) });
+  for (const [size, first] of [[8, red], [18, blue]]) {
+    await ask('read', { url: '', states: STATES, towns: [] });
+    const { points } = (await ask('base', look())).picture;
+    eq([points.length, points[0]], [size, first]);
+    eq((await ask('sharp', { view })).picture.points[0], first, 'the sharp view');
+  }
 });
 
 check('a view is painted sharp, and a newer one replaces it', async () => {

@@ -571,8 +571,11 @@ check('the graphics card and the worker draw the same map', async (p) => {
   eq(alike(await look(), rgbOf(await tint(p, 904))), true, 'drawn by the graphics card');
   await p.evaluate(() => { play.game.run('transfer_state = 904'); drawPlay(true); });
   eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'after the state changed hands');
+  await p.keyboard.press('m');
   await p.evaluate(() => atlas.painter.gl.getExtension('WEBGL_lose_context').loseContext());
-  await p.waitForFunction(() => !atlas.painter && atlas.data.base);
+  await p.waitForFunction(() => !atlas.painter);
+  await p.keyboard.press('m');
+  await p.waitForFunction(() => atlas.data.base && !atlas.fly);
   eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'the worker takes over');
 });
 

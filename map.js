@@ -186,7 +186,7 @@ void main() {
 
   /* ------------------------------------------------------------------ the worker */
 
-  let map = null, newest = 0;
+  let map = null, newest = 0, paint = null, fine = null;
   const pause = () => new Promise(done => setTimeout(done));
 
   async function unpack(url) {
@@ -262,6 +262,8 @@ void main() {
       }
     }
     for (let i = 0; i < mixed.length; i++) if (mixed[i]) cells[i] |= MIXED;
+    paint = fine = null;  // they belong to the map before
+    newest = 0;
     map = { w, h, n, cells, x0, y0, x1, y1, area, cx, cy, near: [...near].map(p => [Math.floor(p / 65536), p % 65536]) };
     const copy = cells.slice(), found = towns.map((_, i) => (tn[i] ? [tx[i] / tn[i] + 0.5, ty[i] / tn[i] + 0.5] : null));
     return [{ w, h, n, cells: copy, shore, x0, y0, x1, y1, area, cx, cy, towns: found }, [copy.buffer, shore.buffer]];
@@ -330,7 +332,6 @@ void main() {
   /* ----- painting without a graphics card */
 
   const WATER = 0xff41301f, dark = (c, t) => { const f = (s, d) => Math.round((c >> s & 255) * (1 - t) + d * t) << s; return (0xff000000 | f(0, 9) | f(8, 11) | f(16, 14)) >>> 0; };
-  let paint = null;
   function dress({ fill, own }) {
     const { w, h, n, cells, x0, y0, x1, y1, area } = map, first = !paint;
     if (first) { const image = new ImageData(w, h); paint = { image, pixels: new Uint32Array(image.data.buffer), rim: new Uint32Array(n + 2), edge: new Uint32Array(n + 2) }; }
@@ -353,7 +354,6 @@ void main() {
   async function base(look) { dress(look); const picture = await createImageBitmap(paint.image); return [{ picture, w: map.w, h: map.h }, [picture]]; }
 
   // The part in view at the sharpness of the screen, in short steps: a newer view makes this one pointless.
-  let fine = null;
   async function sharp({ no, view }) {
     const { cells, w, h } = map, { x: left, y: above, scale, W, H, wide } = view, step = 1 / scale;
     if (!fine || fine.key !== `${left} ${above} ${scale} ${W} ${H}`) {

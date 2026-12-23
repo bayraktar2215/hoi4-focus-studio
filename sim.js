@@ -350,7 +350,8 @@
       return all;
     }
     const WORKS = { ...FACTORIES };  // buildings that count as factories; a mod may have more of them, see `yards`
-    const landlord = (c) => (typeof c.s === 'string' ? c.s : (stateOf(c.s) || {}).owner);
+    // A scope is a country, a state or a thing of a country: 'mio:GER:token', see below.
+    const landlord = (c) => (typeof c.s === 'string' ? (c.s.length > 3 ? c.s.slice(4, 7) : c.s) : (stateOf(c.s) || {}).owner);
     const here = (c) => country(landlord(c));
     // Only the country being played is simulated; numbers of the others are not known.
     const mine = (c, read) => (landlord(c) === tag ? read(country(tag)) : null);
@@ -431,6 +432,8 @@
       for (const id in c.dyn) if (applies(id, self(t))) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
       for (const [b, y] of grants) for (const id of heldBy(t)) { const s = stateOf(id); if (s.b[b] && (!y.for.length || y.for.includes(t))) add(y.land.map(([k, n]) => [k, n * sound(s, b)])); }
       for (const id in mindOf(t).dec) { const d = decisions.get(id); if (d) add(d.numbers); }
+      if (c.spy) { for (const id in c.spy.up) for (const l of ((upgradesKnown.get(id) || NOTHING).levels || NONE).slice(0, c.spy.up[id])) add(l.mods); add(spyWorks(t)); }
+      if (c.fac && W.fac[c.fac] && W.fac[c.fac].r) for (const r of Object.values(W.fac[c.fac].r)) if (pactRules.has(r)) add(pactRules.get(r).mods);
       sum.goods = goods;  // the factors of consumer goods multiply
       return sum;
     }
@@ -459,7 +462,8 @@
       const s = stability(t), effect = s < 0.5 ? (s - 0.5) : (s - 0.5) * 0.4;
       const gain = DAILY_POWER + mod(t, 'political_power_gain'), factor = mod(t, 'political_power_factor');
       const focus = mindOf(t).focus ? FOCUS_POWER : 0;
-      return { gain, factor, stability: effect, focus, daily: gain * Math.max(0, 1 + factor + effect) - focus };
+      const orgs = t === tag && haveOrgs ? orgCosts(country(t)) : 0;  // what designers and makers cost a day
+      return { gain, factor, stability: effect, focus, orgs, daily: gain * Math.max(0, 1 + factor + effect) - focus - orgs };
     }
     // How many of its people a state sends: from land that was taken few come.
     function willing(s, t) {
@@ -493,7 +497,7 @@
     const FOUR_COLOURS = { democratic: [62, 108, 184], communism: [166, 56, 48], fascism: [132, 96, 58], neutrality: [116, 124, 134] };
     const ideologyName = (g) => text(g) || FOUR_NAMES[g] || g;
     const stateName = (id) => { const s = stateOf(id); return !s ? T('Eyalet {0}', id) : s.made ? T('Bir eyalet') : s.label || text(s.name) || T('Eyalet {0}', id); };
-    const scopeName = (s) => (typeof s === 'string' ? countryName(s) : stateName(s));
+    const scopeName = (s) => (typeof s === 'string' ? (s.length > 3 ? thingName(s) : countryName(s)) : stateName(s));
     const BUILDINGS = {
       industrial_complex: T('Sivil fabrika'), arms_factory: T('Askeri fabrika'), dockyard: T('Tersane'), infrastructure: T('Altyapı'),
       air_base: T('Hava üssü'), naval_base: T('Deniz üssü'), bunker: T('Kara tahkimatı'), coastal_bunker: T('Kıyı tahkimatı'),
@@ -538,7 +542,7 @@
           }
           if (/^GetDate/.test(what)) return showDate(W.day);
           if (s === undefined || s === null || s === 0) return m;
-          const own = typeof s === 'string' ? s : (stateOf(s) || {}).owner;
+          const own = landlord({ s });
           if (/^GetName/.test(what)) return scopeName(s);
           if (what === 'GetTag') return own || m;
           if (/^GetAdjective/.test(what)) return text(`${own}_ADJ`) || countryName(own);
@@ -586,7 +590,7 @@
         case 'PREV': return c => (c.p ? c.p.s : c.s);
         case 'FROM': return c => c.f;
         case 'OWNER': return landlord;
-        case 'CONTROLLER': return c => (typeof c.s === 'number' ? holder(c.s) || undefined : c.s);
+        case 'CONTROLLER': return c => (typeof c.s === 'number' ? holder(c.s) || undefined : landlord(c));
         case 'CAPITAL': case 'CAPITAL_SCOPE': return c => { const t = landlord(c), cap = country(t).cap; return stateOf(cap) ? cap : ownedBy(t)[0]; };
         case 'OVERLORD': return c => here(c).lord || undefined;
         case 'FACTION_LEADER': return c => { const f = W.fac[here(c).fac]; return f ? f.lead : undefined; };
@@ -595,6 +599,9 @@
       if (key.startsWith('event_target:')) { const n = key.slice(13); return (c) => ((c || NOTHING).o && c.o.tg && n in c.o.tg ? c.o.tg[n] : W.tgt[n]); }
       if (key.startsWith('var:')) { const v = number(key.slice(4)); return typeof v === 'function' ? (c) => { const s = v(c); return s === null ? undefined : s; } : () => v; }
       if (isTag(key)) return () => key;
+      if (key.startsWith('mio:')) { const id = key.slice(4); return (c) => { const t = c && landlord(c); return t && (play.orgs || NOTHING)[id] !== undefined && orgsOf(t).includes(id) ? thing('mio', t, id) : undefined; }; }
+      if (key.startsWith('sp:')) { const id = key.slice(3); return c => (c && landlord(c) ? thing('spp', landlord(c), id) : undefined); }
+      if (play.characters && play.characters[key] !== undefined) return c => (c && landlord(c) && country(landlord(c)).men[key] ? thing('man', landlord(c), key) : undefined);
       if (/^\d+$/.test(key)) {
         const id = Number(key);
         if (!statesKnown || baseStates.has(id)) return () => id;
@@ -636,12 +643,12 @@
           if (world) return W.gv;
           if (!at && (key in c.t || `${key}^` in c.t)) return c.t;
           const { s } = context(c);
-          return typeof s === 'string' ? country(s).v : (stateOf(s) || {}).v || NONE;
+          return typeof s === 'string' ? (s.length > 3 ? boxOfThing(s) : country(s)).v : (stateOf(s) || {}).v || NONE;
         },
         write(c) {  // the sums of modifiers are thrown away here: read what the new value needs before
           if (world) { if (moving) { modifiers.clear(); stir(); } return W.gv; }
           const { s } = context(c);
-          if (typeof s === 'string') { if (moving) { touch(s); stir(); } return country(s).v; }
+          if (typeof s === 'string') { if (s.length > 3) return boxOfThing(s, true).v; if (moving) { touch(s); stir(); } return country(s).v; }
           const x = writeState(s);
           if (moving) stir();
           return x ? x.v || (x.v = {}) : {};
@@ -935,8 +942,8 @@
       let f = null, asks = false;
       const { k, v, op } = e;
       if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { damaged(e); f = yes; } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
-      else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, () => builtBy(c.s, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
-      else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, () => resourcesOf(c.s)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
+      else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => builtBy(t, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
+      else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => resourcesOf(t)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
       else {
         const list = isList(v) && listKey(k, ['any_', 'all_']);
         const to = isList(v) && scopeKey(k);
@@ -1047,6 +1054,7 @@
       if (isNew) held.clear();
       if (days > 0) W.due = Math.min(W.due, W.day + days);
       touch(t);
+      if (idea && idea.gear) renew(t);
       if (isNew && idea) idea.start(self(t));
     }
     function dropIdea(t, id) {
@@ -1056,6 +1064,7 @@
       held.clear();
       touch(t);
       const idea = ideaOf(id);
+      if (idea && idea.gear) renew(t);
       if (idea) idea.end(self(t));
     }
     function shiftSupport(c, group, points) {
@@ -1121,7 +1130,7 @@
       goHome();
     }
     // Which state a script means: the one it names, the one it is in, or the first of the country.
-    const siteOf = (v, c) => { const at = isList(v) && find(v, 'state') ? who(get(v, 'state'))(c) : typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]; return at === undefined ? null : Number(at); };
+    const siteOf = (v, c) => { const at = isList(v) && find(v, 'state') ? who(get(v, 'state'))(c) : typeof c.s === 'number' ? c.s : ownedBy(landlord(c))[0]; return at === undefined ? null : Number(at); };
     // The provinces of `province = 12`, `{ id = 12 id = 13 }` or `{ all_provinces = yes limit_to_coastal = yes }`. Which
     // provinces lie at a border is not known here: those of a state at the border all do.
     function placesOf(v, s, b, c) {
@@ -1514,6 +1523,597 @@
       const f = steps.length === 1 ? steps[0] : (c) => { for (const s of steps) s(c); };
       effectsCache.set(ast, f);
       return f;
+    }
+
+    /* ----- things of a country: people, organizations, special projects, its agency, and what a faction wants -----
+
+       A scope may be such a thing as well: 'mio:GER:token', 'man:GER:token' or 'spp:GER:token'. A country keeps
+       org: { token: { f: funds, z: size, t: { trait: day }, pol: policy, cd: until when no other one, fl, v, b: what
+       scripts changed } }, chr: { person: { fl, v, t: { trait: until }, no: { trait: 1 }, sci: { field: level }, x: { field:
+       experience }, hurt: until, n: name } }, spj: the special projects, spy: the agency. Numbers that are in no file
+       here are estimates: ESTIMATE names them, so that the page can say so. */
+    const thing = (kind, t, id) => `${kind}:${t}:${id}`;
+    const partOf = (s, kind) => (typeof s === 'string' && s.length > 3 && s.startsWith(kind) ? s.slice(8) : '');
+    const insideOf = (s, t, more) => { const c = new Ctx(s, s, t, null); if (more) Object.assign(c.t, more); return c; };  // its own scope, FROM: the country
+    const ESTIMATE = { firstSize: 500, eachSize: 250, designer: 0.2, maker: 0.1, fromStudy: 2, fromMade: 0.1, setUp: 30, breakDay: 1, breakNeed: 100, skillDays: 200, topSkill: 5, bySkill: 0.15, choose: 30, agencyDays: 30, agencyWorks: 5 };
+    const localOf = (t, id) => text(`${t}_${id}`) || text(id) || id;  // names: that of the country before the general one
+    const flat = (ast) => numbers(isList(ast) ? ast : []);
+    const yesUnless = (ast, k) => conditions(get(ast, k, []));
+    // Bonuses of equipment: [what kind, which value, by how much].
+    const boonLines = (ast) => (isList(ast) ? ast : []).flatMap(e => (isList(e.v) ? flat(e.v).map(([k, n]) => [e.k, k, n]) : NONE));
+    const gearGroup = once(id => new Set(words(get(parse((play.gearGroups || {})[id] || ''), 'equipment_type', []))));
+    const gearWords = once(id => new Set(String(inherited(id, 'ty') || '').split(' ').filter(Boolean)));
+    function isA(id, kind, depth = 0) {
+      const g = gearOf(id) || gear.get(id);
+      if (!g) return id === kind;
+      if (kind === g.id || kind === g.of || kind === g.base || gearWords(g.base || g.id).has(kind)) return true;
+      if (depth < 5 && (play.gearGroups || NOTHING)[kind] !== undefined) for (const k of gearGroup(kind)) if (isA(id, k, depth + 1)) return true;
+      return false;
+    }
+
+    /* people */
+    const NO_PERSON = Object.freeze({ fl: NOTHING, v: NOTHING, t: NOTHING, no: NOTHING, x: NOTHING });
+    const personOf = (t, id) => (country(t).chr || NOTHING)[id] || NO_PERSON;
+    function writePerson(t, id) { const c = country(t), all = c.chr || (c.chr = {}); return all[id] || (all[id] = { fl: {}, v: {}, t: {}, no: {}, x: {} }); }
+    const roleIn = (id, role) => get(parse(play.characters[id] || ''), role);
+    const peopleIn = (t) => Object.keys(country(t).men).filter(id => country(t).men[id]);
+    const knowsPeople = (t) => t === tag || full;
+    const skillsOf = once(id => { const r = roleIn(id, 'scientist'); return r === undefined ? NOTHING : { of: Object.fromEntries(flat(get(r, 'skills', []))), traits: words(get(r, 'traits', [])), shown: conditions(get(r, 'visible', [])) }; });
+    const isScientist = (t, id) => !personOf(t, id).out && Boolean(personOf(t, id).sci || skillsOf(id).of);
+    const scientistsOf = (t) => peopleIn(t).filter(id => isScientist(t, id) && (!skillsOf(id).shown || skillsOf(id).shown(insideOf(thing('man', t, id), t)) !== false));
+    const skillIn = (t, id, spec) => (personOf(t, id).sci || NOTHING)[spec] ?? (skillsOf(id).of || NOTHING)[spec] ?? 1;
+    const isHurt = (t, id) => (personOf(t, id).hurt || 0) > W.day;
+    const postsOf = (id) => [...people.values()].filter(i => i.person === id);
+    // Every trait of a person, whatever they serve as.
+    function traitsOf(t, id) {
+      const c = country(t), p = personOf(t, id), out = new Set([...(c.gen[id] || { t: NONE }).t, ...(skillsOf(id).traits || NONE), ...postsOf(id).flatMap(i => i.traits)]);
+      for (const g in c.leads) if (c.leads[g].id === id) for (const x of c.leads[g].traits || NONE) out.add(x);
+      for (const x in p.t) if (!p.t[x] || p.t[x] > W.day) out.add(x);
+      for (const x in p.no) out.delete(x);
+      return out;
+    }
+    function giveTrait(t, id, trait, days = 0) {
+      const c = country(t), p = writePerson(t, id), g = c.gen[id];
+      delete p.no[trait];
+      p.t[trait] = days ? W.day + days : 0;
+      if (g && !g.t.includes(trait)) { g.t = [...g.t, trait]; leads.clear(); }
+      for (const i in c.leads) if (c.leads[i].id === id) { c.leads[i] = { ...c.leads[i], traits: [...new Set([...(c.leads[i].traits || NONE), trait])] }; touch(t); }
+    }
+    function takeTrait(t, id, trait) {
+      const c = country(t), p = writePerson(t, id), g = c.gen[id];
+      delete p.t[trait];
+      p.no[trait] = 1;
+      if (g) { g.t = g.t.filter(x => x !== trait); leads.clear(); }
+      for (const i in c.leads) if (c.leads[i].id === id) { c.leads[i] = { ...c.leads[i], traits: (c.leads[i].traits || NONE).filter(x => x !== trait) }; touch(t); }
+    }
+    // Who is meant: the person named in the command, else the one whose scope this is.
+    const whom = (v) => { const e = isList(v) ? get(v, 'character') : undefined, to = e === undefined ? null : scopeKey(e); return (c) => { const s = to ? to(c) : c.s, id = partOf(s, 'man'); return id ? [s.slice(4, 7), id] : e !== undefined && !to ? [landlord(c), e] : null; }; };
+    const toPerson = (v, act) => { const w = whom(v); return (c) => { const p = w(c); if (p) act(p[0], p[1], c); else problem(T('Bu komut bir karakterin içinde yazılmalı.')); }; };
+    const ofPerson = (read) => (c) => { const id = partOf(c.s, 'man'); return id ? read(c.s.slice(4, 7), id, c) : null; };
+    const servesAs = (cat) => ofPerson((t, id) => postsOf(id).some(i => i.cat === cat && i.id in country(t).ideas));
+    const fieldsOf = (v) => (v === 'all' ? specs() : [v]);
+
+    /* organizations */
+    const ORG = 'military_industrial_organization_';
+    // One may be made from another: it says what it leaves out, adds and changes.
+    function orgTree(id, depth = 0) {
+      const own = parse((play.orgs || NOTHING)[id] || ''), from = get(own, 'include');
+      if (!from || depth > 8 || play.orgs[from] === undefined) return own;
+      const OWN = new Set(['include', 'delete_included_values', 'remove_trait', 'override_trait', 'add_trait', 'trait', 'initial_trait']), token = (e) => get(e.v, 'token');
+      const merged = (base, part) => { const drop = new Set([...words(get(part, 'delete_included_values', [])), ...part.map(e => e.k)]); return [...base.filter(e => !drop.has(e.k)), ...part.filter(e => e.k !== 'delete_included_values')]; };
+      const gone = new Set([...words(get(own, 'delete_included_values', [])), ...own.filter(e => !OWN.has(e.k)).map(e => e.k)]), out = new Set(all(own, 'remove_trait').flatMap(e => words(e.v)));
+      const changes = new Map(all(own, 'override_trait').map(e => [token(e), e.v])), first = get(own, 'initial_trait');
+      const base = orgTree(from, depth + 1).filter(e => !gone.has(e.k) && !(e.k === 'trait' && out.has(token(e))))
+        .map(e => (e.k === 'trait' && changes.has(token(e)) ? { ...e, v: merged(e.v, changes.get(token(e))) } : e.k === 'initial_trait' && isList(first) ? { ...e, v: merged(e.v, first) } : e));
+      return [...base, ...own.filter(e => !OWN.has(e.k)), ...(first && !find(base, 'initial_trait') ? [find(own, 'initial_trait')] : NONE), ...own.filter(e => e.k === 'trait' || e.k === 'add_trait').map(e => ({ ...e, k: 'trait' }))];
+    }
+    const benefit = (v) => ({ limit: words(get(v, 'limit_to_equipment_type', [])), gear: flat(get(v, 'equipment_bonus', [])), make: flat(get(v, 'production_bonus', [])), own: flat(get(v, 'organization_modifier', [])) });
+    const orgOf = once((id) => {
+      const ast = orgTree(id), on = {}, first = get(ast, 'initial_trait'), hook = (k) => { const v = get(ast, k); on[k] = v ? effects(v) : nothing; };
+      for (const k of ['on_design_team_assigned_to_tech', 'on_design_team_assigned_to_variant', 'on_industrial_manufacturer_assigned', 'on_industrial_manufacturer_unassigned', 'on_tech_research_cancelled', 'on_tech_research_completed']) hook(k);
+      const traits = new Map(all(ast, 'trait').filter(e => isList(e.v)).map((e) => {
+        const { v } = e, at = get(v, 'position', []), need = [];
+        for (const p of all(v, 'parent')) { const list = words(get(p.v, 'traits', [])); need.push([list, Number(get(p.v, 'num_parents_needed', '1')) || 1]); }
+        for (const p of all(v, 'any_parent')) need.push([words(p.v), 1]);
+        for (const p of all(v, 'all_parents')) need.push([words(p.v), words(p.v).length]);
+        return [get(v, 'token', ''), {
+          id: get(v, 'token', ''), key: get(v, 'name', `${id}_${get(v, 'token', '')}`), need, xor: words(get(v, 'mutually_exclusive', [])), shown: yesUnless(v, 'visible'), ready: yesUnless(v, 'available'),
+          done: effects(get(v, 'on_complete', [])), x: Number(get(at, 'x', '0')) || 0, y: Number(get(at, 'y', '0')) || 0, near: get(v, 'relative_position_id', ''), gold: get(v, 'special_trait_background') === 'yes', ai: weight(get(v, 'ai_will_do', undefined), 1), ...benefit(v),
+        }];
+      }));
+      return {
+        id, ast, key: get(ast, 'name', id), allowed: yesUnless(ast, 'allowed'), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'), kinds: words(get(ast, 'equipment_type', [])), cats: words(get(ast, 'research_categories', [])),
+        bonus: Number(get(ast, 'research_bonus', String(RULE('DESIGN_TEAM_RESEARCH_BONUS', 0.1)))) || 0, room: Number(get(ast, 'task_capacity', String(RULE('DEFAULT_INITIAL_TASK_CAPACITY', 2)))) || 0,
+        first: isList(first) ? { id: 'initial_trait', key: get(first, 'name', `${id}_initial_trait`), ...benefit(first) } : null, traits, on,
+      };
+    });
+    const policyOf = once((id) => {
+      const ast = parse(play.orgPolicies[id]);
+      return { id, ast, key: get(ast, 'name', id), cost: Number(get(ast, 'cost', String(RULE('DEFAULT_INITIAL_POLICY_ATTACH_COST', 25)))) || 0, wait: Number(get(ast, 'cooldown', String(RULE('DEFAULT_INITIAL_ATTACH_POLICY_COOLDOWN', 180)))) || 0,
+        allowed: yesUnless(ast, 'allowed'), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'), gear: boonLines(get(ast, 'equipment_bonus')), make: boonLines(get(ast, 'production_bonus')), own: flat(get(ast, 'organization_modifier', [])),
+        start: effects(get(ast, 'on_add', [])), end: effects(get(ast, 'on_remove', [])) };
+    });
+    // `allowed` is read once, when the game starts.
+    const orgLists = new Map();
+    function orgsOf(t) {
+      let list = orgLists.get(t);
+      if (!list) orgLists.set(t, list = Object.keys(play.orgs || NOTHING).filter(id => orgOf(id).allowed(self(t)) !== false));
+      return list;
+    }
+    const NO_ORG = Object.freeze({ f: 0, z: 1, t: NOTHING, pol: '', cd: 0, fl: NOTHING, v: NOTHING, b: NOTHING });
+    const orgBox = (t, id) => (country(t).org || NOTHING)[id] || NO_ORG;
+    function writeOrg(t, id) { const c = country(t), all = c.org || (c.org = {}); return all[id] || (all[id] = { f: 0, z: 1, t: {}, pol: '', cd: 0, fl: {}, v: {}, b: {} }); }
+    const orgScope = (t, id) => insideOf(thing('mio', t, id), t);
+    const orgShown = (t, id) => orgOf(id).shown(orgScope(t, id)), orgReady = (t, id) => { const a = orgShown(t, id); return a === false ? false : orgOf(id).ready(orgScope(t, id)) === false ? false : a; };
+    const orgName = (t, id) => localOf(t, (orgBox(t, id).b.name) || orgOf(id).key);
+    const orgParts = (t, id) => { const d = orgOf(id), b = orgBox(t, id), out = d.first ? [d.first] : []; for (const k in b.t) { const x = d.traits.get(k); if (x) out.push(x); } return out; };
+    // What scripts can change: its usual value, the modifier on top, whether that multiplies.
+    const ORG_STATS = {
+      research_bonus: [d => d.bonus, 'research_bonus'], task_capacity: [d => d.room, 'task_capacity'], size_up_requirement_factor: [() => 1, 'size_up_requirement'], funds_gain_factor: [() => 1, 'funds_gain'],
+      design_team_assign_cost: [() => ESTIMATE.designer, 'design_team_assign_cost', 1], design_team_change_cost: [() => 5, 'design_team_change_cost', 1], industrial_manufacturer_assign_cost: [() => ESTIMATE.maker, 'industrial_manufacturer_assign_cost', 1],
+    };
+    function orgStat(t, id, key) {
+      const [usual, name, times] = ORG_STATS[key], base = orgBox(t, id).b[key] ?? usual(orgOf(id)), k = ORG + name, { pol } = orgBox(t, id);
+      let more = mod(t, k);
+      for (const part of [...orgParts(t, id), ...(pol && play.orgPolicies[pol] !== undefined ? [policyOf(pol)] : NONE)]) for (const [m, n] of part.own) if (m === k) more += n;
+      return Math.max(0, times ? base * (1 + more) : base + more);
+    }
+    const orgNeed = (t, id) => Math.max(1, (ESTIMATE.firstSize + ESTIMATE.eachSize * (orgBox(t, id).z - 1)) * orgStat(t, id, 'size_up_requirement_factor'));
+    const orgPoints = (t, id) => orgBox(t, id).z - 1 - Object.keys(orgBox(t, id).t).length;
+    function fund(t, id, n) {
+      const b = writeOrg(t, id), old = b.z;
+      b.f = Math.max(0, b.f + n);
+      for (let need = orgNeed(t, id); b.f >= need && b.z < 200; need = orgNeed(t, id)) { b.f -= need; b.z++; }
+      if (b.z > old && t === tag) note('org', T('{0} büyüdü: {1}. boy, yeni özellik seçilebilir', plain(orgName(t, id)), b.z), { id });
+    }
+    const tasksOf = (id, c = country(tag)) => c.lab.filter(l => l.t && l.m === id).length + c.lines.filter(l => l.m === id).length;
+    // Why a trait cannot be taken: done, open, poor (no size to spend), blocked, locked, excluded, hidden.
+    function traitState(t, id, x) {
+      const b = orgBox(t, id), c = orgScope(t, id);
+      if (x.id in b.t) return 'done';
+      if (x.shown(c) === false) return 'hidden';
+      if (x.xor.some(k => k in b.t)) return 'excluded';
+      if (!parentsOf(x, b)) return 'locked';
+      return x.ready(c) === false && !W.easy.checks ? 'blocked' : orgPoints(t, id) > 0 || W.easy.free ? 'open' : 'poor';
+    }
+    const parentsOf = (x, b) => x.need.every(([list, n]) => list.filter(k => k in b.t).length >= n);
+    function completeTrait(t, id, key, given = false) {
+      const x = orgOf(id).traits.get(key), b = writeOrg(t, id);
+      if (!x) { problem(T('{0} kuruluşunda böyle bir özellik yok: {1}', id, key)); return false; }
+      if (key in b.t) return false;
+      if (given || orgPoints(t, id) < 1) b.z++;
+      b.t[key] = W.day;
+      renew(t);
+      x.done(orgScope(t, id));
+      if (t === tag) note('org', T('{0}: {1}', plain(orgName(t, id)), plain(localOf(t, x.key))), { id });
+      return true;
+    }
+    // With everything free a trait needs no size.
+    const policyChange = (t, id, k) => (country(t).pol2 || NOTHING)[`${id}@${k}`];
+    const policiesOf = (t, id) => Object.keys(play.orgPolicies || NOTHING).filter(p => policyOf(p).allowed(orgScope(t, id)) !== false);
+    function attach(t, id, pol) {
+      const b = writeOrg(t, id), old = b.pol;
+      if (old === pol) return;
+      b.pol = pol;
+      renew(t);
+      if (old && play.orgPolicies[old] !== undefined) policyOf(old).end(orgScope(t, id));
+      if (pol) { b.cd = W.day + (policyChange(t, pol, 'wait') ?? policyOf(pol).wait); policyOf(pol).start(orgScope(t, id)); }
+    }
+    // What the maker of a line adds to it.
+    function makersPart(l) {
+      const { m } = l;
+      if (!m || !orgsOf(tag).includes(m)) return null;
+      const sum = {}, { pol } = orgBox(tag, m);
+      for (const x of orgParts(tag, m)) if (!x.limit.length || x.limit.some(k => isA(l.e, k))) for (const [k, n] of x.make) sum[k] = (sum[k] || 0) + n;
+      if (pol && play.orgPolicies[pol] !== undefined) for (const [kind, k, n] of policyOf(pol).make) if (kind === 'same_as_mio' || isA(l.e, kind)) sum[k] = (sum[k] || 0) + n;
+      return sum;
+    }
+    const orgFits = (id, { tech, gear: g }) => (tech ? orgOf(id).cats.some(k => (techs.get(tech).cats || NONE).includes(k)) : orgOf(id).kinds.some(k => isA(g, k)));
+    // Gives a research slot or a line to an organization; '' takes it away.
+    function engage(kind, i, id) {
+      const c = country(tag), at = (kind === 'lab' ? c.lab : c.lines)[i], fits = kind === 'lab' ? { tech: at && at.t } : { gear: at && at.e };
+      if (!at || (kind === 'lab' && !at.t) || at.m === id) return false;
+      if (id && (!orgsOf(tag).includes(id) || orgReady(tag, id) === false || !orgFits(id, fits) || tasksOf(id) >= orgStat(tag, id, 'task_capacity'))) return false;
+      const old = at.m;
+      if (id) at.m = id; else delete at.m;
+      worked = null; renew(tag);
+      if (old && kind === 'line') orgOf(old).on.on_industrial_manufacturer_unassigned(orgScope(tag, old));
+      if (id) orgOf(id).on[kind === 'lab' ? 'on_design_team_assigned_to_tech' : 'on_industrial_manufacturer_assigned'](orgScope(tag, id));
+      return true;
+    }
+    const studyHelp = (slot) => (slot.m && orgsOf(tag).includes(slot.m) ? orgStat(tag, slot.m, 'research_bonus') : 0);
+    const orgCosts = (c) => { let n = 0; for (const l of c.lab) if (l.t && l.m) n += orgStat(tag, l.m, 'design_team_assign_cost'); for (const l of c.lines) if (l.m) n += orgStat(tag, l.m, 'industrial_manufacturer_assign_cost'); return n; };
+
+    /* bonuses of equipment and of battalions, from spirits, makers, projects and scripts */
+    const boons = new Map();
+    const renew = (t) => { boons.delete(t); mights.delete(t); if (t === tag) worked = null; };
+    function boonsOf(t) {
+      let total = boons.get(t);
+      if (total) return total;
+      const list = [], c = country(t);
+      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.gear) for (const b of i.gear) list.push([...b, ideaName(id)]); }
+      for (const b of c.gb || NONE) list.push(b);
+      for (const l of t === tag ? c.lines : NONE) {
+        if (!l.m || !orgsOf(t).includes(l.m)) continue;
+        const { pol } = orgBox(t, l.m), name = orgName(t, l.m);
+        for (const x of orgParts(t, l.m)) if (!x.limit.length || x.limit.some(k => isA(l.e, k))) for (const [k, n] of x.gear) list.push([l.e, k, n, name]);
+        if (pol && play.orgPolicies[pol] !== undefined) for (const [kind, k, n] of policyOf(pol).gear) if (kind === 'same_as_mio' || isA(l.e, kind)) list.push([l.e, k, n, name]);
+      }
+      boons.set(t, total = { list, of: new Map() });
+      return total;
+    }
+    // { value: by how much } for one model, or null when there is nothing.
+    function boonsFor(t, model) {
+      const { list, of } = boonsOf(t);
+      if (!list.length) return null;
+      let sum = of.get(model);
+      if (sum === undefined) {
+        sum = null;
+        for (const [kind, k, n] of list) if (isA(model, kind)) (sum || (sum = {}))[k] = (sum[k] || 0) + n;
+        of.set(model, sum);
+      }
+      return sum;
+    }
+    const VALUE_NAMES = { sa: 'soft_attack', ha: 'hard_attack', de: 'defense', br: 'breakthrough', ap: 'ap_attack', ar: 'armor_value', hd: 'hardness', sp: 'maximum_speed' };
+    function better(t, model, f) {
+      const more = boonsFor(t, model);
+      if (!more) return f;
+      const out = { ...f };
+      for (const k in VALUE_NAMES) if (out[k] && more[VALUE_NAMES[k]]) out[k] *= Math.max(0, 1 + more[VALUE_NAMES[k]]);
+      return out;
+    }
+    const priceNow = (t, g, extra = 0) => { const more = boonsFor(t, g.id); return more || extra ? Math.max(0.01, g.cost * Math.max(0.05, 1 + ((more || NOTHING).build_cost_ic || 0) + extra)) : g.cost; };
+    const inKind = (unit, kind) => unit === kind || ((units[unit] || NOTHING).cat || NONE).includes(kind);
+    const addBoons = (t, lines, name) => { const c = country(t); c.gb = [...(c.gb || NONE), ...lines.map(l => [...l, name])]; renew(t); };
+    const addUnitBoons = (t, lines) => { const c = country(t); c.ub = [...(c.ub || NONE), ...lines]; renew(t); };
+
+    /* special projects */
+    let specList = null;
+    const specs = () => specList || (specList = [...new Set([...Object.keys(play.specs || NOTHING), ...Object.keys(play.projects || NOTHING).map(id => projectOf(id).spec)])].filter(Boolean));
+    const yieldOf = (ast) => ({
+      ast, land: effects(get(ast, 'country_effects', [])), state: effects(get(ast, 'facility_state_effects', [])), man: effects(get(ast, 'scientist_effects', [])),
+      gives: all(ast, 'enable_equipments').filter(e => isList(e.v)).map(e => [conditions(get(e.v, 'limit', [])), e.v.filter(x => !x.k).map(x => x.v)]), gear: boonLines(get(ast, 'equipment_bonus')), units: boonLines(get(ast, 'sub_unit_bonus')),
+    });
+    const prizeOf = (id, ast) => {
+      const between = get(ast, 'threshold', []), options = all(ast, 'option').map(e => ({ id: get(e.v, 'token', ''), key: get(get(e.v, 'narrative', []), 'name', get(e.v, 'token', '')), usual: get(e.v, 'default') === 'yes', out: yieldOf(get(e.v, 'iteration_output', [])) }));
+      return { id, key: get(get(ast, 'narrative', []), 'name', id), once: get(ast, 'fire_only_once') === 'yes', min: Number(get(between, 'min', '0')) || 0, max: Number(get(between, 'max', '1000')) || 1000, w: weight(get(ast, 'weight', undefined), RULE('ITERATION_REWARD_DEFAULT_WEIGHT', 1)), allowed: yesUnless(ast, 'allowed'),
+        options: options.length ? options : [{ id: '', key: '', usual: true, out: yieldOf(get(ast, 'iteration_output', [])) }] };
+    };
+    const genericPrize = once((id) => {
+      if (play.rewards[id] !== undefined && id !== 'prototype_reward') return prizeOf(id, parse(play.rewards[id]));
+      return null;
+    });
+    const projectOf = once((id) => {
+      const ast = parse(play.projects[id]), story = get(ast, 'narrative', []), price = get(ast, 'breakthrough_cost', []);
+      const own = (isList(get(ast, 'unique_prototype_rewards', [])) ? get(ast, 'unique_prototype_rewards', []) : NONE).filter(e => isList(e.v)).map((e, i) => prizeOf(e.k || `${id}_reward_${i + 1}`, e.v));
+      return {
+        id, ast, spec: get(ast, 'specialization', ''), key: get(story, 'name', id), desc: get(story, 'desc', `${id}_desc`), allowed: yesUnless(ast, 'allowed'), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'),
+        price: price.filter(e => e.k).map(e => [e.k, weight(e.v, 0)]), days: Math.max(1, Number(get(ast, 'prototype_time', '1')) || 1), step: Number(get(ast, 'complexity', '10')) || 10, needs: words(get(ast, 'special_project_parent', [])),
+        res: flat(get(get(ast, 'resource_cost', []), 'resources', [])), out: yieldOf(get(ast, 'project_output', [])), prizes: [...own, ...words(get(ast, 'generic_prototype_rewards', [])).map(genericPrize).filter(Boolean)], none: weight(get(ast, 'empty_reward_weight', undefined), RULE('DEFAULT_EMPTY_REWARD_WEIGHT', 1)),
+      };
+    });
+    const projectLists = new Map();
+    const projectsOf = (t) => { let l = projectLists.get(t); if (!l) projectLists.set(t, l = Object.keys(play.projects || NOTHING).filter(id => projectOf(id).allowed(self(t)) !== false)); return l; };
+    const NO_LAB = Object.freeze({ done: NOTHING, on: NONE, pts: NOTHING, up: NOTHING, won: NOTHING, eq: NOTHING, kept: NOTHING, fl: NOTHING, v: NOTHING, ask: NONE });
+    const labOf = (t) => country(t).spj || NO_LAB;
+    const writeLab = (t) => { const c = country(t); return c.spj || (c.spj = { done: {}, on: [], pts: {}, up: {}, won: {}, eq: {}, kept: {}, fl: {}, v: {}, ask: [] }); };
+    const projectName = (t, id) => localOf(t, (play.projects || NOTHING)[id] === undefined ? id : projectOf(id).key);
+    const facilities = (t, spec) => ownedBy(t).flatMap((id) => { const s = stateOf(id); let n = 0; for (const [b, y] of yards) if (y.spec === spec) n += sound(s, b); return n ? [[id, n]] : NONE; });
+    const facilityFor = (spec) => { for (const [b, y] of yards) if (y.spec === spec) return b; return ''; };
+    const roomIn = (t, spec, id) => (facilities(t, spec).find(x => x[0] === id) || [0, 0])[1] - labOf(t).on.filter(x => x.s === id && projectOf(x.id).spec === spec).length;
+    const priceOfProject = (t, id) => projectOf(id).price.map(([k, w]) => [k, Math.max(0, Math.round((w(self(t)) || 0) * 100) / 100)]).filter(x => x[1]);
+    // done, active, open, poor (no breakthroughs), blocked, locked (one before it is missing), hidden
+    function projectState(t, id) {
+      const d = projectOf(id), l = labOf(t), c = insideOf(thing('spp', t, id), t);
+      if (id in l.done) return 'done';
+      if (l.on.some(x => x.id === id)) return 'active';
+      if (d.shown(c) === false) return 'hidden';
+      if (d.needs.some(k => !(k in l.done))) return 'locked';
+      if (d.ready(c) === false && !W.easy.checks) return 'blocked';
+      return id in l.kept || W.easy.free || priceOfProject(t, id).every(([k, n]) => (l.pts[k] || 0) >= n) ? 'open' : 'poor';
+    }
+    const freeScientists = (t) => scientistsOf(t).filter(id => !isHurt(t, id) && !labOf(t).on.some(x => x.m === id));
+    function startProject(t, id, at, man) {
+      if (projectState(t, id) !== 'open') return false;
+      const d = projectOf(id), l = writeLab(t), places = facilities(t, d.spec).filter(x => roomIn(t, d.spec, x[0]) > 0), s = at ? (places.find(x => x[0] === at) || NONE)[0] : (places[0] || NONE)[0];
+      const free = freeScientists(t), who = man && free.includes(man) ? man : free.sort((a, b) => skillIn(t, b, d.spec) - skillIn(t, a, d.spec))[0];
+      if (!s || !who) return false;
+      if (!(id in l.kept) && !W.easy.free) for (const [k, n] of priceOfProject(t, id)) l.pts[k] = (l.pts[k] || 0) - n;
+      const old = l.kept[id] || { d: 0, i: 0, k: 1 };
+      delete l.kept[id];
+      l.on.push({ id, s, m: who, k: 0, d: 0, i: old.i });
+      note('org', T('Özel proje başladı: {0}', plain(projectName(t, id))), { id });
+      return true;
+    }
+    function stopProject(t, id) { const l = writeLab(t), i = l.on.findIndex(x => x.id === id); if (i < 0) return false; l.kept[id] = { i: l.on[i].i }; l.on.splice(i, 1); return true; }
+    function deliver(t, out, { id, s, m }) {
+      const p = thing('spp', t, id), more = { facility_state: s || 0, facility_province_id: Number(provincesOf(stateOf(s) || NOTHING)[0]) || 0, scientist: m ? thing('man', t, m) : 0 };
+      const c = new Ctx(t, t, p, null), l = writeLab(t);
+      Object.assign(c.t, more);
+      for (const [when, list] of out.gives) if (when(c) !== false) for (const e of list) l.eq[e] = 1;
+      if (out.gives.length) { onOffer = null; mights.delete(t); }
+      if (out.gear.length) addBoons(t, out.gear, projectName(t, id));
+      if (out.units.length) addUnitBoons(t, out.units);
+      out.land(c);
+      if (s && stateOf(s)) { const x = new Ctx(s, s, p, null); Object.assign(x.t, more); out.state(x); }
+      if (m) { const x = new Ctx(thing('man', t, m), thing('man', t, m), p, null); Object.assign(x.t, more); out.man(x); }
+    }
+    function completeProject(t, id, from = NOTHING) {
+      const l = writeLab(t), at = l.on.findIndex(x => x.id === id);
+      if ((play.projects || NOTHING)[id] === undefined) { if (Object.keys(play.projects || NOTHING).length) problem(T('Böyle bir özel proje yok: {0}', id)); l.done[id] = W.day; return; }
+      if (id in l.done) return;
+      if (at >= 0) l.on.splice(at, 1);
+      delete l.kept[id];
+      l.done[id] = W.day;
+      deliver(t, projectOf(id).out, { id, ...from });
+      if (t === tag) { note('org', T('Özel proje bitti: {0}', plain(projectName(t, id))), { id }); stops.push({ kind: 'project', id }); }
+    }
+    function award(t, on, prize, option) {
+      const l = writeLab(t);
+      (l.won[on.id] || (l.won[on.id] = {}))[prize.id] = W.day;
+      deliver(t, option.out, on);
+      if (t === tag) note('org', T('Deneme ödülü: {0}', plain(localOf(t, option.key || prize.key))), { id: on.id });
+    }
+    const prizeNow = (a) => { const p = projectOf(a.p).prizes.find(x => x.id === a.r); return p || null; };
+    function choosePrize(t, i, option) {
+      const l = writeLab(t), a = l.ask[i], p = a && prizeNow(a);
+      if (!a) return false;
+      l.ask.splice(i, 1);
+      if (p) award(t, a.on, p, p.options.find(o => o.id === option) || p.options.find(o => o.usual) || p.options[0]);
+      return true;
+    }
+    // One prototype is done: perhaps it brings something of its own.
+    function prototypeDone(t, on) {
+      const d = projectOf(on.id), l = labOf(t), c = insideOf(thing('spp', t, on.id), t, { facility_state: on.s, scientist: thing('man', t, on.m) });
+      const list = d.prizes.filter(p => on.i >= p.min && on.i < p.max && !(p.once && (l.won[on.id] || NOTHING)[p.id]) && !l.ask.some(a => a.p === on.id && a.r === p.id) && p.allowed(self(t)) !== false).map(p => [p, Math.max(0, p.w(c) || 0)]);
+      let roll = random() * (list.reduce((n, x) => n + x[1], 0) + Math.max(0, d.none(c) || 0));
+      for (const [p, w] of list) {
+        if ((roll -= w) > 0) continue;
+        if (p.options.length > 1 && t === tag && !W.ai) { writeLab(t).ask.push({ p: on.id, r: p.id, on: { id: on.id, s: on.s, m: on.m }, u: W.day + ESTIMATE.choose }); stops.push({ kind: 'prize', id: p.id }); } else award(t, on, p, p.options.find(o => o.usual) || p.options[0]);
+        return;
+      }
+    }
+    const projectSpeed = (t, on) => { const d = projectOf(on.id); return Math.max(0.05, 1 + ESTIMATE.bySkill * (skillIn(t, on.m, d.spec) - 1) + mod(t, 'special_project_speed_factor') + mod(t, `${d.spec}_speed_factor`)); };
+    function gainSkill(t, id, spec, n) {
+      const p = writePerson(t, id);
+      p.x[spec] = (p.x[spec] || 0) + n;
+      for (let l = skillIn(t, id, spec); p.x[spec] >= ESTIMATE.skillDays * l && l < ESTIMATE.topSkill; l++) { p.x[spec] -= ESTIMATE.skillDays * l; p.sci = { ...(p.sci || skillsOf(id).of), [spec]: l + 1 }; }
+    }
+    function projectDay(t) {
+      const l = labOf(t);
+      if (l === NO_LAB && !Object.keys(play.projects || NOTHING).length) return;
+      const free = freeScientists(t).length;
+      for (const spec of specs()) {
+        const n = facilities(t, spec).reduce((m, x) => m + x[1], 0);
+        if (n && (free || l.on.length)) breakThrough(t, spec, n * ESTIMATE.breakDay * Math.max(0, 1 + mod(t, 'breakthrough_progress_factor')) / ESTIMATE.breakNeed);
+      }
+      for (const a of [...l.ask]) if (a.u <= W.day) choosePrize(t, l.ask.indexOf(a), '');
+      for (const on of [...l.on]) {
+        const d = projectOf(on.id);
+        if ((stateOf(on.s) || NOTHING).owner !== t || !(country(t).men[on.m])) { stopProject(t, on.id); continue; }
+        if (isHurt(t, on.m)) continue;
+        const speed = W.easy.tech && t === tag ? 1e6 : projectSpeed(t, on);
+        on.d += speed;
+        gainSkill(t, on.m, d.spec, 1);
+        if (!on.k) { if (on.d < ESTIMATE.setUp) continue; on.k = 1; on.d = 0; if (speed < 1e6) continue; }
+        while (on.d >= d.days && on.i < 100) { on.d = speed >= 1e6 ? on.d : on.d - d.days; on.i += d.step; prototypeDone(t, on); }
+        if (on.i >= 100) completeProject(t, on.id, { s: on.s, m: on.m });
+      }
+    }
+    const breakThrough = (t, spec, n) => { const l = writeLab(t); l.up[spec] = (l.up[spec] || 0) + n; while (l.up[spec] >= 1 - 1e-9) { l.up[spec] -= 1; l.pts[spec] = (l.pts[spec] || 0) + 1; } if (l.up[spec] < 0) { l.pts[spec] = Math.max(0, (l.pts[spec] || 0) - Math.ceil(-l.up[spec])); l.up[spec] = 0; } };
+    function newScientist(t, skills, traits = NONE) {
+      const c = country(t);
+      let n = 1;
+      while (c.men[`scientist_${n}`]) n++;
+      c.men[`scientist_${n}`] = 1;
+      Object.assign(writePerson(t, `scientist_${n}`), { n: T('Bilim insanı {0}', n), sci: { ...skills }, t: Object.fromEntries(traits.map(x => [x, 0])) });
+      return `scientist_${n}`;
+    }
+    const projectId = (v) => { const to = isList(v) ? null : scopeKey(v); return (c) => { const s = to ? to(c) : null; return partOf(s, 'spp') || (isList(v) ? '' : String(v).replace(/^sp:/, '')); }; };
+
+    /* the intelligence agency */
+    const upgradesKnown = new Map();
+    const upgradeLevel = (t, id) => ((country(t).spy || NOTHING).up || NOTHING)[id] || 0, upgradeTop = (id) => ((upgradesKnown.get(id) || NOTHING).levels || [1]).length || 1;
+    function foundAgency(t, name) { const c = country(t); if (!c.spy || !c.spy.d) { c.spy = { d: W.day || 1, n: name || (c.spy || NOTHING).n || '', up: {}, job: null }; touch(t); if (t === tag) note('org', T('İstihbarat teşkilatı kuruldu')); } }
+    function upgradeAgency(t, id) {
+      const { spy } = country(t), u = upgradesKnown.get(id);
+      if (!u && upgradesKnown.size) problem(T('Böyle bir teşkilat geliştirmesi yok: {0}', id));
+      if (!spy || !spy.d) { problem(T('Önce istihbarat teşkilatı kurulmalı.')); return; }
+      if (upgradeLevel(t, id) >= upgradeTop(id)) return;
+      spy.up[id] = upgradeLevel(t, id) + 1;
+      touch(t);
+      if (u) u.levels[spy.up[id] - 1].done(self(t));
+      if (t === tag) note('org', T('Teşkilat geliştirildi: {0}', plain(localOf(t, id))), { id });
+    }
+    const spyWorks = (t) => { const { job } = country(t).spy || NOTHING; return job ? (upgradesKnown.get(job.id) || NOTHING).during || NONE : NONE; };
+    const spyFactories = (t) => { const { job } = country(t).spy || NOTHING; return job && !spyWorks(t).some(x => x[0] === 'civilian_factory_use') ? ESTIMATE.agencyWorks : 0; };
+    function agencyDay(t) {
+      const { spy } = country(t);
+      if (!spy || !spy.job) return;
+      if (++spy.job.p < ESTIMATE.agencyDays && !(W.easy.build && t === tag)) return;
+      const { id } = spy.job;
+      spy.job = null;
+      touch(t);
+      if (id) upgradeAgency(t, id); else foundAgency(t, spy.n);
+      if (t === tag) stops.push({ kind: 'agency', id });
+    }
+
+    /* what a faction wants: goals, rules and its manifest */
+    const aims = new Map(), pactRules = new Map(), ruleGroups = new Map(), molds = new Map();
+    function partBy(ast) {  // how far a goal is: only plain amounts, no collections
+      if (!isList(ast) || !find(ast, 'total_amount') || !find(ast, 'completed_amount')) return isList(ast) ? never : null;
+      const whole = number(get(ast, 'total_amount')), some = number(get(ast, 'completed_amount')), range = get(ast, 'range', []), lo = Number(get(range, 'min', '0')), hi = Number(get(range, 'max', '1'));
+      return (c) => { const n = valueOf(whole, c), m = valueOf(some, c); return n ? clamp((m / n - lo) / ((hi - lo) || 1), 0, 1) : null; };
+    }
+    const groupOfRule = (id) => { for (const [g, x] of ruleGroups) if (x.rules.includes(id)) return g; return (pactRules.get(id) || { type: id }).type || id; };
+    const pactOf = (t) => W.fac[country(t).fac] || null;
+    function goalPart(f, id) {
+      const w = aims.get(id), c = self(f.lead);
+      if (((f.g || NOTHING)[id] || NOTHING).ok) return 1;
+      if (!w) return null;
+      if (w.part) return w.part(c);
+      const r = w.done ? w.done(c) : false;
+      return r === null ? null : r ? 1 : 0;
+    }
+    function aim(f, id, chosen = true) {
+      if (!aims.has(id) && aims.size) problem(T('Böyle bir ittifak hedefi yok: {0}', id));
+      f.g = { ...f.g };
+      if (f.g[id]) return;
+      f.g[id] = { d: W.day, ok: 0 };
+      if (chosen && aims.has(id)) aims.get(id).begin(self(f.lead));
+    }
+    function fulfil(f, id) {
+      const w = aims.get(id);
+      f.g = { ...f.g, [id]: { d: ((f.g || NOTHING)[id] || { d: W.day }).d, ok: W.day || 1 } };
+      if (w) w.end(self(f.lead));
+      if (f.in.includes(tag)) { note('org', T('İttifak hedefi tamamlandı: {0}', plain(localOf(f.lead, w ? w.key : id)))); stops.push({ kind: 'goal', id }); }
+    }
+    function dropWish(f, id, stopped) { if (!(f.g || NOTHING)[id]) return; f.g = { ...f.g }; delete f.g[id]; const w = aims.get(id); if (w) (stopped ? w.stopped : w.leave)(self(f.lead)); }
+    function pactDay() {
+      for (const name in W.fac) {
+        const f = W.fac[name];
+        for (const id in f.g || NOTHING) {
+          const w = aims.get(id);
+          if (!w || f.g[id].ok) continue;
+          if (w.stop && w.stop(self(f.lead)) === true) dropWish(f, id, true);
+          else if ((w.auto || w.done) && (w.part && w.auto ? w.part(self(f.lead)) >= 1 : w.done && w.done(self(f.lead)) === true)) fulfil(f, id);
+        }
+      }
+    }
+    function setRule(f, id) { if (!pactRules.has(id) && pactRules.size) problem(T('Böyle bir ittifak kuralı yok: {0}', id)); f.r = { ...f.r, [groupOfRule(id)]: id }; for (const t of f.in) touch(t); }
+    function fromMold(t, v) {
+      const id = isList(v) ? get(v, 'template', '') : v, m = molds.get(id), name = isList(v) ? get(v, 'name', m ? m.key : id) : m ? m.key : id;
+      if (!m && molds.size) problem(T('Böyle bir ittifak şablonu yok: {0}', id));
+      join(t, text(name) || name, t);
+      const f = pactOf(t);
+      f.tpl = id;
+      if (!m) return;
+      if (m.manifest) f.man = m.manifest;
+      for (const g of m.goals) aim(f, g, false);
+      for (const [, g] of ruleGroups) if (g.usual) setRule(f, g.usual);
+      for (const r of m.rules) setRule(f, r);
+    }
+
+    /* the words of the script language for all of that */
+    const inOrg = (read) => (c) => { const id = partOf(c.s, 'mio'); return id ? read(c.s.slice(4, 7), id, c) : null; };
+    const onOrg = (act) => (c) => { const id = partOf(c.s, 'mio'); if (id) act(c.s.slice(4, 7), id, c); else problem(T('Bu komut bir sanayi kuruluşunun içinde yazılmalı: mio:AD = { ... }')); };
+    const fieldOr = (v, k) => (isList(v) ? get(v, k, '') : v);
+    const orgId = (v) => { const to = scopeKey(String(v)); return (c) => partOf(to ? to(c) : null, 'mio') || v; };
+    const boxOfThing = (s, write) => {
+      const kind = String(s).slice(0, 3), t = String(s).slice(4, 7), id = String(s).slice(8);
+      if (typeof s !== 'string' || s.length < 5) return { fl: {}, v: {} };
+      if (kind === 'mio') return write ? writeOrg(t, id) : orgBox(t, id);
+      if (kind === 'man') return write ? writePerson(t, id) : personOf(t, id);
+      const l = write ? writeLab(t) : labOf(t);
+      if (write) { l.fl[id] = l.fl[id] || {}; l.v[id] = l.v[id] || {}; }
+      return { fl: l.fl[id] || NOTHING, v: l.v[id] || NOTHING };
+    };
+    const thingName = (s) => { const t = s.slice(4, 7), id = s.slice(8); return s.startsWith('mio') ? ((play.orgs || NOTHING)[id] === undefined ? id : orgName(t, id)) : s.startsWith('man') ? personOf(t, id).n || personName(id) : projectName(t, id); };
+    for (const [word, kind] of [['character', 'man'], ['mio', 'mio'], ['project', 'spp']]) {
+      const inside = (c) => partOf(c.s, kind);
+      TRIGGERS[`has_${word}_flag`] = v => { const f = flagOn(c => boxOfThing(c.s).fl, v); return c => (inside(c) ? f(c) : null); };
+      EFFECTS[`set_${word}_flag`] = v => setFlag(c => boxOfThing(c.s, true).fl, v);
+      EFFECTS[`clr_${word}_flag`] = v => clearFlag(c => boxOfThing(c.s, true).fl, v);
+      EFFECTS[`modify_${word}_flag`] = v => changeFlag(c => boxOfThing(c.s, true).fl, v);
+    }
+    TRIGGERS.has_unit_leader_flag = TRIGGERS.has_character_flag;
+    for (const k of ['set', 'clr', 'modify']) EFFECTS[`${k}_unit_leader_flag`] = EFFECTS[`${k}_character_flag`];
+    const many = (kind, list) => (c) => { const t = landlord(c); return t ? list(t).map(id => thing(kind, t, id)) : NONE; }, orNone = (known, list) => (c) => (known(landlord(c)) ? list(c) : null);
+    const leadersIn = (test) => orNone(knowsPeople, many('man', t => Object.keys(country(t).gen).filter(id => test(country(t).gen[id]))));
+    Object.assign(LISTS, {
+      military_industrial_organization: many('mio', t => orgsOf(t).filter(id => orgShown(t, id) !== false)),
+      character: orNone(knowsPeople, many('man', peopleIn)), scientist: orNone(knowsPeople, many('man', scientistsOf)), scientists: orNone(knowsPeople, many('man', scientistsOf)),
+      active_scientist: orNone(knowsPeople, many('man', t => labOf(t).on.map(x => x.m))), active_scientists: orNone(knowsPeople, many('man', t => labOf(t).on.map(x => x.m))),
+      unit_leader: leadersIn(() => true), army_leader: leadersIn(g => g.k === 'land'), navy_leader: leadersIn(g => g.k === 'sea'),
+    });
+    const haveOrgs = Object.keys(play.orgs || NOTHING).length > 0, haveProjects = Object.keys(play.projects || NOTHING).length > 0;
+    Object.assign(TRIGGERS, {
+      has_military_industrial_organization: v => { const to = orgId(v); return (c) => { const id = to(c); return (play.orgs || NOTHING)[id] === undefined ? (haveOrgs && play.hasGame ? false : null) : orgsOf(landlord(c)).includes(id); }; },
+      is_military_industrial_organization: v => inOrg((t, id) => id === v), has_mio_equipment_type: v => inOrg((t, id) => orgOf(id).kinds.includes(v)), has_mio_research_category: v => inOrg((t, id) => orgOf(id).cats.includes(v)),
+      has_mio_number_of_completed_traits: (v, op) => check(op, inOrg((t, id) => Object.keys(orgBox(t, id).t).length), v), has_mio_size: (v, op) => check(op, inOrg((t, id) => orgBox(t, id).z), v),
+      has_mio_trait: v => inOrg((t, id) => orgOf(id).traits.has(fieldOr(v, 'trait'))), is_mio_trait_completed: v => inOrg((t, id) => fieldOr(v, 'trait') in orgBox(t, id).t),
+      is_mio_trait_available: v => inOrg((t, id) => { const x = orgOf(id).traits.get(fieldOr(v, 'trait')); return Boolean(x) && ['open', 'poor'].includes(traitState(t, id, x)); }),
+      has_mio_policy: v => inOrg((t, id) => policiesOf(t, id).includes(v)), has_mio_policy_active: v => inOrg((t, id) => orgBox(t, id).pol === v),
+      is_mio_available: v => yesNo(v, inOrg((t, id) => orgReady(t, id))), is_mio_visible: v => yesNo(v, inOrg((t, id) => orgShown(t, id))), is_mio_assigned_to_task: v => yesNo(v, inOrg((t, id) => (t === tag ? tasksOf(id) > 0 : false))),
+      has_breakthrough_points: v => { const e = find(v, 'value') || { op: '>', v: '0' }, spec = get(v, 'specialization', ''); return check(e.op === '=' ? '>=' : e.op, c => labOf(landlord(c)).pts[spec] || 0, e.v); },
+      has_facility_specialization: v => c => facilities(landlord(c), v).length > 0, has_scientist_specialization: v => c => (knowsPeople(landlord(c)) ? scientistsOf(landlord(c)).some(id => (personOf(landlord(c), id).sci || skillsOf(id).of || NOTHING)[v]) : null),
+      is_special_project_completed: v => { const to = projectId(v); return (c) => { const id = to(c), t = landlord(c); return id in labOf(t).done ? true : (play.projects || NOTHING)[id] === undefined && !(haveProjects && play.hasGame) ? null : false; }; },
+      is_special_project_being_researched: v => { const to = projectId(v); return c => labOf(landlord(c)).on.some(x => x.id === to(c)); },
+      has_scientist_level: v => { const e = find(v, 'level') || { op: '>', v: '0' }, spec = get(v, 'specialization', ''); return check(e.op, ofPerson((t, id) => (isScientist(t, id) ? skillIn(t, id, spec) : 0)), e.v); },
+      is_scientist_active: v => yesNo(v, ofPerson((t, id) => labOf(t).on.some(x => x.m === id))), is_active_scientist: v => yesNo(v, ofPerson((t, id) => labOf(t).on.some(x => x.m === id))), is_scientist_injured: v => yesNo(v, ofPerson(isHurt)),
+      has_trait: v => { const own = ofPerson((t, id) => traitsOf(t, id).has(v)); return c => (partOf(c.s, 'man') ? own(c) : minded(c, (x, t) => { const l = leaderOf(t); return Boolean(l) && (l.traits || NONE).includes(v); })); },
+      is_character: v => ofPerson((t, id) => id === v), is_country_leader: v => yesNo(v, ofPerson((t, id) => (leaderOf(t) || NOTHING).id === id)),
+      is_corps_commander: v => yesNo(v, ofPerson((t, id) => { const g = country(t).gen[id]; return Boolean(g) && g.k === 'land' && !g.m; })), is_field_marshal: v => yesNo(v, ofPerson((t, id) => { const g = country(t).gen[id]; return Boolean(g) && g.k === 'land' && g.m > 0; })),
+      is_navy_leader: v => yesNo(v, ofPerson((t, id) => (country(t).gen[id] || NOTHING).k === 'sea')), is_army_leader: v => yesNo(v, ofPerson((t, id) => (country(t).gen[id] || NOTHING).k === 'land')), is_unit_leader: v => yesNo(v, ofPerson((t, id) => Boolean(country(t).gen[id]))),
+      ...Object.fromEntries([['political_advisor'], ['theorist'], ['army_chief'], ['navy_chief'], ['air_chief'], ['high_command']].map(([k]) => [`is_${k}`, v => yesNo(v, servesAs(k))])),
+      is_advisor: v => yesNo(v, ofPerson((t, id) => postsOf(id).some(i => i.id in country(t).ideas))), skill: (v, op) => check(op, ofPerson((t, id) => (country(t).gen[id] || { s: 0 }).s), v), has_skill_level: (v, op) => check(op, ofPerson((t, id) => (country(t).gen[id] || { s: 0 }).s), v),
+      has_intelligence_agency: v => yesNo(v, c => Boolean((here(c).spy || NOTHING).d)), agency_upgrade_number: (v, op) => check(op, c => Object.values((here(c).spy || NOTHING).up || NOTHING).reduce((n, x) => n + x, 0), v), has_done_agency_upgrade: v => c => upgradeLevel(landlord(c), v) >= upgradeTop(v),
+      has_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && (f.g || NOTHING)[v]); }, has_completed_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && ((f.g || NOTHING)[v] || NOTHING).ok); },
+      faction_goal_fulfillment: v => { const tests = v.filter(e => e.k === 'value').map(e => check(e.op, (c) => { const f = pactOf(landlord(c)); return f ? goalPart(f, get(v, 'goal', '')) : 0; }, e.v)); return (c) => { let r = true; for (const t of tests) { const x = t(c); if (x === false) return false; if (x === null) r = null; } return r; }; },
+      faction_manifest_fulfillment: (v, op) => check(op, (c) => { const f = pactOf(landlord(c)); return f && f.man ? goalPart(f, f.man) : 0; }, v), has_faction_template: v => c => (pactOf(landlord(c)) || NOTHING).tpl === v,
+      faction_influence_score: (v, op) => check(op, c => ((pactOf(landlord(c)) || NOTHING).inf || NOTHING)[landlord(c)] || 0, v), faction_power_projection: (v, op) => check(op, c => (pactOf(landlord(c)) || NOTHING).pow || 0, v), has_active_rule: v => c => Object.values((pactOf(landlord(c)) || NOTHING).r || NOTHING).includes(v),
+    });
+    const amountOf = (v) => number(isList(v) ? get(v, 'value', '0') : v), amountIn = (n, c) => valueOf(n, c) || 0;
+    const toFaction = (act) => (c) => { const f = pactOf(landlord(c)); if (f) act(f, c); else problem(T('Ülke bir ittifakta değil.')); };
+    const learnField = (v, act) => { const n = number(get(v, 'level', get(v, 'experience', '1'))), spec = get(v, 'specialization', ''); return toPerson(v, (t, id, c) => { for (const k of fieldsOf(spec)) act(t, id, k, amountIn(n, c)); }); };
+    Object.assign(EFFECTS, {
+      ...Object.fromEntries(Object.keys(ORG_STATS).flatMap(k => [[`set_mio_${k}`, 0], [`add_mio_${k}`, 1]].map(([name, add]) => [name, (v) => {
+        const n = number(v);
+        return onOrg((t, id, c) => { const b = writeOrg(t, id), now = b.b[k] ?? ORG_STATS[k][0](orgOf(id)), x = amountIn(n, c); b.b[k] = Math.max(0, !add ? x : ORG_STATS[k][2] ? now * (1 + x) : now + x); worked = null; });
+      }]))),
+      add_mio_funds: v => { const n = number(v); return onOrg((t, id, c) => fund(t, id, amountIn(n, c))); }, set_mio_funds: v => { const n = number(v); return onOrg((t, id, c) => { writeOrg(t, id).f = 0; fund(t, id, amountIn(n, c)); }); },
+      add_mio_size: v => { const n = number(v); return onOrg((t, id, c) => { writeOrg(t, id).z += Math.max(0, Math.round(amountIn(n, c))); }); },
+      complete_mio_trait: v => onOrg((t, id) => { completeTrait(t, id, fieldOr(v, 'trait'), true); }), set_mio_name_key: v => onOrg((t, id) => { writeOrg(t, id).b.name = v; }), set_mio_icon: () => onOrg(() => {}),
+      ...Object.fromEntries([['cost', 'cost'], ['cooldown', 'wait']].flatMap(([word, k]) => [['set', 0], ['add', 1]].map(([how, add]) => [`${how}_mio_policy_${word}`, (v) => {
+        const id = get(v, 'policy', ''), n = number(get(v, 'value', '0'));
+        return (c) => { const x = here(c), now = policyChange(landlord(c), id, k) ?? ((play.orgPolicies || NOTHING)[id] === undefined ? 0 : policyOf(id)[k]); x.pol2 = { ...x.pol2, [`${id}@${k}`]: Math.max(0, (add ? now : 0) + amountIn(n, c)) }; };
+      }]))),
+      add_equipment_bonus: v => { const lines = boonLines(get(v, 'bonus', [])), p = get(v, 'project'), to = p ? projectId(p) : null; return (c) => addBoons(landlord(c), lines, to ? projectName(landlord(c), to(c)) : localOf(landlord(c), get(v, 'name', T('Komut')))); },
+      add_unit_bonus: v => { const lines = boonLines(v); return c => addUnitBoons(landlord(c), lines); },
+      add_breakthrough_points: v => { const n = amountOf(v), spec = get(v, 'specialization', 'all'); return (c) => { const l = writeLab(landlord(c)); for (const k of fieldsOf(spec)) l.pts[k] = Math.max(0, (l.pts[k] || 0) + amountIn(n, c)); }; },
+      add_breakthrough_progress: v => { const n = amountOf(v), spec = get(v, 'specialization', 'all'); return (c) => { for (const k of fieldsOf(spec)) breakThrough(landlord(c), k, amountIn(n, c)); }; },
+      complete_special_project: v => { const to = projectId(isList(v) ? get(v, 'project', '') : v), man = isList(v) && find(v, 'scientist') ? scopeKey(get(v, 'scientist')) : null, at = isList(v) && find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = to(c); if (id) completeProject(landlord(c), id, { s: at ? at(c) : 0, m: man ? partOf(man(c), 'man') : '' }); }; },
+      complete_prototype_reward_option: v => (c) => {
+        const id = partOf(c.s, 'spp'), p = id && (play.projects || NOTHING)[id] !== undefined ? projectOf(id).prizes.find(x => x.id === get(v, 'prototype_reward')) || ((play.rewards || NOTHING)[get(v, 'prototype_reward')] === undefined ? null : genericPrize(get(v, 'prototype_reward'))) : null, t = landlord(c);
+        if (!p) { problem(T('Böyle bir deneme ödülü yok: {0}', get(v, 'prototype_reward', ''))); return; }
+        if (p.once && (labOf(t).won[id] || NOTHING)[p.id]) return;
+        const on = labOf(t).on.find(x => x.id === id) || { id };
+        award(t, on, p, p.options.find(o => o.id === get(v, 'prototype_reward_option', get(v, 'prototyp_reward_option'))) || p.options.find(o => o.usual) || p.options[0]);
+      },
+      add_project_progress_ratio: v => { const n = number(v); return (c) => { const id = partOf(c.s, 'spp'), on = labOf(landlord(c)).on.find(x => x.id === id); if (on) on.i = clamp(on.i + amountIn(n, c) * 100, 0, 100); }; },
+      add_trait: v => toPerson(v, (t, id) => giveTrait(t, id, fieldOr(v, 'trait'))), remove_trait: v => toPerson(v, (t, id) => takeTrait(t, id, fieldOr(v, 'trait'))),
+      add_unit_leader_trait: v => toPerson(v, (t, id) => giveTrait(t, id, fieldOr(v, 'trait'))), add_corps_commander_trait: v => toPerson(v, (t, id) => giveTrait(t, id, fieldOr(v, 'trait'))), remove_unit_leader_trait: v => toPerson(v, (t, id) => takeTrait(t, id, fieldOr(v, 'trait'))),
+      add_timed_unit_leader_trait: v => toPerson(v, (t, id) => giveTrait(t, id, fieldOr(v, 'trait'), Number(get(v, 'days', '0')) || 0)), add_random_trait: v => toPerson(NONE, (t, id) => { const list = words(v).filter(x => typeof x === 'string'); if (list.length) giveTrait(t, id, list[Math.floor(random() * list.length)]); }),
+      replace_unit_leader_trait: v => toPerson(NONE, (t, id) => { takeTrait(t, id, get(v, 'trait', '')); giveTrait(t, id, get(v, 'replace', get(v, 'replacement', ''))); }),
+      add_skill_level: v => toPerson(NONE, (t, id) => { const g = country(t).gen[id]; if (g) { g.s = clamp(g.s + (Number(v) || 0), 1, TOP_SKILL); leads.clear(); } }), gain_xp: v => toPerson(NONE, (t, id) => { const g = country(t).gen[id]; if (g) g.x += Number(v) || 0; }),
+      retire: () => toPerson(NONE, (t, id) => { EFFECTS.retire_character(id)(self(t)); }), set_character_name: v => toPerson(v, (t, id) => { writePerson(t, id).n = text(fieldOr(v, 'name')) || fieldOr(v, 'name'); }),
+      retire_scientist: () => toPerson(NONE, (t, id) => { writePerson(t, id).out = 1; }), remove_scientist_role: v => toPerson(v, (t, id) => { writePerson(t, id).out = 1; }),
+      add_scientist_role: v => { const role = get(v, 'scientist', []), sci = Object.fromEntries(flat(get(role, 'skills', []))), traits = words(get(role, 'traits', [])); return toPerson(v, (t, id) => { const p = writePerson(t, id); delete p.out; p.sci = { ...sci }; country(t).men[id] = 1; for (const x of traits) p.t[x] = 0; }); },
+      add_scientist_trait: v => toPerson(NONE, (t, id) => giveTrait(t, id, v)), add_scientist_level: v => learnField(v, (t, id, k, n) => { const p = writePerson(t, id); p.sci = { ...(p.sci || skillsOf(id).of), [k]: Math.max(1, skillIn(t, id, k) + n) }; }), add_scientist_xp: v => learnField(v, gainSkill),
+      injure_scientist_for_days: v => { const n = number(v); return toPerson(NONE, (t, id, c) => { writePerson(t, id).hurt = W.day + amountIn(n, c); }); },
+      generate_scientist_character: v => { const skills = isList(v) ? Object.fromEntries(flat(get(v, 'skills', []))) : {}, traits = isList(v) ? words(get(v, 'traits', [])) : NONE; return (c) => { newScientist(landlord(c), skills, traits); }; },
+      create_intelligence_agency: v => c => foundAgency(landlord(c), isList(v) ? text(get(v, 'name', '')) || get(v, 'name', '') : ''), upgrade_intelligence_agency: v => c => upgradeAgency(landlord(c), v), set_agency_upgrade: v => c => upgradeAgency(landlord(c), fieldOr(v, 'upgrade')),
+      create_faction_from_template: v => c => fromMold(landlord(c), v), add_faction_goal: v => toFaction(f => aim(f, v)), faction_add_goal: v => toFaction(f => aim(f, v)), remove_faction_goal: v => toFaction(f => dropWish(f, v)), faction_remove_goal: v => toFaction(f => dropWish(f, v)),
+      complete_faction_goal: v => toFaction((f) => { if (!((f.g || NOTHING)[v] || NOTHING).ok) fulfil(f, v); }), set_faction_manifest: v => toFaction((f) => { if (!aims.has(v) && aims.size) problem(T('Böyle bir ittifak hedefi yok: {0}', v)); f.man = v; }), set_faction_rule: v => toFaction(f => setRule(f, v)),
+      add_faction_initiative: v => { const n = number(v); return toFaction((f, c) => { f.ini = Math.max(0, (f.ini || 0) + amountIn(n, c)); }); }, add_faction_power_projection: v => { const n = number(v); return toFaction((f, c) => { f.pow = Math.max(0, (f.pow || 0) + amountIn(n, c)); }); },
+      add_faction_influence_score: v => { const n = number(v); return toFaction((f, c) => { const t = landlord(c); f.inf = { ...f.inf, [t]: Math.max(0, ((f.inf || NOTHING)[t] || 0) + amountIn(n, c)) }; }); },
+      add_faction_influence_ratio: v => { const n = number(v); return toFaction((f, c) => { const t = landlord(c), total = Object.values(f.inf || NOTHING).reduce((a, b) => a + b, 0); f.inf = { ...f.inf, [t]: Math.max(0, ((f.inf || NOTHING)[t] || 0) + total * amountIn(n, c)) }; }); },
+      add_faction_goal_slot: v => { const n = amountOf(v), k = get(v, 'category', ''); return toFaction((f, c) => { f.room = { ...f.room, [k]: ((f.room || NOTHING)[k] || 0) + amountIn(n, c) }; }); }, set_faction_upgrade: v => toFaction((f, c) => { f.mem = { ...f.mem, [landlord(c)]: v }; }), set_faction_member_upgrade_min: v => toFaction((f) => { f.least = fieldOr(v, 'upgrade'); }),
+    });
+    // Read only now: conditions are put together as they are read, and need the words above.
+    for (const [branch, body] of Object.entries(play.agency || NOTHING)) for (const e of parse(body)) {
+      if (!isList(e.v)) continue;
+      upgradesKnown.set(e.k, { id: e.k, branch, shown: yesUnless(e.v, 'visible'), ready: yesUnless(e.v, 'available'), during: flat(get(e.v, 'modifiers_during_progress', [])), pic: get(e.v, 'picture', ''), ast: e.v,
+        levels: all(e.v, 'level').map(l => ({ ast: l.v, mods: all(l.v, 'modifier').flatMap(m => numbers(m.v)), done: effects(get(l.v, 'complete_effect', [])) })) });
+    }
+    for (const [id, body] of Object.entries(play.alliances || NOTHING)) {
+      const ast = parse(body), has = (...keys) => keys.some(k => find(ast, k));
+      if (has('manifest', 'goals', 'default_rules', 'can_leader_join_other_factions')) molds.set(id, { id, ast, key: get(ast, 'name', id), manifest: get(ast, 'manifest', ''), goals: words(get(ast, 'goals', [])), rules: words(get(ast, 'default_rules', [])) });
+      else if (has('default_rule', 'rules')) ruleGroups.set(id, { usual: get(ast, 'default_rule', ''), rules: get(ast, 'rules', []).map(e => e.k || e.v) });
+      else if (has('completed', 'complete_effect', 'category', 'progress', 'ratio_progress', 'select_effect')) aims.set(id, { id, ast, key: get(ast, 'name', id), desc: get(ast, 'description', `${id}_desc`), kind: get(ast, 'category', ''), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'),
+        done: find(ast, 'completed') && get(ast, 'completed', []).length ? conditions(get(ast, 'completed', [])) : null, end: effects(get(ast, 'complete_effect', [])), stop: find(ast, 'cancel') ? conditions(get(ast, 'cancel', [])) : null, stopped: effects(get(ast, 'cancel_effect', [])),
+        begin: effects(get(ast, 'select_effect', [])), leave: effects(get(ast, 'remove_effect', [])), auto: get(ast, 'auto_complete') === 'yes', part: partBy(get(ast, 'ratio_progress')) });
+      else if (has('type')) pactRules.set(id, { id, ast, key: get(ast, 'name', id), type: get(ast, 'type', ''), mods: all(ast, 'modifier').flatMap(m => numbers(m.v)) });
     }
 
     /* ----- events */
@@ -1931,6 +2531,7 @@
       return {
         id, cat, ast, traits, job, law: false, person: '', ...more,
         numbers: [...inBlocks(ast), ...traits.flatMap(t => (play.traits[t] === undefined ? [] : traitNumbers(t)))],
+        gear: ((list) => (list.length ? list : null))([ast, ...traits.map(t => parse(play.traits[t]))].flatMap(x => boonLines(get(x, 'equipment_bonus')))),
         start: effects(get(ast, 'on_add', [])), end: effects(get(ast, 'on_remove', [])), leaves: find(ast, 'cancel') ? conditions(get(ast, 'cancel', [])) : null,
         ...(job ? {
           allowed: conditions(get(ast, 'allowed', [])), shown: conditions(get(ast, 'visible', [])), ready: conditions(get(ast, 'available', [])), ai: weight(get(ast, 'ai_will_do', undefined), 1),
@@ -2061,7 +2662,7 @@
         cost, more: Number(get(ast, 'per_level_extra_cost', '0')) || 0, shared: get(cap, 'shares_slots', get(ast, 'shares_slots')) === 'yes' ? 1 : 0,
         max: Number(get(cap, prov ? 'province_max' : 'state_max', get(ast, 'max_level', '0'))) || 0, fast: get(ast, 'infrastructure_construction_effect') === 'yes' ? 1 : 0,
         prov: prov ? 1 : 0, coast: says('only_costal') || says('only_coastal') ? 1 : usual.coast || 0, conv: Number(get(ast, 'base_cost_conversion', usual.conv || '0')) || 0,
-        state: numbers(get(ast, 'state_modifiers', [])), land: numbers(get(given, 'modifiers', given)), for: words(get(given, 'enable_for_controllers', [])), tags: all(ast, 'tags').flatMap(e => words(e.v)).concat(find(ast, 'specialization') ? ['facility'] : []),
+        state: numbers(get(ast, 'state_modifiers', [])), land: numbers(get(given, 'modifiers', given)), for: words(get(given, 'enable_for_controllers', [])), tags: all(ast, 'tags').flatMap(e => words(e.v)).concat(find(ast, 'specialization') ? ['facility'] : []), spec: get(ast, 'specialization', ''),
       };
       if (!cost && !y.max) continue;
       yards.set(id, y);
@@ -2188,7 +2789,7 @@
       const part = clamp(base ? base * m.goods : m.consumer_goods_factor || 0, 0, 1);
       return { share: part, factories: Math.min(f.civ, Math.floor((f.civ + f.mil) * part + 1e-9)) };
     }
-    const spareFactories = (t) => Math.max(0, factoriesOf(t).civ - consumerGoods(t).factories - (t === tag ? imports() : 0));
+    const spareFactories = (t) => Math.max(0, factoriesOf(t).civ - consumerGoods(t).factories - (t === tag ? imports() : 0) - Math.max(0, Math.round(mod(t, 'civilian_factory_use'))) - spyFactories(t));
     // Places for buildings that share them: those of the category and of scripts, then the shares of technologies and laws.
     const MOST_SLOTS = RULE('MAX_SHARED_SLOTS', 25);
     const builder = (s) => (full && s.owner ? s.owner : tag);
@@ -2379,7 +2980,7 @@
     function makeable() {
       const { tech, own } = country(tag);
       if (!onOffer) {
-        const known = (g) => g.made && g.cost > 0 && (g.on || (givers.get(g.id) || givers.get(g.like) || NONE).some(t => tech[t]));
+        const { eq } = labOf(tag), known = (g) => g.made && g.cost > 0 && (g.on || eq[g.id] || (givers.get(g.id) || givers.get(g.like) || NONE).some(t => tech[t]));
         const bases = new Set(Object.values(own).map(o => o.of));
         onOffer = [...gear.values()].filter(g => known(g) && !bases.has(g.id)).map(g => g.id);
         for (const id in own) if (gear.has(own[id].of) && own[id].cost > 0 && (own[id].free || known(gear.get(own[id].of)))) onOffer.push(id);
@@ -2418,35 +3019,36 @@
     }
     function shareOut(c, f, m) {
       const left = { mil: f.mil, nav: f.nav }, have = supplies(), top = topEfficiency();
-      for (const l of c.lines) if (l.f > top) l.f = top;  // what raised the limit may be gone
       const more = { mil: Math.max(0, 1 + (m.industrial_capacity_factory || 0)), nav: Math.max(0, 1 + (m.industrial_capacity_dockyard || 0)) };
       return c.lines.map((l) => {
-        const g = gearOf(l.e), n = Math.min(l.n, left[g.kind]), lack = {};
+        const g = gearOf(l.e), n = Math.min(l.n, left[g.kind]), lack = {}, by = makersPart(l) || NOTHING, most = clamp(top + (by.production_efficiency_cap_factor || 0), 0.1, 1);
         let short = 0;
+        if (l.f > most) l.f = most;  // what raised the limit may be gone
         left[g.kind] -= n;
         for (const r in g.res) {
-          const want = g.res[r] * n, got = Math.min(want, Math.max(0, have[r] || 0));
+          const want = g.res[r] * n * Math.max(0, 1 + (by.production_resource_need_factor || 0)), got = Math.min(want, Math.max(0, have[r] || 0));
           have[r] = (have[r] || 0) - got;
           if (want > got) { lack[r] = want - got; short += want - got; }
         }
         const penalty = n ? clamp(short / n * LACK * (1 + (m.production_lack_of_resource_penalty_factor || 0)), 0, 1) : 0;
-        return { g, n, lack, penalty, rate: n * LINE_SPEED[g.kind] * more[g.kind] * (1 - penalty) * (1 - bombed(c)), ic: 0 };
+        return { g, n, lack, penalty, rate: n * LINE_SPEED[g.kind] * Math.max(0, more[g.kind] + (by.production_capacity_factor || 0)) * (1 - penalty) * (1 - bombed(c)), ic: 0, cost: priceNow(tag, g, by.production_cost_factor || 0), top: most, learns: Math.max(0, 1 + (by.production_efficiency_gain_factor || 0)) };
       });
     }
     const topEfficiency = () => clamp(LINE_TOP + mod(tag, 'production_factory_max_efficiency_factor'), 0.1, 1);
     const firstEfficiency = () => clamp(LINE_START + mod(tag, 'production_factory_start_efficiency_factor'), 0.01, topEfficiency());
     function makeDay(c) {
-      const work = lineWork(c), top = topEfficiency(), gain = LINE_GAIN * Math.max(0, 1 + mod(tag, 'production_factory_efficiency_gain_factor'));
+      const work = lineWork(c), gain = LINE_GAIN * Math.max(0, 1 + mod(tag, 'production_factory_efficiency_gain_factor'));
       for (let i = 0; i < work.length; i++) {
-        const l = c.lines[i], { g, n, ic } = work[i];
+        const l = c.lines[i], { g, n, ic, cost, top, learns } = work[i];
         l.p += ic;
-        const made = Math.floor(l.p / g.cost + 1e-9);
+        const made = Math.floor(l.p / cost + 1e-9);
         if (made > 0) {
-          l.p -= made * g.cost;
+          l.p -= made * cost;
           c.stock[l.e] = (c.stock[l.e] || 0) + made;
           if (g.cost >= 100) note('build', T('Yapıldı: {0}', `${gearName(l.e)}${made > 1 ? ` ×${made}` : ''}`));
         }
-        if (n && g.kind === 'mil' && l.f < top) l.f = Math.min(top, l.f + 0.001 * gain * top * top / l.f);
+        if (n && g.kind === 'mil' && l.f < top) l.f = Math.min(top, l.f + 0.001 * gain * learns * top * top / l.f);
+        if (l.m && ic && orgsOf(tag).includes(l.m)) fund(tag, l.m, ic * ESTIMATE.fromMade * orgStat(tag, l.m, 'funds_gain_factor'));
       }
     }
     const busyLines = (kind) => { let n = 0; for (const l of country(tag).lines) if (gearOf(l.e).kind === kind) n += l.n; return n; };
@@ -2759,7 +3361,7 @@
     const modelsOf = once(kind => [...gear.values()].filter(g => (g.of === kind || g.id === kind) && g.made).sort((a, b) => b.year - a.year));
     function newestModel(t, kind) {
       const list = modelsOf(kind), { tech } = country(t), year = W.day / 365;
-      for (const g of list) if (t === tag && techs.size ? g.on || (givers.get(g.id) || givers.get(g.like) || NONE).some(x => tech[x]) : g.year <= year) return g.id;
+      for (const g of list) if (t === tag && techs.size ? g.on || labOf(t).eq[g.id] || (givers.get(g.id) || givers.get(g.like) || NONE).some(x => tech[x]) : g.year <= year) return g.id;
       return list.length ? list[list.length - 1].id : kind;
     }
     const mights = new Map();
@@ -2784,14 +3386,15 @@
       for (const list of [body.r, body.s]) for (const id in list) {
         const n = list[id], u = units[id] || {}, w = u.w || {}, usual = USUAL[list === body.s ? 'help' : kindOfUnit(id)], sum = { sa: 0, ha: 0, de: 0, br: 0, ap: 0, ar: 0, hd: 0, sp: 0 };
         for (const k in u.need) {
-          const model = newestModel(t, k), f = fightOf(model);
+          const model = newestModel(t, k), f = better(t, model, fightOf(model));
           for (const v of VALUES) sum[v] += f[v] || 0;
           sum.ap = Math.max(sum.ap, f.ap || 0); sum.ar = Math.max(sum.ar, f.ar || 0); sum.hd = Math.max(sum.hd, f.hd || 0);
           if (f.sp) sum.sp = sum.sp ? Math.min(sum.sp, f.sp) : f.sp;
-          m.cost += u.need[k] * ((gear.get(model) || {}).cost || inherited(k, 'cost') || 0) * n;
+          m.cost += u.need[k] * (gear.has(model) && gear.get(model).cost ? priceNow(t, gear.get(model)) : inherited(k, 'cost') || 0) * n;
         }
-        const armed = sum.sa || sum.de || sum.br || sum.ha;
-        for (const v of VALUES) m[v] += (armed ? sum[v] * Math.max(0, 1 + (w[v] || 0)) : usual[v]) * n;
+        const armed = sum.sa || sum.de || sum.br || sum.ha, more = { sa: 0, ha: 0, de: 0, br: 0 };
+        for (const [kind, name, x] of country(t).ub || NONE) if (inKind(id, kind)) for (const v of VALUES) if (VALUE_NAMES[v] === name) more[v] += x;
+        for (const v of VALUES) m[v] += (armed ? sum[v] * Math.max(0, 1 + (w[v] || 0) + more[v]) : usual[v] * Math.max(0, 1 + more[v])) * n;
         if (/anti_?air/i.test(id)) m.aa += n;
         m.fu += (FUEL_OF[kindOfUnit(id)] || 0) * (/cav|horse/i.test(id) ? 0 : n);
         const ap = armed ? sum.ap : usual.ap, ar = armed ? sum.ar : usual.ar, sp = w.sp && w.sp > 1 ? w.sp : sum.sp || usual.sp;
@@ -5168,12 +5771,12 @@
     }
     const techNeed = (t) => (t.cost || 1) * TECH_DAYS;
     // Every year ahead of its time makes a technology 200 % slower; the penalty shrinks as time goes by.
-    const techStep = (t, slot) => techSpeed(t, slot.b) / (1 + AHEAD * Math.max(0, techAhead(t) - (slot.a || 0)));
+    const techStep = (t, slot) => techSpeed(t, slot.b + studyHelp(slot)) / (1 + AHEAD * Math.max(0, techAhead(t) - (slot.a || 0)));
     // Counting stops at `enough` days.
     function techDays(id, slot = {}, enough = 5000) {
       const t = techs.get(id);
       let left = techNeed(t) - (slot.p || 0) - (slot.f || 0), days = 0, ahead = Math.max(0, techAhead(t) - (slot.a || 0));
-      const speed = techSpeed(t, slot.b || 0);
+      const speed = techSpeed(t, (slot.b || 0) + studyHelp(slot));
       while (left > 0 && days < enough) {
         if (ahead <= 0) return days + Math.ceil(left / speed - 1e-9);
         left -= speed / (1 + AHEAD * ahead); ahead -= 1 / 365; days++;
@@ -5191,7 +5794,7 @@
       lab[lab.indexOf(slot)] = { t: id, p: free * techSpeed(techs.get(id), b ? b.b : 0), b: b ? b.b : 0, a: b ? b.a : 0, f: 0 };
       return true;
     }
-    function stopResearch(at) { const { lab } = country(tag); if (lab[at]) lab[at] = { t: '', f: 0 }; }
+    function stopResearch(at) { const { lab } = country(tag), { m } = lab[at] || NOTHING; if (lab[at]) lab[at] = { t: '', f: 0 }; if (m && orgsOf(tag).includes(m)) orgOf(m).on.on_tech_research_cancelled(orgScope(tag, m)); }
     function learn(t, id) {
       const x = techs.get(id);
       addTech(t, id);
@@ -5204,6 +5807,7 @@
         slot.p += W.easy.tech ? 1e9 : techStep(t, slot);
         if (slot.p < techNeed(t) - 1e-9) continue;
         country(tag).lab[i] = { t: '', f: 0 };
+        if (slot.m && orgsOf(tag).includes(slot.m)) { fund(tag, slot.m, techNeed(t) * ESTIMATE.fromStudy * orgStat(tag, slot.m, 'funds_gain_factor')); orgOf(slot.m).on.on_tech_research_completed(orgScope(tag, slot.m)); }
         learn(tag, slot.t);
         note('tech', T('Araştırıldı: {0}', plain(text(slot.t) || slot.t)));
         stops.push({ kind: 'tech', id: slot.t });
@@ -5342,7 +5946,7 @@
       if (node.kids.length) out.kids = node.kids.map((k, i) => drawPart(k, c, k.name ? key : `${key}.${i}`)).filter(Boolean);
       return out;
     }
-    const scopeOf = (x) => (typeof x === 'number' ? (stateOf(x) ? x : undefined) : typeof x === 'string' && isTag(x) ? x : undefined);
+    const scopeOf = (x) => (typeof x === 'number' ? (stateOf(x) ? x : undefined) : typeof x === 'string' && (isTag(x) || x.length > 6) ? x : undefined);
     function drawWindow(id) {
       const g = guis.get(id);
       if (!g || (play.windows || {})[g.window] === undefined || g.shown(self()) === false) return null;
@@ -5490,6 +6094,10 @@
       if (me.que.length) (easy.build ? finishWorks : construct)(me);
       if (techs.size) studyDay();
       if (me.lines.length) makeDay(me);
+      if (haveProjects || me.spj) projectDay(tag);
+      if (me.spy) agencyDay(tag);
+      if (W.day % 7 === 2) pactDay();
+      if ((W.auto.org || W.ai) && W.day % 7 === 5) tend();
       if (me.trn.length) trainDay(me);
       for (const id in me.bop) { const step = (drift.power_balance_daily || 0) + (drift.power_balance_weekly || 0) / 7; if (step) setBalance(tag, id, me.bop[id].v + step); }
       if (W.day % 7 === 3) {
@@ -5590,7 +6198,7 @@
       return api;
     }
     // What was worked out from the world before this one.
-    function forget() { sums.clear(); stirring = moving && Object.values(W.s).some(s => s.dyn); heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
+    function forget() { boons.clear(); orgLists.clear(); projectLists.clear(); sums.clear(); stirring = moving && Object.values(W.s).some(s => s.dyn); heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
     // What is compared has been written down already, so the text of a save is put together from the pieces.
     const plainNow = new Map();
@@ -5640,6 +6248,7 @@
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.focus && !byId.has(W.focus.id)) W.focus = null;
       for (const m of [W, ...Object.values(W.c).map(c => c.mind).filter(Boolean)]) for (const list of [m.dec, m.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
+      for (const c of Object.values(W.c)) if (c.spj) { const known = (id) => (play.projects || NOTHING)[id] !== undefined; c.spj.on = c.spj.on.filter(x => known(x.id)); c.spj.ask = c.spj.ask.filter(a => known(a.p)); }
       const old = W.v < 4;
       if (old) {  // saved before there were advisors, buildings and research, or before production and the army
         Object.assign(W, { v: 5, gv: W.gv || {}, auto: W.auto || {} });
@@ -5714,6 +6323,8 @@
       local_building_slots: T('Yapı yeri'), local_building_slots_factor: T('Yapı yeri'), global_building_slots: T('Yapı yeri'), local_factories: T('Kullanılabilen fabrika'), local_manpower: T('Buradan gelen insan gücü'), local_non_core_manpower: T('Yabancı halktan insan gücü'), non_core_manpower: T('Yabancı halktan insan gücü'),
       recruitable_population_factor: T('Askere alma çarpanı'), state_resources_factor: T('Kaynak kazancı'), state_production_speed_buildings_factor: T('İnşaat hızı'), compliance_growth: T('Uyum artışı'), compliance_gain: T('Günlük uyum'), resistance_target: T('Direniş hedefi'), resistance_growth: T('Direniş artışı'), resistance_decay: T('Direnişin azalması'),
       local_supplies: T('İkmal'), required_garrison_factor: T('Gereken garnizon'), resistance_damage_to_garrison: T('Garnizon kayıpları'), industry_repair_factor: T('Onarım hızı'),
+      encryption_factor: T('Şifreleme'), decryption_factor: T('Şifre çözme'), encryption: T('Şifreleme'), decryption: T('Şifre çözme'), civilian_intel_factor: T('Sivil istihbarat'), army_intel_factor: T('Kara istihbaratı'), navy_intel_factor: T('Deniz istihbaratı'), airforce_intel_factor: T('Hava istihbaratı'), operative_slot: T('Ajan yeri'), training_time_army_factor: T('Eğitim süresi'),
+      civilian_factory_use: T('Kullanılan sivil fabrika'), special_project_speed_factor: T('Özel proje hızı'), breakthrough_progress_factor: T('Buluş hızı'), military_industrial_organization_research_bonus: T('Kuruluşların araştırma bonusu'), military_industrial_organization_task_capacity: T('Kuruluşların iş sayısı'), military_industrial_organization_funds_gain: T('Kuruluşların fon kazancı'), military_industrial_organization_size_up_requirement: T('Kuruluşların büyüme bedeli'), military_industrial_organization_design_team_assign_cost: T('Tasarımın günlük bedeli'), military_industrial_organization_industrial_manufacturer_assign_cost: T('Üretimin günlük bedeli'),
       air_superiority_efficiency: T('Avcı uçaklarının etkisi'), air_cas_efficiency: T('Yakın destek uçaklarının etkisi'), air_attack_factor: T('Hava saldırısı'), air_defence_factor: T('Hava savunması'), air_strategic_bomber_bombing_factor: T('Stratejik bombardıman'),
     };
     // Some numbers are better when they fall.
@@ -5750,7 +6361,22 @@
       any_: { state: T('Herhangi bir eyalet'), country: T('Herhangi bir ülke') }, all_: { state: T('Bütün eyaletler'), country: T('Bütün ülkeler') },
     };
     const listName = (start, key) => listNames[start][/state$/.test(key) ? 'state' : 'country'];
+    const nameOfOrg = (v) => { const id = String(v).replace(/^mio:/, ''); return (play.orgs || NOTHING)[id] === undefined ? id : plain(orgName(tag, id)); };
+    const nameOfProject = (v) => plain(projectName(tag, String(isList(v) ? get(v, 'project', '?') : v).replace(/^sp:/, '')));
+    const nameOfField = (v) => (v === 'all' ? T('bütün alanlar') : plain(text(v) || String(v).replace(/_/g, ' ')));
+    const nameOfAim = (v) => plain(localOf(tag, (aims.get(v) || { key: String(v) }).key)), nameOfRule = (v) => plain(localOf(tag, (pactRules.get(v) || { key: String(v) }).key));
+    const traitLine = (sign, how) => v => [line(`${sign}: ${text(fieldOr(v, 'trait')) || fieldOr(v, 'trait')}`, how, play.traits[fieldOr(v, 'trait')] === undefined ? undefined : describeModifiers(parse(play.traits[fieldOr(v, 'trait')])))];
     const EXPLAIN = {
+      ...Object.fromEntries(['add_trait', 'add_unit_leader_trait', 'add_corps_commander_trait', 'add_timed_unit_leader_trait', 'add_scientist_trait'].map(k => [k, traitLine(T('Özellik kazanır'), 'good')])), ...Object.fromEntries(['remove_trait', 'remove_unit_leader_trait'].map(k => [k, traitLine(T('Özelliği kaybeder'), '')])),
+      ...Object.fromEntries(Object.keys(ORG_STATS).flatMap(k => ['set', 'add'].map(how => [`${how}_mio_${k}`, (v, c) => { const n = constant(v, c); return [typeof n !== 'number' ? line(`${STAT_NAMES[k]}: ${num(n)}`) : how === 'add' ? statLine(k, n) : line(`${STAT_NAMES[k]} = ${num(n)}`)]; }]))),
+      add_mio_funds: (v, c) => [line(`${T('Fon')}: ${signed(constant(v, c))}`, 'good')], add_mio_size: (v, c) => [line(`${T('Boy')}: ${signed(constant(v, c))}`, 'good')],
+      complete_mio_trait: (v, c) => { const id = c ? partOf(c.s, 'mio') : '', x = id && orgOf(id).traits.get(fieldOr(v, 'trait')); return [line(T('Kuruluş özelliği: {0}', x ? plain(localOf(tag, x.key)) : fieldOr(v, 'trait')), 'good', x ? partLines(x) : undefined)]; },
+      add_equipment_bonus: v => [line(T('Teçhizat bonusu'), 'good', boonsAsLines(boonLines(get(v, 'bonus', []))))], add_unit_bonus: v => [line(T('Birlik bonusu'), 'good', boonsAsLines(boonLines(v)))],
+      add_breakthrough_points: (v, c) => [line(`${T('Buluş puanı')}, ${nameOfField(get(v, 'specialization', 'all'))}: ${signed(constant(get(v, 'value', '0'), c))}`, 'good')], add_breakthrough_progress: (v, c) => [line(`${T('Buluş ilerlemesi')}, ${nameOfField(get(v, 'specialization', 'all'))}: ${signed(constant(get(v, 'value', '0'), c))}`, 'good')],
+      complete_special_project: v => [line(T('Özel proje: {0}', nameOfProject(v)), 'good')], create_intelligence_agency: () => [line(T('İstihbarat teşkilatı kurulur'), 'good')], upgrade_intelligence_agency: v => [line(T('Teşkilat geliştirmesi: {0}', plain(localOf(tag, v))), 'good')],
+      generate_scientist_character: () => [line(T('Yeni bir bilim insanı'), 'good')], add_scientist_level: (v, c) => [line(`${T('Bilim insanının düzeyi')}, ${nameOfField(get(v, 'specialization', 'all'))}: ${signed(constant(get(v, 'level', '1'), c))}`, 'good')], injure_scientist_for_days: (v, c) => [line(T('Bilim insanı {0} gün çalışamaz', num(constant(v, c))), 'bad')],
+      create_faction_from_template: v => [line(T('İttifak kurulur: {0}', plain(text(isList(v) ? get(v, 'name', get(v, 'template', '')) : (molds.get(v) || { key: v }).key) || (isList(v) ? get(v, 'template', '') : v))), 'good')],
+      add_faction_goal: v => [line(T('İttifak hedefi: {0}', nameOfAim(v)))], faction_add_goal: v => [line(T('İttifak hedefi: {0}', nameOfAim(v)))], complete_faction_goal: v => [line(T('İttifak hedefi tamamlanır: {0}', nameOfAim(v)), 'good')], set_faction_manifest: v => [line(T('İttifakın ana hedefi: {0}', nameOfAim(v)))], set_faction_rule: v => [line(T('İttifak kuralı: {0}', nameOfRule(v)))],
       add_ideas: v => words(v).map(id => ideaLine(T('Milli Ruh'), id, 'good')), remove_ideas: v => words(v).map(id => line(`${T('Milli Ruh Kaldır')}: ${ideaName(id)}`, '')),
       swap_ideas: v => [ideaLine(T('{0} yerine', ideaName(get(v, 'remove_idea', ''))), get(v, 'add_idea', ''), '')],
       add_timed_idea: v => [ideaLine(T('{0} gün süreyle', get(v, 'days', '?')), get(v, 'idea', ''), 'good')],
@@ -5846,6 +6472,7 @@
     }
 
     const YES_NO = {
+      has_intelligence_agency: [T('İstihbarat teşkilatı var'), T('İstihbarat teşkilatı yok')], is_mio_assigned_to_task: [T('Kuruluş bir işte çalışıyor'), T('Kuruluş boşta')], is_scientist_injured: [T('Bilim insanı yaralı'), T('Bilim insanı sağlıklı')], is_scientist_active: [T('Bilim insanı bir projede'), T('Bilim insanı boşta')],
       is_demilitarized_zone: [T('Silahsız bölge'), T('Silahsız bölge değil')], is_occupied: [T('İşgal altında'), T('İşgal altında değil')], is_dynamic_country: [T('İç savaşta kopan ülke'), T('İç savaşta kopan ülke değil')],
       has_war: [T('Savaşta'), T('Savaşta değil')], is_in_faction: [T('İttifakta'), T('İttifakta değil')], is_faction_leader: [T('İttifak lideri'), T('İttifak lideri değil')],
       is_subject: [T('Bağımlı ülke'), T('Bağımsız ülke')], is_puppet: [T('Bağımlı ülke'), T('Bağımsız ülke')], is_ai: [T('Yapay zeka yönetiyor'), T('Oyuncu yönetiyor')], exists: [T('Ülke var'), T('Ülke yok')],
@@ -5859,6 +6486,12 @@
     const SIGN = { '>': '>', '<': '<', '>=': '≥', '<=': '≤', '=': '=', '!=': '≠' };
     const showDate = (d) => (options.date ? options.date(...dateOf(d)) : dateOf(d).join('.'));
     const SAY = {
+      has_military_industrial_organization: v => T('Sanayi kuruluşu: {0}', nameOfOrg(v)), has_mio_size: (v, c, op) => `${T('Boy')} ${SIGN[op] || op} ${v}`, has_mio_number_of_completed_traits: (v, c, op) => `${T('Seçilen özellik')} ${SIGN[op] || op} ${v}`, has_mio_policy_active: v => T('Politika: {0}', plain(localOf(tag, v))),
+      is_mio_trait_completed: (v, c) => { const id = c ? partOf(c.s, 'mio') : '', x = id && orgOf(id).traits.get(fieldOr(v, 'trait')); return T('Kuruluş özelliği: {0}', x ? plain(localOf(tag, x.key)) : fieldOr(v, 'trait')); },
+      is_special_project_completed: v => T('Biten özel proje: {0}', nameOfProject(v)), is_special_project_being_researched: v => T('Süren özel proje: {0}', nameOfProject(v)), has_breakthrough_points: v => `${T('Buluş puanı')}, ${nameOfField(get(v, 'specialization', ''))} ${SIGN[(find(v, 'value') || {}).op] || ''} ${get(v, 'value', '')}`,
+      has_facility_specialization: v => T('Tesis: {0}', nameOfField(v)), has_scientist_specialization: v => T('Bilim insanı: {0}', nameOfField(v)), has_scientist_level: v => `${nameOfField(get(v, 'specialization', ''))} ${SIGN[(find(v, 'level') || {}).op] || ''} ${get(v, 'level', '')}`,
+      has_done_agency_upgrade: v => T('Teşkilat geliştirmesi: {0}', plain(localOf(tag, v))), agency_upgrade_number: (v, c, op) => `${T('Teşkilat geliştirmesi sayısı')} ${SIGN[op] || op} ${v}`,
+      has_faction_goal: v => T('İttifak hedefi: {0}', nameOfAim(v)), has_completed_faction_goal: v => T('Biten ittifak hedefi: {0}', nameOfAim(v)), has_active_rule: v => T('İttifak kuralı: {0}', nameOfRule(v)), has_trait: v => T('Özellik: {0}', text(v) || v), is_character: v => T('Kişi: {0}', personName(v)),
       date: (v, c, op) => (op === '<' || op === '<=' ? T('{0} öncesi', showDate(dayOf(v))) : T('{0} sonrası', showDate(dayOf(v)))),
       has_completed_focus: v => T('Biten odak: {0}', plain(focusName(v))), has_government: (v, c) => T('Yönetim: {0}', scopeKey(v) ? nameOf(v, c) : ideologyName(groupOf(v))), has_idea: v => `${T('Milli Ruh')}: ${words(v).map(ideaName).join(', ')}`,
       has_war_with: (v, c) => T('Savaştığı ülke: {0}', nameOf(v, c)), is_in_faction_with: (v, c) => T('Aynı ittifakta: {0}', nameOf(v, c)), country_exists: (v, c) => T('Ülke var: {0}', nameOf(v, c)), is_subject_of: (v, c) => T('Bağlı olduğu ülke: {0}', nameOf(v, c)), is_puppet_of: (v, c) => T('Bağlı olduğu ülke: {0}', nameOf(v, c)),
@@ -5974,11 +6607,49 @@
         if (e.now !== nothing) list.push({ from: `event:${id}`, run: () => e.now(c()) });
         for (const o of e.options) if (o.run !== nothing) list.push({ from: `event:${id}`, run: () => o.run(c()) });
       }
+      const also = (from, run, args) => { if (run !== nothing) list.push({ from, run: () => run(args()) }); };
+      for (const id of orgsOf(tag)) {
+        const d = orgOf(id);
+        for (const k in d.on) also(`org:${id}`, d.on[k], () => orgScope(tag, id));
+        for (const x of d.traits.values()) also(`org:${id}`, x.done, () => orgScope(tag, id));
+        for (const p of policiesOf(tag, id)) for (const k of ['start', 'end']) also(`policy:${p}`, policyOf(p)[k], () => orgScope(tag, id));
+      }
+      for (const id of projectsOf(tag)) {
+        const d = projectOf(id), make = () => { const spec = facilities(tag, d.spec)[0]; return { id, s: spec ? spec[0] : country(tag).cap || ownedBy(tag)[0] || 0, m: scientistsOf(tag)[0] || newScientist(tag, {}) }; };
+        for (const out of [d.out, ...d.prizes.flatMap(p => p.options.map(o => o.out))]) if (out.land !== nothing || out.state !== nothing || out.man !== nothing) list.push({ from: `project:${id}`, run: () => deliver(tag, out, make()) });
+      }
+      for (const u of upgradesKnown.values()) for (const l of u.levels) also(`upgrade:${u.id}`, l.done, () => self());
+      for (const w of aims.values()) for (const k of ['end', 'stopped', 'begin', 'leave']) also(`goal:${w.id}`, w[k], () => self());
       return list;
     }
 
     // What a command changed, for the command line: `look` before it and `changes` after it.
-    const look = () => JSON.parse(JSON.stringify({ c: W.c, s: W.s, gf: W.gf, gv: W.gv, threat: W.threat, q: W.q, ask: W.ask }));
+    const look = () => JSON.parse(JSON.stringify({ c: W.c, s: W.s, fac: W.fac, gf: W.gf, gv: W.gv, threat: W.threat, q: W.q, ask: W.ask }));
+    function thingChanges(say, t, a, b, oldFac) {
+      const plus = (x, y, tell2) => { for (const k in y || NOTHING) if (!(k in (x || NOTHING))) say(`+ ${tell2(k)}`); for (const k in x || NOTHING) if (!(k in (y || NOTHING))) say(`− ${tell2(k)}`); };
+      for (const id in b.org || NOTHING) {
+        const x = (a.org || NOTHING)[id] || NO_ORG, y = b.org[id], name = plain(orgName(t, id)), d = orgOf(id);
+        plus(x.t, y.t, k => `${name}: ${plain(localOf(t, (d.traits.get(k) || { key: k }).key))}`);
+        if (x.z !== y.z) say(`${name}: ${T('Boy')} ${x.z} → ${y.z}`);
+        if (Math.round(x.f) !== Math.round(y.f)) say(`${name}: ${T('Fon')} ${num(x.f)} → ${num(y.f)}`);
+        if (x.pol !== y.pol) say(`${name}: ${T('Politika')} ${y.pol ? plain(localOf(t, policyOf(y.pol).key)) : '−'}`);
+        plus(x.fl, y.fl, k => `${name}: flag ${k}`);
+        for (const k in y.b) if (x.b[k] !== y.b[k]) say(`${name}: ${ORG_STATS[k] ? STAT_NAMES[k] : k} → ${num(y.b[k])}`);
+      }
+      const p = a.spj || NO_LAB, q = b.spj || NO_LAB;
+      plus(p.done, q.done, k => T('Özel proje: {0}', plain(projectName(t, k))));
+      for (const k in q.pts) if ((p.pts[k] || 0) !== q.pts[k]) say(`${T('Buluş puanı')}, ${plain(text(k) || k)}: ${num(p.pts[k] || 0)} → ${num(q.pts[k])}`);
+      if (!(a.spy && a.spy.d) && b.spy && b.spy.d) say(`+ ${T('İstihbarat teşkilatı')}`);
+      for (const k in (b.spy || NOTHING).up || NOTHING) if ((((a.spy || NOTHING).up || NOTHING)[k] || 0) !== b.spy.up[k]) say(`${plain(localOf(t, k))}: ${((a.spy || NOTHING).up || NOTHING)[k] || 0} → ${b.spy.up[k]}`);
+      for (const k in b.chr || NOTHING) { const x = (a.chr || NOTHING)[k] || NO_PERSON, y = b.chr[k], name = thingName(thing('man', t, k)); plus(x.t, y.t, z => `${name}: ${text(z) || z}`); plus(x.fl, y.fl, z => `${name}: flag ${z}`); for (const z in y.sci || NOTHING) { const was = (x.sci || skillsOf(k).of || NOTHING)[z] ?? 1; if (was !== y.sci[z]) say(`${name}: ${plain(text(z) || z)} ${was} → ${y.sci[z]}`); } }
+      if ((a.gb || NONE).length < (b.gb || NONE).length) for (const l of b.gb.slice((a.gb || NONE).length)) say(`+ ${statLine(l[1], l[2], gearWord(l[0])).t}`);
+      const f = W.fac[b.fac], g = oldFac[b.fac] || NOTHING;
+      if (f && f.lead === t) {
+        plus(g.g, f.g, k => T('İttifak hedefi: {0}', plain(localOf(t, (aims.get(k) || { key: k }).key))));
+        for (const k in f.g || NOTHING) if (f.g[k].ok && !((g.g || NOTHING)[k] || NOTHING).ok) say(T('İttifak hedefi tamamlandı: {0}', plain(localOf(t, (aims.get(k) || { key: k }).key))));
+        for (const k in f.r || NOTHING) if ((g.r || NOTHING)[k] !== f.r[k]) say(T('İttifak kuralı: {0}', plain(localOf(t, (pactRules.get(f.r[k]) || { key: f.r[k] }).key))));
+      }
+    }
     function changes(old) {
       const out = [], keys = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])];
       const show = (x) => (isList(x) ? `[${x.length}]` : typeof x === 'number' ? num(x) : x === true ? T('Evet') : x === false ? T('Hayır') : String(x)), percent = (x) => T('%{0}', num(x * 100)), whole = (x) => Math.round(x).toLocaleString('en-US');
@@ -5996,6 +6667,7 @@
         if (a.cos !== b.cos) say(T('Yeni ülke adı: {0}', countryName(t)));
         if (JSON.stringify(a.leads) !== JSON.stringify(b.leads)) say(T('Ülkenin lideri değişti'));
         list(say, T('milli ruh'), a.ideas, b.ideas, ideaName); list(say, T('dinamik modifier'), a.dyn, b.dyn, id => text(id) || id); list(say, T('biten odak'), a.done, b.done, focusName); list(say, T('teknoloji'), a.tech, b.tech, id => text(id) || id);
+        thingChanges(say, t, a, b, old.fac || NOTHING);
         list(say, 'flag', a.fl, b.fl); list(say, T('savaş'), asKeys(a.wars), asKeys(b.wars), countryName);
         const TIES = { truce: T('ateşkes'), guarantee: T('garanti'), pact: T('saldırmazlık paktı'), access: T('askeri geçiş'), wargoal: T('savaş gerekçesi') }, plainOnly = (v) => Object.fromEntries(Object.entries(v || {}).filter(([k]) => !k.includes('@')));
         values(say, plainOnly(a.v), plainOnly(b.v));
@@ -6055,6 +6727,12 @@
       for (const t of b.wars) if (!a.wars.includes(t)) out.push(`? has_war_with = ${t}`);
       if (a.gov !== b.gov) out.push(`? has_government = ${b.gov}`);
       if (a.fac !== b.fac) out.push(b.fac ? '? is_in_faction = yes' : '? is_in_faction = no');
+      for (const id in b.org || NOTHING) added(((a.org || NOTHING)[id] || NOTHING).t, b.org[id].t, k => `mio:${id} = { is_mio_trait_completed = ${k} }`);
+      added((a.spj || NOTHING).done, (b.spj || NOTHING).done, k => `is_special_project_completed = sp:${k}`);
+      if (b.spy && b.spy.d && !(a.spy && a.spy.d)) out.push('? has_intelligence_agency = yes');
+      for (const k in (b.spy || NOTHING).up || NOTHING) if (b.spy.up[k] >= upgradeTop(k) && b.spy.up[k] !== ((a.spy || NOTHING).up || NOTHING)[k]) out.push(`? has_done_agency_upgrade = ${k}`);
+      for (const k in b.chr || NOTHING) added(((a.chr || NOTHING)[k] || NOTHING).fl, b.chr[k].fl, x => `${k} = { has_character_flag = ${x} }`);
+      if (W.fac[b.fac]) for (const k in W.fac[b.fac].g || NOTHING) { const was = (((old.fac || NOTHING)[b.fac] || NOTHING).g || NOTHING)[k]; if (!was) out.push(`? has_faction_goal = ${k}`); if (W.fac[b.fac].g[k].ok && !(was || NOTHING).ok) out.push(`? has_completed_faction_goal = ${k}`); }
       if (Math.abs(b.pp - a.pp) >= 1) out.push(`? has_political_power > ${Math.floor(b.pp) - 1}`);
       b.xp.forEach((n, i) => { if (n - a.xp[i] >= 1) out.push(`? has_${['army', 'navy', 'air'][i]}_experience > ${Math.floor(n) - 1}`); });
       if (b.st > a.st + 0.001 || b.st < a.st - 0.001) out.push(`? has_stability > ${round2(stability(tag) - 0.01)}`);
@@ -6072,8 +6750,129 @@
       return out;
     }
 
+    /* ----- what the page shows of organizations, projects, the agency and the faction ----- */
+    const STAT_NAMES = {
+      soft_attack: T('Yumuşak saldırı'), hard_attack: T('Sert saldırı'), defense: T('Savunma'), breakthrough: T('Yarma'), ap_attack: T('Zırh delme'), armor_value: T('Zırh'), hardness: T('Sertlik'), maximum_speed: T('Hız'),
+      reliability: T('Güvenilirlik'), build_cost_ic: T('Üretim bedeli'), fuel_consumption: T('Yakıt tüketimi'), supply_consumption: T('İkmal tüketimi'), air_attack: T('Hava saldırısı'), air_range: T('Menzil'), air_defence: T('Hava savunması'), air_agility: T('Çeviklik'), max_strength: T('Dayanıklılık'), max_organisation: T('Örgütlenme'),
+      production_cost_factor: T('Üretim bedeli'), production_capacity_factor: T('Üretim hızı'), production_efficiency_gain_factor: T('Verim artışı'), production_efficiency_cap_factor: T('En yüksek verim'), production_resource_need_factor: T('Kaynak ihtiyacı'), production_resource_penalty_factor: T('Eksik kaynağın etkisi'), production_conversion_speed_factor: T('Dönüştürme hızı'),
+      research_bonus: T('Araştırma bonusu'), task_capacity: T('Aynı anda iş'), size_up_requirement: T('Büyümek için gereken'), size_up_requirement_factor: T('Büyümek için gereken'), funds_gain: T('Fon kazancı'), funds_gain_factor: T('Fon kazancı'),
+      design_team_assign_cost: T('Tasarımın günlük bedeli'), design_team_change_cost: T('Tasarım değiştirme bedeli'), industrial_manufacturer_assign_cost: T('Üretimin günlük bedeli'),
+    };
+    const statName = (k) => { const key = k.replace(ORG, ''); return STAT_NAMES[key] || plain(text(`STAT_COMMON_${k.toUpperCase()}`) || text(k)) || key.replace(/_/g, ' '); };
+    const statLine = (k, n, of) => line(`${of ? `${of}: ` : ''}${statName(k)} ${/task_capacity$/.test(k) ? signed(n) : share(n)}`, tone(/cost|_need|consumption|requirement|penalty/.test(k) ? -n : n));
+    const gearWord = (k) => plain(gear.has(k) ? gearName(k) : text(k) || text(`EQUIPMENT_${k}`) || k.replace(/_/g, ' '));
+    const boonsAsLines = (list) => list.map(([kind, k, n]) => statLine(k, n, kind === 'same_as_mio' ? '' : gearWord(kind)));
+    const partLines = (x) => [...(x.limit.length ? [line(T('Yalnızca: {0}', x.limit.map(gearWord).join(', ')))] : []), ...x.gear.map(([k, n]) => statLine(k, n)), ...x.make.map(([k, n]) => statLine(k, n, T('Üretim'))), ...x.own.map(([k, n]) => statLine(k, n, T('Kuruluş')))];
+    const policyLines = (p) => [...p.own.map(([k, n]) => statLine(k, n, T('Kuruluş'))), ...boonsAsLines(p.gear), ...p.make.map(([kind, k, n]) => statLine(k, n, kind === 'same_as_mio' ? T('Üretim') : gearWord(kind))), ...describe(get(p.ast, 'on_add', []), self())];
+    const yieldLines = (out, c) => [
+      ...describe(get(out.ast, 'country_effects', []), c), ...out.gives.map(([, list]) => line(T('Açar: {0}', list.map(gearWord).join(', ')), 'good')), ...boonsAsLines(out.gear), ...boonsAsLines(out.units),
+      ...((kids) => (kids.length ? [line(T('Tesisin eyaleti:'), '', kids)] : NONE))(describe(get(out.ast, 'facility_state_effects', []), c)), ...((kids) => (kids.length ? [line(T('Bilim insanı:'), '', kids)] : NONE))(describe(get(out.ast, 'scientist_effects', []), c)),
+    ];
+    // Where each trait stands in the tree: a trait may give its place from another one.
+    function traitPlaces(d) {
+      const at = new Map(), place = (id, depth) => { if (at.has(id)) return at.get(id); const x = d.traits.get(id); if (!x) return [0, 0]; const [a, b] = x.near && depth < 40 ? place(x.near, depth + 1) : [0, 0], p = [a + x.x, b + x.y]; at.set(id, p); return p; };
+      for (const id of d.traits.keys()) place(id, 0);
+      const left = Math.min(0, ...[...at.values()].map(p => p[0])), top = Math.min(0, ...[...at.values()].map(p => p[1])), taken2 = new Set();
+      for (const p of at.values()) { p[0] -= left; p[1] -= top; while (taken2.has(`${p}`)) p[0]++; taken2.add(`${p}`); }
+      return at;
+    }
+    const traitAst = (ast, key) => all(ast, 'trait').find(e => get(e.v, 'token') === key), localText = (t, key) => text(`${t}_${key}`) || text(key) || '';
+    const tasksList = (id) => { const c = country(tag); return [...c.lab.flatMap((l, i) => (l.t && l.m === id ? [{ kind: 'lab', i, name: plain(text(l.t) || l.t) }] : NONE)), ...c.lines.flatMap((l, i) => (l.m === id ? [{ kind: 'line', i, name: gearName(l.e) }] : NONE))]; };
+    const canServe = (id) => { const c = country(tag); return orgReady(tag, id) === false || tasksOf(id) >= orgStat(tag, id, 'task_capacity') ? [] : [...c.lab.flatMap((l, i) => (l.t && !l.m && orgFits(id, { tech: l.t }) ? [{ kind: 'lab', i, name: plain(text(l.t) || l.t) }] : NONE)), ...c.lines.flatMap((l, i) => (!l.m && orgFits(id, { gear: l.e }) ? [{ kind: 'line', i, name: gearName(l.e) }] : NONE))]; };
+    function orgCard(id) {
+      const d = orgOf(id), b = orgBox(tag, id), ready = orgReady(tag, id);
+      return { id, name: plain(orgName(tag, id)), size: b.z, funds: b.f, need: orgNeed(tag, id), points: orgPoints(tag, id), ready, tasks: tasksOf(id), room: orgStat(tag, id, 'task_capacity'), kinds: d.kinds.map(gearWord), cats: d.cats.map(k => plain(text(`${k}_research`)) || k.replace(/_/g, ' ')), done: Object.keys(b.t).length, traits: d.traits.size };
+    }
+    const institutions = {
+      hasInstitutions() { const { spy } = country(tag); return orgsOf(tag).length > 0 || projectsOf(tag).length > 0 || specs().length > 0 || upgradesKnown.size > 0 || Boolean(spy) || aims.size + molds.size + pactRules.size > 0; },
+      institutionTabs: () => ({ orgs: orgsOf(tag).length, projects: projectsOf(tag).length, agency: upgradesKnown.size, pact: aims.size + molds.size + pactRules.size }),
+      estimates: ESTIMATE,
+      orgs: () => orgsOf(tag).filter(id => orgShown(tag, id) !== false).map(orgCard),
+      orgView(id) {
+        if ((play.orgs || NOTHING)[id] === undefined || !orgsOf(tag).includes(id)) return null;
+        const d = orgOf(id), b = orgBox(tag, id), at = traitPlaces(d), c = orgScope(tag, id);
+        return {
+          ...orgCard(id), bonus: orgStat(tag, id, 'research_bonus'), designs: orgStat(tag, id, 'design_team_assign_cost'), makes: orgStat(tag, id, 'industrial_manufacturer_assign_cost'), wait: Math.max(0, b.cd - W.day), uses: tasksList(id), could: canServe(id), needs: judge(get(d.ast, 'available', []), c),
+          first: d.first ? { name: plain(localOf(tag, d.first.key)), lines: partLines(d.first) } : null,
+          traits: [...d.traits.values()].map(x => ({ id: x.id, name: plain(localOf(tag, x.key)), x: at.get(x.id)[0], y: at.get(x.id)[1], state: traitState(tag, id, x), gold: x.gold, from: [...new Set(x.need.flatMap(n => n[0]))].filter(k => d.traits.has(k)), xor: x.xor.filter(k => d.traits.has(k)) })).filter(x => x.state !== 'hidden'),
+          policies: policiesOf(tag, id).filter(p => policyOf(p).shown(c) !== false).map((p) => { const x = policyOf(p); return { id: p, name: plain(localOf(tag, x.key)), cost: policyChange(tag, p, 'cost') ?? x.cost, on: b.pol === p, ready: x.ready(c) !== false, lines: policyLines(x) }; }),
+        };
+      },
+      orgTrait(id, key) { const d = orgOf(id), x = d.traits.get(key); return x ? { name: plain(localOf(tag, x.key)), state: traitState(tag, id, x), lines: [...partLines(x), ...describe(get((traitAst(d.ast, key) || NOTHING).v || [], 'on_complete', []), orgScope(tag, id))], needs: [...x.need.map(([list, n]) => ({ t: list.map(k => { const y = d.traits.get(k); return y ? plain(localOf(tag, y.key)) : k; }).join(n < list.length ? ` ${T('veya')} ` : ', '), ok: list.filter(k => k in orgBox(tag, id).t).length >= n })), ...judge(get((traitAst(d.ast, key) || NOTHING).v || [], 'available', []), orgScope(tag, id))] } : null; },
+      growOrg: (id, key) => { const x = orgOf(id).traits.get(key); return Boolean(x) && traitState(tag, id, x) === 'open' && completeTrait(tag, id, key); },
+      fundOrg: (id, n) => { fund(tag, id, n ?? Math.ceil(orgNeed(tag, id) - orgBox(tag, id).f)); return true; },
+      givePolicy(id, pol) {
+        const c = country(tag), b = orgBox(tag, id), p = pol && policyOf(pol), cost = p ? policyChange(tag, pol, 'cost') ?? p.cost : 0;
+        if (p && (b.cd > W.day && !W.easy.free || c.pp < cost || !policiesOf(tag, id).includes(pol) || (p.ready(orgScope(tag, id)) === false && !W.easy.checks))) return false;
+        c.pp -= cost;
+        attach(tag, id, pol || '');
+        return true;
+      },
+      engage,
+      orgsFor: (kind, i) => { const c = country(tag), l = (kind === 'lab' ? c.lab : c.lines)[i]; return !l || (kind === 'lab' && !l.t) ? NONE : orgsOf(tag).filter(id => orgFits(id, kind === 'lab' ? { tech: l.t } : { gear: l.e }) && orgReady(tag, id) !== false && (l.m === id || tasksOf(id) < orgStat(tag, id, 'task_capacity'))).map(id => ({ id, name: plain(orgName(tag, id)) })); },
+      // Bonuses of equipment that are in force, with where each comes from.
+      gearBoons: () => boonsOf(tag).list.map(([kind, k, n, from]) => ({ ...statLine(k, n, gearWord(kind)), from: plain(from || '') })),
+      projects() {
+        const l = labOf(tag);
+        return {
+          fields: specs().map(spec => ({ id: spec, name: plain(text(spec) || spec.replace(/_/g, ' ')), points: l.pts[spec] || 0, part: l.up[spec] || 0, building: facilityFor(spec) ? buildingName(facilityFor(spec)) : '', key: facilityFor(spec), at: facilities(tag, spec).map(([id, n]) => ({ id, name: plain(stateName(id)), n })) })),
+          list: projectsOf(tag).map((id) => { const d = projectOf(id), on = l.on.find(x => x.id === id); return { id, name: plain(projectName(tag, id)), spec: d.spec, state: projectState(tag, id), price: priceOfProject(tag, id).map(([k, n]) => ({ name: plain(text(k) || k.replace(/_/g, ' ')), n, have: l.pts[k] || 0 })), kept: id in l.kept,
+            ...(on ? { at: plain(stateName(on.s)), who: thingName(thing('man', tag, on.m)), hurt: isHurt(tag, on.m), phase: on.k, share: on.k ? on.i / 100 : clamp(on.d / ESTIMATE.setUp, 0, 1), days: Math.ceil(((on.k ? 0 : ESTIMATE.setUp) + Math.ceil((100 - on.i) / d.step) * d.days - on.d) / projectSpeed(tag, on)) } : NOTHING) }; }).filter(p => p.state !== 'hidden'),
+          people: scientistsOf(tag).map(id => ({ id, name: thingName(thing('man', tag, id)), hurt: isHurt(tag, id), busy: l.on.filter(x => x.m === id).map(x => plain(projectName(tag, x.id)))[0] || '', skills: specs().map(k => ({ name: plain(text(k) || k.replace(/_/g, ' ')), n: skillIn(tag, id, k) })), traits: [...traitsOf(tag, id)].map(x => text(x) || x) })),
+          ask: l.ask.map((a, i) => { const p = prizeNow(a); return p ? { i, name: plain(localOf(tag, p.key)), project: plain(projectName(tag, a.p)), days: a.u - W.day, options: p.options.map(o => ({ id: o.id, name: plain(localOf(tag, o.key)) || T('Tamam'), usual: o.usual, lines: yieldLines(o.out, insideOf(thing('spp', tag, a.p), tag)) })) } : null; }).filter(Boolean),
+          won: Object.keys(l.done).map(id => plain(projectName(tag, id))),
+        };
+      },
+      projectView(id) {
+        const d = projectOf(id), c = insideOf(thing('spp', tag, id), tag), l = labOf(tag);
+        return { desc: plain(localText(tag, d.desc)), needs: [...d.needs.map(k => ({ t: plain(projectName(tag, k)), ok: k in l.done })), ...judge(get(d.ast, 'available', []), c)], lines: yieldLines(d.out, self()), days: d.days, step: d.step, steps: Math.ceil(100 / d.step),
+          prizes: d.prizes.map(p => ({ name: plain(localOf(tag, p.key)), once: p.once, min: p.min, max: p.max, won: Boolean((l.won[id] || NOTHING)[p.id]), options: p.options.map(o => ({ name: plain(localOf(tag, o.key)), lines: yieldLines(o.out, c) })) })),
+          places: facilities(tag, d.spec).filter(x => roomIn(tag, d.spec, x[0]) > 0).map(([s]) => ({ id: s, name: plain(stateName(s)) })), people: freeScientists(tag).map(m => ({ id: m, name: `${thingName(thing('man', tag, m))} (${skillIn(tag, m, d.spec)})` })) };
+      },
+      startProject: (id, at, man) => startProject(tag, id, at, man), stopProject: id => stopProject(tag, id), finishProject: (id) => { const on = labOf(tag).on.find(x => x.id === id); completeProject(tag, id, on ? { s: on.s, m: on.m } : { s: (facilities(tag, projectOf(id).spec)[0] || [0])[0], m: scientistsOf(tag)[0] || '' }); return true; },
+      choosePrize: (i, option) => choosePrize(tag, i, option), breakThrough: (spec, n) => { const l = writeLab(tag); l.pts[spec] = Math.max(0, (l.pts[spec] || 0) + n); return true; }, newScientist: spec => newScientist(tag, spec ? { [spec]: 2 } : {}),
+      agency() {
+        const { spy } = country(tag), job = spy && spy.job;
+        return {
+          on: Boolean(spy && spy.d), name: (spy && spy.n) || '', job: job ? { id: job.id, name: job.id ? plain(localOf(tag, job.id)) : T('İstihbarat teşkilatı'), share: clamp(job.p / ESTIMATE.agencyDays, 0, 1), days: ESTIMATE.agencyDays - job.p } : null,
+          upgrades: [...upgradesKnown.values()].filter(u => u.shown(self()) !== false || upgradeLevel(tag, u.id)).map((u) => { const n = upgradeLevel(tag, u.id), next = u.levels[n]; return { id: u.id, branch: plain(text(u.branch) || u.branch.replace(/_/g, ' ')), name: plain(localOf(tag, u.id)), n, top: upgradeTop(u.id), ready: u.ready(self()) !== false || Boolean(W.easy.checks), needs: judge(get(u.ast, 'available', []), self()),
+            now: u.levels.slice(0, n).flatMap(l => describeModifiers(l.mods.map(([k, v]) => ({ k, v })))), next: next ? [...describeModifiers(next.mods.map(([k, v]) => ({ k, v }))), ...describe(get(next.ast, 'complete_effect', []), self())] : [] }; }),
+        };
+      },
+      agencyWork(id) {
+        const c = country(tag), u = upgradesKnown.get(id);
+        if ((c.spy && c.spy.job) || (id ? !u || !c.spy || !c.spy.d || upgradeLevel(tag, id) >= upgradeTop(id) || (u.ready(self()) === false && !W.easy.checks) : c.spy && c.spy.d)) return false;
+        c.spy = { d: 0, n: '', up: {}, ...c.spy, job: { id: id || '', p: 0 } };
+        touch(tag);
+        return true;
+      },
+      agencyNow: (id) => { if (id) upgradeAgency(tag, id); else foundAgency(tag, ''); return true; }, agencyStop() { const { spy } = country(tag); if (!spy || !spy.job) return false; spy.job = null; if (!spy.d) delete country(tag).spy; touch(tag); return true; },
+      pact() {
+        const f = pactOf(tag), name = (id) => { const w = aims.get(id); return plain(localOf(f ? f.lead : tag, w ? w.key : id)); }, state = (id) => (f && (f.g || NOTHING)[id]);
+        const goal = (id) => { const w = aims.get(id), s = state(id), c = self(f ? f.lead : tag); return { id, name: name(id), kind: w ? w.kind : '', desc: w ? plain(localText(tag, w.desc)) : '', on: Boolean(s), ok: Boolean(s && s.ok), part: f && (s || f.man === id) ? goalPart(f, id) : null, ready: !w || (w.shown(c) !== false && w.ready(c) !== false), needs: w ? judge(get(w.ast, 'completed', []), c) : [], lines: w ? describe(get(w.ast, 'complete_effect', []), c) : [] }; };
+        return {
+          name: f ? country(tag).fac : '', lead: f ? f.lead : '', leads: Boolean(f && f.lead === tag), members: f ? f.in.length : 0, manifest: f && f.man ? goal(f.man) : null, initiative: f ? f.ini || 0 : 0, power: f ? f.pow || 0 : 0, influence: f ? (f.inf || NOTHING)[tag] || 0 : 0,
+          goals: [...new Set([...Object.keys((f && f.g) || NOTHING), ...aims.keys()])].filter(id => !f || f.man !== id).map(goal), molds: [...molds.values()].map(m => ({ id: m.id, name: plain(localOf(tag, m.key)) })),
+          rules: [...pactRules.values()].reduce((map, r) => { const g = groupOfRule(r.id); (map.get(g) || map.set(g, []).get(g)).push({ id: r.id, name: plain(localOf(tag, r.key)), on: Boolean(f && (f.r || NOTHING)[g] === r.id), lines: describeModifiers(r.mods.map(([k, v]) => ({ k, v }))) }); return map; }, new Map()),
+          ruleName: g => plain(text(g) || g.replace(/_/g, ' ')),
+        };
+      },
+      fromMold: (id) => { fromMold(tag, id); return true; }, aim: (id) => { const f = pactOf(tag); if (!f || (f.g || NOTHING)[id]) return false; aim(f, id); return true; }, unaim: (id) => { const f = pactOf(tag); if (!f) return false; dropWish(f, id); return true; }, fulfil: (id) => { const f = pactOf(tag); if (!f) return false; fulfil(f, id); return true; },
+      setPactRule: (id) => { const f = pactOf(tag); if (!f) return false; setRule(f, id); return true; }, setManifest: (id) => { const f = pactOf(tag); if (!f) return false; f.man = id; return true; },
+    };
+    // The computer looks after them: the best trait, whoever fits a task, every project that can start, the next upgrade.
+    function tend() {
+      const c = country(tag), best = (list, worth) => list.reduce((a, b) => (a === null || worth(b) > worth(a) ? b : a), null);
+      for (const id of orgsOf(tag)) {
+        for (let n = orgPoints(tag, id); n > 0; n--) { const x = best([...orgOf(id).traits.values()].filter(y => traitState(tag, id, y) === 'open'), y => y.ai(orgScope(tag, id)) || 0); if (!x) break; completeTrait(tag, id, x.id); }
+        if (c.pp > 60) for (const job of canServe(id)) if (tasksOf(id) < orgStat(tag, id, 'task_capacity')) engage(job.kind, job.i, id);
+      }
+      for (const id of projectsOf(tag)) if (projectState(tag, id) === 'open') startProject(tag, id);
+      if (upgradesKnown.size && spareFactories(tag) >= ESTIMATE.agencyWorks + PER_PROJECT) { const next = [...upgradesKnown.values()].find(u => upgradeLevel(tag, u.id) < upgradeTop(u.id) && u.shown(self()) !== false && u.ready(self()) !== false); institutions.agencyWork(c.spy && c.spy.d ? (next || NOTHING).id || '' : ''); }
+    }
+
     const api = {
-      look, changes, expect, strangeNames, everyDeed, tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
+      ...institutions, look, changes, expect, strangeNames, everyDeed, tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
       reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
       takeStops() { const s = stops; stops = []; return s; },
@@ -6160,7 +6959,7 @@
         const c = country(tag), f = factoriesOf(tag), work = lineWork(c);
         return {
           mil: f.mil, nav: f.nav, busy: { mil: Math.min(f.mil, busyLines('mil')), nav: Math.min(f.nav, busyLines('nav')) }, top: topEfficiency(), auto: Boolean(W.auto.arms),
-          lines: c.lines.map((l, i) => { const w = work[i]; return { i, id: l.e, name: gearName(l.e), kind: w.g.kind, want: l.n, n: w.n, efficiency: w.g.kind === 'nav' ? null : l.f, share: clamp(l.p / w.g.cost, 0, 1), weekly: w.ic * 7 / w.g.cost, days: w.ic ? (w.g.cost - l.p) / w.ic : null, lack: Object.entries(w.lack).map(([r, n]) => ({ name: resourceName(r), n })), penalty: w.penalty, res: priceOf(w.g) }; }),
+          lines: c.lines.map((l, i) => { const w = work[i]; return { i, id: l.e, name: gearName(l.e), kind: w.g.kind, want: l.n, n: w.n, efficiency: w.g.kind === 'nav' ? null : l.f, share: clamp(l.p / w.cost, 0, 1), weekly: w.ic * 7 / w.cost, days: w.ic ? (w.cost - l.p) / w.ic : null, cost: w.cost, org: l.m || '', orgName: l.m ? plain(orgName(tag, l.m)) : '', lack: Object.entries(w.lack).map(([r, n]) => ({ name: resourceName(r), n })), penalty: w.penalty, res: priceOf(w.g) }; }),
           resources: resourceList(),
           stock: Object.keys(c.stock).map(id => ({ id, name: gearName(id), n: c.stock[id], kind: (gearOf(id) || {}).kind || 'mil' })).sort((a, b) => b.n - a.n),
         };
@@ -6295,7 +7094,7 @@
         const lab = fillLab(), c = country(tag);
         return {
           auto: Boolean(W.auto.tech), known: Object.keys(c.tech).filter(id => techs.has(id)).length, total: techs.size, speed: 1 + mod(tag, 'research_speed_factor'),
-          slots: lab.map((l, i) => (l.t ? { i, id: l.t, name: text(l.t) || l.t, share: clamp(l.p / techNeed(techs.get(l.t)), 0, 1), days: techDays(l.t, l) } : { i, id: '', saved: l.f || 0 })),
+          slots: lab.map((l, i) => (l.t ? { i, org: l.m || '', orgName: l.m ? plain(orgName(tag, l.m)) : '', id: l.t, name: text(l.t) || l.t, share: clamp(l.p / techNeed(techs.get(l.t)), 0, 1), days: techDays(l.t, l) } : { i, id: '', saved: l.f || 0 })),
           bonuses: c.bon.map(b => ({ name: plain(text(b.name)) || [...b.cats, ...b.techs].map(x => text(x) || x).join(', '), n: b.n, share: b.b, ahead: b.a })),
         };
       },

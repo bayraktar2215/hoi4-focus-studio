@@ -1406,6 +1406,72 @@ check('a phone fits every page of the laboratory', async (p) => {
   }
 });
 
+check('an organization grows, takes its traits and works on a production line', async (p) => {
+  await playMod(p);
+  await p.click('#play-inst');
+  await p.click('[data-v="orgs:DMO_harbour_works_organization"]');
+  await p.click('.mio-tree [data-v="trait:DMO_better_barrels"]');
+  eq(await p.isDisabled('[data-p="org-grow"]'), true, 'the size is missing');
+  await p.click('[data-p="org-fund"]');
+  await p.click('[data-p="org-grow"]');
+  eq(await p.locator('.mio-tree .done').count(), 1);
+  eq(await p.locator('.mio-tree .excluded, .mio-tree .poor').count() > 0, true, 'the next ones ask for another size');
+  await p.click('.mio-tree [data-v="trait:DMO_open_workshop"]');
+  await p.click('[data-p="org-give"]');
+  eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').room), 3, 'a trait that is given to try works at once');
+  await p.click('[data-p="org-task"]');
+  eq(await p.evaluate(() => play.game.production().lines[0].org), 'DMO_harbour_works_organization');
+  await p.evaluate(() => openPanel('production'));
+  await p.selectOption('[data-engage="line:0"]', '');
+  eq(await p.evaluate(() => play.game.production().lines[0].org || ''), '', 'the line can be taken away from it');
+  eq(await p.evaluate(() => doneLines().map(x => x.line)), ['mio:DMO_harbour_works_organization = { add_mio_funds = 500 }', 'mio:DMO_harbour_works_organization = { complete_mio_trait = DMO_better_barrels }', 'mio:DMO_harbour_works_organization = { complete_mio_trait = DMO_open_workshop }'], 'a scenario can repeat it');
+  for (let i = 0; i < 6; i++) await p.evaluate(() => PLAY_ACTIONS.undo());
+  eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').size), 1, 'every step was taken back');
+});
+
+check('a special project asks what its prototype shall bring, the agency grows and a faction has goals', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('projects'));
+  await p.click('[data-v="project:DMO_storm_signals"]');
+  await p.click('[data-p="project-start"]');
+  eq(await p.evaluate(() => play.game.projects().list.find(x => x.id === 'DMO_storm_signals').state), 'active');
+  await p.evaluate(() => { for (let i = 0; i < 20 && !play.game.projects().ask.length; i++) advance(play.game.world.day + 20, false); });
+  await p.click('[data-p="prize"]');
+  eq(await p.evaluate(() => play.game.projects().ask.length), 0);
+  if (await p.locator('[data-p="project-end"]').count() === 0) await p.click('[data-v="project:DMO_storm_signals"]');
+  await p.click('[data-p="project-end"]');
+  eq(await p.evaluate(() => play.game.projects().list.map(x => x.state)), ['done', 'poor'], 'the next one needs a breakthrough');
+  await p.click('[data-p="field-point"]');
+  eq(await p.evaluate(() => play.game.projects().list[1].state), 'open');
+  await p.click('[data-p="go"][data-v="agency"]');
+  await p.click('[data-p="spy-now"]');
+  await p.click('[data-v="spy:DMO_code_room"]');
+  await p.click('[data-p="spy"]');
+  await p.evaluate(() => advance(play.game.world.day + 31, false));
+  eq(await p.evaluate(() => play.game.agency().upgrades.map(u => u.n)), [1, 0]);
+  await p.click('[data-p="go"][data-v="pact"]');
+  await p.click('[data-p="mold"]');
+  eq(await p.evaluate(() => play.game.pact().name !== ''), true);
+  await p.click('[data-v="goal:DMO_goal_strong_lakes"]');
+  await p.click('[data-p="goal-end"]');
+  eq(await p.evaluate(() => play.game.pact().goals[0].ok), true);
+});
+
+check('a phone fits every page of the institutions', async (p) => {
+  await playMod(p);
+  eq(await p.isVisible('#play-inst'), true);
+  for (const [page, open] of [['orgs', ''], ['orgs:DMO_harbour_works_organization', 'trait:DMO_fine_steel'], ['projects', 'project:DMO_storm_signals'], ['agency', 'spy:DMO_code_room'], ['pact', 'goal:DMO_goal_strong_lakes']]) {
+    await p.evaluate(([v, w]) => { PLAY_ACTIONS.go(v); if (w) PLAY_ACTIONS.unfold(w); }, [page, open]);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
+check('without a mod: the ready-made world has no institutions and shows no button for them', async (p) => {
+  await p.waitForSelector('.pick-card[data-tag="TUR"]');
+  await chosen(p, 'TUR');
+  eq(await p.isVisible('#play-inst'), false);
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.

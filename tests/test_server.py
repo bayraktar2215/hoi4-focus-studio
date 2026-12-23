@@ -615,6 +615,29 @@ class ReadyWorldTest(unittest.TestCase):
         self.assertEqual((self.play()["states"], self.play().get("readyMade")), ([], None))
 
 
+class InstitutionsTest(unittest.TestCase):
+    """Organizations, special projects, the agency and what factions want, as the page gets them."""
+    def play(self, tag):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            server.configure({"gamePath": False}, DEMO, Path(tmp), Path(tmp) / ".studio_token")
+            return server.build_play_data("WORKTREE", server.build_ref_bundle("WORKTREE", ""), tag)
+
+    def test_a_country_gets_what_it_may_have(self):
+        mine, other = self.play("DMO"), self.play("DMN")
+        self.assertEqual(set(mine["orgs"]), {"DMO_harbour_works_organization", "DMO_hill_foundry_organization"})
+        self.assertEqual(set(mine["projects"]), {"DMO_storm_signals", "DMO_mountain_guns"})
+        self.assertEqual((other["orgs"], other["projects"]), ({}, {}))
+        for kind in ("orgPolicies", "rewards", "specs", "agency", "alliances"):
+            self.assertTrue(mine[kind] and mine[kind] == other[kind], kind)
+
+    def test_the_constants_of_a_file_are_put_in(self):
+        body = self.play("DMO")["orgs"]["DMO_harbour_works_organization"]
+        self.assertNotIn("@", body)
+        self.assertRegex(body, r"soft_attack\s*=\s*0\.05")
+        ideas = server.blocks_in("@one = 3\n@two = 0.5\nthing = { a = @one b = @two c = @three }\n")
+        self.assertEqual([" ".join(body.split()) for name, body in ideas if name == "thing"], ["a = 3 b = 0.5 c = @three"])
+
+
 class ModCheckTest(unittest.TestCase):
     """What modcheck.py finds in the files of a mod, with its file and line."""
     FOCUS = """focus_tree = {
@@ -680,6 +703,34 @@ country_event = {
         self.assertIn(("namespace", 3), codes(events=self.EVENTS.replace("= tst\n", "= other\n")))
         self.assertIn(("bom", 1), codes(bom=False))
         self.assertIn(("loc-quote", 9), codes(texts=self.TEXTS + ' TST_x: "open\n'))
+
+    def test_the_parts_of_organizations_projects_and_factions_are_looked_up(self):
+        org = """TST_works = {
+	trait = { token = TST_first }
+	trait = {
+		token = TST_second
+		any_parent = { TST_frist }
+		mutually_exclusive = { TST_first }
+		parent = { traits = { TST_first TST_nowhere } num_parents_needed = 1 }
+	}
+	trait = { token = TST_second }
+}
+TST_more = {
+	include = TST_works
+	add_trait = { token = TST_third any_parent = { TST_first } }
+}
+"""
+        project = "TST_ship = {\n\tspecialization = TST_sea\n\tspecial_project_parent = { TST_boat }\n\tbreakthrough_cost = { TST_seas = 1 }\n}\n"
+        got = self.check(("common/military_industrial_organization/organizations/o.txt", org), ("common/special_projects/projects/p.txt", project),
+                         ("common/special_projects/specialization/s.txt", "TST_sea = { }\n"), ("common/factions/templates/t.txt", "TST_pact = {\n\tgoals = { TST_goal }\n}\n"),
+                         ("common/intelligence_agency_upgrades/a.txt", "branch = {\n\tTST_codes = { level = { } }\n}\n"),
+                         ("common/scripted_effects/e.txt", "TST_do = {\n\tupgrade_intelligence_agency = TST_codes\n\tcomplete_special_project = sp:TST_shipp\n}\n"),
+                         focus=self.FOCUS.replace("onee", "one"))
+        found = {(i[1], i[3], *i[4:]) for i in got if i[2].startswith("common/") and i[1] != "no-text"}
+        self.assertEqual(found, {
+            ("no-trait", 5, "TST_second", "TST_frist", "TST_first"), ("no-trait", 7, "TST_second", "TST_nowhere", ""), ("trait-twice", 9, "TST_second"),
+            ("unknown", 3, "project", "TST_boat", ""), ("unknown", 4, "spec", "TST_seas", "TST_sea"), ("unknown", 2, "goal", "TST_goal", ""),
+            ("unknown", 3, "project", "TST_shipp", "TST_ship")})
 
     def test_a_bracket_in_a_comment_or_a_text_counts_for_nothing(self):
         got = self.check(events=self.EVENTS + "# } } {\n", focus=self.FOCUS.replace("onee", "one"))

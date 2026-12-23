@@ -35,6 +35,7 @@ recruit_character = DMO_selin_moor
 recruit_character = DMO_oskar_brandt
 recruit_character = DMO_ingrid_falk
 recruit_character = DMO_theo_lind
+recruit_character = DMO_mira_solheim
 
 set_power_balance = { id = DMO_power_balance }
 set_variable = { DMO_treasury = 160 }

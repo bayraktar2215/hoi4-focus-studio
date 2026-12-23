@@ -1,0 +1,41 @@
+# Both are worked on in a building with the same specialization, by a scientist
+DMO_storm_signals = {
+	specialization = DMO_field_research
+	allowed = { original_tag = DMO }
+	prototype_time = 20
+	complexity = 20
+	generic_prototype_rewards = { DMO_reward_early_warning }
+	unique_prototype_rewards = {
+		DMO_reward_young_talent = {
+			fire_only_once = yes
+			threshold = { min = 40 max = 80 }
+			weight = { base = 5 }
+			option = {
+				token = DMO_talent_teaches
+				default = yes
+				iteration_output = { scientist_effects = { add_scientist_level = { level = 1 specialization = DMO_field_research } } }
+			}
+			option = {
+				token = DMO_talent_leaves
+				iteration_output = { country_effects = { add_political_power = 40 } }
+			}
+		}
+	}
+	project_output = {
+		country_effects = { add_political_power = 50 }
+		facility_state_effects = { add_building_construction = { type = air_base level = 1 instant_build = yes } }
+		equipment_bonus = { DMO_patrol_ship = { reliability = 0.1 instant = yes } }
+	}
+}
+DMO_mountain_guns = {
+	specialization = DMO_field_research
+	allowed = { original_tag = DMO }
+	special_project_parent = { DMO_storm_signals }
+	breakthrough_cost = { DMO_field_research = 1 }
+	prototype_time = 30
+	complexity = 25
+	project_output = {
+		equipment_bonus = { DMO_gun_equipment = { soft_attack = 0.2 build_cost_ic = -0.1 instant = yes } }
+		scientist_effects = { add_trait = DMO_patient }
+	}
+}

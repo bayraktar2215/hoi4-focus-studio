@@ -17,6 +17,7 @@ state = {
 			industrial_complex = 5
 			arms_factory = 2
 			air_base = 2
+			DMO_institute = 1
 		}
 	}
 	provinces = { 1 2 3 }

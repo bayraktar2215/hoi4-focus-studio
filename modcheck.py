@@ -28,6 +28,21 @@ NAMED = {
     "add_dynamic_modifier": ("dynamic", ("modifier",)), "remove_dynamic_modifier": ("dynamic", ("modifier",)), "has_dynamic_modifier": ("dynamic", ("modifier",)),
     "add_opinion_modifier": ("opinion", ("modifier",)), "remove_opinion_modifier": ("opinion", ("modifier",)), "reverse_add_opinion_modifier": ("opinion", ("modifier",)),
     "load_focus_tree": ("tree", ("tree",)),
+    **dict.fromkeys(("complete_special_project", "is_special_project_completed", "is_special_project_being_researched"), ("project", ("project",))),
+    **dict.fromkeys(("upgrade_intelligence_agency", "has_done_agency_upgrade"), ("upgrade", ("",))),
+    **dict.fromkeys(("add_faction_goal", "remove_faction_goal", "complete_faction_goal"), ("goal", ("goal",))),
+    "create_faction_from_template": ("template", ("template",)),
+}
+# Folders whose blocks are things with a name, and which of their fields name others: field -> kind
+LISTS = {
+    "common/military_industrial_organization/organizations": ("org", {"include": "org"}),
+    "common/military_industrial_organization/policies": ("policy", {}),
+    "common/special_projects/specialization": ("spec", {}),
+    "common/special_projects/prototype_rewards": ("reward", {}),
+    "common/special_projects/projects": ("project", {"specialization": "spec", "special_project_parent": "project", "breakthrough_cost": "spec", "generic_prototype_rewards": "reward"}),
+    "common/factions/goals": ("goal", {}),
+    "common/factions/rules": ("rule", {}),
+    "common/factions/templates": ("template", {"manifest": "goal", "goals": "goal", "default_rules": "rule"}),
 }
 CHANGES = re.compile(r"[\[\]@^?:]|^(yes|no)$")  # names that are put together while playing
 
@@ -64,6 +79,10 @@ def read_script(text: str, rel: str) -> dict:
         for k, v, _line in root:
             if k == "technologies" and isinstance(v, list):
                 found["defs"] += [("tech", n, at) for n, body, at in v if isinstance(body, list)]
+    elif folder in LISTS:
+        read_list(root, found, *LISTS[folder])
+    elif folder == "common/intelligence_agency_upgrades":
+        found["defs"] += [("upgrade", n, at) for _branch, v, _line in root if isinstance(v, list) for n, body, at in v if isinstance(body, list)]
     else:
         kind = {"common/scripted_effects": "effect", "common/scripted_triggers": "trigger", "common/dynamic_modifiers": "dynamic"}.get(folder)
         if kind:
@@ -139,10 +158,48 @@ def walk(items: list, refs: list, top: bool = False) -> None:
         kind = NAMED.get(k)
         if kind and not (top and k in EVENT_KINDS):  # at the top of a file it is the event itself
             for word, at in named_in(v, kind[1], line):
+                word = word.removeprefix("sp:")
                 if word and not CHANGES.search(word):
                     refs.append((kind[0], word, at))
         if isinstance(v, list):
             walk(v, refs)
+
+
+def read_list(root: list, found: dict, kind: str, fields: dict) -> None:
+    """Things that are the blocks of a file themselves: what they are called, and what they are built on."""
+    for name, body, line in root:
+        if not isinstance(body, list) or name.startswith("@"):
+            continue
+        found["defs"].append((kind, name, line))
+        for k, v, at in body:
+            if k in fields:
+                # One name, or a list of names; the price of a project has its numbers behind them.
+                words = [(v, at)] if isinstance(v, str) else [(n or x, i) for n, x, i in v if n or isinstance(x, str)]
+                found["refs"] += [(fields[k], w, i) for w, i in words if w and not CHANGES.search(w)]
+        if kind == "org":
+            read_traits(body, found)
+
+
+def read_traits(body: list, found: dict) -> None:
+    """The tree of an organization: a trait that asks for one that is not there can never be chosen."""
+    traits = [(value(v, "token", ""), v, at) for k, v, at in body if k in ("trait", "add_trait") and isinstance(v, list)]
+    ours = {t for t, _v, _at in traits if isinstance(t, str)}
+    seen: set = set()
+    for token, _v, at in traits:
+        if token and token in seen:
+            found["issues"].append(["bad", "trait-twice", at, token])
+        seen.add(token)
+    if value(body, "include"):
+        return  # the rest of the tree stands in the other one
+    for token, v, _line in traits:
+        for k, x, at in v:
+            inner = value(x, "traits") if k == "parent" and isinstance(x, list) else x
+            if k not in ("parent", "any_parent", "all_parents", "mutually_exclusive", "relative_position_id"):
+                continue
+            for word, i in [(inner, at)] if isinstance(inner, str) else [(w, i) for n, w, i in inner or [] if not n and isinstance(w, str)]:
+                if word and word not in ours and not CHANGES.search(word):
+                    close = difflib.get_close_matches(word, ours, 1, 0.8)
+                    found["issues"].append(["bad", "no-trait", i, token, word, close[0] if close else ""])
 
 
 def named_in(v, keys: tuple, line: int):
@@ -304,8 +361,9 @@ def read_sprites(text: str, _rel: str) -> dict:
     return {"issues": issues, "sprites": pics}
 
 
-KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", "dynamic", "opinion", "tree")
-ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree"}  # defined twice, one of them is lost
+KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", "dynamic", "opinion", "tree",
+         "org", "policy", "spec", "reward", "project", "upgrade", "goal", "rule", "template")
+ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree", "org", "project", "upgrade"}  # defined twice, one of them is lost
 
 
 def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool) -> list:

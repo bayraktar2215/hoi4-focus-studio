@@ -1473,6 +1473,196 @@ check('a scenario runs in a fresh world, and a wrong answer or an unknown comman
   eq(marks(run('odak A\ngün 5\n? has_country_flag = one')), '111', 'the first choice where none is made');
 });
 
+/* ----- organizations, special projects, the agency, what a faction wants, and people ----- */
+
+const RIFLE = { rifle: { arch: 1, no: 1, cost: 1, ty: 'infantry', w: { sa: 3, de: 20, br: 2 } }, rifle_1: { of: 'rifle', year: 1936, cost: 1, on: 1 }, gun: { arch: 1, no: 1, cost: 4, ty: 'artillery', w: { sa: 20, de: 10, br: 6 } }, gun_1: { of: 'gun', year: 1936, cost: 4, on: 1 } };
+const WORKS = {
+  equipment: RIFLE, techs: { better_rifles: { cost: 1, year: 1936, cats: ['infantry_weapons'] }, trucks: { cost: 1, year: 1936, cats: ['motorized'] } },
+  states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 6, arms_factory: 5 } }],
+  orgs: {
+    smiths: `allowed = { original_tag = AAA } equipment_type = { rifle } research_categories = { infantry_weapons } task_capacity = 1
+      initial_trait = { equipment_bonus = { soft_attack = 0.1 } production_bonus = { production_capacity_factor = 0.5 } }
+      trait = { token = barrels position = { x = 1 y = 0 } equipment_bonus = { soft_attack = 0.2 build_cost_ic = -0.5 } }
+      trait = { token = left any_parent = { barrels } mutually_exclusive = { right } relative_position_id = barrels position = { x = -1 y = 1 } on_complete = { set_mio_flag = done_left FROM = { add_political_power = 7 } } }
+      trait = { token = right any_parent = { barrels } mutually_exclusive = { left } available = { FROM = { has_country_flag = may } } relative_position_id = barrels position = { x = 1 y = 1 } organization_modifier = { military_industrial_organization_task_capacity = 1 } }
+      trait = { token = both all_parents = { left right } }`,
+    foundry: 'include = smiths allowed = { original_tag = AAA } delete_included_values = { equipment_type } equipment_type = { gun } remove_trait = { left right both } override_trait = { token = barrels equipment_bonus = { soft_attack = 0.4 } } add_trait = { token = shifts parent = { traits = { barrels } } }',
+    others: 'allowed = { original_tag = BBB } equipment_type = { rifle }',
+  },
+  orgPolicies: { school: 'cost = 30 cooldown = 50 organization_modifier = { military_industrial_organization_research_bonus = 0.4 } on_add = { add_mio_funds = 10 }' },
+};
+const smiths = (g) => g.orgView('smiths');
+
+check('an organization belongs to the countries it is allowed for and can be made from another one', () => {
+  const g = start([], { play: WORKS });
+  eq(g.orgs().map(o => o.id), ['smiths', 'foundry']);
+  eq(g.orgView('foundry').kinds.length, 1);
+  eq(g.orgView('foundry').traits.map(t => `${t.id} ${t.x} ${t.y}`), ['barrels 1 0', 'shifts 0 0']);
+  eq(smiths(g).traits.map(t => `${t.id} ${t.x} ${t.y}`), ['barrels 1 0', 'left 0 1', 'right 2 1', 'both 0 0']);
+  g.run('mio:foundry = { complete_mio_trait = barrels }');
+  eq(g.gearBoons().length, 0, 'nothing is made by it yet');
+});
+
+check('traits of an organization need size, parents, conditions and no rival', () => {
+  const g = start([], { play: WORKS }), states = () => smiths(g).traits.map(t => t.state).join(' ');
+  eq(states(), 'poor locked locked locked');
+  eq(g.growOrg('smiths', 'barrels'), false);
+  g.fundOrg('smiths');
+  eq(smiths(g).size, 2); eq(smiths(g).points, 1); eq(states(), 'open locked locked locked');
+  eq(g.growOrg('smiths', 'barrels'), true);
+  eq(states(), 'done poor blocked locked');
+  g.run('set_country_flag = may mio:smiths = { add_mio_size = 1 }');
+  eq(states(), 'done open open locked');
+  eq(g.growOrg('smiths', 'left'), true);
+  eq(pp(g), 7); eq(states(), 'done done excluded locked');
+  g.run('if = { limit = { mio:smiths = { has_mio_flag = done_left is_mio_trait_completed = barrels has_mio_number_of_completed_traits > 1 } } add_political_power = 1 }');
+  eq(pp(g), 8);
+});
+
+check('an organization makes a line cheaper and faster, a design quicker, and both cost political power', () => {
+  const g = start([], { play: WORKS });
+  g.makeLine('rifle_1'); g.sizeLine(0, 2);
+  const plain = g.production().lines[0].weekly, power = g.view().power.daily;
+  eq(g.engage('line', 0, 'foundry'), false, 'guns only');
+  eq(g.engage('line', 0, 'smiths'), true);
+  eq(g.production().lines[0].weekly / plain, 1.5);
+  eq(g.view().power.daily, power - 0.1);
+  g.run('mio:smiths = { complete_mio_trait = barrels }');
+  eq(g.production().lines[0].weekly / plain, 3, 'half the price');
+  eq(g.gearBoons().map(b => b.from).length, 3);
+  eq(g.startResearch('better_rifles', 0), true);
+  eq(g.engage('lab', 0, 'smiths'), false, 'one task at a time');
+  eq(g.engage('line', 0, ''), true);
+  const days = g.research().slots[0].days;
+  eq(g.engage('lab', 0, 'smiths'), true);
+  holds(g.research().slots[0].days < days, 'the design team does not help');
+  const funds = smiths(g).funds;
+  for (let i = 0; i < 200 && g.research().slots[0].id; i++) g.day();
+  holds(smiths(g).funds + smiths(g).size * 1e4 > funds + 1e4, 'no funds from research');
+  eq(smiths(g).tasks, 0);
+});
+
+check('a policy costs political power, holds for a while and can be taken away', () => {
+  const g = start([], { play: WORKS, history: 'add_political_power = 100 set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 }' }), before = smiths(g).bonus;
+  eq(g.givePolicy('smiths', 'school'), true);
+  eq(pp(g), 70); eq(smiths(g).bonus, before + 0.4); eq(smiths(g).funds, 10); eq(smiths(g).wait, 50);
+  eq(g.givePolicy('smiths', ''), true);
+  eq(smiths(g).bonus, before);
+  eq(g.givePolicy('smiths', 'school'), false, 'too early');
+});
+
+const LAB = {
+  buildings: { institute: 'base_cost = 100 level_cap = { state_max = 1 } specialization = wonders' }, specs: { wonders: '' },
+  states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 6, institute: 1 } }], equipment: { ...RIFLE, wonder: { of: 'gun', year: 1950, cost: 9 } },
+  characters: { doctor: 'name = Doctor scientist = { traits = { calm } skills = { wonders = 3 } }' }, traits: { calm: '' },
+  projects: {
+    first: `specialization = wonders prototype_time = 5 complexity = 25 allowed = { original_tag = AAA }
+      unique_prototype_rewards = { find = { fire_only_once = yes threshold = { min = 0 max = 60 } weight = { base = 100000 } option = { token = a iteration_output = { country_effects = { add_political_power = 5 } } } option = { token = b default = yes iteration_output = { scientist_effects = { add_scientist_level = { level = 1 specialization = wonders } } } } } }
+      project_output = { country_effects = { set_country_flag = finished_first } facility_state_effects = { set_state_flag = here_it_was } scientist_effects = { add_trait = proud } enable_equipments = { wonder } equipment_bonus = { gun = { soft_attack = 0.5 instant = yes } } }`,
+    second: 'specialization = wonders special_project_parent = { first } breakthrough_cost = { wonders = 2 } prototype_time = 5 complexity = 50 allowed = { original_tag = AAA }',
+  },
+};
+const withDoctor = { play: LAB, history: 'recruit_character = doctor set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 }' };
+
+check('a special project needs its building and a scientist, goes through prototypes and brings its rewards', () => {
+  const g = start([], withDoctor), one = (id) => g.projects().list.find(p => p.id === id);
+  eq(one('first').state, 'open'); eq(one('second').state, 'locked');
+  eq(g.gearOffers().some(x => x.id === 'wonder'), false);
+  eq(g.startProject('second'), false); eq(g.startProject('first'), true); eq(g.startProject('first'), false);
+  let asked = 0;
+  for (let i = 0; i < 80 && one('first').state !== 'done'; i++) { g.day(); for (const a of g.projects().ask) { asked++; eq(a.options.map(o => o.id), ['a', 'b']); g.choosePrize(0, 'b'); } }
+  eq(one('first').state, 'done'); eq(asked, 1);
+  eq(g.projects().people[0].skills[0].n, 4); eq(g.projects().people[0].traits, ['proud', 'calm'].sort((a, b) => (a < b ? -1 : 1)));
+  eq(g.gearOffers().some(x => x.id === 'wonder'), true);
+  eq(g.gearBoons().length, 1);
+  g.run('if = { limit = { has_country_flag = finished_first 1 = { has_state_flag = here_it_was } is_special_project_completed = sp:first } set_country_flag = all_true }');
+  holds(g.world.c.AAA.fl.all_true, 'the output did not run where it should');
+  eq(one('second').state, 'poor');
+  g.run('add_breakthrough_points = { specialization = wonders value = 2 }');
+  eq(one('second').state, 'open'); eq(g.startProject('second'), true); eq(g.projects().fields[0].points, 0);
+});
+
+check('a command finishes a special project without its building, and a stopped project keeps its progress', () => {
+  const g = start([], withDoctor);
+  g.startProject('first');
+  for (let i = 0; i < 37; i++) { g.day(); if (g.projects().ask.length) g.choosePrize(0, 'b'); }
+  const half = g.world.c.AAA.spj.on[0].i;
+  holds(half > 0, 'no progress');
+  g.stopProject('first'); eq(g.projects().list[0].kept, true);
+  g.startProject('first'); eq(g.world.c.AAA.spj.on[0].i, half);
+  const h = start([], { play: { ...LAB, characters: {}, states: WORKS.states } });
+  eq(h.startProject('first'), false);
+  h.run('complete_special_project = sp:first');
+  eq(h.projects().list[0].state, 'done'); eq(h.gearOffers().some(x => x.id === 'wonder'), true);
+});
+
+const AGENCY = { agency: { branch: 'codes = { level = { modifier = { political_power_gain = 1 } } level = { modifier = { political_power_gain = 1 } complete_effect = { add_stability = 0.1 } } modifiers_during_progress = { civilian_factory_use = 2 } } watch = { available = { has_done_agency_upgrade = codes } level = { complete_effect = { set_country_flag = watched } } }' }, states: WORKS.states };
+
+check('the agency is founded and grows step by step with civilian factories', () => {
+  const g = start([], { play: AGENCY }), spare = g.economy().spare, up = () => g.agency().upgrades.map(u => `${u.n}/${u.top}`).join(' ');
+  eq(g.agencyWork('codes'), false); eq(g.agencyWork(''), true); eq(g.agencyWork(''), false);
+  eq(g.economy().spare, Math.max(0, spare - g.estimates.agencyWorks));
+  for (let i = 0; i < g.estimates.agencyDays; i++) g.day();
+  eq(g.agency().on, true); eq(g.economy().spare, spare); eq(g.agencyWork('watch'), false);
+  const gain = g.view().power.gain;
+  eq(g.agencyWork('codes'), true); eq(g.economy().spare, spare - 2);
+  for (let i = 0; i < g.estimates.agencyDays; i++) g.day();
+  eq(up(), '1/2 0/1'); eq(g.view().power.gain, gain + 1);
+  g.run('upgrade_intelligence_agency = codes');
+  eq(up(), '2/2 0/1'); eq(g.agency().upgrades[1].needs[0].ok, true);
+  g.agencyNow('watch'); holds(g.world.c.AAA.fl.watched, 'the effect of the level did not run');
+  g.run('if = { limit = { has_intelligence_agency = yes agency_upgrade_number > 2 has_done_agency_upgrade = watch } set_country_flag = all_true }');
+  holds(g.world.c.AAA.fl.all_true, 'the conditions do not know the agency');
+});
+
+const PACT = { alliances: {
+  want: 'category = short_term completed = { has_country_flag = we_did } complete_effect = { add_political_power = 11 } ratio_progress = { total_amount = 4 completed_amount = var:steps }', leave: 'category = short_term completed = { always = no } cancel = { has_country_flag = give_up } cancel_effect = { set_country_flag = gave_up }',
+  great: 'category = manifest completed = { always = no }', hard: 'type = drills modifier = { political_power_gain = 1 }', soft: 'type = drills', mold: 'name = OUR_PACT manifest = great goals = { want leave } default_rules = { hard }',
+} };
+
+check('a faction from a template has goals and rules that count for its members', () => {
+  const g = start([], { play: PACT }), gain = g.view().power.gain, goal = (id) => g.pact().goals.find(x => x.id === id);
+  g.run('create_faction_from_template = { template = mold name = "Our pact" } set_variable = { steps = 1 }');
+  eq(g.pact().name, 'Our pact'); eq(g.pact().manifest.id, 'great'); eq(goal('want').part, 0.25);
+  eq(g.view().power.gain, gain + 1);
+  g.run('set_faction_rule = soft'); eq(g.view().power.gain, gain);
+  g.run('set_country_flag = we_did set_country_flag = give_up'); const before = pp(g), daily = g.view().power.daily;
+  for (let i = 0; i < 7; i++) g.day();
+  eq(goal('want').ok, true); eq(goal('leave').on, false); eq(pp(g), before + 11 + 7 * daily);
+  holds(g.world.c.AAA.fl.gave_up, 'the cancel effect did not run');
+  g.run('if = { limit = { has_completed_faction_goal = want NOT = { has_faction_goal = leave } has_active_rule = soft } set_country_flag = all_true }');
+  holds(g.world.c.AAA.fl.all_true, 'the conditions do not know the faction');
+});
+
+check('a person can be the scope: traits, flags, variables and lists', () => {
+  const g = start([], { ...withDoctor, play: { ...LAB, traits: { calm: '', brave: 'political_power_gain = 1' } } });
+  g.run('doctor = { add_trait = brave remove_trait = calm set_character_flag = seen set_variable = { trips = 3 } injure_scientist_for_days = 5 }');
+  g.run('random_character = { limit = { has_trait = brave NOT = { has_trait = calm } has_character_flag = seen is_scientist_injured = yes check_variable = { trips > 2 } } OWNER = { set_country_flag = right_one } }');
+  holds(g.world.c.AAA.fl.right_one, 'not found by what it has');
+  eq(g.startProject('first'), false, 'the only scientist is hurt');
+  g.run('generate_scientist_character = { skills = { wonders = 2 } }');
+  eq(g.projects().people.length, 2); eq(g.startProject('first'), true);
+});
+
+check('spirits and commands can make equipment better, for battles as well', () => {
+  const g = start([], { play: { ...WORKS, ideas: { drill: { cat: 'country', body: 'equipment_bonus = { rifle = { soft_attack = 0.5 instant = yes } }' } } } });
+  g.run('add_ideas = drill add_equipment_bonus = { name = gift bonus = { infantry = { build_cost_ic = -0.5 } } }');
+  eq(g.gearBoons().map(b => b.t.replace(/[^%\d]/g, '')), ['%50', '%50']);
+  g.makeLine('rifle_1'); eq(g.production().lines[0].cost, 0.5);
+  g.run('remove_ideas = drill'); eq(g.gearBoons().length, 1);
+});
+
+check('what the new systems change is told, can be expected and is saved', () => {
+  const g = start([], { ...withDoctor, play: { ...WORKS, ...LAB, ...AGENCY, ...PACT, states: LAB.states } }), old = g.look();
+  g.run('mio:smiths = { complete_mio_trait = barrels } complete_special_project = sp:first create_intelligence_agency = yes upgrade_intelligence_agency = watch create_faction_from_template = mold');
+  const told = g.changes(old).join('\n'), wanted = g.expect(old).join('\n');
+  for (const x of ['barrels', 'first', 'watch', 'want']) { holds(told.includes(x), `not told: ${x}`); holds(wanted.includes(x), `not expected: ${x}`); }
+  const h = start([], { ...withDoctor, play: { ...WORKS, ...LAB, ...AGENCY, ...PACT, states: LAB.states } });
+  h.load(g.save());
+  eq(h.save(), g.save());
+  eq(h.orgView('smiths').traits[0].state, 'done');
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

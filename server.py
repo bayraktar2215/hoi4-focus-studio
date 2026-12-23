@@ -1302,7 +1302,9 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
                   "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/state_category", "common/occupation_laws", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod"]
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod",
+                  "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
+                  "common/equipment_groups"]
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1577,9 +1579,17 @@ def squeeze(body: str) -> str:
     return re.sub(r'("(?:\\.|[^"\\\n])*")|\s+', lambda m: m[1] or " ", body).strip()
 
 
+_CONSTANT_RE = re.compile(r"^\s*@(\w+)\s*=\s*([-\d.]+)", re.M)
+
+
 def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
     """(name, body) of the top-level blocks of a script, or of the blocks inside each `wrapper = { }`."""
-    top = [(key, body) for key, _op, body, is_block in iter_entries(strip_comments(text)) if is_block]
+    text = strip_comments(text)
+    if "@" in text:  # the constants of a file: @small = 0.05
+        constants = dict(_CONSTANT_RE.findall(text))
+        if constants:
+            text = re.sub(r"(?<![\w@])@(\w+)(?!\s*=)", lambda m: constants.get(m[1], m[0]), text)
+    top = [(key, body) for key, _op, body, is_block in iter_entries(text) if is_block]
     if not wrapper:
         return top
     return [(k, b) for key, body in top if key == wrapper for k, _op, b, sub in iter_entries(body) if sub]
@@ -1676,6 +1686,7 @@ def parse_equipment(text: str, rel: str) -> dict[str, dict]:
                     "res": numbers(top["resources"]) if "resources" in top else None,
                     "on": int(top.get("active") == "yes"), "no": int(top.get("is_buildable") == "no"), "if": squeeze(top.get("can_be_produced", "")),
                     "kind": top.get("interface_category") or top.get("type", "").split(" ")[0], "parts": top.get("module_slots") and 1}
+            item["ty"] = " ".join(dict.fromkeys(w for w in f"{top.get('type', '')} {top.get('interface_category', '')}".replace("{", " ").replace("}", " ").split() if w))
             item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
             item["w"] = {short: number(top[key]) for key, short in FIGHT_VALUES.items() if key in top} if not item["sea"] else None
         # A price of its own may be 0; everything else is left out when it is empty.
@@ -1979,7 +1990,9 @@ def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
     sprites = parse_files(ref, "check gfx", inside(".gfx", "interface/"), modcheck.read_sprites)
     library = play_library(ref, bundle)
     known = {"event": library["events"], "idea": library["ideas"], "decision": {d[1] for d in library["decisions"]}, "category": library["categories"],
-             "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"]}
+             "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"],
+             "org": library["orgs"], "policy": library["orgPolicies"], "spec": library["specs"], "reward": library["rewards"], "project": library["projects"],
+             "upgrade": agency_upgrades(library["agency"]), "goal": library["alliances"], "rule": library["alliances"], "template": library["alliances"]}
     if GAME_ROOT:
         ids = read_game_tables("common/national_focus", ".txt", lambda text: dict.fromkeys(re.findall(r"\bid\s*=\s*([\w.\-]+)", strip_comments(text)), ""))
         known.update(focus=ids, tree=ids, text=game_localisation())
@@ -2151,6 +2164,33 @@ def coastal_provinces(ref: str, bundle: dict) -> set[str]:
         row[0] for line in text.splitlines() if len(row := line.split(";")) > 5 and row[4] == "land" and row[5].strip().lower() == "true"})[0][1]
 
 
+# Military industrial organizations, special projects, the intelligence agency and what a faction wants.
+INSTITUTIONS = {
+    "orgs": "common/military_industrial_organization/organizations", "orgPolicies": "common/military_industrial_organization/policies",
+    "projects": "common/special_projects/projects", "rewards": "common/special_projects/prototype_rewards",
+    "specs": "common/special_projects/specialization", "agency": "common/intelligence_agency_upgrades",
+    "alliances": "common/factions", "gearGroups": "common/equipment_groups",
+}
+
+
+def agency_upgrades(branches: dict[str, str]) -> set[str]:
+    return {name for body in branches.values() for name, _op, _inner, is_block in iter_entries(body) if is_block}
+
+
+def pick_institutions(library: dict, tag: str) -> dict[str, dict[str, str]]:
+    """Those that a country can have, and what they are built on."""
+    kept = {kind: dict(library[kind]) for kind in INSTITUTIONS}
+    for kind in ("orgs", "projects"):
+        kept[kind] = {k: v for k, v in library[kind].items() if meant_for(tag, v)}
+        todo = list(kept[kind].values())
+        while todo:  # one may be made from another, which only others can have
+            for name in re.findall(r"\binclude\s*=\s*([\w.\-]+)", todo.pop()):
+                if name in library[kind] and name not in kept[kind]:
+                    kept[kind][name] = library[kind][name]
+                    todo.append(library[kind][name])
+    return kept
+
+
 def _play_library(ref: str, bundle: dict) -> dict:
     def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
         return source_files(ref, bundle["files"], folder, ext)
@@ -2224,6 +2264,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
+        **{kind: blocks(folder) for kind, folder in INSTITUTIONS.items()},
         "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
                                                         lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
                           if (m := defined.search(body))},
@@ -2376,6 +2417,8 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     windows = pick_windows(ref, bundle, guis)
     texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
     texts += [s["do"] for s in library["states"] if "do" in s]
+    institutions = pick_institutions(library, anyone)
+    texts += [body for blocks in institutions.values() for body in blocks.values()]
     tags = {s["owner"] for s in library["states"]}
     if full:  # whoever leads or advises any of them
         files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
@@ -2420,6 +2463,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     names |= {d[0] for d in decisions} | {name for name, *_rest in library["bookmarks"]}
     names |= {*slots, *library["ideaTags"], *library["buildings"], *library["stateCats"], *library["occupation"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
     names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
+    names |= {name for blocks in institutions.values() for name in blocks}
+    names |= {f"{name}_{token}" for name, body in institutions["orgs"].items() for token in re.findall(r"\btoken\s*=\s*([\w.\-]+)", body)}
+    names |= {f"{tag}_{n}" for kind in ("orgs", "projects") for n in institutions[kind]}
     techs = library["techs"]
     plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
              *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
@@ -2462,6 +2508,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "map": map_info(ref, bundle, lang)["v"],
         "start": start,
         **picked,
+        **institutions,
         "ideologies": library["ideologies"],
         "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
         "decisions": decisions,

@@ -1,0 +1,6 @@
+DMO_lake_pact = {
+	name = DMO_lake_pact
+	manifest = DMO_goal_common_harbour
+	goals = { DMO_goal_strong_lakes }
+	default_rules = { DMO_rule_shared_drills }
+}

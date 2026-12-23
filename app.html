@@ -525,6 +525,10 @@
     .face { width: 50px; height: 52px; object-fit: cover; object-position: top; border: 1px solid #6b5a3c; border-radius: 6px; background: #2f2818; flex: none; }
     .seat .idea-pic { width: 50px; height: 52px; font-size: 15px; } .seat.vacant .idea-pic { background: none; border-style: dashed; color: var(--muted); }
     .play-card .face { width: 42px; height: 44px; }
+    .mio-tree { overflow: auto; padding: 2px 0 8px; } .mio-tree > div { position: relative; } .mio-tree svg { position: absolute; inset: 0; fill: none; stroke: #4a5563; stroke-width: 2; } .mio-tree path.on { stroke: var(--gold); }
+    .mio-tree button { position: absolute; width: 102px; height: 52px; padding: 4px 6px; display: flex; gap: 4px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; color: var(--soft); font: inherit; font-size: 11.5px; line-height: 1.2; text-align: center; cursor: pointer; }
+    .mio-tree button span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; } .mio-tree button.open { border-color: var(--green); color: var(--text); } .mio-tree button.done { border-color: var(--gold); background: var(--gold-bg); color: var(--text); }
+    .mio-tree button:is(.locked, .excluded) { opacity: .6; } .mio-tree button.gold { border-style: double; border-width: 3px; } .mio-tree button[aria-expanded="true"] { outline: 2px solid var(--gold); outline-offset: 1px; } button.play-card.org { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; } button.play-card.org:hover { border-color: var(--gold); }
     .offers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(216,177,90,.06); }
     .meter { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: var(--field); } .meter i { display: block; height: 100%; background: var(--gold); }
     .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; } .figures .stat { padding: 7px 4px; font-size: 11.5px; } .figures .stat b { font-size: 16px; }
@@ -570,7 +574,7 @@
     .play-dock #play-cam, .play-dock #play-supers { display: none; }
     [data-watch] .play-dock :is(#play-cam, #play-supers) { display: inline-flex; }
     [data-watch] #play-mode { display: none; }
-    [data-watch] .play-dock :is(#play-lab, #play-ai, #play-decisions, #play-gov, #play-economy, #play-screens) { display: none; }
+    [data-watch] .play-dock :is(#play-lab, #play-ai, #play-decisions, #play-gov, #play-economy, #play-inst, #play-screens) { display: none; }
     .hud-power { border-color: #54472a80; padding: 2px 10px 2px 8px; } .hud-power .hud-flag { width: 34px; height: 23px; font-size: 10.5px; border-color: rgba(8,11,15,.55); text-shadow: 0 1px 1px rgba(0,0,0,.6); }
     .hud-power.on { background: var(--gold-bg); border-color: var(--gold); } .hud-power.gone { opacity: .55; } .hud-sep { flex: none; width: 1px; margin: 5px 5px; background: #54472a; }
     .hud-power b { display: block; max-width: 116px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hud-power small .ic { width: 11px; height: 11px; vertical-align: -1.5px; }
@@ -767,6 +771,7 @@
   <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.500" y="6.500" width="11" height="11" rx="2"/><path d="M9.500 3v3.500M14.500 3v3.500M9.500 17.500V21M14.500 17.500V21M3 9.500h3.500M3 14.500h3.500M17.500 9.500H21M17.500 14.500H21"/></symbol>
   <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 4l12.500 12.500M20 4L7.500 16.500M14.500 18.500l4-4M17 17l3 3M9.500 18.500l-4-4M7 17l-3 3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-institute" viewBox="0 0 24 24"><path d="M4 20.500V10l5 3.500V10l5 3.500V5h5.500v15.500zM3 20.500h18M8 17h2M13 17h2"/></symbol>
   <symbol id="i-council" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.500z"/><path d="M5.500 10v7M10 10v7M14 10v7M18.500 10v7M3.500 20h17"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 3c1 0 1.600 1.200 1.600 2.800V9l7 4.200v2l-7-2v4l2.400 1.800v1.500L12 19.600l-4 .9V19l2.400-1.800v-4l-7 2v-2l7-4.200V5.800C10.400 4.200 11 3 12 3z"/></symbol>
   <symbol id="i-tank" viewBox="0 0 24 24"><rect x="3" y="13.500" width="18" height="5.500" rx="2.750"/><path d="M5.500 13.500l1-3h11l1 3M9 10.500V7.500h5.500l1 3M14.800 8.700H21M7 16.250h.01M12 16.250h.01M17 16.250h.01"/></symbol>
@@ -940,6 +945,7 @@
           <button id="play-decisions" class="btn" type="button" title="Kararlar ve görevler"><svg class="ic" aria-hidden="true"><use href="#i-stamp"/></svg><span class="lbl">Kararlar</span><span class="badge"></span></button>
           <button id="play-gov" class="btn" type="button" title="Danışmanlar, yasalar ve tasarımcılar"><svg class="ic" aria-hidden="true"><use href="#i-council"/></svg><span class="lbl">Hükümet</span></button>
           <button id="play-economy" class="btn" type="button" title="İnşaat, üretim, ordu ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
+          <button id="play-inst" class="btn" type="button" title="Sanayi kuruluşları, özel projeler, istihbarat ve ittifak hedefleri (K)" hidden><svg class="ic" aria-hidden="true"><use href="#i-institute"/></svg><span class="lbl">Kurumlar</span><span class="badge warn"></span></button>
           <button id="play-screens" class="btn" type="button" title="Modun kendi açılır ekranları" hidden><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg><span class="lbl">Ekranlar</span><span class="badge"></span></button>
           <button id="play-cam" class="btn" type="button" aria-pressed="true" title="Kamera olayların ve cephelerin peşinden gitsin (C)"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span class="lbl">Kamera</span></button>
           <button id="play-world" class="btn" type="button" title="Savaşlar, ülkeler ve diplomasi"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
@@ -3755,7 +3761,7 @@
     // The play tab opens with the tree that was being looked at.
     // Who watches goes on watching.
     if (nextTab === 'play' && !watching()) { if (state.tab === 'edit') choosePlay('draft', state.draftTag); else if (state.tab === 'ref' && state.refTag) choosePlay('mod', state.refTag); }
-    if (state.tab === 'play' && nextTab !== 'play') { closeMoments(); pauseClock(); saveGame(); }
+    if (state.tab === 'play' && nextTab !== 'play') { play.under = ''; closeMoments(); pauseClock(); saveGame(); }
     state.tab = nextTab;
     document.body.dataset.tab = nextTab;
     rememberPlace();
@@ -4293,6 +4299,7 @@
   function choosePlay(src, tag, anew = false) {
     if (play.src === src && play.tag === tag && !anew) return;
     play.calm = true;
+    play.under = '';
     closeMoments();
     pauseClock();
     saveGame();
@@ -4742,6 +4749,10 @@
         if (!game.world.ai) go = false;
       } else if (s.kind === 'peace') { play.terms = fairTerms(); PLAY_ACTIONS.table(); }
       else if (s.kind === 'super') meetMoment(s);
+      else if (['project', 'prize', 'agency', 'goal'].includes(s.kind)) {
+        const line = [...game.log].reverse().find(x => x.kind === 'org');
+        if (s.kind === 'prize') { toast(T('Deneme bir sonuç verdi, seçimini bekliyor')); go = false; if (!play.game.world.ai && play.panel !== 'projects') openPanel('projects'); } else if (line && !watching()) toast(line.text);
+      }
     }
     play.onwards = go;
     return go && !play.moments.length;
@@ -5015,15 +5026,21 @@
   // `now`: also what is otherwise drawn only a few times a second.
   function drawPlay(now = false) {
     const { game } = play, on = Boolean(game) && state.tab === 'play';
-    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report']) $(id).disabled = !game;
+    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-inst', 'play-screens', 'play-world', 'play-log', 'play-report']) $(id).disabled = !game;
     $('play-new').disabled = !game && !CFG.readyWorld;
-    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; closeMap(); } return; }
+    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = $('play-inst').hidden = true; closeMap(); } return; }
     play.missed = false;
     const watch = watching(), late = now || performance.now() - play.drawn > 240, changed = watch && atlas.open ? false : drawCards(), running = play.clock > 0;
     if (watch) { if (late) { drawWorldBar(); drawLook(); } } else {
       if (late) play.forces = forcesNow();
       drawHud(game.view());
       drawNow(play.shown);
+    }
+    if (late) {
+      const inst = $('play-inst'), waits = watch ? 0 : (game.country(game.tag).spj || { ask: [] }).ask.length;
+      inst.hidden = watch || !game.hasInstitutions();
+      put(inst.lastChild, waits ? String(waits) : '');
+      inst.lastChild.classList.toggle('on', waits > 0);
     }
     put($('play-date').firstChild, dayText(game.world.day));
     put($('play-date').lastChild, T('{0}. gün', game.world.day - game.world.start + 1));
@@ -5230,7 +5247,7 @@
       return [v.name, `
         ${leader ? `<div class="play-card"><div class="top">${pic}<span><b>${escapeHtml(leader.name)}</b><small>${escapeHtml(creed === leader.ideology ? game.ideologyName(v.gov) : creed)}</small></span></div>${game.leaderTraits(leader).map(t => `<div><b>${paint(t.name)}</b>${effectsHtml(t.lines)}</div>`).join('')}</div>` : ''}
         ${block(T('Partiler'), `<div class="col"><div class="bars">${parties.map(([g, n]) => `<i style="width:${n}%;background:${colors[g] || '#8d9bb0'}"></i>`).join('')}</div><div class="legend">${parties.map(([g, n]) => `<span><i style="background:${colors[g] || '#8d9bb0'}"></i>${escapeHtml(game.ideologyName(g))} ${percent(n / 100)}</span>`).join('')}</div></div>`)}
-        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), ...(power.orgs ? [line(T('Sanayi kuruluşları'), signed(-power.orgs))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
         ${block(T('Milli ruhlar'), spirits.length ? `<div class="col">${spirits.map(spirit).join('')}</div>` : none())}
         ${block(T('Hükümet'), `<div class="col"><span>${escapeHtml(held.join(', ')) || none()}</span>${button('panel', 'gov', T('Danışmanlar ve yasalar'), { icon: 'council' })}</div>`)}
         ${game.balances().map(balanceHtml).join('')}
@@ -5275,7 +5292,7 @@
       const p = game.production(), on = play.open === 'gear', few = p.stock.slice(0, 40);
       const line = (l) => `<div class="play-card"><div class="top">${ic(l.kind === 'nav' ? 'anchor' : 'gear')}<span><b>${escapeHtml(l.name)}</b><small>${l.n ? T('Haftada {0}', fine.format(l.weekly)) : T('Boş fabrika bekliyor')}${l.efficiency === null ? '' : ` · ${T('verim {0}', percent(l.efficiency))}`}</small></span>
           <span class="count">${button('size', `${l.i}:-1`, '', { icon: 'minus', cls: 'btn-icon btn-xs', title: T('Fabrika azalt'), off: !l.want })}<b>${l.want}</b>${button('size', `${l.i}:1`, '', { icon: 'plus', cls: 'btn-icon btn-xs', title: T('Fabrika ekle'), off: p.busy[l.kind] >= p[l.kind] })}</span>${button('unmake', l.i, '', { icon: 'close', cls: 'btn-icon btn-xs', title: T('Üretim hattını kapat') })}</div>
-          <span class="meter"><i style="width:${Math.round(l.share * 100)}%"></i></span>${l.lack.length ? `<small class="c-R">${T('Eksik kaynak: {0}', l.lack.map(r => `${escapeHtml(r.name)} ${number.format(r.n)}`).join(', '))} (${share(-l.penalty)})</small>` : ''}</div>`;
+          <span class="meter"><i style="width:${Math.round(l.share * 100)}%"></i></span>${l.lack.length ? `<small class="c-R">${T('Eksik kaynak: {0}', l.lack.map(r => `${escapeHtml(r.name)} ${number.format(r.n)}`).join(', '))} (${share(-l.penalty)})</small>` : ''}${engageHtml('line', l.i, l.org)}</div>`;
       const offers = () => {
         const find = (play.inputs.gear || '').toLocaleLowerCase(), all = game.gearOffers(), some = find ? all.filter(g => `${g.name} ${g.of} ${g.id}`.toLocaleLowerCase().includes(find)) : all;
         const card = (g) => `<button class="tech" type="button" data-p="make" data-v="${escapeHtml(g.id)}"><b>${escapeHtml(g.name)}</b><span>${T('{0} üretim', number.format(g.cost))}</span><small>${[g.year || '', escapeHtml(g.of)].filter(Boolean).join(' · ')}</small><small>${g.res.map(r => `${escapeHtml(r.name)} ${r.n}`).join(', ')}</small></button>`;
@@ -5501,7 +5518,7 @@
       const { game } = play;
       if (!game.hasResearch) return [T('Araştırma'), `${economyTabs('research')}<div class="note-box">${T('Modda teknoloji dosyası yok. Temel oyunun teknolojileri için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</div>`, ''];
       const r = game.research(), pickAt = /^slot:(\d+)$/.exec(play.open), at = pickAt ? Number(pickAt[1]) : -1, find = (play.inputs.tech || '').toLocaleLowerCase();
-      const slot = (s) => (s.id ? `<div class="play-card"><div class="top">${ic('flask')}<span><b>${paint(s.name)}</b><small>${T('{0} gün kaldı', number.format(s.days))}</small></span>${button('unresearch', s.i, '', { icon: 'close', cls: 'btn-icon', title: T('Araştırmayı bırak') })}</div><span class="meter"><i style="width:${Math.round(s.share * 100)}%"></i></span></div>`
+      const slot = (s) => (s.id ? `<div class="play-card"><div class="top">${ic('flask')}<span><b>${paint(s.name)}</b><small>${T('{0} gün kaldı', number.format(s.days))}</small></span>${button('unresearch', s.i, '', { icon: 'close', cls: 'btn-icon', title: T('Araştırmayı bırak') })}</div><span class="meter"><i style="width:${Math.round(s.share * 100)}%"></i></span>${engageHtml('lab', s.i, s.org)}</div>`
         : `<button class="tech" type="button" data-p="unfold" data-v="slot:${s.i}" aria-expanded="${at === s.i}" style="border-style:dashed;"><span>${T('Boş araştırma yeri')}</span>${ic(at === s.i ? 'up' : 'plus')}<small>${s.saved ? T('{0} gün birikti', s.saved) : ''}</small></button>`) + (at === s.i && !s.id ? list() : '');
       const list = () => {
         const all = game.techOffers(), some = find ? all.filter(t => game.plain(t.name).toLocaleLowerCase().includes(find) || t.id.toLowerCase().includes(find)) : all, folders = new Map();
@@ -5514,7 +5531,7 @@
         ${autoHtml('tech', r.auto, T('Araştırılacakları bilgisayar seçsin'))}
         <div class="col">${r.slots.map(slot).join('')}</div>
         ${r.bonuses.length ? block(T('Araştırma bonusları'), effectsHtml(r.bonuses.map(b => ({ t: `${b.name}: ${b.share ? share(b.share) : ''}${b.ahead ? ` ${T('{0} yıl erken', fine.format(b.ahead))}` : ''} ×${b.n}`, tone: 'good' })))) : ''}
-        <p class="muted" style="margin:0;">${T('Özel projeler hesaplanmaz.')}</p>`, ''];
+        ${game.institutionTabs().projects ? button('go', 'projects', T('Özel projeler'), { icon: 'institute' }) : ''}`, ''];
     },
 
     decisions() {
@@ -5568,7 +5585,7 @@
 
     log() {
       const { game, points } = play, at = Math.min(play.cut, points.length - 1), [y, m, d] = FocusSim.dateOf(game.world.day), two = (n) => String(n).padStart(2, '0');
-      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', battle: 'swords', world: 'globe', news: 'news', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale', super: 'burst', other: 'globe' };
+      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', battle: 'swords', world: 'globe', news: 'news', map: 'map', hire: 'council', build: 'factory', tech: 'flask', org: 'institute', bop: 'scale', super: 'burst', other: 'globe' };
       const book = play.book || game.log, rows = [], only = play.inputs.log || 'all', sets = { war: ['war', 'battle', 'map'], world: ['world', 'news', 'other'], super: ['super'] }, watch = watching();
       const shown = only === 'all' ? () => true : only === 'own' ? (x) => !['world', 'news', 'battle', 'other', 'super'].includes(x.kind) : (x) => sets[only].includes(x.kind);
       let last = 0;
@@ -6662,7 +6679,7 @@
 
   /* ----- what is wrong in the mod: its files, and everything in it tried once */
 
-  const KIND_NAMES = { focus: T('odak ID\'si'), event: T('event ID\'si'), idea: T('milli ruh'), decision: T('karar'), category: T('karar kategorisi'), character: T('karakter'), tech: T('teknoloji'), dynamic: T('dinamik modifier'), opinion: T('ilişki modifier'), tree: T('odak ağacı') };
+  const KIND_NAMES = { focus: T('odak ID\'si'), event: T('event ID\'si'), idea: T('milli ruh'), decision: T('karar'), category: T('karar kategorisi'), character: T('karakter'), tech: T('teknoloji'), dynamic: T('dinamik modifier'), opinion: T('ilişki modifier'), tree: T('odak ağacı'), org: T('sanayi kuruluşu'), policy: T('kuruluş politikası'), spec: T('araştırma alanı'), reward: T('deneme ödülü'), project: T('özel proje'), upgrade: T('teşkilat geliştirmesi'), goal: T('ittifak hedefi'), rule: T('ittifak kuralı'), template: T('ittifak şablonu') };
   function issueText([, what, , , ...n]) {
     const meant = (name) => (name ? ` ${T('Şunu mu demek istedin: {0}?', name)}` : '');
     switch (what) {
@@ -6676,6 +6693,8 @@
       case 'itself': return T('{0} kendisini gösteriyor ({1})', n[0], n[1]);
       case 'twice': return T('Bu {0} iki kez tanımlı: {1}. İlki: {2}', KIND_NAMES[n[0]], n[1], n[2]);
       case 'unknown': return T('Böyle bir {0} yok: {1}.', KIND_NAMES[n[0]], n[1]) + meant(n[2]);
+      case 'no-trait': return T('{0}: bu kuruluşta böyle bir özellik yok: {1}.', n[0], n[1]) + meant(n[2]);
+      case 'trait-twice': return T('Kuruluşta bu özellik iki kez tanımlı: {0}', n[0]);
       case 'namespace': return T('add_namespace = {0} satırı yok, bu eventler çalışmaz', n[1]);
       case 'no-option': return T('{0}: hiç seçenek (option) yok', n[0]);
       case 'no-title': return T('{0}: başlık (title) yok', n[0]);
@@ -6751,8 +6770,110 @@
   function fromHtml(from) {
     const [kind, id] = from.split(/:(.*)/s);
     if (kind === 'focus' && play.game.byId.has(id)) return `<span class="chip"><button type="button" data-p="focus" data-v="${escapeHtml(id)}">${escapeHtml(play.game.plain(play.game.focusName(id)))}</button></span>`;
+    if (kind === 'org') return `<span class="chip"><button type="button" data-p="go" data-v="orgs:${escapeHtml(id)}">${escapeHtml(id)}</button></span>`;
     return `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(id)}</span>`;
   }
+  /* ----- organizations, special projects, the agency and what the faction wants */
+
+  const instTabs = (now) => { play.inst = now; return tabsHtml(now, [['orgs', T('Sanayi')], ['projects', T('Projeler')], ['agency', T('İstihbarat')], ['pact', T('İttifak')]]); };
+  const guessHtml = (text) => `<p class="muted" style="margin:0;">${ic('help')} ${T('Tahmin: {0}. Bu sayılar mod dosyalarında yazmaz.', text)}</p>`;
+  const noFiles = (text, folder) => `<div class="note-box">${escapeHtml(text)}<br><span class="mono" style="font-size:11.5px;">${folder}</span></div>`;
+  const unfold = (id, on, title, body) => `<button class="tech" type="button" data-p="unfold" data-v="${escapeHtml(id)}" aria-expanded="${on}">${title}</button>${on ? `<div class="offers">${body()}</div>` : ''}`;
+  // Which organization works on a research slot or a production line.
+  function engageHtml(kind, i, now) {
+    const list = play.game.orgsFor(kind, i);
+    if (!list.length) return '';
+    const label = kind === 'lab' ? T('Tasarım ekibi') : T('Üretici');
+    return `<select class="select" data-engage="${kind}:${i}" aria-label="${label}"><option value="">${label}: ${T('yok')}</option>${list.map(o => `<option value="${escapeHtml(o.id)}" ${o.id === now ? 'selected' : ''}>${escapeHtml(o.name)}</option>`).join('')}</select>`;
+  }
+  const TRAIT_STATES = { done: T('Seçildi'), open: T('Seçilebilir'), poor: T('Kuruluşun büyümesi gerek'), blocked: T('Koşulları sağlanmıyor'), locked: T('Önceki özellik gerek'), excluded: T('Seçilen başka bir özellik dışlıyor') };
+  const PROJECT_STATES = { done: T('Bitti'), active: T('Sürüyor'), open: T('Başlatılabilir'), poor: T('Buluş puanı yetmiyor'), blocked: T('Koşulları sağlanmıyor'), locked: T('Önce başka bir proje gerek') };
+  function traitTree(o) {
+    const w = 112, h = 74, at = new Map(o.traits.map(t => [t.id, t])), wide = Math.max(1, ...o.traits.map(t => t.x + 1)) * w, tall = Math.max(1, ...o.traits.map(t => t.y + 1)) * h;
+    const middle = (t) => [t.x * w + (w - 10) / 2, t.y * h], lines = o.traits.flatMap(t => t.from.map(k => at.get(k)).filter(Boolean).map((p) => { const [x1, y1] = middle(p), [x2, y2] = middle(t); return `<path class="${p.state === 'done' ? 'on' : ''}" d="M${x1} ${y1 + 52}C${x1} ${y1 + 66} ${x2} ${y2 - 14} ${x2} ${y2}"/>`; }));
+    return `<div class="mio-tree"><div style="width:${wide}px;height:${tall}px;"><svg width="${wide}" height="${tall}" aria-hidden="true">${lines.join('')}</svg>${o.traits.map(t => `<button type="button" class="${t.state}${t.gold ? ' gold' : ''}" style="left:${t.x * w}px;top:${t.y * h}px;" data-p="unfold" data-v="trait:${escapeHtml(t.id)}" aria-expanded="${play.open === `trait:${t.id}`}" title="${escapeHtml(`${t.name}: ${TRAIT_STATES[t.state] || ''}`)}">${t.state === 'done' ? ic('check') : ''}<span>${escapeHtml(t.name)}</span></button>`).join('')}</div></div>`;
+  }
+  Object.assign(PLAY_PANELS, {
+    orgs(id) {
+      const { game } = play, list = game.orgs(), o = id && game.orgView(id);
+      const meter = (x) => `<span class="meter"><i style="width:${Math.round(Math.min(1, x.funds / x.need) * 100)}%"></i></span>`;
+      const boons = game.gearBoons(), active = boons.length ? section('inst-boons', 'swords', T('Yürürlükteki teçhizat bonusları'), String(boons.length), false, effectsHtml(boons.map(b => ({ t: b.from ? `${b.t} (${b.from})` : b.t, tone: b.tone })))) : '';
+      if (!o) {
+        if (!list.length) return [T('Sanayi kuruluşları'), `${instTabs('orgs')}${noFiles(T('Bu ülkenin sanayi kuruluşu yok.'), 'common/military_industrial_organization/organizations')}${active}`, ''];
+        return [T('Sanayi kuruluşları'), `${instTabs('orgs')}
+          ${autoHtml('org', game.world.auto.org, T('Kurumları bilgisayar yönetsin'))}
+          <div class="col">${list.map(x => `<button class="play-card org ${x.points > 0 ? 'can' : ''}" type="button" data-p="go" data-v="orgs:${escapeHtml(x.id)}"><span class="top">${ic('gear')}<span><b>${escapeHtml(x.name)}</b><small>${escapeHtml([...x.kinds, ...x.cats].slice(0, 5).join(', '))}</small></span><span class="count"><b>${T('{0}. boy', x.size)}</b></span></span>${meter(x)}
+            <small>${T('{0}/{1} özellik', x.done, x.traits)} · ${T('{0}/{1} iş', x.tasks, x.room)}${x.points > 0 ? ` · <b class="good">${T('{0} özellik seçilebilir', x.points)}</b>` : ''}${x.ready === false ? ` · ${T('kullanılamıyor')}` : ''}</small></button>`).join('')}</div>
+          ${active}${guessHtml(T('büyüme için gereken fon, kazanılan fon ve günlük bedeller'))}`, ''];
+      }
+      const pick = /^trait:/.test(play.open) ? play.open.slice(6) : '', t = pick && game.orgTrait(id, pick);
+      const chosen = t ? `<div class="offers"><b>${escapeHtml(t.name)}</b><small class="muted">${TRAIT_STATES[t.state] || ''}</small>${effectsHtml(t.lines)}${t.needs.length ? needsHtml(t.needs) : ''}${t.state === 'done' ? '' : `<div class="row">${button('org-grow', `${id}:${pick}`, T('Seç'), { icon: 'check', cls: 'btn-primary', off: t.state !== 'open' })}${button('org-give', `${id}:${pick}`, T('Denemek için ver'), { icon: 'flask', title: T('Koşula ve boya bakmadan verir') })}</div>`}</div>` : '';
+      const job = (u, on) => `<div class="list-row"><span>${ic(u.kind === 'lab' ? 'flask' : 'gear')} ${escapeHtml(u.name)}</span>${button('org-task', `${u.kind}:${u.i}:${on ? '' : id}`, on ? T('Bırak') : T('Ver'), { cls: 'btn-xs' })}</div>`;
+      return [o.name, `${instTabs('orgs')}<div>${button('go', 'orgs', T('Bütün kuruluşlar'), { icon: 'left', cls: 'btn-xs btn-ghost' })}</div>
+        ${figuresHtml([[T('Boy'), o.size], [T('Seçilebilir'), Math.max(0, o.points)], [T('İş'), `${o.tasks}/${o.room}`]])}
+        <div><small class="muted">${T('Fon {0} / {1}', number.format(o.funds), number.format(o.need))}</small>${meter(o)}</div>
+        <div class="row">${button('org-fund', id, T('Bir boy büyüt'), { icon: 'plus', title: T('Eksik fonu ekler') })}</div>
+        ${o.needs.length ? block(T('Koşullar'), needsHtml(o.needs)) : ''}
+        ${o.first ? block(escapeHtml(o.first.name), effectsHtml(o.first.lines)) : ''}
+        ${o.traits.length ? block(T('Özellikler'), traitTree(o) + chosen) : ''}
+        ${o.policies.length ? block(T('Politika'), `<div class="col">${o.wait ? `<small class="muted">${T('Yenisi {0} gün sonra seçilebilir.', o.wait)}</small>` : ''}${o.policies.map(p => `<div class="play-card ${p.on ? 'hot' : ''}"><div class="top"><span><b>${escapeHtml(p.name)}</b><small>${T('{0} Politik Güç', number.format(p.cost))}</small></span>${p.on ? button('org-policy', `${id}:`, T('Kaldır'), { cls: 'btn-xs' }) : button('org-policy', `${id}:${p.id}`, T('Uygula'), { cls: 'btn-xs', off: !p.ready || (o.wait > 0 && !(game.world.easy || {}).free) || game.view().pp < p.cost })}</div>${effectsHtml(p.lines)}</div>`).join('')}</div>`) : ''}
+        ${block(T('İşleri'), `<div class="col">${o.uses.map(u => job(u, true)).join('')}${o.could.map(u => job(u, false)).join('')}${o.uses.length + o.could.length ? '' : `<span class="muted">${T('Uygun bir araştırma veya üretim hattı yok.')}</span>`}</div><small class="muted">${T('Araştırmayı {0} hızlandırır. Günlük bedeli tasarımda {1}, üretimde {2} Politik Güç.', percent(o.bonus), fine.format(o.designs), fine.format(o.makes))}</small>`)}
+        ${active}${guessHtml(T('büyüme için gereken fon, kazanılan fon ve günlük bedeller'))}`, ''];
+    },
+
+    projects() {
+      const { game } = play, p = game.projects(), e = game.estimates;
+      if (!p.list.length && !p.fields.length) return [T('Özel projeler'), `${instTabs('projects')}${noFiles(T('Modda özel proje yok.'), 'common/special_projects/projects')}`, ''];
+      const field = (f) => `<div class="play-card"><div class="top">${ic('flask')}<span><b>${escapeHtml(f.name)}</b><small>${f.at.length ? f.at.map(s => escapeHtml(s.name)).join(', ') : f.key ? T('Tesisi yok: {0}', escapeHtml(f.building)) : T('Bu alanın tesisi modda yok. Projeyi yine de deneyebilirsin.')}</small></span><span class="count"><b>${T('{0} buluş', number.format(f.points))}</b>${button('field-point', f.id, '', { icon: 'plus', cls: 'btn-icon btn-xs', title: T('Bir buluş puanı ekle') })}</span></div>
+        <span class="meter"><i style="width:${Math.round(f.part * 100)}%"></i></span>${f.at.length || !f.key ? '' : `<div class="row">${button('field-build', f.key, T('Başkente hemen kur'), { icon: 'factory' })}</div>`}</div>`;
+      const ask = (a) => `<div class="play-card hot"><b>${escapeHtml(a.name)}</b><small>${escapeHtml(a.project)} · ${T('{0} gün kaldı', a.days)}</small>${a.options.map(o => `<div>${button('prize', `${a.i}:${o.id}`, escapeHtml(o.name), { icon: 'check' })}${effectsHtml(o.lines)}</div>`).join('')}</div>`;
+      const more = (x) => {
+        const v = game.projectView(x.id), select = (key, list, label) => (list.length ? `<select class="select" style="flex:1 1 130px;min-width:0;" data-keep="${key}" aria-label="${label}">${list.map(y => `<option value="${escapeHtml(String(y.id))}" ${String(y.id) === play.inputs[key] ? 'selected' : ''}>${escapeHtml(y.name)}</option>`).join('')}</select>` : `<span class="muted">${label}: ${T('yok')}</span>`);
+        return `${v.desc ? `<div style="white-space:pre-line;">${paint(v.desc)}</div>` : ''}${v.needs.length ? block(T('Koşullar'), needsHtml(v.needs)) : ''}
+          <small class="muted">${T('{0} deneme, her biri {1} gün', v.steps, v.days)}</small>
+          ${v.lines.length ? block(T('Bitince'), effectsHtml(v.lines)) : ''}
+          ${v.prizes.length ? block(T('Denemelerde çıkabilecekler'), `<div class="col">${v.prizes.map(z => `<div><b>${escapeHtml(z.name)}</b> <small class="muted">${T('%{0} ile %{1} arasında', z.min, Math.min(100, z.max))}${z.won ? ` · ${T('alındı')}` : ''}</small>${z.options.map(o => effectsHtml(z.options.length > 1 ? [{ t: `${o.name}:`, tone: '', kids: o.lines }] : o.lines)).join('')}</div>`).join('')}</div>`) : ''}
+          ${x.state === 'done' ? '' : `${x.state === 'active' ? '' : `<div class="row">${select('projectAt', v.places, T('Tesis'))}${select('projectMan', v.people, T('Bilim insanı'))}</div>`}
+          <div class="row">${x.state === 'active' ? button('project-stop', x.id, T('Durdur'), { icon: 'pause' }) : button('project-start', x.id, T('Başlat'), { icon: 'play', cls: 'btn-primary', off: x.state !== 'open' || !v.places.length || !v.people.length })}${button('project-end', x.id, T('Denemek için bitir'), { icon: 'flask', title: T('Süreye ve koşula bakmadan bitirir, sonucu çalışır') })}</div>`}`;
+      };
+      const row = (x) => unfold(`project:${x.id}`, play.open === `project:${x.id}`, `<b>${escapeHtml(x.name)}</b><span class="${x.state === 'done' ? 'up' : x.state === 'open' ? 'up' : ''}">${PROJECT_STATES[x.state] || ''}</span><small>${x.state === 'active' ? `${escapeHtml(x.who)} · ${escapeHtml(x.at)} · ${x.hurt ? T('bilim insanı yaralı') : T('{0} gün kaldı', number.format(x.days))}` : x.price.map(y => `${T('{0} buluş', y.n)}: ${escapeHtml(y.name)}`).join(', ')}</small>${x.state === 'active' ? `<span class="meter" style="grid-column:1/-1;"><i style="width:${Math.round(x.share * 100)}%"></i></span>` : ''}`, () => more(x));
+      const person = (x) => `<div class="list-row"><span>${escapeHtml(x.name)}<br><small class="muted">${x.skills.map(k => `${escapeHtml(k.name)} ${k.n}`).join(', ')}${x.traits.length ? ` · ${escapeHtml(x.traits.join(', '))}` : ''}</small></span><small class="muted">${x.hurt ? T('yaralı') : escapeHtml(x.busy) || T('boşta')}</small></div>`;
+      return [T('Özel projeler'), `${instTabs('projects')}
+        ${autoHtml('org', game.world.auto.org, T('Kurumları bilgisayar yönetsin'))}
+        ${p.ask.map(ask).join('')}
+        ${block(T('Alanlar'), `<div class="col">${p.fields.map(field).join('')}</div>`)}
+        ${block(T('Projeler'), `<div class="col">${p.list.map(row).join('') || none()}</div>`)}
+        ${block(T('Bilim insanları'), `<div class="col">${p.people.map(person).join('') || none()}<div class="row">${button('new-scientist', '', T('Bilim insanı ekle'), { icon: 'plus' })}</div></div>`)}
+        ${guessHtml(T('kuruluş {0} gün, bir tesis {1} günde bir buluş getirir, bilim insanının her düzeyi işi {2} hızlandırır', e.setUp, e.breakNeed, percent(e.bySkill)))}`, ''];
+    },
+
+    agency() {
+      const { game } = play, a = game.agency(), e = game.estimates;
+      const job = a.job ? `<div class="play-card"><div class="top">${ic('clock')}<span><b>${escapeHtml(a.job.name)}</b><small>${T('{0} gün kaldı', a.job.days)}</small></span>${button('spy-stop', '', '', { icon: 'close', cls: 'btn-icon', title: T('Vazgeç') })}</div><span class="meter"><i style="width:${Math.round(a.job.share * 100)}%"></i></span></div>` : '';
+      const pair = (id, off) => `<div class="row">${button('spy', id, id ? T('Geliştir') : T('Teşkilatı kur'), { icon: 'factory', cls: 'btn-primary', off: off || Boolean(a.job) })}${button('spy-now', id, T('Denemek için hemen'), { icon: 'flask' })}</div>`;
+      const row = (u) => unfold(`spy:${u.id}`, play.open === `spy:${u.id}`, `<b>${escapeHtml(u.name)}</b><span class="${u.n >= u.top ? 'up' : ''}">${u.n}/${u.top}</span><small>${escapeHtml(u.branch)}</small>`, () => `${u.needs.length ? block(T('Koşullar'), needsHtml(u.needs)) : ''}${u.now.length ? block(T('Şu an'), effectsHtml(u.now)) : ''}${u.next.length ? block(T('Sonraki düzey'), effectsHtml(u.next)) : ''}${u.n < u.top ? pair(u.id, !u.ready || !a.on) : ''}`);
+      return [T('İstihbarat teşkilatı'), `${instTabs('agency')}
+        ${a.on ? (a.name ? `<b>${escapeHtml(a.name)}</b>` : '') : `<div class="play-card"><b>${T('Teşkilat henüz kurulmadı.')}</b>${a.job ? '' : pair('', false)}</div>`}
+        ${job}
+        ${a.upgrades.length ? block(T('Geliştirmeler'), `<div class="col">${a.upgrades.map(row).join('')}</div>`) : noFiles(T('Modda teşkilat geliştirmesi yok.'), 'common/intelligence_agency_upgrades')}
+        ${guessHtml(T('kurulum ve her geliştirme {0} gün sürer, dosyada yazmıyorsa {1} sivil fabrika kullanır', e.agencyDays, e.agencyWorks))}
+        <p class="muted" style="margin:0;">${T('Ajanlar ve operasyonlar hesaplanmaz.')}</p>`, ''];
+    },
+
+    pact() {
+      const { game } = play, f = game.pact();
+      if (!f.goals.length && !f.molds.length && !f.rules.size) return [T('İttifak'), `${instTabs('pact')}${noFiles(T('Modda ittifak hedefi veya kuralı yok.'), 'common/factions')}`, ''];
+      const goal = (g, main = false) => unfold(`goal:${g.id}`, play.open === `goal:${g.id}`, `<b>${escapeHtml(g.name)}</b><span class="${g.ok ? 'up' : ''}">${g.ok ? T('Tamamlandı') : g.on || main ? (g.part === null ? T('Sürüyor') : percent(g.part)) : ''}</span><small>${escapeHtml(g.kind.replace(/_/g, ' '))}</small>${(g.on || main) && g.part !== null && !g.ok ? `<span class="meter" style="grid-column:1/-1;"><i style="width:${Math.round(g.part * 100)}%"></i></span>` : ''}`,
+        () => `${g.desc ? `<div>${paint(g.desc)}</div>` : ''}${g.needs.length ? block(T('Koşullar'), needsHtml(g.needs)) : ''}${g.lines.length ? block(T('Bitince'), effectsHtml(g.lines)) : ''}${f.name && !main ? `<div class="row">${g.on ? button('goal-drop', g.id, T('Vazgeç'), { icon: 'close' }) : button('goal-add', g.id, T('Hedef seç'), { icon: 'check', cls: 'btn-primary', off: !g.ready })}${g.ok ? '' : button('goal-end', g.id, T('Denemek için bitir'), { icon: 'flask' })}</div>` : ''}`);
+      return [f.name ? game.plain(f.name) : T('İttifak'), `${instTabs('pact')}
+        ${f.name ? `${figuresHtml([[T('Üye'), f.members], [T('Girişim'), number.format(f.initiative)], [T('Etki'), number.format(f.influence)]])}<small class="muted">${T('Lider: {0}', escapeHtml(game.countryName(f.lead)))}</small>`
+        : `<div class="play-card"><b>${T('Ülke bir ittifakta değil.')}</b>${f.molds.length ? `<small>${T('Modun şablonlarından biriyle kur:')}</small><div class="row">${f.molds.map(m => button('mold', m.id, escapeHtml(m.name), { icon: 'plus' })).join('')}</div>` : ''}</div>`}
+        ${f.manifest ? block(T('Ana hedef'), goal(f.manifest, true)) : ''}
+        ${f.goals.length ? block(T('Hedefler'), `<div class="col">${f.goals.map(g => goal(g)).join('')}</div>`) : ''}
+        ${f.rules.size ? block(T('Kurallar'), `<div class="col">${[...f.rules].map(([k, list]) => `<div><b>${escapeHtml(f.ruleName(k))}</b><div class="col" style="gap:4px;">${list.map(r => `<button class="tech ${r.on ? 'on' : ''}" type="button" data-p="pact-rule" data-v="${escapeHtml(r.id)}" ${f.name ? '' : 'disabled'} aria-pressed="${r.on}"><span>${escapeHtml(r.name)}</span>${r.on ? ic('check') : ''}<small style="grid-column:1/-1;">${escapeHtml(r.lines.map(l => game.plain(l.t)).join(', '))}</small></button>`).join('')}</div></div>`).join('')}</div>`) : ''}`, ''];
+    },
+  });
+
   function trialHtml() {
     const { trial } = play, title = T('Her şey bir kez denendi');
     if (!trial) return block(T('Her şeyi dene'), `<span class="muted">${T('Odaklar, kararlar ve eventler tek tek çalıştırılıyor...')}</span>`);
@@ -7179,7 +7300,7 @@
       <div class="super-foot">${button('sound', '', '', { icon: sound ? 'sound' : 'mute', cls: 'btn-icon', title: sound ? T('Sesi kapat') : T('Sesi aç') })}${play.data.play.map && (x.id || x.a) ? button('moment-map', '', T('Haritada göster'), { icon: 'map' }) : ''}${button('moment-next', '', `${play.moments.length ? T('Sıradaki') : T('Devam')}${more}`, { cls: 'btn-primary' })}</div>
       ${auto ? `<i class="super-bar" style="--t:${[10, 9, 8, 6.5, 5.5][play.speed]}s"></i>` : ''}</div>`;
     playSuper.classList.remove('hidden');
-    if (isSheet()) hidePanel();
+    if (isSheet() && play.panel) { play.under = play.panel; hidePanel(); }  // it comes back afterwards
     playSuper.firstElementChild.focus({ preventScroll: true });
     loadSuper().then(() => {
       if (play.moment !== x || !window.FocusSuper) return;
@@ -7196,6 +7317,9 @@
     playSuper.classList.add('hidden');
     playSuper.innerHTML = '';
     if (window.FocusSuper) window.FocusSuper.hush();
+    const { under } = play;
+    play.under = '';
+    if (under && !play.panel && play.game && state.tab === 'play') { play.panel = under; play.html = ''; drawPanel(true); }
   }
   // The bar has run out. Behind another window it waits until that is closed.
   const covered = () => Boolean(document.querySelector('.modal-backdrop:not(.hidden)')) || !$('play-pick').classList.contains('hidden') || state.tab !== 'play';
@@ -7231,7 +7355,7 @@
     metric(v) { play.metric = Number(v); drawPanel(true); },
     moment(v) { const x = (play.book || play.game.log)[Number(v)]; if (x && x.s) { pauseClock(); play.moments = [{ ...x.s, day: x.day, old: true }]; openMoment(false); } },
     'moment-next': () => nextMoment(),
-    'moment-map'() { const x = play.moment; closeMoments(); drawPlay(true); const go = () => showMomentPlace(x); if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else go(); atlas.touched = performance.now(); },
+    'moment-map'() { const x = play.moment; play.under = ''; closeMoments(); drawPlay(true); const go = () => showMomentPlace(x); if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else go(); atlas.touched = performance.now(); },
     sound(v, el) { setSound(!play.show.sound); el.innerHTML = ic(play.show.sound ? 'sound' : 'mute'); el.title = play.show.sound ? T('Sesi kapat') : T('Sesi aç'); },
     level(v) { play.show.level = v; rememberPlace(); drawPanel(true); },
     panel: (v) => (v === 'front' ? PLAY_ACTIONS.front() : openPanel(v)),
@@ -7323,6 +7447,22 @@
       act(T('İnşaat'), g => g.order(b, s, Number(v)), buildLine(b, s, v));
     },
     hurry: (v) => act(T('İnşaat'), g => g.hurry(Number(v))),
+    'org-grow'(v) { const [id, key] = v.split(':'); act(T('Kuruluş özelliği'), g => g.growOrg(id, key), `mio:${id} = { complete_mio_trait = ${key} }`); },
+    'org-give'(v) { const [id, key] = v.split(':'), line = `mio:${id} = { complete_mio_trait = ${key} }`; act(T('Kuruluş özelliği'), g => g.run(line), line); },
+    'org-fund'(v) { const o = play.game.orgView(v), line = `mio:${v} = { add_mio_funds = ${Math.ceil(o.need - o.funds)} }`; act(T('Kuruluşu büyüt'), g => g.run(line), line); },
+    'org-policy'(v) { const [id, p] = v.split(':'); act(T('Kuruluş politikası'), g => g.givePolicy(id, p)); },
+    'org-task'(v) { const [kind, i, id] = v.split(':'); act(T('Kuruluşun işi'), g => g.engage(kind, Number(i), id)); },
+    'field-point'(v) { const line = `add_breakthrough_points = { specialization = ${v} value = 1 }`; act(T('Buluş puanı'), g => g.run(line), line); },
+    'field-build'(v) { const line = `capital_scope = { add_building_construction = { type = ${v} level = 1 instant_build = yes } }`; act(T('Tesis kur'), g => g.run(line), line); },
+    prize(v) { const [i, id] = v.split(':'); act(T('Deneme ödülü'), g => g.choosePrize(Number(i), id)); },
+    'project-start': (v) => { const at = drawerBody.querySelector('[data-keep="projectAt"]'), man = drawerBody.querySelector('[data-keep="projectMan"]'); act(T('Özel proje'), g => g.startProject(v, at ? Number(at.value) : 0, man ? man.value : '')); },
+    'project-stop': (v) => act(T('Özel projeyi durdur'), g => g.stopProject(v)),
+    'project-end': (v) => act(T('Özel projeyi bitir'), g => g.finishProject(v), `complete_special_project = sp:${v}`),
+    'new-scientist': () => act(T('Bilim insanı ekle'), (g) => { g.newScientist((g.projects().fields[0] || {}).id); }),
+    spy: (v) => act(T('İstihbarat teşkilatı'), g => g.agencyWork(v)), 'spy-stop': () => act(T('İstihbarat teşkilatı'), g => g.agencyStop()),
+    'spy-now': (v) => act(T('İstihbarat teşkilatı'), g => g.agencyNow(v), v ? `upgrade_intelligence_agency = ${v}` : 'create_intelligence_agency = yes'),
+    mold: (v) => act(T('İttifak kur'), g => g.fromMold(v), `create_faction_from_template = ${v}`), 'goal-add': (v) => act(T('İttifak hedefi'), g => g.aim(v), `add_faction_goal = ${v}`), 'goal-drop': (v) => act(T('İttifak hedefi'), g => g.unaim(v), `remove_faction_goal = ${v}`),
+    'goal-end': (v) => act(T('İttifak hedefi'), g => g.fulfil(v), `complete_faction_goal = ${v}`), 'pact-rule': (v) => act(T('İttifak kuralı'), g => g.setPactRule(v), `set_faction_rule = ${v}`),
     'build-at'(v) { const [b, s] = v.split(':'); act(T('İnşaat'), g => g.order(b, Number(s), 1), buildLine(b, s, 1)); },
     trade(v) { const [r, n] = v.split(':'); act(T('Ticaret'), g => g.trade(r, Number(n))); },
     make(v) { play.open = ''; act(T('Üretim hattı'), g => g.makeLine(v)); },
@@ -7483,6 +7623,7 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
+    if (e.target.dataset.engage) { const [kind, i] = e.target.dataset.engage.split(':'), id = e.target.value; e.target.blur(); act(kind === 'lab' ? T('Tasarım ekibi') : T('Üretici'), g => g.engage(kind, Number(i), id)); return; }
     if (e.target.dataset.auto) {
       const { auto } = e.target.dataset, on = e.target.checked;
       if (auto === 'live' && on && play.calm) { setCalm(false); return; }
@@ -7555,6 +7696,7 @@
   function restart({ start, history = true }) {
     const assume = { ...play.game.assumptions };
     pauseClock();
+    play.under = '';
     closeMoments();
     clearPlan();
     play.seed = newSeed();
@@ -7576,6 +7718,7 @@
   }
   $('play-mode-calm').addEventListener('click', () => setCalm(true));
   $('play-mode-live').addEventListener('click', () => setCalm(false));
+  $('play-inst').addEventListener('click', () => { if (/^(orgs|projects|agency|pact)/.test(play.panel)) { hidePanel(); return; } const n = play.game.institutionTabs(); openPanel(play.inst || ['orgs', 'projects', 'agency', 'pact'].find(k => n[k]) || 'orgs'); });
   $('play-lab').addEventListener('click', () => { if (/^(slots|tests|tools)/.test(play.panel)) { hidePanel(); return; } openPanel(play.lab || 'slots'); });
   $('play-new').addEventListener('click', async () => {
     if (CFG.readyWorld) { openPick(); return; }
@@ -8099,7 +8242,7 @@
     }
     if (state.tab === 'play' && plain && atlas.film && !(key === ' ' && tabbed && e.target.closest('button')) && atlas.film.key(key)) { e.preventDefault(); return; }
     if (state.tab === 'play' && plain && play.game) {
-      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(watching() ? {} : { t: 'play-lab' }), ...(play.data.play.map ? { f: 'map-film' } : {}), ...(watching() ? { c: 'play-cam' } : {}), ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
+      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(watching() ? {} : { t: 'play-lab', k: 'play-inst' }), ...(play.data.play.map ? { f: 'map-film' } : {}), ...(watching() ? { c: 'play-cam' } : {}), ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
       const way = atlas.open && { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }[key];
       if (way) { e.preventDefault(); slideMap(...way); return; }
       if (play.game.pending && answers[key - 1]) { e.preventDefault(); answers[key - 1].click(); return; }
@@ -8107,7 +8250,7 @@
       if (id && !(key === ' ' && tabbed && e.target.closest('button, summary'))) {
         e.preventDefault();
         if (key === ' ' && e.target !== document.body) e.target.blur();
-        if (!e.repeat) $(id).click();
+        if (!e.repeat && !$(id).hidden) $(id).click();
         return;
       }
     }

@@ -1,0 +1,7 @@
+DMO_rule_shared_drills = {
+	type = DMO_training_rules
+	modifier = { training_time_army_factor = -0.1 }
+}
+DMO_rule_own_drills = {
+	type = DMO_training_rules
+}

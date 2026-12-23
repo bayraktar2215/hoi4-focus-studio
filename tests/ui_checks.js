@@ -1114,6 +1114,63 @@ check('without a mod: a great moment passes without animations too, and time goe
   }), [1501, true, 3001]);
 });
 
+check('without a mod: the film shows the world of every day, also after going back, and is saved as a video', async (p) => {
+  await watchAll(p);
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => /changed hands/.test((document.querySelector('.toast') || {}).textContent || ''));
+  await rushTo(p, '1938.8.1');
+  // What was written down day by day is the world of today, and it is small.
+  const right = () => p.evaluate(() => { const { film, game } = play; return [film.rows.length > 5, film.ids.every((id, i) => film.tags[film.now[i]] === game.holderOf(id)), film.rows.every((r, i) => !i || r[0] > film.rows[i - 1][0])]; });
+  eq(await right(), [true, true, true]);
+  await p.evaluate(() => { const i = play.points.findIndex(x => x.day > FocusSim.dayOf('1937.3.1')); goTo(i); rush(FocusSim.dayOf('1937.12.1')); });
+  await p.waitForFunction(() => !play.clock);
+  eq(await right(), [true, true, true], 'after going back');
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => atlas.film && atlas.film.day > play.film.from + 20);
+  eq(await p.evaluate(() => [document.querySelectorAll('.film-race li').length, atlas.film.playing, $('map-film').getAttribute('aria-pressed')]), [6, true, 'true']);
+  // By hand: the first day and the last one, from the keyboard.
+  await p.keyboard.press('Space');
+  await p.keyboard.press('End');
+  eq(await p.evaluate(() => [atlas.film.playing, atlas.film.day === play.game.world.day, play.film.ids.every((id, i) => atlas.film.holder(i) === play.game.holderOf(id))]), [false, true, true], 'the last day');
+  await p.keyboard.press('Home');
+  eq(await p.evaluate(() => [atlas.film.day === play.film.from, play.film.first.every((no, i) => atlas.film.holder(i) === play.film.tags[no])]), [true, true], 'the first day');
+  await p.keyboard.press('ArrowRight');
+  eq(await p.evaluate(() => atlas.film.day - play.film.from), 30);
+  // The video.
+  await p.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('.film [data-f="speed"]').click(); });
+  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('.film [data-f="save"]')]);
+  eq([/^focus-studio-1936-1937\.(mp4|webm)$/.test(file.suggestedFilename()), require('fs').statSync(await file.path()).size > 20000], [true, true], 'video');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [atlas.film, atlas.open, document.querySelector('.film')]), [null, true, null], 'closed');
+  // It is still there after the page was closed; and time ends it.
+  await p.evaluate(() => saveGame());
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && atlas.data);
+  eq(await right(), [true, true, true], 'found again');
+  await p.evaluate(() => { play.show.level = 'off'; return openFilm(); });
+  await p.waitForFunction(() => atlas.film);
+  await p.evaluate(() => startClock());
+  eq(await p.evaluate(() => [atlas.film, play.clock > 0]), [null, true]);
+});
+
+check('without a mod: who watches can push a country and take it back', async (p) => {
+  await watchAll(p);
+  await rushTo(p, '1936.4.10');
+  await p.evaluate(() => { place.sections.meddle = true; openPanel('nation:SWE'); });
+  const sweden = () => p.evaluate(() => { const c = play.game.nationView('SWE'); return [c.factories.all, c.divisions]; }), was = await sweden();
+  await p.click('#drawer [data-p="meddle"][data-v^="more:SWE"]');
+  const now = await sweden();
+  eq([now[0] > was[0], now[1] > was[1]], [true, true], 'stronger');
+  await p.selectOption('#drawer [data-keep="meddle-foe"]', 'NOR');
+  await p.click('#drawer [data-p="meddle"][data-v^="war:SWE"]');
+  eq(await p.evaluate(() => play.game.country('SWE').wars.includes('NOR')), true, 'at war');
+  await p.evaluate(() => closeMoments());
+  await p.click('#play-back');
+  eq(await p.evaluate(() => play.game.country('SWE').wars.length), 0, 'the war is taken back');
+  await p.click('#play-back');
+  eq(await sweden(), was, 'and the help');
+});
+
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
   await p.waitForSelector('.pick-card');
   await p.check('#pick-full');

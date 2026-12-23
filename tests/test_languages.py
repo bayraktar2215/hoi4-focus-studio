@@ -29,13 +29,16 @@ class Markup(HTMLParser):
         self.texts.append(data)
 
 
+SCRIPTS = ("sim.js", "film.js")  # what else has texts of the page
+
+
 def page_texts() -> set[str]:
     page = (ROOT / "app.html").read_text(encoding="utf-8")
     start = page.index("<script>", page.index("<body"))
     markup = Markup()
     markup.feed(page[page.index("<body"):start])
     texts = {" ".join(t.split()) for t in markup.texts if re.search(r"[^\W\d_]", t)}
-    code = page[start:] + (ROOT / "sim.js").read_text(encoding="utf-8")
+    code = page[start:] + "".join((ROOT / name).read_text(encoding="utf-8") for name in SCRIPTS)
     return texts | {js_string(m) for m in re.findall(r"(?<![\w$])T\('((?:[^'\\]|\\.)*)'", code)}
 
 
@@ -66,7 +69,7 @@ class LanguageTest(unittest.TestCase):
 
     def test_no_turkish_text_bypasses_the_translation(self):
         page = (ROOT / "app.html").read_text(encoding="utf-8")
-        page = page[page.index("<script>", page.index("<body")):] + (ROOT / "sim.js").read_text(encoding="utf-8")
+        page = page[page.index("<script>", page.index("<body")):] + "".join((ROOT / name).read_text(encoding="utf-8") for name in SCRIPTS)
         code = re.sub(r"(?<![\w$])T\('(?:[^'\\]|\\.)*'", "T(", page)
         code = re.sub(r"(?m)//.*$", "", code).replace("/ı/g", "")
         self.assertEqual([ln.strip() for ln in code.splitlines() if re.search("[çğışöüÇĞİŞÖÜ]", ln)], [])

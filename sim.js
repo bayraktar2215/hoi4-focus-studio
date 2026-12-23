@@ -4168,6 +4168,66 @@
       note(a === tag || b === tag ? 'war' : 'world', T('Barış: {0} - {1}', countryName(a), countryName(b)));
     }
 
+    // Whoever watches, or tries something out, can push a country: this is not a move of the game. False: it cannot be done.
+    function meddle(what, t, v = '') {
+      const c = ownedBy(t).length ? country(t) : null, name = countryName(t), said = (text) => { note('world', T('Müdahale: {0}', text)); touch(t); return true; };
+      if (!c) return false;
+      if (what === 'more' || what === 'less') {
+        const f = factoriesOf(t), sign = what === 'more' ? 1 : -1, part = (n, least) => sign * Math.min(sign > 0 ? Infinity : n, Math.max(least, Math.round(n * 0.25)));
+        for (const [b, n] of [['industrial_complex', f.civ], ['arms_factory', f.mil]]) c.offs[b] = (c.offs[b] || 0) + part(n, 2);
+        c.mp = Math.max(0, c.mp + sign * Math.max(20000, Math.round(manpower(t) * 0.25)));
+        if (warKnown) {
+          if (t !== tag) raise(t); else muster();
+          const stacks = Object.keys(c.arm), all = stacks.reduce((n, id) => n + sizeOf(c.arm[id]), 0), count = {};
+          if (sign > 0) {
+            for (const id of stacks) for (const k in c.arm[id].d) count[k] = (count[k] || 0) + c.arm[id].d[k];
+            const kind = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || usualTemplate(t);
+            if (kind) recruit(t, kind, Math.max(3, Math.round(all * 0.25)));
+          } else {
+            let owed = 0;
+            for (const id of stacks) { owed += sizeOf(c.arm[id]) * 0.25; const n = Math.floor(owed + 0.5); if (n) { owed -= n; strike(t, split(t, id, n)); } }
+          }
+        }
+        factories.clear(); worked = null;
+        return said(sign > 0 ? T('{0} güçlendirildi', name) : T('{0} zayıflatıldı', name));
+      }
+      if (what === 'rule') {
+        if (!ideologies.includes(v) || c.gov === v) return false;
+        shiftSupport(c, v, Math.max(0, 60 - (c.pop[v] || 0)));
+        setRuler(t, v);
+        return said(T('{0}: yönetim artık {1}', name, ideologyName(v)));
+      }
+      if (what === 'war') {
+        if (v === t || !ownedBy(v).length || atWar(t, v)) return false;
+        delete c.v[`truce@${v}`]; delete country(v).v[`truce@${t}`];
+        said(T('{0}, {1} ülkesine savaş açtı', name, countryName(v)));
+        startWar(t, v);
+        return atWar(t, v);
+      }
+      if (what === 'peace') {
+        if (!c.wars.length) return false;
+        for (const x of [...c.wars]) { whitePeace(t, x); c.v[`truce@${x}`] = country(x).v[`truce@${t}`] = W.day + 365; }
+        return said(T('{0} bütün savaşlarını bitirdi', name));
+      }
+      if (what === 'alone') {
+        if (!c.fac) return false;
+        leave(t);
+        return said(T('{0} ittifakından ayrıldı', name));
+      }
+      if (what === 'join') {
+        const f = W.fac[v];
+        if (!f || c.fac === v || f.in.some(x => atWar(x, t))) return false;
+        join(t, v);
+        return said(T('{0} bir ittifaka katıldı: {1}', name, plain(v)));
+      }
+      if (what === 'split') {
+        const before = c.wars.length;
+        breakAway(t, [{ k: 'ideology', op: '=', v: v || ideologies.find(g => g !== c.gov) }, { k: 'size', op: '=', v: '0.45' }], self(t));
+        return c.wars.length > before && said(T('{0} ikiye bölündü', name));
+      }
+      return false;
+    }
+
     /* beginning a war: friends come along */
     const callable = (t) => t === tag || !peek(t) || !peek(t).gone;
     function startWar(a, b) {
@@ -5548,6 +5608,16 @@
       answer(i) { if (W.ask.length && i < eventOf(W.ask[0].id).options.length) choose(W.ask.shift(), i); },
       get pending() { return W.ask.length ? eventView(W.ask[0]) : null; },
       fireEvent(id) { fire({ id, to: tag, from: tag }); return events.has(id); },
+      meddle,
+      // What can be done to a country from outside.
+      meddling(t) {
+        const c = country(t);
+        return {
+          rules: ideologies.filter(g => g !== c.gov).map(g => [g, ideologyName(g)]), wars: c.wars.length, fac: c.fac, parts: ownedBy(t).length,
+          foes: Object.keys(W.c).filter(x => x !== t && !country(x).gone && ownedBy(x).length && !atWar(t, x)).map(x => [x, countryName(x)]).sort((a, b) => a[1].localeCompare(b[1])),
+          blocs: Object.keys(W.fac).filter(n => n !== c.fac && W.fac[n].in.length && !W.fac[n].in.some(x => atWar(x, t))).map(n => [n, plain(n)]),
+        };
+      },
       run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); },
       test(script, scope = tag) { return conditions(parse(script))(new Ctx(scope, tag, tag, null)); },
       why(script, scope = tag) { return judge(parse(script), new Ctx(scope, tag, tag, null)); },

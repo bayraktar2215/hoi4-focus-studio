@@ -1156,6 +1156,25 @@ check('a super event for every country is shown once, its title with the names f
   eq([seen.length, seen[0] && seen[0].title.includes('[')], [1, false]);
 });
 
+check('a country can be pushed from outside, and what was done can be taken back', () => {
+  const g = atWar({ mine: 6, theirs: 6 });
+  const was = g.save(), figures = () => { const c = g.countryView('BBB'); return [c.factories.all, c.divisions]; }, [works, troops] = figures();
+  eq(g.meddle('more', 'BBB'), true);
+  const [more, larger] = figures();
+  eq([more > works, larger > troops], [true, true], 'stronger');
+  g.load(was);
+  eq(figures(), [works, troops], 'taken back');
+  g.meddle('less', 'BBB');
+  const [fewer, smaller] = figures();
+  eq([fewer < works, smaller < troops], [true, true], 'weaker');
+  g.load(was);
+  const rule = g.meddling('BBB').rules[0][0];
+  eq([g.meddle('rule', 'BBB', rule), g.country('BBB').gov, g.meddle('rule', 'BBB', rule)], [true, rule, false], 'another government');
+  eq([g.meddle('war', 'BBB', 'CCC'), g.country('CCC').wars.includes('BBB'), g.meddle('war', 'BBB', 'CCC')], [true, true, false], 'a war');
+  eq([g.meddle('peace', 'BBB'), g.country('BBB').wars.length, g.country('CCC').wars.length, g.country('BBB').v['truce@CCC'] > g.world.day], [true, 0, 0, true], 'and its end');
+  eq([g.meddle('peace', 'BBB'), g.meddle('alone', 'BBB'), g.meddle('more', 'ZZZ'), g.meddle('dance', 'BBB')], [false, false, false, false], 'nothing to do');
+});
+
 check('a war is as old as its first day, whoever joins later', () => {
   const g = atWar({ mine: 4, theirs: 4 }), age = () => { const w = g.worldView().wars.find(x => [...x.a.in, ...x.b.in].includes('BBB')); return w && g.world.day - w.since; };
   g.setWar('BBB', true);

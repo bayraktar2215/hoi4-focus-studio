@@ -50,6 +50,8 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
+- **Occupation**: the people of taken land go along or resist as time passes. Compliance keeps the factories running, resistance stops them; a restless state without troops can rise up and go over to its country while that still fights. The **Resistance** view of the map shows it in colours. Effects and conditions on `compliance` and `resistance` work on the same numbers.
+- **Intervene**: on the page of a country you can strengthen or weaken it, change its government, send it to war, make peace, add it to an alliance or split it in two. `←` takes it back. This is for trying how your mod behaves in a different world.
 - **Civil war**: `start_civil_war` breaks a country in two; land, army, planes and ships are shared out. The winner gets the whole country.
 
 ### Observer mode and super events
@@ -61,6 +63,7 @@ The **Observer mode** card where you choose a country, or the **Observer** butto
 - **Super events**: a world war, the fall of a great country or a capital, a civil war, a new alliance, a great encirclement, an atomic bomb, peace and the like come on screen with a picture and music of their own. `Space` goes on to the next one, `Esc` closes them all. The **Super** page keeps them; there you choose whether all of them or only the greatest come on screen, and turn the sound off. Pictures and sounds are made in the browser, none is taken from the game.
 - **The super events of your mod** open in the same window: events with `super_event` or `superevent` in their id, picture or title key count as such.
 - **Skip** runs to the next super event and the calendar to a day you choose, as fast as the computer can. `←` goes back.
+- **World film** (`F`): plays how the map changed from the first day until now. Choose the speed, go to any day, and save it as a video file with **Video**. It works while you play a country too.
 - To have the others play their trees while you play a country yourself, turn on **Full AI** when you choose it. With **Play my drafts too** the AI plays the countries that have a draft with your draft.
 
 Even with the historical course every game ends differently: Germany is sometimes beaten in 1944 and sometimes never. With the game installed, only countries that have a tree in your mod play one.
@@ -73,7 +76,7 @@ Even with the historical course every game ends differently: Germany is sometime
 - **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
 - **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
 
-Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Compliance and resistance are kept and can be asked for in conditions, but they do not change by themselves or affect an occupation. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. There are no occupation laws or garrison templates; the troops in a state hold resistance down. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
 
 Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 

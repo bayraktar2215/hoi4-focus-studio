@@ -1043,13 +1043,14 @@
       <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Stüdyonun hesaplayamadığı koşulların cevabını sen seçersin; eksikler Rapor düğmesinde listelenir.</p>
       <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı, üretimi, orduyu ve araştırmayı açar. Haritada (M) eyaletlere dokunup sahibini, yapılarını ve kaynaklarını görür, oraya bina dikersin. Modun kendi pencereleri Ekranlar düğmesindedir. Bütün bu işleri bilgisayara da bırakabilirsin.</p>
       <p>Savaşlar eyalet eyalet hesaplanır: tümenler haritada durur, ikmal alır, saldırır ve geri çekilir. Teslim olan ülkenin topraklarını barış masasında paylaşırsın. Haritanın Savaş görünümünde önce tümenine, sonra Emir ver düğmesine ve hedefe dokunursun ya da işi generallere bırakırsın. Cepheler ve diplomasi Dünya düğmesindedir.</p>
-      <p>Ülke seçme ekranındaki <strong>Gözlemci modu</strong> hiçbir ülkeyi sana vermez: herkesi yapay zekâ oynar, sen haritadan izlersin. <strong>Kamera</strong> (<kbd>C</kbd>) olayların peşinden gider. Büyük dönüm noktaları <strong>süper event</strong> penceresiyle gelir. Pencereyi <kbd>Boşluk</kbd> geçer, <kbd>Esc</kbd> hepsini kapatır.</p>
+      <p>Ülke seçme ekranındaki <strong>Gözlemci modu</strong> hiçbir ülkeyi sana vermez: herkesi yapay zekâ oynar, sen haritadan izlersin. <strong>Kamera</strong> (<kbd>C</kbd>) olayların peşinden gider. Büyük dönüm noktaları <strong>süper event</strong> penceresiyle gelir. Pencereyi <kbd>Boşluk</kbd> geçer, <kbd>Esc</kbd> hepsini kapatır. <strong>Dünya filmi</strong> (<kbd>F</kbd>) haritanın başından bugüne nasıl değiştiğini oynatır, video olarak da indirirsin.</p>
       <p>Bir ülke seçtiğinde ötekiler yalnızca ittifak kurar, üretir ve savaşır. <strong>Tam yapay zekâ</strong> açıkken kendi odaklarını, eventlerini ve kararlarını da oynarlar. Uçaklar ve gemiler tek tek değil, bölge bölge hesaplanır.</p>
       <p>Dünya düğmesinde Hava, Deniz ve Komutanlar sayfaları da vardır: uçakları ve filoyu bölgelere kendin dağıtabilir, komutan atayabilirsin. Doktrinler Ekonomi düğmesindedir; savaşta ve tatbikatta kazandığın tecrübeyle alınır. Tanklar, gemiler ve uçaklar yakıt harcar, yakıt petrolden üretilir.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
         <tr><td><kbd>C</kbd></td><td>Gözlemci modunda kamerayı aç, kapat</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Dünya filmini aç, kapat</td></tr>
         <tr><td>Çift tıkla</td><td>Alınabilir odağı hemen başlat</td></tr>
         <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Açık eventin seçeneğini seç</td></tr>
         <tr><td><kbd>W A S D</kbd></td><td>Haritada gez</td></tr>
@@ -6255,6 +6256,7 @@
   };
   function pickState(id, more = false) {
     const { game } = play;
+    if (!game) { atlas.pick = 0; return; }  // another world is on its way
     if (atlas.aim && id) { giveOrder(id); return; }
     if (game.world.deal && play.panel === 'peace' && id) {  // at the peace table a state is taken or left
       const owner = game.ownerOf(id);

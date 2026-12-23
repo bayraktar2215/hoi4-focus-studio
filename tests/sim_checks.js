@@ -1191,6 +1191,15 @@ check('land that is left without troops while its country fights on rises up', (
   eq([seen.up > 0 && seen.up < 12, seen.calm], [true, 0]);
 });
 
+check('a country that was weakened and then loses its land has no factories, not fewer than none', () => {
+  const g = atWar({ mine: 8, theirs: 1 });
+  g.load(g.save());
+  for (let i = 0; i < 4; i++) g.meddle('less', 'CCC');
+  g.run('transfer_state = 7', 'AAA');
+  g.run('add_offsite_building = { type = industrial_complex level = -50 }', 'BBB');
+  for (const t of ['BBB', 'CCC']) for (const k of ['civ', 'mil', 'nav', 'all']) eq(g.countryView(t).factories[k] >= 0, true, `${t} ${k}`);
+});
+
 check('a country can be pushed from outside, and what was done can be taken back', () => {
   const g = atWar({ mine: 6, theirs: 6 });
   const was = g.save(), figures = () => { const c = g.countryView('BBB'); return [c.factories.all, c.divisions]; }, [works, troops] = figures();

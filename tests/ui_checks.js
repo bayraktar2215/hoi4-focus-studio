@@ -1171,6 +1171,23 @@ check('without a mod: who watches can push a country and take it back', async (p
   eq(await sweden(), was, 'and the help');
 });
 
+check('without a mod: a state may be chosen on the map while another world is being fetched', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await chosen(p, 'TUR');
+  await p.evaluate(() => { if (!atlas.open) openMap(); });
+  await p.waitForFunction(() => atlas.data);
+  eq(await p.evaluate(() => {
+    pickState(play.game.ownedBy ? play.game.ownedBy('TUR')[0] : Number(Object.keys(play.game.world.s)[0] || 1));
+    const had = atlas.pick;
+    document.getElementById('play-src-watch').click();
+    const gone = !play.game;
+    pickState(had);
+    switchTab('draft'); switchTab('play');
+    return [had > 0, gone, atlas.pick];
+  }), [true, true, 0]);
+  await p.waitForFunction(() => play.game && play.game.watched && !play.loading && !play.waiting);
+});
+
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
   await p.waitForSelector('.pick-card');
   await p.check('#pick-full');

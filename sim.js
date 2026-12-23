@@ -378,7 +378,8 @@
         for (const k in some) f[k] += Math.floor(some[k]);
       }
       const c = peek(t);
-      if (c) for (const k in FACTORIES) f[FACTORIES[k]] += c.offs[k] || 0;
+      // What a script or a hand from outside took away may be more than what is left after a defeat.
+      if (c) for (const k in FACTORIES) if (c.offs[k]) f[FACTORIES[k]] = Math.max(0, f[FACTORIES[k]] + c.offs[k]);
       f.all = f.civ + f.mil + f.nav;
       factories.set(t, f);
       return f;
@@ -3455,27 +3456,38 @@
       if (!own || !atWar(own, h)) return '';
       return !country(own).out ? own : country(h).wars.find(x => !country(x).out && friends(x, own)) || '';
     }
-    const RESTLESS = 65, placed = [...baseStates.keys()];
-    // Every state once in four weeks.
+    const RESTLESS = 65;
+    // Every country has a day in four weeks of its own: what it holds is then counted anew once, not every day.
     function occupation() {
-      for (let i = W.day % 28; i < placed.length; i += 28) {
-        const id = placed[i], s = W.s[id];
-        if (!s || !taken(s)) continue;
-        const h = holder(id);
-        if (!h || s.cores.includes(h)) continue;
-        const c = country(h), hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h)), nature = natureOf(h);
+      const now = W.day % 28;
+      for (const h in W.c) if (turnOf(h) % 28 === now) hold(h);
+    }
+    function hold(h) {
+      let list = null;
+      for (const id of heldBy(h)) { const s = W.s[id]; if (s && taken(s) && !s.cores.includes(h)) (list || (list = [])).push(id); }
+      if (!list) return;
+      const c = W.c[h], own = holdOf(h);
+      for (const id of list) {
+        const s = W.s[id], hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h));
         const cmp = s.cmp || 0, rst = s.rst || 0, most = s.owner === h ? 85 : 55, w = writeState(id);
-        const gain = (most - cmp) * 0.045 * Math.max(0, 1 + mod(h, 'compliance_growth') + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + 28 * mod(h, 'compliance_gain');
-        const goal = clamp(42 + (hope ? 30 : 0) + (nature === 'f' || nature === 'c' ? 10 : 0) + (c.st < 0.4 ? 10 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + 100 * (mod(h, 'resistance_target') + (home ? mod(home, 'resistance_target_on_our_occupied_states') : 0)), 0, 100);
-        const step = goal > rst ? 6 * Math.max(0, 1 + mod(h, 'resistance_growth')) : 5;
+        const gain = (most - cmp) * 0.045 * Math.max(0, own.pace + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + own.gain;
+        const goal = clamp(own.goal + (hope ? 30 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + (home ? 100 * mod(home, 'resistance_target_on_our_occupied_states') : 0), 0, 100);
         w.cmp = round2(clamp(cmp + gain, 0, 100));
-        w.rst = round2(goal > rst ? Math.min(goal, rst + step) : Math.max(goal, rst - step));
+        w.rst = round2(goal > rst ? Math.min(goal, rst + own.rise) : Math.max(goal, rst - 5));
         if (w.rst > 25) {  // guards that do not come home
           const men = Math.round((w.rst - 25) * (s.mp || 0) / 1e6);
           c.mp -= men; c.dead = (c.dead || 0) + men;
         }
         if (w.rst >= RESTLESS && hope && !guarded && warKnown && luck() < 0.25) rise(id, h, hope);
       }
+    }
+    // What is the same in every state that a country holds.
+    function holdOf(h) {
+      const nature = natureOf(h);
+      return {
+        pace: 1 + mod(h, 'compliance_growth'), gain: 28 * mod(h, 'compliance_gain'), rise: 6 * Math.max(0, 1 + mod(h, 'resistance_growth')),
+        goal: 42 + (nature === 'f' || nature === 'c' ? 10 : 0) + (W.c[h].st < 0.4 ? 10 : 0) + 100 * mod(h, 'resistance_target'),
+      };
     }
     function rise(id, h, by) {
       const c = country(h);

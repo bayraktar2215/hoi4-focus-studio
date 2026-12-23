@@ -1794,6 +1794,97 @@ check('a scenario can do what is done with a click', () => {
   eq(run('özellik smiths nope\nproje nope\ndoktrin nope\neğit 2 Nobody\nticaret nope 1\npencere a b\nödül 1 a').split(' ')[0], '0000000');
 });
 
+/* What scripts of mods lean on. */
+const twoLands = (more = {}, b = {}) => ({ ids: [1, 2, 3, 4], ...more, states: [1, 2, 3, 4].map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 3 ? 'AAA' : 'BBB', cores: id === 2 ? ['AAA', 'BBB'] : [id < 3 ? 'AAA' : 'BBB'], b: { industrial_complex: id }, ...(b[id] || {}) })) });
+const flagsOf = (g, t = 'AAA') => Object.keys(g.world.c[t].fl).sort();
+
+check('numbers can be worked out in place, with branches, limits and constants of the mod', () => {
+  const g = start([], { play: twoLands({ constants: { 'gain.small': 5, 'gain.big': { a: 1 } } }) });
+  const v = (x) => { g.run(`set_variable = { t = ${x} }`); return g.world.c.AAA.v.t; };
+  eq(v('{ value = 10 add = 5 multiply = 2 subtract = 6 divide = 4 }'), 6);
+  eq([v('{ value = 10 if = { limit = { value = 3 greater_than = 2 } add = 1 } else = { add = 100 } }'), v('{ value = 10 if = { limit = { value = 1 greater_than = 2 } add = 1 } else = { add = 100 } }')], [11, 110]);
+  eq([v('{ value = 10 max = 7 }'), v('{ value = 10 min = 7 }')], [10, 7]);
+  eq(v('constant:gain.small'), 5);
+  g.run('set_temp_variable = { x = 3 } add_political_power = { value = x multiply = 2 }');
+  eq(Math.round(pp(g)), 6);
+});
+
+check('a name can be the value of a variable', () => {
+  const g = start([], { play: { ideas: { calm: 'modifier = { stability_factor = 0.1 }' } } });
+  g.run('set_variable = { chosen = token:calm } add_ideas = var:chosen');
+  eq([g.test('has_idea = calm'), g.test('has_idea = var:chosen'), g.test('check_variable = { chosen = token:calm }'), g.test('check_variable = { chosen = token:other }')], [true, true, true, false]);
+});
+
+check('a decision finds its targets among states and countries, each is a decision of its own', () => {
+  const g = start([], { play: twoLands({ categories: { c: '' }, decisions: [
+    ['c', 'cores', 'state_target = yes target_array = AAA.core_states target_trigger = { FROM = { is_owned_by = ROOT } } cost = 0 fire_only_once = yes complete_effect = { FROM = { set_state_flag = seen } }'],
+    ['c', 'talk', 'target_trigger = { FROM = { has_war = no } } target_root_trigger = { has_country_flag = may } cost = 0 days_remove = 5 complete_effect = { FROM = { set_country_flag = asked } } remove_effect = { FROM = { set_country_flag = over } }'],
+  ] }) });
+  eq(g.decisionList().map(d => d.id), ['cores@1', 'cores@2'], 'no country before it may');
+  eq(g.takeDecision('cores@2'), true);
+  eq([g.decisionList().map(d => d.id), g.test('2 = { has_state_flag = seen }'), g.test('1 = { has_state_flag = seen }')], [['cores@1'], true, false]);
+  g.run('set_country_flag = may');
+  eq(g.decisionList().map(d => d.id), ['cores@1', 'talk@BBB']);
+  g.takeDecision('talk@BBB');
+  const saved = JSON.parse(JSON.stringify(g.save())), other = start([], { play: twoLands({ categories: { c: '' }, decisions: [['c', 'talk', 'target_trigger = { FROM = { has_war = no } } cost = 0 days_remove = 5 remove_effect = { FROM = { set_country_flag = over } }']] }) });
+  g.play(6);
+  eq(g.test('BBB = { has_country_flag = over }'), true);
+  other.load(saved); other.play(6);
+  eq(other.test('BBB = { has_country_flag = over }'), true, 'one under way goes on after loading');
+  g.run('activate_targeted_decision = { target = 1 decision = cores }');
+  eq(g.test('1 = { has_state_flag = seen }'), true, 'a script can take one');
+});
+
+check('scripts hear of war and peace once, with the right countries', () => {
+  const tell = (name, more = '') => [name, `effect = { ROOT = { set_country_flag = ${name}_root } FROM = { set_country_flag = ${name}_from } ${more} }`];
+  const g = start([], { play: twoLands({ onActions: ['on_war', 'on_peace', 'on_declare_war', 'on_generate_wargoal', 'on_wargoal_expire', 'on_faction_formed', 'on_offer_join_faction', 'on_leave_faction', 'on_guarantee', 'on_state_control_changed'].map(n => tell(n, n === 'on_war' ? 'add_to_variable = { wars = 1 }' : '')) }) });
+  g.run('create_wargoal = { target = BBB type = annex_everything expire = 5 generator = { 3 } }');
+  eq([flagsOf(g), flagsOf(g, 'BBB'), g.test('has_wargoal_against = BBB'), g.test('has_wargoal_against = { target = BBB type = annex_everything }'), g.test('has_wargoal_against = { target = BBB type = puppet }')], [['on_generate_wargoal_root'], ['on_generate_wargoal_from'], true, true, false]);
+  g.play(6);
+  eq([g.test('has_wargoal_against = BBB'), flagsOf(g, 'BBB').includes('on_wargoal_expire_root'), flagsOf(g).includes('on_wargoal_expire_from')], [false, true, true], 'a reason for war can run out');
+  g.run('declare_war_on = { target = BBB type = annex_everything }');
+  eq([g.world.c.AAA.v.wars, g.world.c.BBB.v.wars, flagsOf(g).includes('on_declare_war_root'), g.test('has_war_with = BBB')], [1, 1, true, true]);
+  g.run('white_peace = BBB');
+  eq([flagsOf(g).includes('on_peace_root'), flagsOf(g, 'BBB').includes('on_peace_root')], [true, true]);
+  g.run('create_faction = "Us" add_to_faction = BBB BBB = { leave_faction = yes } give_guarantee = BBB transfer_state = 3');
+  eq([flagsOf(g).filter(x => /faction|guar|state/.test(x)), flagsOf(g, 'BBB').filter(x => /faction|guar|state/.test(x))],
+    [['on_faction_formed_from', 'on_faction_formed_root', 'on_guarantee_root', 'on_leave_faction_from', 'on_offer_join_faction_root', 'on_state_control_changed_root'], ['on_guarantee_from', 'on_leave_faction_root', 'on_offer_join_faction_from', 'on_state_control_changed_from']]);
+});
+
+check('a new government is told with the old one, a puppet gets the government of its overlord', () => {
+  const g = start([], { play: twoLands({ ideologies: { democratic: '', fascism: '', communism: '', neutrality: '' }, nations: { BBB: [['', { cap: 3, gov: 'democratic', pop: { democratic: 100 } }]] }, onActions: [
+    ['on_government_change', 'effect = { add_to_variable = { changes = 1 } }'],
+    ['on_ruling_party_change', 'effect = { if = { limit = { check_variable = { old_ideology_token = token:neutrality } } set_country_flag = was_neutral } add_to_variable = { parties = 1 } }'],
+    ['on_subject_autonomy_level_change', 'effect = { set_country_flag = level FROM = { set_country_flag = lord } }'], ['on_subject_free', 'effect = { set_country_flag = free }'],
+  ] }) });
+  g.run('set_politics = { ruling_party = fascism }');
+  eq([g.world.c.AAA.v.changes, g.world.c.AAA.v.parties, flagsOf(g)], [1, 1, ['was_neutral']]);
+  g.run('set_autonomy = { target = BBB autonomy_state = autonomy_puppet freedom_level = 0.4 }');
+  eq([g.test('BBB = { has_government = fascism is_subject_of = AAA }'), g.world.c.BBB.v.changes || 0, g.world.c.BBB.v.parties], [true, 0, 1], 'an overlord does not make it a change of government');
+  g.run('set_autonomy = { target = BBB autonomy_state = autonomy_dominion }');
+  eq([flagsOf(g, 'BBB'), flagsOf(g).includes('lord')], [['level'], true]);
+  g.run('end_puppet = BBB');
+  eq([flagsOf(g, 'BBB'), g.test('BBB = { is_subject = no }')], [['free', 'level'], true]);
+});
+
+check('scripts that call each other without end are stopped and named', () => {
+  const g = start([], { play: twoLands({ onActions: [['on_state_control_changed', 'effect = { if = { limit = { 3 = { is_owned_by = AAA } } BBB = { transfer_state = 3 } } else = { AAA = { transfer_state = 3 } } }']] }) });
+  g.run('transfer_state = 3');
+  g.play(2);
+  holds([...g.problems.keys()].some(x => x.includes('on_state_control_changed')), 'not named');
+});
+
+check('ideas can last weeks and months, and a leader of another party can get a trait', () => {
+  const g = start([], { play: { ideas: { calm: '' }, traits: { stern: '' }, ideologies: { democratic: 'types = { liberal = { } }', neutrality: 'types = { despot = { } }' } } });
+  g.run('add_timed_idea = { idea = calm weeks = 2 days = 1 }');
+  g.play(14);
+  eq(g.test('has_idea = calm'), true, 'day 14');
+  g.play(1);
+  eq(g.test('has_idea = calm'), false, 'day 15');
+  g.run('create_country_leader = { name = "One" ideology = liberal traits = { } } add_country_leader_trait = { trait = stern ideology = liberal }');
+  eq(g.world.c.AAA.leads.democratic.traits, ['stern']);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

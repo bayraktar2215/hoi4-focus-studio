@@ -11,6 +11,7 @@ state = {
 
 	history = {
 		owner = DMO
+		victory_points = { 4 10 }
 		add_core_of = DMO
 		buildings = {
 			infrastructure = 2

@@ -121,3 +121,8 @@
  DMO_coast_guard_ship:0 "Coast Guard Ship"
  DMO_guards:0 "Guard Battalion"
  DMO_gunners:0 "Gun Battery"
+ VICTORY_POINTS_1:0 "Demopolis"
+ VICTORY_POINTS_4:0 "Port Demo"
+ VICTORY_POINTS_6:0 "Hillford"
+ VICTORY_POINTS_8:0 "Northgate"
+ VICTORY_POINTS_10:0 "Lakeside"

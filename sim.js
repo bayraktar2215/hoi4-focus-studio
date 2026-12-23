@@ -312,6 +312,7 @@
     const RESOURCES = { oil: T('Petrol'), aluminium: T('Alüminyum'), rubber: T('Kauçuk'), tungsten: T('Tungsten'), steel: T('Çelik'), chromium: T('Krom'), coal: T('Kömür') };
     const resourceName = (id) => plain(text(`PRODUCTION_MATERIALS_${id.toUpperCase()}`) || text(`state_resource_${id}`)) || RESOURCES[id] || id;
     const FOUR_NAMES = { democratic: T('Demokratik'), communism: T('Komünist'), fascism: T('Faşist'), neutrality: T('Tarafsız') };
+    const FOUR_COLOURS = { democratic: [62, 108, 184], communism: [166, 56, 48], fascism: [132, 96, 58], neutrality: [116, 124, 134] };
     const ideologyName = (g) => text(g) || FOUR_NAMES[g] || g;
     const stateName = (id) => { const s = stateOf(id); return !s ? T('Eyalet {0}', id) : s.made ? T('Bir eyalet') : s.label || text(s.name) || T('Eyalet {0}', id); };
     const scopeName = (s) => (typeof s === 'string' ? countryName(s) : stateName(s));
@@ -589,9 +590,9 @@
       political_power_daily: (v, op) => check(op, c => mine(c, () => politicalPower(tag).daily), v),
       has_manpower: (v, op) => check(op, READ.manpower, v),
       has_army_experience: (v, op) => check(op, c => mine(c, x => x.xp[0]), v), has_navy_experience: (v, op) => check(op, c => mine(c, x => x.xp[1]), v), has_air_experience: (v, op) => check(op, c => mine(c, x => x.xp[2]), v),
-      has_equipment: v => { const list = (v || []).filter(e => e.k).map(e => check(e.op, c => (gear.size ? mine(c, x => inStock(x, e.k)) : null), e.v)); return c => { let sure = true; for (const f of list) { const r = f(c); if (r === false) return false; if (r === null) sure = false; } return sure ? true : null; }; },
-      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, c => (armyKnown ? mine(c, divisions) : null), e.v); },
-      num_divisions: (v, op) => check(op, c => (armyKnown ? mine(c, divisions) : null), v),
+      has_equipment: v => { const list = (v || []).filter(e => e.k).map(e => check(e.op, c => (kinds.has(e.k) ? mine(c, x => inStock(x, e.k)) : null), e.v)); return c => { let sure = true; for (const f of list) { const r = f(c); if (r === false) return false; if (r === null) sure = false; } return sure ? true : null; }; },
+      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, armySize, e.v); },
+      num_divisions: (v, op) => check(op, armySize, v),
       num_of_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).all : null), v),
       num_of_civilian_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).civ : null), v),
       num_of_military_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).mil : null), v),
@@ -950,8 +951,13 @@
       },
       create_equipment_variant: v => (c) => design(v, c), division_template: v => (c) => template(v, c),
       create_unit: v => { const m = /division_template\s*=\s*\\?"([^"\\]+)/.exec(get(v, 'division', '')), t = toTag(get(v, 'owner', 'THIS')), n = Math.max(1, Number(get(v, 'count', '1')) || 1); return (c) => { const x = country(t(c) || landlord(c)); if (m) x.div[m[1]] = (x.div[m[1]] || 0) + n; }; },
-      delete_unit: v => (c) => { const x = here(c), t = isList(v) ? get(v, 'division_template') : ''; if (t) delete x.div[t]; else x.div = {}; },
-      delete_unit_template_and_units: v => (c) => { const x = here(c), t = get(v, 'division_template', ''); delete x.div[t]; delete x.tpl[t]; },
+      delete_unit: v => {
+        const t = isList(v) ? get(v, 'division_template') : '', back = isList(v) && get(v, 'disband') === 'yes';
+        if (!t && isList(v) && (find(v, 'state') || find(v, 'id'))) { const e = { k: 'delete_unit', op: '=', v }; return () => miss(e); }  // where a division stands is not simulated
+        return (c) => disband(here(c), t, back);
+      },
+      delete_units: v => EFFECTS.delete_unit(v),
+      delete_unit_template_and_units: v => { const t = get(v, 'division_template', ''), back = get(v, 'disband') === 'yes'; return (c) => { const x = here(c); disband(x, t, back); delete x.tpl[t]; }; },
       ...Object.fromEntries(['oob', 'set_oob', 'set_naval_oob', 'set_air_oob'].map(k => [k, v => (c) => { const x = here(c); (x.oob || (x.oob = {}))[k === 'oob' ? 'set_oob' : k] = v; }])),
       load_oob: v => (c) => { if (landlord(c) === tag) deploy(v); },
       add_political_power: amount((x, n) => { x.pp += n; }), set_political_power: amount((x, n) => { x.pp = n; }),
@@ -1257,6 +1263,7 @@
     }
     for (const f of focuses) for (const r of f.rivals) if (!r.rivals.includes(f)) r.rivals.push(f);  // the game reads one-sided ones like this too
     // The states that a focus speaks of. The numbers in a random_list are chances, not states.
+    const NAMES_STATE = /(^|_)state(_core|_claim|_owner|_controller)?$|^capital$/;  // not num_of_states or state_count
     function statesOf(f) {
       if (f.states) return f.states;
       const found = new Set(), seen = new Set(), body = (x) => (Array.isArray(x) ? x : parse(String(x || '')));
@@ -1264,7 +1271,8 @@
         for (const e of list) {
           const key = Number(e.k), value = isList(e.v) ? NaN : Number(e.v);
           if (!chances && isList(e.v) && baseStates.has(key)) found.add(key);
-          if (/state|^capital$/.test(e.k) && baseStates.has(value)) found.add(value);
+          if (/_variable$/.test(e.k)) continue;
+          if (e.op === '=' && NAMES_STATE.test(e.k) && baseStates.has(value)) found.add(value);
           const script = (play.effects || {})[e.k] || (play.triggers || {})[e.k];
           if (script && !seen.has(e.k)) { seen.add(e.k); walk(parse(script), false); }
           if (isList(e.v)) walk(e.v, e.k === 'random_list');
@@ -1707,8 +1715,9 @@
       if (e.mod) continue;
       let of = e.of;
       for (let at = e.from, n = 0; !of && at && n < 12; n++) { of = (play.equipment[at] || {}).of; at = (play.equipment[at] || {}).from; }
-      gear.set(id, { id, of: of || id, year: e.year || 0, cost: inherited(id, 'cost') || 0, res: inherited(id, 'res') || {}, kind: inherited(id, 'sea') ? 'nav' : 'mil', made: !e.arch && !e.no, on: Boolean(e.on), when: e.if || '', design: Boolean(inherited(id, 'parts')) });
+      gear.set(id, { id, of: of || id, year: e.year || 0, cost: inherited(id, 'cost') || 0, res: inherited(id, 'res') || {}, kind: inherited(id, 'sea') ? 'nav' : 'mil', made: !e.arch && !e.no, on: Boolean(e.on), like: e.like || id, when: e.if || '', design: Boolean(inherited(id, 'parts')) });
     }
+    const kinds = new Set([...gear.values()].flatMap(g => [g.id, g.of]));  // what a script can ask for
     // Designs of the country are kept with the game: type#name.
     function gearOf(id) {
       const g = gear.get(id);
@@ -1724,7 +1733,7 @@
     function makeable() {
       const { tech, own } = country(tag);
       if (!onOffer) {
-        const known = (g) => g.made && g.cost > 0 && (g.on || (givers.get(g.id) || NONE).some(t => tech[t]));
+        const known = (g) => g.made && g.cost > 0 && (g.on || (givers.get(g.id) || givers.get(g.like) || NONE).some(t => tech[t]));
         const bases = new Set(Object.values(own).map(o => o.of));
         onOffer = [...gear.values()].filter(g => known(g) && !bases.has(g.id)).map(g => g.id);
         for (const id in own) if (gear.has(own[id].of) && own[id].cost > 0 && (own[id].free || known(gear.get(own[id].of)))) onOffer.push(id);
@@ -1758,7 +1767,8 @@
       return lines;
     }
     function shareOut(c, f, m) {
-      const left = { mil: f.mil, nav: f.nav }, have = supplies();
+      const left = { mil: f.mil, nav: f.nav }, have = supplies(), top = topEfficiency();
+      for (const l of c.lines) if (l.f > top) l.f = top;  // what raised the limit may be gone
       const more = { mil: Math.max(0, 1 + (m.industrial_capacity_factory || 0)), nav: Math.max(0, 1 + (m.industrial_capacity_dockyard || 0)) };
       return c.lines.map((l) => {
         const g = gearOf(l.e), n = Math.min(l.n, left[g.kind]), lack = {};
@@ -1792,10 +1802,10 @@
     const busyLines = (kind) => { let n = 0; for (const l of country(tag).lines) if (gearOf(l.e).kind === kind) n += l.n; return n; };
     function makeLine(id, n = 1, at = 0) {
       const c = country(tag), g = gearOf(id);
-      if (!g) return false;
+      if (!g || !(g.cost > 0)) { problem(T('Maliyeti bilinmediği için üretilemiyor: {0}', id)); return false; }
       const same = c.lines.find(l => l.e === id);
       if (same) return sizeLine(c.lines.indexOf(same), same.n + n);
-      c.lines.push({ e: id, n: Math.max(0, n), f: at || firstEfficiency(), p: 0 });
+      c.lines.push({ e: id, n: Math.max(0, n), f: at ? Math.min(at, topEfficiency()) : firstEfficiency(), p: 0 });
       worked = null;
       return true;
     }
@@ -1825,12 +1835,12 @@
         let left = f[kind];
         for (const [i, x] of all.entries()) { x.n = clamp(i === all.length - 1 ? left : Math.round(f[kind] * x.w / sum), 1, Math.min(LINE_MAX[kind], Math.max(1, left - (all.length - 1 - i)))); if (x.n > left) x.n = left; left -= x.n; }
         for (const x of all) {
-          const at = c.lines.findIndex(l => gearOf(l.e).of === x.g.of);
+          const same = c.lines.findIndex(l => l.e === x.g.id), at = same < 0 ? c.lines.findIndex(l => gearOf(l.e).of === x.g.of) : same;
           if (at < 0) { if (x.n) makeLine(x.g.id, x.n); continue; }
           if (c.lines[at].e !== x.g.id) c.lines[at] = { e: x.g.id, n: c.lines[at].n, f: firstEfficiency(), p: 0 };
           if (c.lines[at].n !== x.n) sizeLine(at, x.n);
         }
-        c.lines = c.lines.filter(l => gearOf(l.e).kind !== kind || all.some(x => x.g.of === gearOf(l.e).of && x.n));
+        c.lines = c.lines.filter(l => gearOf(l.e).kind !== kind || all.some(x => x.g.id === l.e && x.n));
       }
     }
     function design(v, x) {  // a design from a script: its modules change the price
@@ -1845,7 +1855,7 @@
         for (const r in p.res) res[r] = (res[r] || 0) + p.res[r];
       }
       c.own[`${of}#${name}`] = { of, name: plain(text(name) || name), cost: Math.max(0.01, cost * times), res, free: get(v, 'allow_without_tech') === 'yes' ? 1 : 0 };
-      onOffer = null;
+      onOffer = worked = null;
     }
 
     /* ----- the army: templates, divisions and training */
@@ -1854,8 +1864,8 @@
     const armyKnown = Object.keys(units).length > 0 || Object.keys(orders).length > 0;
     const count = (list) => { const n = {}; for (const e of list || []) if (e.k) n[e.k] = (n[e.k] || 0) + 1; return n; };
     function template(v, x) { const name = get(v, 'name', ''); if (name) here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; }
-    function needOf(name) {
-      const t = country(tag).tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {} };
+    function needOf(name, c = country(tag)) {
+      const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {} };
       for (const list of [t.r, t.s]) for (const id in list) {
         const u = units[id];
         if (!u) continue;
@@ -1866,13 +1876,30 @@
       return out;
     }
     const divisions = (c = country(tag)) => { let n = 0; for (const k in c.div) n += c.div[k]; return n; };
+    const armySize = (c) => (armyKnown ? mine(c, x => (x.lost ? null : divisions(x))) : null);
     function deploy(name) {  // the units of a file in history/units
       const o = orders[name];
-      if (!o) return;
+      if (!o) { problem(T('Ordu dosyası bulunamadı: {0}', name)); return false; }
       const x = self(), c = country(tag);
       for (const body of o.templates) template(parse(body), x);
       for (const t in o.divisions) c.div[t] = (c.div[t] || 0) + o.divisions[t];
       if (o.run) effects(parse(o.run))(x);
+      return true;
+    }
+    // The army of the start: without its file the number of divisions stays unknown.
+    function firstArmy(c, list) { for (const kind in list) if (deploy(list[kind]) === false && kind === 'set_oob') c.lost = 1; }
+    // Divisions that are dismissed, those in training too. Disbanded ones give back their men and weapons.
+    function disband(c, name, back) {
+      for (const t in c.div) {
+        if (name && t !== name) continue;
+        const need = back ? needOf(t, c) : { mp: 0, gear: {} };
+        c.mp += need.mp * c.div[t];
+        for (const k in need.gear) putStock(c, k, need.gear[k] * c.div[t]);
+        delete c.div[t];
+      }
+      for (const t of c.trn) if (back && (!name || t.t === name)) { c.mp += needOf(t.t, c).mp * t.n; for (const id in t.got) putStock(c, id, t.got[id]); }
+      c.trn = c.trn.filter(t => name && t.t !== name);
+      if (!name) delete c.lost;
     }
     const trainingDays = (need) => Math.max(1, Math.round((need.days || 90) * Math.max(0.1, 1 + mod(tag, 'training_time_factor') + mod(tag, 'training_time_army_factor'))));
     function train(name, n = 1) {
@@ -2301,7 +2328,7 @@
       for (const e of parse(play.start)) if (isDate(e.k) || /^\d+\.\d+\.\d+/.test(e.k)) { if (dayOf(e.k) <= start) dated.push(e); } else now.push(e);
       effects(now)(self());
       for (const e of dated.sort((a, b) => dayOf(a.k) - dayOf(b.k))) effects(e.v)(self());
-      for (const kind in me.oob) deploy(me.oob[kind]);
+      firstArmy(me, me.oob);
       delete me.oob;
       if (!me.gov) me.gov = ideologies.includes('neutrality') ? 'neutrality' : ideologies[0];
       if (!Object.keys(me.pop).length) me.pop[me.gov] = 100;
@@ -2319,7 +2346,8 @@
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.focus && !byId.has(W.focus.id)) W.focus = null;
       for (const list of [W.dec, W.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
-      if (W.v < 4) {  // saved before there were advisors, buildings and research, or before production and the army
+      const old = W.v < 4;
+      if (old) {  // saved before there were advisors, buildings and research, or before production and the army
         Object.assign(W, { v: 4, gv: W.gv || {}, auto: W.auto || {} });
         for (const t in W.c) {
           const c = W.c[t] = { ...newFields(), ...W.c[t] };
@@ -2328,10 +2356,15 @@
       }
       W.ask = W.ask.filter(job => events.has(job.id));
       owned = null; usable = null; allowedJobs = null; frontier = null; techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
+      if (old) {
+        const list = {}, all = parse(play.start || ''), from = dayOf(data.start || '1936.1.1');
+        for (const e of [...all, ...all.filter(x => isList(x.v) && isDate(x.k) && dayOf(x.k) <= from).flatMap(x => x.v)]) if (/^(set_)?(naval_|air_)?oob$/.test(e.k)) list[e.k === 'oob' ? 'set_oob' : e.k] = e.v;
+        firstArmy(country(tag), list);
+      }
       for (const slot of country(tag).lab) if (slot.t && !techs.has(slot.t)) Object.assign(slot, { t: '', p: 0 });
       for (const id in country(tag).bop) if (!bops.has(id)) delete country(tag).bop[id];
       country(tag).que = country(tag).que.filter(q => yards.has(q.b) && stateOf(q.s));
-      country(tag).lines = country(tag).lines.filter(l => gearOf(l.e));
+      country(tag).lines = country(tag).lines.filter(l => (gearOf(l.e) || {}).cost > 0 && l.p >= 0);
       if (log.length > W.logged) log.length = W.logged;
       return api;
     }
@@ -2645,7 +2678,7 @@
       buildings: () => [...yards].map(([id, y]) => ({ id, name: buildingName(id), cost: y.cost })),
       sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: buildDays(b, id) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
       order, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
-      setAuto(what, on) { W.auto[what] = on; if (!on) return; if (what === 'arms' && gear.size) planMaking(); if (what === 'army' && armyKnown) planArmy(); if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); },
+      setAuto(what, on) { W.auto[what] = on; country(tag).planned = ''; if (!on) return; if (what === 'arms' && gear.size) planMaking(); if (what === 'army' && armyKnown) planArmy(); if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); },
       hasGear: gear.size > 0, hasArmy: armyKnown, perTrade: PER_TRADE, trade,
       production() {
         const c = country(tag), f = factoriesOf(tag), work = lineWork(c);
@@ -2736,6 +2769,10 @@
         });
       },
       takeDecision, judge: (script) => judge(parse(script)), describe: (script) => describe(parse(script), self()), describeIdea, leaderTraits: (l) => ((l && l.traits) || []).map(t => ({ name: text(t) || t, lines: play.traits[t] ? describeModifiers(parse(play.traits[t])) : [] })),
+      // For the map: how another country stands to this one, who rules it, and the colour of an ideology.
+      relationTo(t) { const me = country(tag), x = peek(t); return t === tag ? 'mine' : me.wars.includes(t) ? 'enemy' : x && x.lord === tag ? 'subject' : me.lord && me.lord === t ? 'lord' : me.fac && x && x.fac === me.fac ? 'ally' : 'other'; },
+      rulerOf: (t) => (peek(t) || {}).gov || (play.rulers || {})[t] || '',
+      ideologyColour: once((g) => { const m = /\bcolor\s*=\s*(?:rgb\s*)?\{([^}]*)\}/i.exec((play.ideologies || {})[g] || ''), c = m ? m[1].trim().split(/\s+/).map(Number) : []; return c.length === 3 && c.every(n => n >= 0) ? c : FOUR_COLOURS[g] || [110, 104, 128]; }),
       text, plain, ideaName, countryName, ideologyName, focusName, eventName, scopeName, exists, country,
       categoryName: (cat) => text(cat) || cat, categoryIcon: (cat) => { const i = get(parse((play.categories || {})[cat] || ''), 'icon', ''); return isList(i) ? '' : i; },
       setWar(t, on) { if (on) war(tag, t); else peace(tag, t); }, dateOf, dayOf,
@@ -2751,7 +2788,7 @@
   // Lets the computer play the tree many times: how often and when each focus is finished.
   function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, progress = null } = {}) {
     // Production and training cost time, and matter to a tree only where its scripts ask for them.
-    const armed = /has_equipment|has_army_size|num_divisions|has_manpower/.test(JSON.stringify([data.focuses, data.events, data.play.decisions, data.play.triggers, data.play.effects]));
+    const armed = /has_equipment|has_army_size|num_divisions|has_manpower/.test(JSON.stringify([data.focuses, data.events, ...['decisions', 'triggers', 'effects', 'onActions', 'ideas', 'guis', 'characters', 'bops', 'techs'].map(k => data.play[k])]));
     const game = createGame(data, { ai: true, quiet: true, unarmed: !armed });
     const done = {}, events = {}, rulers = {};
     const end = dayOf(until), idle = [];

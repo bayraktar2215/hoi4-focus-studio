@@ -568,6 +568,64 @@ check('a cancelled training gives people and equipment back', () => {
   eq([g.production().stock.map(s => s.n), g.army().training.length, g.army().manpower], [[150], 0, free]);
 });
 
+check('equipment without a price is never made, and one the files do not have is not judged', () => {
+  const g = armed({ play: { equipment: { ...GEAR, free_1: { of: 'free', on: 1 } } } });
+  g.run('add_equipment_production = { equipment = { type = free_1 } requested_factories = 5 } add_equipment_to_stockpile = { type = tank_1 amount = 900 }');
+  eq([g.production().lines.length, [...g.problems.keys()].length], [0, 1]);
+  eq(['tank', 'rifle'].map(k => g.test(`has_equipment = { ${k} > 500 }`)), [null, false]);
+});
+
+check('a missing army file leaves the number of divisions open', () => {
+  const g = armed({ history: 'oob = "AAA_1936"' });
+  eq([g.test('has_army_size = { size > 10 }'), [...g.problems.keys()].length], [null, 1]);
+});
+
+check('efficiency stays below its limit, also when the limit falls', () => {
+  const g = armed({ play: { ideas: { plan: { cat: 'country', body: 'modifier = { production_factory_max_efficiency_factor = 0.4 }' } } } });
+  g.run('add_ideas = plan add_equipment_production = { equipment = { type = rifle_1 } requested_factories = 2 efficiency = 100 }');
+  const seen = [g.production().lines[0].efficiency];
+  g.run('remove_ideas = plan');
+  eq([...seen, g.production().lines[0].efficiency], [0.9, 0.5]);
+});
+
+check('the computer plans anew when it is switched on, with one line for each kind', () => {
+  const g = armed();
+  g.setAuto('arms', true); g.setAuto('arms', false);
+  while (g.production().lines.length) g.dropLine(0);
+  g.setAuto('arms', true);
+  eq(g.production().lines.length > 0, true);
+  const h = armed();
+  h.run('set_technology = { better_rifle = 1 }');
+  h.makeLine('rifle_1'); h.sizeLine(0, 2); h.makeLine('rifle_2');
+  h.setAuto('arms', true);
+  eq(h.world.c.AAA.lines.filter(l => l.e.startsWith('rifle')).map(l => l.e), ['rifle_2']);
+});
+
+check('divisions are dismissed by template, and disbanded ones give back what they had', () => {
+  const g = armed({ history: `${TEMPLATE} create_unit = { division = "name = \\"A\\" division_template = \\"Guard\\"" owner = AAA count = 3 }` }), men = g.army().manpower;
+  g.run('delete_unit = { state = 2 disband = yes }');
+  eq([g.army().divisions, g.missing.has('delete_unit')], [3, true]);
+  g.run('delete_unit = { division_template = "Guard" disband = yes }');
+  eq([g.army().divisions, g.army().manpower - men, g.production().stock.map(s => s.n)], [0, 6000, [600]]);
+});
+
+check('a new design changes the price at once', () => {
+  const g = armed({ play: { equipment: { ...GEAR, sight: { mod: 1, cost: 40 } } } }), make = (m) => g.run(`create_equipment_variant = { name = "Mk" type = rifle_1 modules = { a = ${m} } }`);
+  make('none'); g.makeLine('rifle_1#Mk');
+  const before = g.production().lines[0].weekly;
+  make('sight');
+  eq(g.production().lines[0].weekly < before / 50, true);
+});
+
+check('a game saved before there was an army gets the one of the start', () => {
+  const at = { history: 'oob = "AAA_1936"', play: { orders: { AAA_1936: { templates: ['name = "Guard" regiments = { foot = { x = 0 y = 0 } }'], divisions: { Guard: 12 }, run: '' } } } }, g = armed(at), W = JSON.parse(g.save()), c = W.c.AAA;
+  W.v = 3;
+  for (const k of ['tpl', 'div', 'stock', 'lines', 'trn', 'own', 'imp']) delete c[k];
+  const h = armed(at);
+  h.load(W);
+  eq([h.army().divisions, h.test('has_army_size = { size > 10 }')], [12, true]);
+});
+
 check('production and the army survive saving', () => {
   const g = armed({ history: TEMPLATE });
   g.makeLine('rifle_1'); g.trade('tungsten', 1); g.train('Guard', 2); g.play(30);
@@ -585,6 +643,13 @@ check('numbers from the defines of the mod replace the usual ones', () => {
   h.begin('A');
   h.play(5);
   eq(status(h, 'A'), 'done');
+});
+
+check('plain numbers are not taken for states', () => {
+  const g = start([focus('A', { available: 'num_of_controlled_states > 2', reward: 'set_variable = { state_count = 3 } set_variable = { var = state value = 1 }' })], {
+    play: { states: [1, 2, 3].map(id => ({ id, name: `STATE_${id}`, mp: 1, cat: 'city', owner: 'AAA', cores: [], b: {} })) },
+  });
+  eq(g.statesOf('A'), []);
 });
 
 check('the states a focus speaks of are found, chances are not taken for states', () => {

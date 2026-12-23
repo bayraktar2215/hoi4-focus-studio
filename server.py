@@ -18,6 +18,7 @@ import http.cookies
 import json
 import io
 import math
+import mmap
 import os
 import re
 import secrets
@@ -30,7 +31,6 @@ import time
 import urllib.parse
 import webbrowser
 import zlib
-from array import array
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -44,7 +44,7 @@ except Exception:
 STUDIO_DIR = Path(__file__).resolve().parent
 APP_HTML = STUDIO_DIR / "app.html"
 SW_JS = STUDIO_DIR / "sw.js"
-SIM_JS = STUDIO_DIR / "sim.js"
+SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js"}
 
 # One draft can hold a whole tree plus the snapshot it is compared with.
 MAX_DRAFT_BYTES = 16 * 1024 * 1024
@@ -571,6 +571,7 @@ _FOCUS_BLOCK_KEYS = {
 }
 
 _LOCK = threading.Lock()
+FOREVER = "private, max-age=31536000, immutable"  # for addresses that name the version of what they give
 _BUILD_LOCKS: dict[str, threading.Lock] = {}
 _TREE_CACHE = {}   # (ref, commit) -> {"trees": ..., "spriteMap": ..., "icons": ..., "leaders": ...}
 _PNG_CACHE = {}    # (ref_or_commit, kind, key) -> bytes
@@ -1293,7 +1294,7 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
                   "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "descriptor.mod"]
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod"]
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1608,7 +1609,8 @@ def parse_equipment(text: str, rel: str) -> dict[str, dict]:
     number = lambda v: script_number(constants.get(v, v), 0)
     numbers = lambda body: {k: number(v) for k, _op, v, sub in iter_entries(body) if not sub}
     is_module, found = "/modules/" in rel, {}
-    for name, body in blocks_in(text, "equipment_modules" if is_module else "equipments"):
+    copies = [] if is_module else blocks_in(text, "duplicate_archetypes")
+    for name, body in [*blocks_in(text, "equipment_modules" if is_module else "equipments"), *copies]:
         top = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(body)}
         if is_module:
             item = {"mod": 1, "cost": numbers(top.get("add_stats", "")).get("build_cost_ic"),
@@ -1622,7 +1624,19 @@ def parse_equipment(text: str, rel: str) -> dict[str, dict]:
             item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
         # A price of its own may be 0; everything else is left out when it is empty.
         found[name] = {k: v for k, v in item.items() if v or (v is not None and k in ("cost", "res") and not is_module)}
+    for name, _body in copies:
+        found[name] = {**found[name], "arch": 1, "copy": found[name].pop("of", "")}
     return found
+
+
+def add_copies(equipment: dict[str, dict]) -> dict[str, dict]:
+    """A copied archetype has the models of its original: light_tank_chassis_1 gives light_tank_destroyer_chassis_1."""
+    for name, item in [(k, v) for k, v in equipment.items() if v.get("copy")]:
+        origin = item.pop("copy")
+        item.setdefault("from", origin)
+        for model, own in [(k, v) for k, v in equipment.items() if v.get("of") == origin and k.startswith(origin)]:
+            equipment.setdefault(name + model[len(origin):], {**own, "of": name, "from": model, "like": model})
+    return equipment
 
 
 def parse_units(text: str, _rel: str) -> dict[str, dict]:
@@ -1756,6 +1770,9 @@ def parse_states(text: str, _rel: str) -> list[dict]:
         later = [[k, squeeze(v)] for k, _op, v, sub in entries if sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", k)]
         if later:
             state["later"] = later
+        # For the map alone: the provinces, and the towns among them with their worth.
+        towns = [v.split() for k, _op, v, sub in entries if k == "victory_points" and sub]
+        state["map"] = (" ".join(top.get("provinces", "").split()), [[t[0], script_number(t[1], 0)] for t in towns if len(t) == 2])
         states.append(state)
     return states
 
@@ -1808,7 +1825,8 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "ideologies": blocks("common/ideologies", "ideologies"),
         "categories": blocks("common/decisions/categories"),
         "decisions": joined("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)),
-        "states": joined("states", "history/states", parse_states),
+        "states": [{k: v for k, v in s.items() if k != "map"} for s in joined("states", "history/states", parse_states)],
+        "ground": [(s["id"], *s["map"]) for s in joined("states", "history/states", parse_states)],
         "tags": dict(joined("tags", "common/country_tags", lambda text, _rel: tag_line.findall(strip_comments(text)))),
         "bookmarks": joined("bookmarks", "common/bookmarks", parse_bookmarks),
         "onActions": joined("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]),
@@ -1819,7 +1837,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "resources": list(blocks("common/resources", "resources")),
         "statics": blocks("common/modifiers"),
         "bops": blocks("common/bop"),
-        "equipment": {k: v for part in read("equipment", "common/units/equipment", parse_equipment) for k, v in part.items()},
+        "equipment": add_copies({k: dict(v) for part in read("equipment", "common/units/equipment", parse_equipment) for k, v in part.items()}),
         "units": {k: v for _rel, part in parse_files(ref, "units", [f for f in files("common/units") if f[0].count("/") == 2], parse_units) for k, v in part.items()},
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
@@ -1983,7 +2001,7 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     return {
         "tag": tag,
         "hasGame": GAME_ROOT is not None,
-        "hasMap": any(rel.lower() == "map/provinces.bmp" for rel in file_versions(ref, ["map"])) or bool(read_game_path("map/provinces.bmp")),
+        "map": map_info(ref, bundle)["v"],
         "start": start,
         **picked,
         "ideologies": library["ideologies"],
@@ -2011,24 +2029,9 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     }
 
 
-MAP_WIDTH = 2816  # half of the game's map: every second pixel is enough for the borders of states
-WASTELAND = 0xFFFF
-_MAPS: dict[tuple, tuple[bytes, str]] = {}  # what it was made from -> (packed map, etag)
-
-
-class _Known(dict):
-    def __missing__(self, _key):
-        return 0
-
-
-def parse_state_provinces(text: str, _rel: str) -> list[tuple[int, list[str]]]:
-    states = [{k: v for k, _op, v, _sub in iter_entries(body)} for key, body in blocks_in(text) if key == "state"]
-    return [(script_number(s.get("id", ""), 0), s.get("provinces", "").split()) for s in states]
-
-
 def parse_colour(text: str) -> list[int] | None:
     m = re.search(r"\bcolor\s*=\s*(rgb|hsv360|hsv)?\s*\{([^}]*)\}", text, re.I)
-    parts = [float(x) for x in re.findall(r"[\d.]+", m[2])] if m else []
+    parts = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", m[2])] if m else []
     if len(parts) < 3:
         return None
     if (m[1] or "").lower().startswith("hsv"):
@@ -2037,8 +2040,7 @@ def parse_colour(text: str) -> list[int] | None:
     return [min(255, round(p)) for p in parts[:3]]
 
 
-def country_colours(ref: str, tags: dict[str, str]) -> dict[str, list[int]]:
-    versions = file_versions(ref, ["common/countries"])
+def country_colours(ref: str, versions: dict[str, str], tags: dict[str, str]) -> dict[str, list[int]]:
     listed = [f for f in source_files(ref, versions, "common/countries") if f[0].lower().endswith("/colors.txt")]
     by_file = {rel.lower(): (rel, FROM_GAME) for rel in game_files("common/countries")} | {rel.lower(): (rel, v) for rel, v in versions.items()}
     wanted = {tag: by_file[path] for tag, name in tags.items() if (path := f"common/{name.strip()}".lower()) in by_file}
@@ -2049,67 +2051,111 @@ def country_colours(ref: str, tags: dict[str, str]) -> dict[str, list[int]]:
     return colours
 
 
-def read_map(ref: str, bundle: dict) -> tuple[bytes, str] | None:
-    """The map of states, packed: length of the header, the header as JSON, then a number for each point.
-    0 is water, 65535 land without a state, everything else the place of its state in header["states"] plus 1."""
-    mine = {rel.lower(): (rel, v) for rel, v in file_versions(ref, ["map"]).items()}
+# The map. The server only packs the picture of the provinces, once for each version of the file, and keeps
+# the result on disk. Which point belongs to which state is worked out by the browser (map.js).
+
+MAP_WIDTH = 2816  # half of the game's map: every second pixel is enough for the borders of states
+MAPS_KEPT = 4     # packed pictures on disk, for branches with different maps
+_MAP_PACK_LOCK = threading.Lock()
+
+
+def map_parts(ref: str, bundle: dict) -> list[tuple[str, str]] | None:
+    """The picture of the provinces and the list of their colours, each with its version."""
+    mine = {rel.lower(): (rel, v) for rel, v in bundle["files"].items() if rel.startswith("map/")}
     find = lambda name: mine.get(f"map/{name}".lower()) or ((f"map/{name}", FROM_GAME) if read_game_path(f"map/{name}") else None)
     settings = find("default.map")
     text = strip_comments(read_many(ref, [settings])[0].decode("utf-8-sig", errors="replace")) if settings else ""
     names = dict(re.findall(r'\b(definitions|provinces)\s*=\s*"([^"]+)"', text))
     parts = [find(names.get("provinces", "provinces.bmp")), find(names.get("definitions", "definition.csv"))]
-    states = source_files(ref, bundle["files"], "history/states")
-    if None in parts or not states:
-        return None
-    tags = play_library(ref, bundle)["tags"]
-    colours = country_colours(ref, tags)
-    key = (ref, *parts, hash(tuple(states)), hash(repr(colours)))
-    with _LOCK:
-        ready = _MAPS.get(key)
-    if ready:
-        return ready
-    image, listed = read_many(ref, parts)
-    if image[:2] != b"BM" or len(image) < 54 or struct.unpack_from("<H", image, 28)[0] != 24:
-        return None
+    return None if None in parts else parts
+
+
+def map_info(ref: str, bundle: dict) -> dict:
+    """What the browser needs beside the picture: provinces of each state, colours of the countries, towns.
+    `v` changes with all of it, `picture` with the picture alone; both are empty without a map."""
+    if "map" not in bundle:
+        library, parts = play_library(ref, bundle), map_parts(ref, bundle)
+        info = {"v": "", "picture": ""}
+        if parts and library["ground"]:
+            sizes = [os.stat(read_game_path(rel)) if v == FROM_GAME else None for rel, v in parts]
+            stamp = [(rel, f"{s.st_mtime_ns}-{s.st_size}" if s else v) for (rel, v), s in zip(parts, sizes)]
+            digest = lambda what: hashlib.blake2b(repr(what).encode(), digest_size=10).hexdigest()
+            names, more = bundle["loc"], game_localisation()
+            info = {
+                "picture": digest([1, MAP_WIDTH, ref == "WORKTREE", stamp]),
+                "states": [[sid, provinces] for sid, provinces, _towns in library["ground"]],
+                "towns": [[int(p), worth, names.get(f"VICTORY_POINTS_{p}") or more.get(f"VICTORY_POINTS_{p}") or ""]
+                          for _sid, _provinces, towns in library["ground"] for p, worth in towns if p.isascii() and p.isdigit()],
+                "colours": country_colours(ref, bundle["files"], library["tags"]),
+            }
+            info["v"] = digest(info)
+        bundle["map"] = info
+    return bundle["map"]
+
+
+def pack_picture(image, table: bytes, out) -> bool:
+    """Writes the picture gzipped: width, height and length of the list of provinces, the list itself, then for each
+    row its blues, greens and reds, as the difference to the row above. No point is looked at in Python."""
+    if image[:2] != b"BM" or len(image) < 54 or struct.unpack_from("<H", image, 28)[0] != 24 or struct.unpack_from("<I", image, 30)[0]:
+        return False
     offset, = struct.unpack_from("<I", image, 10)
     width, height = struct.unpack_from("<ii", image, 18)
     upside_down, height = height > 0, abs(height)
     stride = (width * 3 + 3) & ~3
-    if width < 1 or len(image) < offset + stride * height:
-        return None
-    ids, place = [], {}
-    for _rel, found in parse_files(ref, "provinces", states, parse_state_provinces):
-        for sid, provinces in found:
-            ids.append(sid)
-            place.update((p, len(ids)) for p in provinces)
-    numbers = _Known()
-    for line in listed.decode("latin-1").splitlines():
-        cells = line.split(";")
-        if len(cells) > 4 and cells[1].isdigit() and cells[2].isdigit() and cells[3].isdigit():
-            number = place.get(cells[0], 0) or (WASTELAND if cells[4] == "land" and cells[0] != "0" else 0)
-            numbers[int(cells[1]) << 16 | int(cells[2]) << 8 | int(cells[3])] = number
+    if width < 1 or height < 1 or len(image) < offset + stride * height:
+        return False
     step = max(1, -(-width // MAP_WIDTH))
-    across, points = width // step, array("H")
-    line = bytearray(4 * across)
-    colours_of_line, number_of = memoryview(line).cast("I"), numbers.__getitem__
-    little = sys.byteorder == "little"
-    for y in range(0, height - step + 1, step):
+    across, down = width // step, height // step
+    gz = zlib.compressobj(4, zlib.DEFLATED, 31)
+    out.write(gz.compress(struct.pack("<III", across, down, len(table)) + table))
+    line, last = bytearray(across * 3), 0
+    for y in range(0, down * step, step):
         start = offset + stride * (height - 1 - y if upside_down else y)
         row = image[start : start + width * 3]
-        for channel in range(3):  # blue, green, red
-            line[(channel if little else 3 - channel) :: 4] = row[channel :: 3 * step][:across]
-        points.extend(map(number_of, colours_of_line))
-    if not little:
-        points.byteswap()
-    header = json.dumps({"width": across, "height": len(points) // across, "states": ids, "colours": colours}, separators=(",", ":")).encode()
-    header += b" " * (-len(header) % 4)
-    raw = struct.pack("<I", len(header)) + header + points.tobytes()
-    ready = (gzip.compress(raw, compresslevel=6), f'"{hashlib.blake2b(raw, digest_size=8).hexdigest()}"')
-    with _LOCK:
-        if len(_MAPS) > 3:
-            _MAPS.clear()
-        _MAPS[key] = ready
-    return ready
+        for channel in range(3):
+            line[channel * across : (channel + 1) * across] = row[channel :: 3 * step][:across]
+        now = int.from_bytes(line, "little")
+        out.write(gz.compress((now ^ last).to_bytes(across * 3, "little")))
+        last = now
+    out.write(gz.flush())
+    return True
+
+
+def picture_file(version: str) -> Path:
+    return ICON_DISK_CACHE_DIR / f"map-{version}.gz"
+
+
+def make_picture(ref: str, bundle: dict) -> Path | None:
+    """The packed picture on disk. A large file is read piece by piece, so the memory of the server stays small."""
+    version = map_info(ref, bundle)["picture"]
+    if not version:
+        return None
+    target = picture_file(version)
+    with _MAP_PACK_LOCK:
+        if target.is_file():
+            return target
+        picture, listed = map_parts(ref, bundle)
+        table = read_many(ref, [listed])[0]
+        path = read_game_path(picture[0]) if picture[1] == FROM_GAME else MOD_ROOT / picture[0] if ref == "WORKTREE" else None
+        part = target.with_suffix(".part")
+        with open(part, "wb") as out:
+            if path is None:
+                done = pack_picture(read_ref_bytes(ref, picture[0]) or b"", table, out)
+            elif path.stat().st_size < 54:
+                done = False
+            else:
+                with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as image:
+                    done = pack_picture(image, table, out)
+        if not done:
+            part.unlink()
+            return None
+        part.replace(target)
+        for old in sorted(ICON_DISK_CACHE_DIR.glob("map-*.gz"), key=lambda p: p.stat().st_mtime, reverse=True)[MAPS_KEPT:]:
+            try:
+                old.unlink()
+            except OSError:  # being sent just now
+                pass
+    return target
 
 
 def _ordered_fallback_refs(primary_ref: str, source: str, allow_any: bool = False) -> list[dict]:
@@ -2338,6 +2384,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             return "private, max-age=604800, immutable"
         return "private, no-cache"
 
+    def send_file(self, path: Path, ctype: str, cache: str):
+        """A file as it lies on disk; the system copies it, not Python."""
+        with open(path, "rb") as f:
+            self.send_response(200)
+            for name, value in (("Content-Type", ctype), ("Content-Length", str(os.fstat(f.fileno()).st_size)), ("Cache-Control", cache)):
+                self.send_header(name, value)
+            self.end_headers()
+            try:
+                self.wfile.flush()
+                self.connection.sendfile(f)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+                self.close_connection = True
+
     def send_json(self, code: int, obj: object, cache: str | None = None):
         payload = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.send_bytes(code, "application/json; charset=utf-8", payload, cache=cache)
@@ -2555,8 +2614,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"tag": tag, "snapshots": snaps}, cache="no-store")
             return
 
-        if path == "/sim.js":
-            self.send_bytes(200, "text/javascript; charset=utf-8", SIM_JS.read_bytes(), cache="no-cache")
+        if path in SCRIPTS:
+            self.send_bytes(200, "text/javascript; charset=utf-8", SCRIPTS[path].read_bytes(), cache="no-cache")
             return
 
         if path == "/" or path == "/index.html":
@@ -2626,23 +2685,23 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/map":
-            ready = read_map(ref, build_ref_bundle(ref, commit_key))
-            if not ready:
+            info = map_info(ref, build_ref_bundle(ref, commit_key))
+            if not info["v"]:
                 self.send_json(404, {"error": "No map"})
                 return
-            packed, etag = ready
-            known = self.headers.get("If-None-Match") == etag
-            zipped = known or "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-            body = b"" if known else packed if zipped else gzip.decompress(packed)
-            self.send_response(304 if known else 200)
-            for name, value in (("Content-Type", "application/octet-stream"), ("ETag", etag), ("Cache-Control", "private, no-cache"), ("Vary", "Accept-Encoding"),
-                                ("Content-Length", str(len(body))), *((("Content-Encoding", "gzip"),) if zipped and not known else ())):
-                self.send_header(name, value)
-            self.end_headers()
-            try:
-                self.wfile.write(body)
-            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
-                pass
+            self.send_cached_json(("map", info["v"]), lambda: info, cache=FOREVER if qs.get("v", [""])[0] == info["v"] else "private, no-cache")
+            return
+
+        if path == "/api/map/picture":
+            # The name of the file is its version: once it is packed nothing has to be looked up.
+            version = qs.get("v", [""])[0]
+            ready = picture_file(version) if re.fullmatch(r"[0-9a-f]{20}", version) else None
+            if not (ready and ready.is_file()):
+                ready = make_picture(ref, build_ref_bundle(ref, commit_key))
+            if not ready:
+                self.send_json(404, {"error": "No picture"})
+                return
+            self.send_file(ready, "application/gzip", FOREVER if ready == picture_file(version) else "private, no-cache")
             return
 
         if path == "/api/gfx":

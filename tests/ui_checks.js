@@ -529,8 +529,19 @@ const onMap = (p, id) => p.evaluate((id) => {
 const openMapOf = async (p) => {
   await playMod(p);
   await p.keyboard.press('m');
-  await p.waitForFunction(() => atlas.data && !atlas.fly);
+  await p.waitForFunction(() => atlas.data && atlas.data.dressed && !atlas.fly);
 };
+// The colour on the screen over a point of the page, from whichever canvas shows it.
+const seen = async (p, [x, y]) => {
+  const shot = await p.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return p.evaluate(async (b64) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()), c = document.createElement('canvas').getContext('2d');
+    c.drawImage(picture, 0, 0);
+    return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, shot.toString('base64'));
+};
+const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 14);
+const rgbOf = (n) => [n & 255, n >> 8 & 255, n >> 16 & 255];
 const tint = (p, id) => p.evaluate((id) => atlas.data.fill[atlas.data.at.get(id)], id);
 
 check('the map shows who owns a state, and follows the game', async (p) => {
@@ -545,6 +556,70 @@ check('the map shows who owns a state, and follows the game', async (p) => {
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   eq(await p.evaluate(() => atlas.open), false);
+});
+
+check('the graphics card and the worker draw the same map', async (p) => {
+  // The browser of the checks has no graphics card; the processor may play it for once.
+  await p.addInitScript(() => { let c; Object.defineProperty(window, 'MapPainter', { configurable: true, get: () => c, set: (v) => { c = v; c.anyDriver = true; } }); });
+  await p.reload();
+  await p.waitForFunction(() => Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await openMapOf(p);
+  eq(await p.evaluate(() => Boolean(atlas.painter)), true, 'WebGL 2 in this browser');
+  const place = async () => { const [x, y] = await onMap(p, 904); return [x + 12, y + 18]; };
+  const look = async () => { await p.waitForTimeout(350); return seen(p, await place()); };
+  eq(alike(await look(), rgbOf(await tint(p, 904))), true, 'drawn by the graphics card');
+  await p.evaluate(() => { play.game.run('transfer_state = 904'); drawPlay(true); });
+  eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'after the state changed hands');
+  await p.evaluate(() => atlas.painter.gl.getExtension('WEBGL_lose_context').loseContext());
+  await p.waitForFunction(() => !atlas.painter && atlas.data.base);
+  eq(alike(await look(), rgbOf(await tint(p, 901))), true, 'the worker takes over');
+});
+
+check('the map asks the server for nothing while it is used', async (p) => {
+  await openMapOf(p);
+  const asked = [];
+  p.on('request', (r) => asked.push(r.url()));
+  await p.mouse.move(640, 400);
+  for (const d of [-300, -300, 200]) await p.mouse.wheel(0, d);
+  await p.keyboard.press('d');
+  await p.evaluate(() => { play.game.play(30); drawPlay(true); });
+  for (const mode of ['relation', 'ideology', 'core', 'industry', 'resources', 'people', 'owner']) await p.click(`[data-p="map-mode"][data-v="${mode}"]`);
+  await p.keyboard.press('m');
+  await p.keyboard.press('m');
+  await p.waitForTimeout(200);
+  eq([asked, await p.evaluate(() => atlas.open)], [[], true]);
+});
+
+check('a state, a country and a town can be found on the map', async (p) => {
+  await openMapOf(p);
+  const find = async (text) => { await p.keyboard.press('Control+f'); await p.keyboard.type(text); return p.evaluate(() => [...document.querySelectorAll('#map-find button b')].map(b => b.textContent)); };
+  eq(await find('hillf'), ['Hillford']);
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !atlas.fly);
+  const town = await p.evaluate(() => { const t = atlas.data.towns.find(t => t.name === 'Hillford'), s = document.querySelector('.map-stage'); return [(t.x - atlas.x) * atlas.k / s.clientWidth, (t.y - atlas.y) * atlas.k / s.clientHeight]; });
+  eq(town.map(v => v > 0.1 && v < 0.9), [true, true], 'the town is in view');
+  eq((await find('903')).length, 1, 'by its number');
+  await p.keyboard.press('Enter');
+  eq(await p.evaluate(() => [atlas.pick, document.getElementById('map-find').classList.contains('hidden')]), [903, true]);
+  await p.waitForFunction(() => !atlas.fly);
+  await p.click('.owner-go');
+  await p.waitForFunction(() => atlas.fly);
+  eq(await find('zzz'), []);
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [atlas.open, document.getElementById('map-find').classList.contains('hidden')]), [true, true], 'Esc closes the search first');
+});
+
+check('the map follows relations, and the name of a country', async (p) => {
+  await openMapOf(p);
+  await p.click('[data-p="map-mode"][data-v="relation"]');
+  const before = await tint(p, 904);
+  eq(await tint(p, 901) === before, false);
+  await p.evaluate(() => { const t = play.game.ownerOf(904); play.game.run(`declare_war_on = { target = ${t} type = annex_everything }`); drawPlay(true); });
+  eq(await tint(p, 904) === before, false, 'at war');
+  await p.waitForFunction(() => atlas.data.names.length > 0);
+  await p.evaluate(() => { play.game.countryName = (t) => `The ${t}`; drawPlay(true); });
+  await p.waitForFunction(() => atlas.data.names.some(n => n.text === 'The DMO'));
 });
 
 check('a building can be ordered on the map', async (p) => {

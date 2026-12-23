@@ -1,6 +1,7 @@
 """Run with: python -m unittest discover tests"""
 import base64
 import gzip
+import io
 import json
 import re
 import socket
@@ -76,13 +77,25 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
 
-    def test_the_map_is_packed_once(self):
-        self.assertEqual(self.call("GET", "/api/map?ref=WORKTREE", token=False)[0], 401)
-        code, body, hdr = self.call("GET", "/api/map?ref=WORKTREE")
-        self.assertEqual((code, hdr.get_content_type()), (200, "application/octet-stream"))
-        head, points = unpack_map(body)
-        self.assertEqual((sorted(head["states"]), len(points)), ([901, 902, 903, 904, 905], head["width"] * head["height"]))
+    def test_the_map_is_packed_once_and_kept_by_the_browser(self):
+        version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
+        for path in ("/api/map?ref=WORKTREE", "/api/map/picture?ref=WORKTREE", "/map.js"):
+            self.assertEqual(self.call("GET", path, token=False)[0], 401, path)
+        code, info, hdr = self.call("GET", f"/api/map?ref=WORKTREE&v={version}")
+        self.assertEqual((code, info["v"], sorted(s[0] for s in info["states"])), (200, version, [901, 902, 903, 904, 905]))
+        self.assertIn([1, 30, "Demopolis"], info["towns"])
+        self.assertIn("immutable", hdr["Cache-Control"])
+        # An old version gets the new list, which must not be kept under the old name.
+        code, _info, hdr = self.call("GET", "/api/map?ref=WORKTREE&v=old")
+        self.assertEqual((code, "immutable" in hdr["Cache-Control"]), (200, False))
         self.assertEqual(self.call("GET", "/api/map?ref=WORKTREE", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        path = f"/api/map/picture?ref=WORKTREE&v={info['picture']}"
+        code, body, hdr = self.call("GET", path)
+        self.assertEqual((code, hdr.get_content_type(), "immutable" in hdr["Cache-Control"], hdr["Content-Encoding"]), (200, "application/gzip", True, None))
+        self.assertGreater(len(set(unpack_map(body)[2])), 10)
+        with mock.patch.object(server, "pack_picture", side_effect=AssertionError("packed twice")), mock.patch.object(server, "build_ref_bundle", side_effect=AssertionError("looked at the mod")):
+            self.assertEqual(self.call("GET", path)[1], body)
+        self.assertEqual(self.call("GET", "/api/map/picture?ref=WORKTREE&v=../../config")[0], 200)
 
     def test_the_rules_and_flags_are_served_with_the_token_only(self):
         self.assertEqual(self.call("GET", "/sim.js", token=False)[0], 401)
@@ -231,9 +244,15 @@ def bmp(rows):
     return b"BM" + struct.pack("<IIIIiiHHIIiiII", 54 + len(data), 0, 54, 40, width, len(rows), 1, 24, 0, len(data), 0, 0, 0, 0) + data
 
 
-def unpack_map(raw):
-    size, = struct.unpack_from("<I", raw)
-    return json.loads(raw[4 : 4 + size]), [n for n, in struct.iter_unpack("<H", raw[4 + size :])]
+def unpack_map(packed):
+    """Size, list of the provinces and colours of the points, as map.js reads them."""
+    raw = gzip.decompress(packed)
+    width, height, listed = struct.unpack_from("<III", raw)
+    rows, points, above = raw[12 + listed :], [], bytes(width * 3)
+    for y in range(height):
+        above = bytes(a ^ b for a, b in zip(rows[y * width * 3 : (y + 1) * width * 3], above))
+        points += zip(above[2 * width :], above[width : 2 * width], above[:width])
+    return (width, height), raw[12 : 12 + listed], points
 
 
 class GameFolderTest(unittest.TestCase):
@@ -351,29 +370,56 @@ class GameFolderTest(unittest.TestCase):
         self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
         self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
 
+    def test_a_mod_without_a_map_has_none(self):
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual((self.play()["map"], server.make_picture("WORKTREE", bundle)), ("", None))
+
     def test_the_map_of_states_is_read_from_the_provinces(self):
-        self.assertIsNone(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE")))
+        bundle = lambda: server.build_ref_bundle("WORKTREE", "WORKTREE")
+        info = lambda: server.map_info("WORKTREE", bundle())
         sea, a, b, c, waste = (0, 0, 9), (10, 0, 0), (0, 20, 0), (0, 0, 30), (40, 40, 40)
+        table = "0;0;0;0;land;false;unknown;0\n1;0;0;9;sea;true;ocean;0\n2;10;0;0;land;false;hills;1\n3;0;20;0;land;false;hills;1\n4;0;0;30;land;false;hills;1\n5;40;40;40;land;false;hills;1\n"
         self.write(self.game, {
             "map/default.map": 'definitions = "definition.csv"\nprovinces = "provinces.bmp"\n',
-            "map/definition.csv": "0;0;0;0;land;false;unknown;0\n1;0;0;9;sea;true;ocean;0\n2;10;0;0;land;false;hills;1\n3;0;20;0;land;false;hills;1\n4;0;0;30;land;false;hills;1\n5;40;40;40;land;false;hills;1\n",
-            "history/states/7-A.txt": "state = { id = 7 provinces = { 2 3 } history = { owner = TST } }",
+            "map/definition.csv": table,
+            "history/states/7-A.txt": "state = { id = 7 provinces = { 2 3 } history = { owner = TST victory_points = { 3 20 } victory_points = { 2 5 } } }",
             "history/states/9-B.txt": "state = { id = 9 provinces = { 4 } history = { owner = TST } }",
-            "common/countries/colors.txt": "TST = { color = rgb { 200 100 50 } }",
+            "common/countries/colors.txt": "TST = { color = rgb { 200 100 50 } } BAD = { color = { 1 . } } ODD = { color = rgb { a b c } }",
+            "localisation/english/towns_l_english.yml": '\ufeffl_english:\n VICTORY_POINTS_3:0 "Hilltop"\n',
         })
-        (self.game / "map/provinces.bmp").write_bytes(bmp([[sea, a, b], [c, c, waste]]))
-        read = lambda: unpack_map(gzip.decompress(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE"))[0]))
-        head, points = read()
-        self.assertEqual((head["width"], head["height"], head["states"], head["colours"]), (3, 2, [7, 9], {"TST": [200, 100, 50]}))
-        self.assertEqual(points, [0, 1, 1, 2, 2, 65535])
-        # The mod moves a province to another state, and draws a map of its own.
+        rows = [[sea, a, b], [c, c, waste]]
+        (self.game / "map/provinces.bmp").write_bytes(bmp(rows))
+        first = info()
+        self.assertEqual((first["states"], first["colours"]["TST"]), ([[7, "2 3"], [9, "4"]], [200, 100, 50]))
+        self.assertEqual(sorted(first["towns"]), [[2, 5, ""], [3, 20, "Hilltop"]])
+        picture = lambda: unpack_map(server.make_picture("WORKTREE", bundle()).read_bytes())
+        self.assertEqual(picture(), ((3, 2), table.encode(), [p for row in rows for p in row]))
+        # The mod moves a province to another state: the same picture, another list.
         self.write(self.mod, {"history/states/7-A.txt": "state = { id = 7 provinces = { 2 } }", "history/states/9-B.txt": "state = { id = 9 provinces = { 3 4 } }"})
-        self.assertEqual(read()[1], [0, 1, 2, 2, 2, 65535])
+        second = info()
+        self.assertEqual((second["states"], second["picture"], second["v"] == first["v"]), ([[7, "2"], [9, "3 4"]], first["picture"], False))
+        # And draws a map of its own.
         (self.mod / "map").mkdir()
         (self.mod / "map/provinces.bmp").write_bytes(bmp([[a, a, a, a]]))
-        self.assertEqual(read()[1], [1, 1, 1, 1])
-        (self.mod / "map/provinces.bmp").write_bytes(b"not a picture")
-        self.assertIsNone(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE")))
+        self.assertNotEqual(info()["picture"], second["picture"])
+        self.assertEqual(picture()[2], [a] * 4)
+        for broken in (b"not a picture", b"", bmp([[a, a, a, a]])[:-3]):
+            (self.mod / "map/provinces.bmp").write_bytes(broken)
+            self.assertIsNone(server.make_picture("WORKTREE", bundle()))
+
+    def test_a_map_too_wide_for_the_graphics_card_is_halved(self):
+        a, b = (10, 0, 0), (0, 20, 0)
+        for wide, want in ((server.MAP_WIDTH, server.MAP_WIDTH), (server.MAP_WIDTH + 2, server.MAP_WIDTH // 2 + 1)):
+            out = io.BytesIO()
+            self.assertTrue(server.pack_picture(bmp([[a, b] * (wide // 2)] * 2), b"", out))
+            self.assertEqual(unpack_map(out.getvalue())[0][0], want)
+
+    def test_a_copied_archetype_has_the_models_of_its_original(self):
+        self.write(self.mod, {"common/units/equipment/tanks.txt": (
+            "duplicate_archetypes = { heavy_gun = { archetype = heavy build_cost_ic = 9 } } "
+            "equipments = { heavy = { is_archetype = yes build_cost_ic = 5 } heavy_1 = { archetype = heavy year = 1936 } }")})
+        equipment = self.play()["equipment"]
+        self.assertEqual((equipment["heavy_gun"]["cost"], equipment["heavy_gun_1"]["of"], equipment["heavy_gun_1"]["like"]), (9, "heavy_gun", "heavy_1"))
 
     def test_equipment_units_and_armies_are_read(self):
         self.write(self.mod, {

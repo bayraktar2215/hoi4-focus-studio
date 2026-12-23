@@ -859,7 +859,14 @@ check('without a mod: planes and ships are spread by hand, and given back', asyn
   eq(await p.evaluate(() => play.game.airView().order), 'raid');
   await openPage(p, '#play-world', 'sea');
   await p.click('#drawer [data-auto="share:sea"]');
-  for (let n = 0; n < 20 && await p.$('#drawer [data-p="weigh"][data-v$=":0"][aria-pressed="false"]'); n++) await p.click('#drawer [data-p="weigh"][data-v$=":0"][aria-pressed="false"]');
+  await p.waitForSelector('#drawer [data-p="weigh"]');
+  const none = '#drawer [data-p="weigh"][data-v$=":0"][aria-pressed="false"]';
+  for (let n = 0; n < 20; n++) {
+    const v = await p.evaluate((q) => (document.querySelector(q) || { dataset: {} }).dataset.v, none);
+    if (!v) break;
+    await p.click(`#drawer [data-p="weigh"][data-v="${v}"]`);
+    await p.waitForFunction((v) => !document.querySelector(`#drawer [data-v="${v}"][aria-pressed="false"]`), v);
+  }
   eq(await p.evaluate(() => [play.game.seaView().byHand, play.game.seaView().seas.some(s => s.share[0])]), [true, false], 'all ships in port');
   await p.click('#drawer [data-auto="share:sea"]');
   eq(await p.evaluate(() => [play.game.seaView().byHand, play.game.seaView().seas.some(s => s.share[0])]), [false, true]);
@@ -886,7 +893,7 @@ check('without a mod: the map shows who rules the sky and the sea', async (p) =>
   await p.waitForFunction(() => atlas.data && atlas.data.ids.length > 800);
   for (const mode of ['sky', 'sea']) {
     await p.click(`[data-p="map-mode"][data-v="${mode}"]`);
-    eq(await p.evaluate((what) => { const at = play.game.whose(what); return play.game.world.s && [...atlas.data.ids].some(id => at(id) > 0.15); }, mode === 'sky' ? 'sky' : 'wet'), true, mode);
+    eq(await p.evaluate((what) => { const at = play.game.whose(what); return play.game.world.s && [...atlas.data.ids].some(id => Math.abs(at(id)) > 0.15); }, mode === 'sky' ? 'sky' : 'wet'), true, mode);
   }
 });
 

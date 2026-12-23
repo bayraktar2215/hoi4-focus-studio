@@ -4643,7 +4643,7 @@
   ];
   let hudParts = null;
   function forcesNow() {
-    const { game } = play, f = game.fuelView(), fuel = f && [short(Math.round(f.have)), f.dry > 0.01 ? T('Yetmiyor') : f.days !== null && f.days < 1000 ? T('{0} gün yeter', f.days) : '', 'down'], w = game.warKnown && game.country(game.tag).wars.length ? game.warView() : null, bad = w ? w.battles.filter(b => (b.mine === 'a' ? b.p : 1 - b.p) < 0.45).length : 0;
+    const { game } = play, f = game.fuelView(), fuel = f && [short(Math.round(f.have)), f.dry > 0.01 ? T('Yetmiyor') : f.days !== null && f.days < 180 ? T('{0} gün yeter', f.days) : '', 'down'], w = game.warKnown && game.country(game.tag).wars.length ? game.warView() : null, bad = w ? w.battles.filter(b => (b.mine === 'a' ? b.p : 1 - b.p) < 0.45).length : 0;
     return { fuel, army: [number.format(w ? w.divisions : game.army().divisions), w && w.battles.length ? T('{0} muharebe', w.battles.length) : '', w && bad > w.battles.length / 2 ? 'down' : 'up'] };
   }
   function drawHud(v) {

@@ -189,6 +189,18 @@ check('colonies weigh less than the homeland when a country gives up', () => {
   eq(lost(), 1, 'everything');
 });
 
+check('far lands of a country that gives up go to whoever fights on, not to the victor', () => {
+  const g = game('GER', '1939.8.14', 3, { ai: false, live: false }), all = data.GER.play.states.map(s => s.id);
+  g.setHistory(false);
+  g.setWar('ENG', true); g.setWar('HOL', true);
+  const far = all.filter(id => g.ownerOf(id) === 'HOL' && ['Surinam', 'Curaçao'].includes(g.nameOfState(id)));
+  eq(far.length, 2, 'lands far away');
+  for (const id of all) if (g.world.c.HOL.arm && g.world.c.HOL.arm[id]) delete g.world.c.HOL.arm[id];
+  for (let i = 0; i < 200 && !g.world.c.HOL.out; i++) pass(g, 1);
+  yes(g.world.c.HOL.out, 'Holland still stands');
+  yes(!far.some(id => g.holderOf(id) === 'GER'), `Germany holds ${far.filter(id => g.holderOf(id) === 'GER')}`);
+});
+
 (async () => {
   const ground = await readGround();
   for (const tag of ['TUR', 'GER', 'SWE']) data[tag].ground = ground;

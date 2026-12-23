@@ -797,6 +797,28 @@ check('a white peace gives everybody back what is theirs', () => {
   eq(g.country('AAA').arm[4], undefined, 'nobody stays behind');
 });
 
+check('troops leave the land of an ally who is one no more', () => {
+  const g = atWar({ mine: 6 });
+  g.run('create_faction = FRIENDS add_to_faction = BBB');
+  eq([g.relationTo('BBB'), g.sendTroops(3, 4, 4)], ['ally', 0], 'not in peace');
+  g.setHand(true);
+  g.setWar('CCC', true);
+  g.play(g.sendTroops(3, 4, 4));
+  eq(g.armySize(4), 4);
+  g.run('leave_faction = yes');
+  eq([g.relationTo('BBB'), g.armySize(4), g.armySize(1) + g.armySize(3)], ['other', 0, 6]);
+});
+
+check('troops that turn to another attack leave no empty battle behind', () => {
+  const g = atWar({ mine: 8, theirs: 4 });
+  g.setHand(true);
+  g.setWar('BBB', true);
+  g.play(g.sendTroops(3, 2, 2));
+  g.attackState(4);
+  g.sendTroops(3, 2);
+  eq(Object.keys(g.world.bat), []);
+});
+
 check('diplomacy: a justified war, a pact that stands in its way, an ally who comes along', () => {
   const g = atWar({ mine: 6, theirs: 2 }), can = (t, id) => { const d = g.dealings(t).find(x => x.id === id); return d ? !d.stop : null; };
   eq([can('BBB', 'justify'), can('BBB', 'war')], [false, null], 'no power yet');

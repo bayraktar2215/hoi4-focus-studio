@@ -871,6 +871,7 @@
       if (f) { f.in = f.in.filter(x => x !== t); if (!f.in.length) delete W.fac[c.fac]; else if (f.lead === t) f.lead = f.in[0]; }
       c.fac = '';
       pacts++;
+      if (warKnown) goHome();  // nobody stays with a friend of yesterday
     }
     function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { s.owner = t; delete s.con; owned = heldLists = null; worked = null; moves++; } }
     function annex(by, t) {
@@ -2017,7 +2018,7 @@
       }
       for (const [t, n] of nations) for (const x of n.wars || NONE) if (isTag(x) && ownedBy(t).length) { war(t, x); country(t).agg[x] = 1; }
     }
-    function setLord(t, lord, aut = '') { const c = country(t); c.lord = lord; c.aut = aut; pacts++; }
+    function setLord(t, lord, aut = '') { const c = country(t); c.lord = lord; c.aut = aut; pacts++; if (!lord && warKnown) goHome(); }
 
     /* the ground: which states touch, how far they lie apart, which have a coast */
     let ground = null, step = 1;
@@ -2378,6 +2379,8 @@
       return (W.dice >>> 0) / 4294967296;
     }
     // Goes for a state: marches in where nobody stands, or fights.
+    // Takes a stack out of its attack; without anybody left there is no battle.
+    function callOff(target, key) { const { from } = W.bat[target]; delete from[key]; if (!Object.keys(from).length) delete W.bat[target]; }
     function strikeAt(t, target, froms) {
       const c = country(t);
       if (!atWar(t, holder(target))) return false;
@@ -2392,7 +2395,7 @@
         return true;
       }
       const at = b || (W.bat[target] = { by: t, from: {}, d: W.day });
-      for (const id of ready) { const old = attackOf(t, id); if (old && old !== target) delete W.bat[old].from[`${t}@${id}`]; at.from[`${t}@${id}`] = 1; }
+      for (const id of ready) { const old = attackOf(t, id); if (old && old !== target) callOff(old, `${t}@${id}`); at.from[`${t}@${id}`] = 1; }
       return true;
     }
     const marchDays = (t, from, to, d) => { let sp = 99; for (const k in d) sp = Math.min(sp, mightOf(t, k).sp); return Math.max(1, Math.round(clamp(farOff(from, to), 0.5, 3) * 14 / Math.max(2, sp) / Math.max(0.3, 1 + mod(t, 'army_speed_factor')))); };
@@ -3139,11 +3142,11 @@
     function sendTroops(from, to, n = 99) {
       const c = country(tag), h = holder(to);
       if (checked !== W.day) muster();
-      if (!c.arm[from] || from === to || !(h === tag || allied(tag, h))) return 0;
+      if (!c.arm[from] || from === to || !friends(tag, h)) return 0;
       const side = sideOf(tag), a = side.root.get(from), b = side.root.get(to);
       if (ground && c.wars.length && a !== undefined && b !== undefined && a !== b && !(side.ports.has(a) && side.ports.has(b))) return 0;
       const old = attackOf(tag, from);
-      if (old) delete W.bat[old].from[`${tag}@${from}`];
+      if (old) callOff(old, `${tag}@${from}`);
       const days = march(tag, from, to, n);
       if (days) { c.mov[c.mov.length - 1].m = 1; pacts++; }
       return days;
@@ -3152,12 +3155,12 @@
       const v = groundView(id);
       if (!v || !v.enemy || !v.from.length) return false;
       const land = v.from.filter(x => !x.sea), list = (froms || (land.length ? land : v.from).map(x => x.id)).filter(x => v.from.some(y => y.id === x));
-      for (const x of list) { const old = attackOf(tag, x); if (old && old !== id) delete W.bat[old].from[`${tag}@${x}`]; }
+      for (const x of list) { const old = attackOf(tag, x); if (old && old !== id) callOff(old, `${tag}@${x}`); }
       const went = strikeAt(tag, id, list);
       if (went) pacts++;
       return went;
     }
-    function haltAttack(id) { const b = W.bat[id]; if (!b) return; for (const k of Object.keys(b.from)) if (k.startsWith(tag)) delete b.from[k]; if (!Object.keys(b.from).length) delete W.bat[id]; }
+    function haltAttack(id) { for (const k of Object.keys((W.bat[id] || { from: {} }).from)) if (k.startsWith(tag)) callOff(id, k); }
     function release(id) { const a = country(tag).arm[id]; if (a) delete a.m; }
 
     // The peace table as the player sees it. Prices are those before anything is taken.

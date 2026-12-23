@@ -1182,7 +1182,6 @@
  "Bir yıl öncesine dön": "Go back one year",
  "Birlik gönder: {0}": "Send troops: {0}",
  "Birlikler": "Troops",
- "Birlikler oraya gidemez. Yalnızca senin veya müttefiklerinin tuttuğu, ulaşılabilen eyaletlere gönderebilirsin.": "Troops cannot go there. You can only send them to states that you or your allies hold and that can be reached.",
  "Birlikler yola çıktı: {0}": "Troops on their way: {0}",
  "Bu eyalete saldır": "Attack this state",
  "Buradan saldır": "Attack from here",
@@ -1358,5 +1357,6 @@
  "Öteki ülkeler de ittifak kurar ve savaşır, ama kendi odak ağaçlarını oynamaz. Deniz ve hava savaşı yalnızca güç dengesi olarak hesaplanır.": "Other countries form factions and fight too, but they do not play their own focus trees. Sea and air war are only computed as a balance of power.",
  "Sağ tıkla": "Right-click",
  "Savaş haritasında seçtiğin tümenleri oraya gönder veya saldırt": "On the war map, send the picked divisions there or let them attack",
- "Savaş haritasında birden fazla yerdeki tümenleri seç": "On the war map, pick divisions in more than one place"
+ "Savaş haritasında birden fazla yerdeki tümenleri seç": "On the war map, pick divisions in more than one place",
+ "Birlikler oraya gidemez. Yalnızca kendi eyaletlerine ve birlikte savaştığın müttefiklerin ulaşılabilen eyaletlerine gönderebilirsin.": "Troops cannot go there. You can only send them to your own states and to those of allies you fight together with, where they can be reached."
 }

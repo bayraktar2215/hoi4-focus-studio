@@ -5658,7 +5658,7 @@
       else for (const id of from) if (g.sendTroops(id, to, atlas.half ? Math.max(1, g.armySize(id) >> 1) : 999)) went++;
     });
     if (went) toast(enemy ? T('Saldırı başladı: {0}', name) : T('Birlikler yola çıktı: {0}', name));
-    else toast(enemy ? T('Seçtiğin birlikler buraya saldıramaz. Komşu olmaları ve örgütlenmelerinin yerinde olması gerekir.') : T('Birlikler oraya gidemez. Yalnızca senin veya müttefiklerinin tuttuğu, ulaşılabilen eyaletlere gönderebilirsin.'), true);
+    else toast(enemy ? T('Seçtiğin birlikler buraya saldıramaz. Komşu olmaları ve örgütlenmelerinin yerinde olması gerekir.') : T('Birlikler oraya gidemez. Yalnızca kendi eyaletlerine ve birlikte savaştığın müttefiklerin ulaşılabilen eyaletlerine gönderebilirsin.'), true);
     pickTroops();
     drawPlay(true);
   }

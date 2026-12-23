@@ -102,7 +102,7 @@ def read_script(text: str, rel: str) -> dict:
             found["defs"] += [("modifier", k, line) for k, _v, line in root]
         elif folder == "common/opinion_modifiers":
             found["defs"] += [("opinion", n, at) for k, v, _line in root if k == "opinion_modifiers" and isinstance(v, list) for n, _body, at in v]
-    walk(root, found["refs"], top=True)
+    walk(root, found["refs"], top=folder == "events" or folder.startswith("events/"))
     found["code"] = modcode.read_code(root, folder)
     return found
 
@@ -172,7 +172,9 @@ def walk(items: list, refs: list, top: bool = False) -> None:
         kind = NAMED.get(k)
         if k == "random_events" and isinstance(v, list):
             refs += [("event", x, at) for _n, x, at in v if isinstance(x, str) and x != "0" and not CHANGES.search(x)]
-        if kind and not (top and k in EVENT_KINDS):  # at the top of a file it is the event itself
+        if k in ("attacker", "defender") and isinstance(v, list):  # of a border war: what happens at its end
+            refs += [("event", x, at) for key, x, at in v if key in ("on_win", "on_lose", "on_cancel") and isinstance(x, str) and x and not CHANGES.search(x)]
+        if kind and not (top and k in EVENT_KINDS):  # at the top of a file of events it is the event itself
             for word, at in named_in(v, kind[1], line):
                 word = word.removeprefix("sp:")
                 if word and not CHANGES.search(word):
@@ -439,7 +441,7 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
     for rel, found in scripts:
         issues += [["warn" if sure else "maybe", "no-tree", rel, line, name] for name, line, _parents in found["loose"] if name not in taken]
 
-    own = {kind: {name for _rel, found in scripts for k, name, _line in found["defs"] if k == kind} | set(known.get(kind, ())) for kind in ("effect", "trigger", "modifier", "building", "ideology")}
+    own = {kind: {name for _rel, found in scripts for k, name, _line in found["defs"] if k == kind} | set(known.get(kind, ())) for kind in ("effect", "trigger", "modifier", "building", "ideology", "character")}
     slips, used = modcode.judge(scripts, own, said or {})
     issues += slips
 

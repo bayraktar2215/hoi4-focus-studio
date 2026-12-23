@@ -506,6 +506,46 @@ class GameFolderTest(unittest.TestCase):
         issues = server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]
         self.assertEqual([i[2:] for i in issues if i[1] == "no-tree"], [["common/national_focus/a_shared.txt", 3, "SH_other"]])
 
+    def test_a_tree_goes_back_to_its_place_when_shared_focuses_stay_behind(self):
+        self.write(self.mod, {
+            "common/national_focus/a_shared.txt": "shared_focus = { id = SH_1 x = 4 y = 0 }\nshared_focus = { id = SH_2 x = -11 y = 1 relative_position_id = SH_1 prerequisite = { focus = SH_1 } }\n",
+            "common/national_focus/AAA_focus.txt": "focus_tree = { id = AAA_tree country = { factor = 0 modifier = { add = 10 tag = AAA } } shared_focus = SH_1\n focus = { id = AAA_1 x = 0 y = 0 } focus = { id = AAA_2 x = 4 y = 0 } }\n",
+        })
+        tree = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]["AAA"]
+        self.assertEqual({f["id"]: f["x"] for f in tree["focuses"]}, {"AAA_1": 7, "AAA_2": 11, "SH_1": 11, "SH_2": 0})
+        self.assertEqual(tree["shift"], [7, 0])
+
+    def test_a_country_gets_the_tree_that_is_meant_most_for_it(self):
+        tree = lambda name, country: f"focus_tree = {{ id = {name} country = {{ factor = 0 {country} }} focus = {{ id = {name}_f x = 0 y = 0 }} }}\n"
+        self.write(self.mod, {
+            "common/national_focus/BBB_focus.txt": tree("own", "modifier = { add = 5 tag = BBB }"), "common/national_focus/CCC_focus.txt": tree("small", "modifier = { add = 5 tag = CCC }"),
+            "common/national_focus/ZZZ_focus.txt": tree("large", "modifier = { add = 20 OR = { tag = ZZZ tag = BBB } } modifier = { add = 5 tag = CCC }"),
+        })
+        trees = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]
+        self.assertEqual([(server.tree_id(trees[t]["head"]), trees[t].get("like", "")) for t in ("ZZZ", "BBB", "CCC")], [("large", ""), ("large", "ZZZ"), ("small", "")])
+        self.assertIn("own", [server.tree_id(t["head"]) for t in trees.values()])  # still there, under another name
+
+    def test_the_checker_knows_people_tags_with_a_dot_and_capitals_and_reads_histories(self):
+        self.write(self.mod, {
+            "common/characters/c.txt": "characters = { AAA_dude = { name = AAA_dude } }\n",
+            "common/ideas/caps.txt": "ideas = { country = { loud = { modifier = { STABILITY_FACTOR = 0.1 MONTHLY_POPULATION = 0.1 no_such_thing = 1 } } } }\n",
+            "history/countries/AAA - A.txt": "country_event = q.22\n",
+            "events/q.txt": "add_namespace = q\n" + "".join(f"country_event = {{ id = q.{n} is_triggered_only = yes title = a option = {{ name = a }} }}\n" for n in (22, 23, 24, 25)),
+            "common/scripted_effects/e.txt": """try_all = {
+\tAAA_dude = { add_trait = { trait = x } no_such_command = yes }
+\tAAA_nobody = { set_country_flag = x }
+\tGER.overlord = { add_political_power = 1 }
+\tevery_country_with_original_tag = { original_tag_to_check = GER add_political_power = 1 }
+\tstart_border_war = { attacker = { state = 1 on_win = q.23 on_lose = q.24 } defender = { state = 2 on_win = q.99 on_cancel = q.24 } }
+}
+""",
+        })
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        issues = [i for i in server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]]
+        self.assertEqual(sorted((i[1], i[3], i[4]) for i in issues if i[2].endswith("effects/e.txt")), [("no-command", 2, "no_such_command"), ("no-command", 3, "AAA_nobody"), ("unknown", 6, "event")])
+        self.assertEqual([i[4] for i in issues if i[1] == "no-modifier"], ["no_such_thing"])
+        self.assertEqual([i[4] for i in issues if i[1] == "not-called" and i[4].startswith("q.")], ["q.25"])
+
     def test_the_continuous_focuses_of_a_country_reach_the_page(self):
         self.write(self.mod, {"common/continuous_focus/c.txt": """continuous_focus_palette = {
 \tid = ours country = { factor = 0 modifier = { add = 5 original_tag = TST } }

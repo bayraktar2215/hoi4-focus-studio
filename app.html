@@ -2776,7 +2776,7 @@
 
   function cloneFocus(f) {
     const srcTag = state.source === 'local' ? LOCAL : 'GitHub', from = state.refTag;
-    const created = { ...refToDraftNode(f), note: f.desc || `(${srcTag} · ${from}: ${f.id})`, cat: 'pol1', prereqs: [], prereqGroups: [], mutually: [] };
+    const created = { ...ofThisTree(refToDraftNode(f)), note: f.desc || `(${srcTag} · ${from}: ${f.id})`, cat: 'pol1', prereqs: [], prereqGroups: [], mutually: [] };
     switchTab('edit', { preserveView: true });
     const nodes = getActiveNodes();
     created.id = nodes.some(n => n.id === f.id) ? nextDraftId(state.draftTag) : f.id;
@@ -2808,6 +2808,7 @@
       baseRef: ref,
       baseSnapshot: deepCopy(cloned),
       head: tree.head || '',
+      ...(tree.shift ? { shift: tree.shift } : {}),
       updatedAt: Date.now(),
       nodes: cloned,
     };
@@ -2864,10 +2865,13 @@
     return created;
   }
 
+  // A copy belongs to the tree that it is put in, also when the first one is a shared focus.
+  function ofThisTree(f) { delete f.from; delete f.kind; return f; }
+
   function duplicateFocus(f) {
     const free = !hasHorizontalCollision(null, f.x + 2, f.y);
     const { id, x, y, ...rest } = deepCopy(f);
-    addFocus(free ? f.x + 2 : f.x, free ? f.y : f.y + 1, { ...rest, title: T('{0} (Kopya)', f.title), mutually: [] });
+    addFocus(free ? f.x + 2 : f.x, free ? f.y : f.y + 1, { ...ofThisTree(rest), title: T('{0} (Kopya)', f.title), mutually: [] });
   }
 
   function setIcon(f, sprite) {
@@ -2879,10 +2883,13 @@
     const id = wanted.trim().replace(/[^A-Za-z0-9_]/g, '_'), old = f.id;
     if (!id || id === old) return false;
     if (getActiveNodes().some(n => n.id === id)) { toast(T('Bu ID zaten kullanılıyor'), true); return false; }
+    if (f.from) { toast(T('Bu ortak odak {0} dosyasında; ID\'si yalnızca orada değişir. Kendi kopyanı istersen odağı çoğalt.', f.from.split('/').pop()), true); return false; }
     const swap = (list) => (list || []).map(x => (x === old ? id : x));
     const inScript = new RegExp(`(\\b(?:has_completed_focus|complete_national_focus|unlock_national_focus|uncomplete_national_focus|focus)\\s*=\\s*)${old}(?![\\w.])`, 'g');
     change(() => {
       f.id = id;
+      const draft = getActiveDraftObj();  // the head of the tree names its shared focuses
+      if (f.kind && draft.head) draft.head = draft.head.replace(new RegExp(`^(\\s*(?:shared|joint)_focus\\s*=\\s*"?)${old}(?="?\\s*$)`, 'gm'), `$1${id}`);
       for (const n of getActiveNodes()) {
         n.prereqs = swap(n.prereqs);
         if (Array.isArray(n.prereqGroups)) n.prereqGroups = n.prereqGroups.map(swap);
@@ -3170,7 +3177,7 @@
       // Links inside the branch point to the copies; links to focuses outside it stay as they are.
       const remap = (x) => idMap.get(x) || x;
       const clones = source.map(n => {
-        const c = { ...deepCopy(n), id: idMap.get(n.id), x: n.x + dx, title: T('{0} (Kopya)', n.title) };
+        const c = { ...ofThisTree(deepCopy(n)), id: idMap.get(n.id), x: n.x + dx, title: T('{0} (Kopya)', n.title) };
         setPrereqGroups(c, getPrereqGroups(n).map(g => g.map(remap)));
         c.mutually = (n.mutually || []).filter(m => idMap.has(m)).map(remap);
         return c;
@@ -4249,6 +4256,9 @@
     // Shared focuses of another file stay there: written twice, the game would not know which one counts.
     const away = nodes.filter(f => f.from), moved = away.filter((f) => { const own = (state.refData.trees[state.draftTag] || { focuses: [] }).focuses.find(x => x.id === f.id); return own && focusToHoi4(refToDraftNode(own), '') !== focusToHoi4(f, ''); });
     nodes = nodes.filter(f => !f.from);
+    // Shared focuses left of the first column move the whole tree to the right on screen; without them it goes back to its place.
+    const [right, down] = (away.length && dObj.shift || [0, 0]).map((n, i) => Math.min(n, ...nodes.map(f => (i ? f.y : f.x))));
+    if (right || down) nodes = nodes.map(f => ({ ...f, x: f.x - right, y: f.y - down }));
     const todo = nodes.filter(f => !(f.reward && f.reward.trim())).length;
     const notes = [];
     if (away.length) notes.push(T('{0} ortak odak kendi dosyasında kaldı: {1}', away.length, [...new Set(away.map(f => f.from.split('/').pop()))].join(', ')));
@@ -8454,7 +8464,7 @@
     if (!Array.isArray(nodes) || !nodes.length) { toast(T('İçe aktarılacak odak bulunamadı'), true); return false; }
     const cur = getActiveDraftObj();
     const old = new Map((mode === 'merge' ? cur.nodes : []).map(x => [x.id, x]));
-    const fresh = new Map();
+    const fresh = new Map(), shared = new Set(Object.values(state.refData.trees).flatMap(t => t.focuses.filter(x => x.from).map(x => `${x.id} ${x.from}`)));
     const reserved = new Set();
     for (const n of nodes) {
       if (!n || typeof n !== 'object') continue;
@@ -8473,6 +8483,9 @@
         available: String(n.available || ''), bypass: String(n.bypass || ''), hidden: Boolean(n.hidden),
       };
       delete f.desc;
+      // A shared focus stays in its own file only if the open mod has it there.
+      if (f.from && mode === 'merge' && !prev) ofThisTree(f);
+      else if (f.from && !shared.has(`${id} ${f.from}`)) delete f.from;
       const pre = Array.isArray(n.prereqs) ? n.prereqs : [];
       setPrereqGroups(f, Array.isArray(n.prereqGroups) && n.prereqGroups.length ? n.prereqGroups : pre.map(p => (Array.isArray(p) ? p : [p])));
       fresh.set(id, f);
@@ -8483,7 +8496,7 @@
       cur.nodes = [...new Map([...old, ...fresh]).values()];
     } else {
       const next = { baseRef: null, baseSnapshot: null, updatedAt: Date.now(), nodes: [...fresh.values()] };
-      for (const k of ['baseSource', 'baseRef', 'baseSnapshot', 'head', 'format']) if (meta && meta[k]) next[k] = meta[k];
+      for (const k of ['baseSource', 'baseRef', 'baseSnapshot', 'head', 'format', 'shift']) if (meta && meta[k]) next[k] = meta[k];
       state.drafts[state.draftTag] = next;
     }
     persistDraft(state.draftTag, { backup: true });

@@ -199,6 +199,8 @@
   const yes = () => true, no = () => false, never = () => null, nothing = () => {}, NOTHING = Object.freeze({});
 
   const NONE = [];
+  const hashOf = (text) => { let n = 7; for (let i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) % 9973; return n; };
+
   class Ctx {
     // s: THIS, r: ROOT, f: FROM, p: the context PREV leads to, more: FROM.FROM and further, t: temporary variables,
     // o: the outermost context, which keeps tg: the event targets that were saved on the way
@@ -331,7 +333,8 @@
       for (const g in known) leads[g] = { ...known[g], traits: [...known[g].traits] };
       return { men: Object.fromEntries(men.map(id => [id, 1])), leads };
     }
-    const country = (t) => W.c[t] || (W.c[t] = blank(t));
+    const country = (t) => W.c[t] || born(t);
+    function born(t) { W.c[t] = blank(t); if (pledges) { loose.add(t); factories.delete(t); } return W.c[t]; }
     const peek = (t) => W.c[t];
     const stateOf = (id) => W.s[id] || baseStates.get(id);
     function writeState(id) {
@@ -343,12 +346,12 @@
       }
       sums.delete(id); spare[0].delete(id);
       // Only who owns it and who holds it count it. When it changes hands, `moves` empties the rest.
-      factories.delete(s.owner); riches.delete(s.owner);
-      if (s.con) { factories.delete(s.con); riches.delete(s.con); }
+      respent(s.owner);
+      if (s.con) respent(s.con);
       return s;
     }
     let countedAt = -1;
-    const uncount = () => { factories.clear(); bare.clear(); riches.clear(); spare[1].clear(); spare[2].clear(); };
+    const uncount = () => { factories.clear(); bare.clear(); funders = null; riches.clear(); spare[1].clear(); spare[2].clear(); };
     const recount = () => { countedAt = moves; uncount(); };
     function ownedBy(t) {
       if (!owned) {
@@ -375,7 +378,9 @@
       if (stirring === null) { stirring = false; for (const id of baseStates.keys()) for (const x in stateOf(id).dyn || NOTHING) if (restless(x)) stirring = true; }
       if (stirring) { unsum(); uncount(); }
     };
-    const touch = (t) => { modifiers.delete(t); riches.delete(t); if (pledges) { factories.clear(); bare.clear(); } };
+    const touch = (t) => { modifiers.delete(t); riches.delete(t); if (pledges) loose.add(t); };
+    // The factories of a country are no longer the same, nor are those of whoever gets a part of them.
+    function respent(t) { riches.delete(t); if (funders && funders.has(t)) { factories.clear(); bare.clear(); } else { factories.delete(t); bare.delete(t); } }
     const OCCUPIED = 0.25;  // what an occupied state gives, before its people have settled down or risen up
     // Land that was taken and whose people belong to somebody else has cmp, how far they go along, and rst, how far they resist.
     const taken = (s) => s.cmp !== undefined || s.rst !== undefined;
@@ -419,6 +424,7 @@
 
     function factoriesOf(t) {
       if (countedAt !== moves) recount();
+      if (pledges && !asking && (!funders || loose.size)) seeFunders();
       let f = factories.get(t);
       if (f) return f;
       f = { civ: 0, mil: 0, nav: 0 };
@@ -451,15 +457,30 @@
     const pledges = [play.autonomy, play.ideas, play.traits].some(x => /(?:cic|mic)_to_(?:overlord|target)_factor/.test(JSON.stringify(x || {})));
     const bare = new Map();  // what everybody has before anything is sent
     const sends = (t, to, civ, own) => { const m = modifiersOf(t), k = civ ? 'cic' : 'mic'; return Math.floor(own[civ ? 'civ' : 'mil'] * clamp((country(t).lord === to ? m[`${k}_to_overlord_factor`] || 0 : 0) + (m[`${k}_to_target_factor@${to}`] || 0), 0, 1) + 1e-9); };
+    let funders = null;           // who gives factories away, and to whom how many, as text; null: to be looked up
+    const loose = new Set();     // whose modifiers have changed since then
+    function gives(t) {
+      const c = W.c[t], m = c && !c.gone ? modifiersOf(t) : NOTHING;
+      let said = c && c.lord && (m.cic_to_overlord_factor || m.mic_to_overlord_factor) ? `${c.lord} ${m.cic_to_overlord_factor} ${m.mic_to_overlord_factor}` : '';
+      for (const k in m) if (m[k] && (k.startsWith('cic_to_target_factor@') || k.startsWith('mic_to_target_factor@'))) said += ` ${k} ${m[k]}`;
+      return said;
+    }
+    // Only when such a gift has changed is everything counted again.
+    function seeFunders() {
+      const list = funders ? [...loose] : Object.keys(W.c);
+      let same = funders !== null;
+      if (!funders) funders = new Map();
+      loose.clear();
+      for (const t of list) { const now = gives(t); if (now !== (funders.get(t) || '')) { same = false; if (now) funders.set(t, now); else funders.delete(t); } }
+      if (!same) { factories.clear(); bare.clear(); }
+    }
     const bareOf = (t) => { if (!bare.has(t)) { factories.delete(t); factoriesOf(t); } return bare.get(t); };
     function pledged(t, f) {
       const own = { civ: f.civ, mil: f.mil };
       bare.set(t, own);
-      for (const x in W.c) {
-        if (x === t || W.c[x].gone) continue;
-        f.civ -= sends(t, x, true, own); f.mil -= sends(t, x, false, own);
-        const m = modifiersOf(x);
-        if (!(W.c[x].lord === t && (m.cic_to_overlord_factor || m.mic_to_overlord_factor)) && !m[`cic_to_target_factor@${t}`] && !m[`mic_to_target_factor@${t}`]) continue;
+      if (funders.has(t)) for (const x in W.c) if (x !== t && !W.c[x].gone) { f.civ -= sends(t, x, true, own); f.mil -= sends(t, x, false, own); }
+      for (const x of funders.keys()) {
+        if (x === t || !funders.get(x).includes(t)) continue;
         const theirs = bareOf(x);
         f.civ += sends(x, t, true, theirs); f.mil += sends(x, t, false, theirs);
       }
@@ -516,6 +537,7 @@
       if (c.spy) { for (const id in c.spy.up) for (const l of ((upgradesKnown.get(id) || NOTHING).levels || NONE).slice(0, c.spy.up[id])) add(l.mods, 'word', id); add(spyWorks(t), 'word', c.spy.job ? c.spy.job.id : ''); }
       if (c.fac && W.fac[c.fac] && W.fac[c.fac].r) for (const r of Object.values(W.fac[c.fac].r)) if (pactRules.has(r)) add(pactRules.get(r).mods, 'word', r);
     }
+    const moods = new Map();  // which conditional spirits each sum counts, see freshen
     function modifiersOf(t) {
       let sum = modifiers.get(t);
       if (sum) return sum;
@@ -524,6 +546,7 @@
       modifiers.set(t, sum);  // now already: a value may be a variable that asks for a modifier
       eachSource(t, (list) => { for (const [k, n] of list) { sum[k] = (sum[k] || 0) + n; if (k === 'consumer_goods_factor') goods *= 1 + n; } });
       sum.goods = goods;  // the factors of consumer goods multiply
+      if (moody) moods.set(t, spiritsHold(t));
       return sum;
     }
     const mod = (t, key) => modifiersOf(t)[key] || 0;
@@ -814,14 +837,23 @@
       const kept = (at.world ? WORLD_ARRAYS : GAME_ARRAYS)[at.key];
       return (kept && kept(at.context(c))) || NONE;
     };
+    const opened = new Set();
+    function saidBy(v) {
+      if (v.startsWith('constant:')) { const x = (play.constants || NOTHING)[v.slice(9)]; if (x === undefined) problem(T('Modda böyle bir sabit yok: {0}', v)); return x === undefined ? never : number(x); }
+      if (v.startsWith('mtth:')) { const x = (play.chances || NOTHING)[v.slice(5)]; if (x === undefined) problem(T('Modda böyle bir olasılık yok: {0}', v)); return x === undefined ? never : compiled(v, () => weight(parse(x), 1)); }
+      return never;
+    }
     // A constant stays a number; a name becomes a function that reads it.
     function number(v) {
       if (typeof v === 'number') return v;
       if (isNumber(v)) return Number(v);
       if (isList(v)) return v.length && v.every(e => e.k) ? sumOf(v) : never;
       if (v.startsWith('token:')) { const name = v.slice(6); return () => name; }  // the name of an idea, a focus or an ideology as a value
-      if (v.startsWith('constant:')) { const x = (play.constants || NOTHING)[v.slice(9)]; if (x === undefined) problem(T('Modda böyle bir sabit yok: {0}', v)); return x === undefined ? never : number(x); }
-      if (v.startsWith('mtth:')) { const x = (play.chances || NOTHING)[v.slice(5)]; if (x === undefined) problem(T('Modda böyle bir olasılık yok: {0}', v)); return x === undefined ? never : compiled(v, () => weight(parse(x), 1)); }
+      if (/^(?:constant|mtth):/.test(v)) {  // one that is made of itself has no value
+        if (opened.has(v)) { problem(T('Kendi kendini soran değer: {0}', v)); return never; }
+        opened.add(v);
+        try { return saidBy(v); } finally { opened.delete(v); }
+      }
       const cut = v.indexOf('^');
       if (cut > 0) {  // an element of a list, or its length
         const list = place(v.slice(0, cut)), index = v.slice(cut + 1), n = index === 'num' ? null : number(index);
@@ -1264,7 +1296,9 @@
     };
     // Commands that may stand among conditions: they count something out for the condition behind them.
     for (const k of ['add_to_temp_array', 'add_to_temp_variable', 'clamp_temp_variable', 'clear_temp_array', 'divide_temp_variable', 'find_highest_in_array', 'find_lowest_in_array', 'get_highest_scored_country_temp', 'get_sorted_scored_countries_temp', 'get_supply_vehicles_temp',
-      'modulo_temp_variable', 'multiply_temp_variable', 'print_variables', 'remove_from_temp_array', 'resize_temp_array', 'round_temp_variable', 'set_temp_variable_to_random', 'subtract_from_temp_variable']) TRIGGERS[k] = (v) => { const f = effect({ k, op: '=', v }); return (c) => { f(c); return true; }; };
+      'modulo_temp_variable', 'multiply_temp_variable', 'print_variables', 'remove_from_temp_array', 'resize_temp_array', 'round_temp_variable', 'subtract_from_temp_variable']) TRIGGERS[k] = (v) => { const f = effect({ k, op: '=', v }); return (c) => { f(c); return true; }; };
+    // A condition is also asked by whoever only looks. So its dice fall the same way all day long.
+    TRIGGERS.set_temp_variable_to_random = (v) => { const roll = effect({ k: 'set_temp_variable_to_random', op: '=', v }), by = hashOf(JSON.stringify(v)); return (c) => { const { seed } = W; W.seed = (Math.imul(W.day + by, 0x9E3779B1) ^ hashOf(String(c.s))) | 0; try { roll(c); } finally { W.seed = seed; } return true; }; };
     /* What the game counts by itself, for scripts to read: `num_core_states`, `opinion@GER`. Numbers with an unknown answer are null. */
     const leading = (c, but) => { const x = here(c); let best = ''; for (const g in x.pop) if (!(but === 'exclude_ruling_party' && g === x.gov) && (!best || x.pop[g] > x.pop[best])) best = g; return best; };
     const inThousands = (read) => (c, k) => { const n = read(c, k); return n === null || n === undefined ? null : n / 1000; };
@@ -1589,7 +1623,7 @@
     const items = (at, c, write, temp) => { const box = temp || `${at.key}^` in c.t ? c.t : write ? at.write(c) : at.read(c); return box[`${at.key}^`] || (write ? (box[`${at.key}^`] = [...listOf(at, c)]) : listOf(at, c)); };
     const listEffect = (temp, change) => (v) => {
       const [name, value] = isList(v) ? listAndValue(v) : [v], at = place(name || ''), n = value === undefined ? c => c.s : scoped(value), index = isList(v) && find(v, 'index') ? number(get(v, 'index')) : null;
-      return (c) => change(items(at, c, true, temp), valueOf(n, c), index === null ? null : valueOf(index, c));
+      return (c) => { const x = valueOf(n, c); if (value === undefined || (x !== undefined && x !== null)) change(items(at, c, true, temp), x, index === null ? null : valueOf(index, c)); };  // nobody is not put on a list
     };
     const LIST_EFFECTS = {
       add_to: (list, x, i) => { if (i === null) list.push(x); else list.splice(i, 0, x); }, clear: (list) => { list.length = 0; },
@@ -1677,7 +1711,7 @@
       add_political_power: amount((x, n) => { x.pp += n; }), set_political_power: amount((x, n) => { x.pp = n; }),
       add_stability: amount((x, n) => { x.st = clamp(x.st + n, 0, 1); }), set_stability: amount((x, n) => { x.st = n; }),
       add_war_support: amount((x, n) => { x.ws = clamp(x.ws + n, 0, 1); }), set_war_support: amount((x, n) => { x.ws = n; }),
-      add_manpower: amount((x, n) => { x.mp += n; }), add_command_power: amount((x, n) => { x.cp = clamp(x.cp + n, 0, 200); }),
+      add_manpower: amount((x, n) => { x.mp += n; }), add_command_power: amount((x, n, t) => { x.cp = clamp(x.cp + n, 0, mostCommand(t)); }),
       army_experience: amount((x, n) => { x.xp[0] = clamp(x.xp[0] + n, 0, 500); }), navy_experience: amount((x, n) => { x.xp[1] = clamp(x.xp[1] + n, 0, 500); }), air_experience: amount((x, n) => { x.xp[2] = clamp(x.xp[2] + n, 0, 500); }),
       set_army_experience: amount((x, n) => { x.xp[0] = n; }), set_navy_experience: amount((x, n) => { x.xp[1] = n; }), set_air_experience: amount((x, n) => { x.xp[2] = n; }),
       // The game counts fuel in units forty times as small.
@@ -1773,7 +1807,7 @@
       set_garrison_strength: v => { const n = number(v); return (c) => { const s = writeState(c.s); if (s) s.gar = clamp(valueOf(n, c) || 0, 0, 1); }; },
       add_resistance_target: v => { const n = number(isList(v) ? get(v, 'amount', '0') : v); return (c) => { const s = writeState(c.s); if (s) { s.sm = [...(s.sm || NONE), [[['resistance_target', (valueOf(n, c) || 0) / 100]], untilOf(v, c), ...(isList(v) && find(v, 'id') ? [get(v, 'id')] : [])]]; changed(s); } }; },
       remove_resistance_target: v => (c) => { const s = writeState(c.s); if (s && s.sm) { s.sm = s.sm.filter(m => m[2] === undefined || m[2] !== (isList(v) ? get(v, 'id', '') : v)); changed(s); } },
-      add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); factories.clear(); },
+      add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); respent(landlord(c)); },
       add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) { s.slots += valueOf(n, c) || 0; works++; } }; },
       set_state_category: v => (c) => { const s = writeState(c.s); if (!s) return; if (kindKnown(v)) { s.slots += slotsOfKind(v) - slotsOfKind(s.cat); s.cat = v; changed(s); } else problem(T('Bilinmeyen eyalet kategorisi: {0}', v)); },
       set_state_name: v => (c) => { const s = writeState(c.s); if (s) s.label = text(isList(v) ? '' : v) || (isList(v) ? s.label : v); },
@@ -1800,7 +1834,7 @@
         const t = toTag(get(v, 'target', '')), what = get(v, 'type', ''), n = number(get(v, 'expire', '0')), states = isList(get(v, 'generator')) ? words(get(v, 'generator')).map(who) : NONE;
         return (c) => { const days = valueOf(n, c) || 0; giveReason(landlord(c), t(c), what, states.map(s => s(c)).filter(id => stateOf(id)), days > 0 ? W.day + days : 0); };
       },
-      remove_wargoal: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v), what = isList(v) ? get(v, 'type', '') : ''; return c => dropReason(landlord(c), t(c), what === 'all' ? '' : what); },
+      remove_wargoal: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v), what = isList(v) ? get(v, 'type', '') : ''; return c => dropReason(landlord(c), t(c), what && what !== 'all' ? what : undefined); },
       annex_country: v => { const t = toTag(get(v, 'target', '')); return (c) => { const by = landlord(c), x = t(c); if (x && rivalOf(x) === by) reunite(by, x); else annex(by, x); }; },
       puppet: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), by = landlord(c); if (!x || x === by) return; for (const w of [...country(x).wars]) if (w === by || allied(by, w)) peace(x, w); if (country(x).fac && country(x).fac !== country(by).fac) leave(x); subdue(x, by, 'autonomy_puppet'); goHome(); looseEnds(); heed(); }; },
       set_autonomy: v => { const t = toTag(get(v, 'target', '')), a = get(v, 'autonomy_state', get(v, 'autonomous_state', '')); const ends = get(v, 'end_wars', 'yes') !== 'no', n = find(v, 'freedom_level') ? number(get(v, 'freedom_level')) : null;
@@ -1815,7 +1849,7 @@
         };
       },
       end_puppet: v => { const t = toTag(v); return (c) => { if (t(c)) setLord(t(c), ''); heed(); }; },
-      release: (v, bound) => { const t = toTag(v); return (c) => { const n = t(c); if (!n || n === landlord(c)) return; const x = country(n); x.gone = 0; x.born = 1; for (const id of [...ownedBy(landlord(c))]) if (stateOf(id).cores.includes(n) && !stateOf(id).cores.includes(landlord(c))) giveState(id, n); note('map', T('Bağımsız oldu: {0}', countryName(n))); if (warKnown) goHome(); if (bound !== true) onAction('on_release_as_free', n, landlord(c)); }; },
+      release: (v, bound) => { const t = toTag(v); return (c) => { const n = t(c); if (!n || n === landlord(c)) return; const x = country(n); x.gone = 0; x.born = 1; touch(n); for (const id of [...ownedBy(landlord(c))]) if (stateOf(id).cores.includes(n) && !stateOf(id).cores.includes(landlord(c))) giveState(id, n); note('map', T('Bağımsız oldu: {0}', countryName(n))); if (warKnown) goHome(); if (bound !== true) onAction('on_release_as_free', n, landlord(c)); }; },
       release_puppet: v => { const t = toTag(v), go = EFFECTS.release(v, true), sub = EFFECTS.puppet(v); return (c) => { go(c); sub(c); if (t(c)) onAction('on_release_as_puppet', t(c), landlord(c)); }; },
       create_faction: v => { const name = isList(v) ? get(v, 'name', '') : v; return (c) => { found(landlord(c), text(name, c) || name); heed(); }; },
       create_faction_from_template: v => EFFECTS.create_faction(isList(v) ? get(v, 'name', get(v, 'template', '')) : v),
@@ -1917,7 +1951,7 @@
     // A time in any of its units: { days = 10 months = 2 }
     const DAYS_IN = { hours: 1 / 24, days: 1, weeks: 7, months: 30, years: 365 };
     const spanOf = (v, usual = 0) => { const list = (isList(v) ? v : NONE).filter(e => DAYS_IN[e.k]).map(e => [number(e.v), DAYS_IN[e.k]]); return list.length ? c => list.reduce((n, [x, by]) => n + (valueOf(x, c) || 0) * by, 0) : () => usual; };
-    const putInto = (name, temp) => { const at = place(name); return (c, x) => { (temp ? c.t : at.write(c))[at.key] = x; }; };
+    const putInto = (name, temp, end = '') => { const at = place(name); return (c, x) => { (temp ? c.t : at.write(c))[at.key + end] = x; }; };
     const drawn = (v) => {
       const lo = number(get(v, 'min', '0')), hi = number(get(v, 'max', '1')), whole = get(v, 'integer') === 'yes', twice = get(v, 'distribution') === 'binomial';
       return (c) => { const a = valueOf(lo, c) || 0, b = valueOf(hi, c) ?? 1, x = a + (twice ? (random() + random()) / 2 : random()) * (b - a); return whole ? Math.floor(x) : x; };
@@ -2004,13 +2038,16 @@
     function giveReason(t, x, type = '', states = NONE, until = 0) {
       const c = country(t);
       if (!x || x === t) return;
+      const had = c.v[`wargoal@${x}`];
       c.v[`wargoal@${x}`] = 1;
-      const list = ((c.wg || NOTHING)[x] || NONE).filter(g => g.t !== type);
-      if (type || until || states.length) { c.wg = { ...c.wg, [x]: [...list, { t: type, g: [...states], u: until }] }; if (until) W.due = Math.min(W.due, until); }
+      // A plain reason, of no kind and without an end, is written down only beside another one.
+      const all = (c.wg || NOTHING)[x] || (had ? [{ t: '', g: [], u: 0 }] : NONE), old = all.find(g => g.t === type), list = all.filter(g => g !== old);
+      if (old) until = old.u && until ? Math.max(old.u, until) : 0;  // the longer one counts
+      if (type || until || states.length || list.length) { c.wg = { ...c.wg, [x]: [...list, { t: type, g: [...new Set([...(old ? old.g : NONE), ...states])], u: until }] }; if (until) W.due = Math.min(W.due, until); }
       onAction('on_generate_wargoal', t, x);
     }
-    function dropReason(t, x, type) {  // no type: all of them
-      const c = country(t), left = type ? ((c.wg || NOTHING)[x] || NONE).filter(g => g.t !== type) : NONE;
+    function dropReason(t, x, type) {  // type undefined: all of them
+      const c = country(t), left = type !== undefined ? ((c.wg || NOTHING)[x] || NONE).filter(g => g.t !== type) : NONE;
       if (c.wg) { c.wg = { ...c.wg, [x]: left }; if (!left.length) delete c.wg[x]; if (!Object.keys(c.wg).length) delete c.wg; }
       if (!left.length) delete c.v[`wargoal@${x}`];
     }
@@ -2078,7 +2115,7 @@
     const borderNamed = (v) => { const at = (k) => { const x = get(v, k); return who(isList(x) ? get(x, 'state', '0') : x || '0'); }, a = at('attacker'), d = at('defender'); return c => (W.bw || NONE).find(b => sameBorder(b, a(c), d(c))); };
     // A person made by a script: they are kept with the country, what they serve as as text.
     function makeMan(t, v) {
-      const id = get(v, 'token_base', '') || `made_${W.day}`, name = get(v, 'name', ''), x = country(t);
+      const id = get(v, 'token_base', '') || `made_${W.day}_${(W.made = (W.made || 0) + 1)}`, name = get(v, 'name', ''), x = country(t);
       x.men[id] = 1;
       writePerson(t, id).n = said(name) || personName(id);
       for (const e of all(v, 'advisor')) { const token = `${id}_${get(e.v, 'idea_token', get(e.v, 'slot', ''))}`; x.roles[token] = [id, e.v.filter(y => y.k !== 'idea_token').map(source).join(' ')]; }
@@ -2116,8 +2153,8 @@
       set_variable_to_random: drawInto(false), set_temp_variable_to_random: drawInto(true), randomize_temp_variable: drawInto(true), randomize_variable: drawInto(false), modulo_temp_variable: setVariable(VARIABLE.modulo, true),
       find_highest_in_array: farthest(1), find_lowest_in_array: farthest(-1), clear_global_event_targets: () => () => { W.tgt = {}; },
       ...Object.fromEntries([['', false], ['_temp', true]].flatMap(([end, temp]) => [
-        [`get_highest_scored_country${end}`, (v) => { const id = get(v, 'scorer', ''), name = get(v, 'var', 'highest_scored_country'); return (c) => { const best = ranked(id, c)[0]; c.t[name] = best ? best[0] : 0; }; }],
-        [`get_sorted_scored_countries${end}`, (v) => { const id = get(v, 'scorer', ''), a = get(v, 'array', 'sorted_country_list'), b = get(v, 'scores', 'country_list_scores'); return (c) => { const list = ranked(id, c); c.t[`${a}^`] = list.map(x => x[0]); c.t[`${b}^`] = list.map(x => x[1]); }; }],
+        [`get_highest_scored_country${end}`, (v) => { const id = get(v, 'scorer', ''), put = putInto(get(v, 'var', 'highest_scored_country'), temp); return (c) => { const best = ranked(id, c)[0]; put(c, best ? best[0] : 0); }; }],
+        [`get_sorted_scored_countries${end}`, (v) => { const id = get(v, 'scorer', ''), a = putInto(get(v, 'array', 'sorted_country_list'), temp, '^'), b = putInto(get(v, 'scores', 'country_list_scores'), temp, '^'); return (c) => { const list = ranked(id, c); a(c, list.map(x => x[0])); b(c, list.map(x => x[1])); }; }],
         [`get_supply_vehicles${end}`, (v) => { const put = putInto(get(v, 'var', ''), temp); return (c) => { put(c, get(v, 'need') === 'yes' ? 0 : inStock(here(c), trucks(v))); }; }],
       ])),
       every_collection_element: v => { const from = get(v, 'input', get(v, 'collection', 'game:scope')), list = collection(from), when = conditions(get(v, 'limit', NONE)), run = effects(without(v, 'input', 'collection', 'limit', 'tooltip')); return (c) => { for (const s of list(c) || NONE) { const x = into(c, s); if (when(x) !== false) run(x); } }; },
@@ -2194,7 +2231,7 @@
     function releaseOn(by, n, held2) {
       if (!n || n === by) return;
       const x = country(n), mine2 = [...new Set([...ownedBy(by), ...(held2 ? heldBy(by) : NONE)])];
-      x.gone = 0; x.born = 1;
+      x.gone = 0; x.born = 1; touch(n);
       for (const id of mine2) { const s = stateOf(id); if (s.cores.includes(n) && !s.cores.includes(by)) giveState(id, n); }
       if (!ownedBy(n).length) return;
       note('map', T('{0}, {1} ülkesinin kuklası oldu', countryName(n), countryName(by)));
@@ -5827,6 +5864,7 @@
       leave(t);
       for (const x in W.c) if (W.c[x].lord === t) setLord(x, '');
       Object.assign(c, { gone: 1, born: 0, lord: '', arm: {}, mov: [], out: 0 });
+      touch(t);
       W.mail = W.mail.filter(m => m.from !== t);
       posted = null; pacts++;
       if (said) note(near(t) || near(by) ? 'map' : 'world', said);
@@ -6207,7 +6245,7 @@
             for (const id of stacks) { owed += sizeOf(c.arm[id]) * 0.25; const n = Math.floor(owed + 0.5); if (n) { owed -= n; strike(t, split(t, id, n)); } }
           }
         }
-        factories.clear(); worked = null;
+        factories.clear(); bare.clear(); worked = null;
         return said(sign > 0 ? T('{0} güçlendirildi', name) : T('{0} zayıflatıldı', name));
       }
       if (what === 'rule') {
@@ -6258,7 +6296,7 @@
       if (allied(a, b)) { if (x.fac && x.fac === y.fac) quit(a); if (x.lord === b) setLord(a, ''); if (y.lord === a) setLord(b, ''); }
       const attack = [a, ...helpers(a, b)], defend = [b, ...helpers(b, a), ...Object.keys(W.c).filter(f => f !== a && f !== b && country(f).v[`guarantee@${b}`] && !allied(f, a) && ownedBy(f).length)];
       for (const p of attack) for (const q of new Set(defend)) if (p !== q && !attack.includes(q) && !atWar(p, q)) { war(p, q, !(p === a && q === b)); country(p).agg[q] = 1; }
-      dropReason(a, b, '');
+      dropReason(a, b);
       delete x.v[`pact@${b}`]; delete y.v[`pact@${a}`];
       for (const t of [...attack, ...defend]) { const c = country(t); c.at0 = W.day; if (t !== tag) raise(t); }
       x.sin = 1;
@@ -7009,12 +7047,16 @@
 
     const drifts = ideologies.map(g => [g, `${g}_drift`]);
     // to: the country it happens to (ROOT), from: the other one (FROM), more: what else it is about (FROM.FROM)
-    let telling = 0;
+    let telling = 0, told2 = 0;  // how deep, and how many in one go
     function onAction(name, to = tag, from = to, more = undefined, vars = undefined) {
       const list = calls.get(name);
       if (!list || !W.running) return;
-      if (telling > 25) { problem(T('Birbirini durmadan çağırıyor: {0}', name)); return; }
+      if (!telling) told2 = 0;
+      if (telling > 25 || ++told2 > 3000) { problem(T('Birbirini durmadan çağırıyor: {0}', name)); return; }
       telling++;
+      try { hearIt(name, list, to, from, more, vars); } finally { telling--; }
+    }
+    function hearIt(name, list, to, from, more, vars) {
       const x = to === tag && from === tag && !more ? self() : new Ctx(to, to, from, null, more);
       if (vars) Object.assign(x.t, vars);
       for (const body of list) for (const e of parse(body)) {
@@ -7024,14 +7066,13 @@
           if (i >= 0 && items[i].v !== '0') fire({ id: items[i].v, to, from, ...(more ? { more } : {}) });
         }
       }
-      telling--;
     }
 
     const [daily, weekly, monthly] = ['daily', 'weekly', 'monthly'].map(k => [`on_${k}`, `on_${k}_${tag}`]);
 
     /* every other country, where all of them play: their focuses and what they have under way each day, all the rest once a
        week. Every country has its own day of the week for that, and its own week of the month. */
-    const turnOf = once(t => [...t].reduce((n, x) => (n * 31 + x.charCodeAt(0)) % 9973, 7) % 84 + 1);
+    const turnOf = once(t => hashOf(t) % 84 + 1);
     const each = calls.has('on_daily'), eachOf = once(t => (calls.has(`on_daily_${t}`) ? 1 : 2));
     function othersDay() {
       for (const t of living()) {
@@ -7076,6 +7117,7 @@
       if (n % 4 === 1 && g.branches.length) findHidden(t);
       if (m.focus) { const f = g.byId.get(m.focus.id); if (!f || (f.cancels && !f.goesOn && f.ready !== yes && f.ready(x) === false)) m.focus = null; }
       if (g.skippable) for (const f of reachable(t)) if (f.bypass && f.autoBypass && !toCome(t, f) && skips(f, x, t)) finish(f, 'bypassed', t);
+      if (m.steady) { const s = steadies.get(m.steady); if (!s || barred(s, t) || s.ready(x) === false) carryOn('', t); }
       if (!m.focus && !c.out) takeFocus(t);
       if (c.que.length) construct(c, t, 7);
       planBuilding(t);
@@ -7100,7 +7142,25 @@
     }
 
     // Modifiers with a condition are looked at once a day, and after what somebody types.
-    const freshen = () => { if (anyAlive) { for (const t in W.c) { let old = false; for (const id in W.c[t].dyn) if (alive(id)) { old = true; break; } if (!old && moody) for (const id in W.c[t].ideas) { const i = ideaOf(id); if (i && i.when) { old = true; break; } } if (old) touch(t); } stir(); } };
+    const freshen = () => {
+      if (!anyAlive) return;
+      for (const t in W.c) {
+        let old = false;
+        for (const id in W.c[t].dyn) if (alive(id)) { old = true; break; }
+        if (!old && moody) {  // counted again only where an answer has changed since; what is not counted yet is counted now, so that a loaded game does the same
+          const now = spiritsHold(t);
+          if (now !== null) old = moods.get(t) !== now || !modifiers.has(t);
+        }
+        if (old) { touch(t); if (moody) modifiersOf(t); }
+      }
+      stir();
+    };
+    function spiritsHold(t) {  // which of its conditional spirits hold, as text; null: it has none
+      let said = null;
+      const c = W.c[t];
+      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.when) said = `${said || ''}${id}${i.when(self(t)) === false ? '-' : '+'}`; }
+      return said;
+    }
     const moody = Object.values(play.ideas || {}).some(i => /\bdo_effect\b/.test(i.body));  // spirits that count only while a condition holds
     const anyAlive = moody || Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
     // Dynamic modifiers go when their own condition says so.
@@ -7133,7 +7193,7 @@
       const { easy } = W;
       if (easy.free) plenty(me);
       me.pp = clamp(me.pp + politicalPower(tag).daily, -1000, 2000);
-      me.cp = clamp(me.cp + commandGain(tag), 0, 200);
+      me.cp = clamp(me.cp + commandGain(tag), 0, mostCommand(tag));
       const drift = modifiersOf(tag);
       fewer();
       fuelDay(tag, me, W.day % 3 === 0 || !me.fu);
@@ -7199,7 +7259,8 @@
         const c = W.c[t];
         for (const id in c.ideas) if (c.ideas[id]) { if (c.ideas[id] <= W.day) { dropIdea(t, id); if (t === tag) note('idea', T('Süresi doldu: {0}', plain(ideaName(id)))); } else W.due = Math.min(W.due, c.ideas[id]); }
         for (const id in c.dyn) if (c.dyn[id]) { if (c.dyn[id] <= W.day) { delete c.dyn[id]; touch(t); } else W.due = Math.min(W.due, c.dyn[id]); }
-        for (const x in c.wg || NOTHING) for (const g of c.wg[x]) if (g.u) { if (g.u <= W.day) { dropReason(t, x, g.t); if (t === tag) note('war', T('Savaş gerekçesinin süresi doldu: {0}', countryName(x))); onAction('on_wargoal_expire', x, t); } else W.due = Math.min(W.due, g.u); }
+        for (const [x, list] of Object.entries(c.wg || NOTHING)) for (const g of list) if (g.u && ((c.wg || NOTHING)[x] || NONE).includes(g)) {  // a script that hears of it may change the list
+          if (g.u <= W.day) { dropReason(t, x, g.t); if (t === tag) note('war', T('Savaş gerekçesinin süresi doldu: {0}', countryName(x))); onAction('on_wargoal_expire', x, t); } else W.due = Math.min(W.due, g.u); }
       }
       const over = (until) => { if (until && until > W.day) W.due = Math.min(W.due, until); return Boolean(until) && until <= W.day; };
       for (const id in W.s) {

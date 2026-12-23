@@ -1263,6 +1263,11 @@ def read_focuses(found: list[tuple[str, str]], loc: dict, sprite_map: dict) -> l
 
 def lay_out(raw: list[dict]) -> list[dict]:
     """The same focuses with their places on the tree: some are given relative to another focus."""
+    return placed(raw)[0]
+
+
+def placed(raw: list[dict]) -> tuple[list[dict], list[int]]:
+    """The focuses as lay_out gives them, and how far the tree was moved only because of shared focuses of other files."""
     items = [dict(f) for f in raw]
     by_id = {f["id"]: f for f in items}
     resolved = {}
@@ -1290,16 +1295,13 @@ def lay_out(raw: list[dict]) -> list[dict]:
         del it["rawY"]
         del it["rel"]
 
-    if items:
-        min_x = min(it["x"] for it in items)
-        min_y = min(it["y"] for it in items)
-        sx = -min_x if min_x < 0 else 0
-        sy = -min_y if min_y < 0 else 0
+    moved = [0, 0]
+    for n, axis in enumerate("xy"):
+        shift = max(0, -min((it[axis] for it in items), default=0))
+        moved[n] = shift - max(0, -min((it[axis] for it in items if "from" not in it), default=0))
         for it in items:
-            it["x"] += sx
-            it["y"] += sy
-
-    return items
+            it[axis] += shift
+    return items, moved
 
 
 _SHARED_RE = re.compile(r"^\s*(?:shared|joint)_focus\s*=\s*\"?([\w.\-]+)\"?\s*$", re.M)
@@ -1445,7 +1447,7 @@ def arrange_trees(files) -> dict[str, dict]:
     """The trees of all files: key -> tree. A country finds its own under its tag; its other trees go under their id or file name."""
     files = [(fp, trees, loose) for fp, (trees, loose) in files]
     home = {f["id"]: (fp, f) for fp, _trees, loose in files for f in loose if f.get("kind")}
-    found = []  # (tag, file, head, focuses, weight)
+    found = []  # (tag, file, head, focuses, weight, shift)
     used: set[str] = set()
     for fp, trees, loose in files:
         stem = Path(fp).stem
@@ -1458,25 +1460,32 @@ def arrange_trees(files) -> dict[str, dict]:
         for head, own in named:
             tag = tree_tag(stem if len(named) == 1 else "", head) if len(named) == 1 or _TAG_IN_HEAD_RE.search(head) else tree_tag(stem, head)
             if own:
-                found.append((tag, fp, head, lay_out(own), tree_weight(head, tag)))
+                focuses, shift = placed(own)
+                found.append((tag, fp, head, focuses, tree_weight(head, tag), shift))
     for fp, trees, loose in files:  # a file of shared focuses that no tree takes in is shown by itself
         if len(trees) != 1 and (left := [f for f in loose if f["id"] not in used]):
-            found.append((tree_tag(Path(fp).stem, ""), fp, "", lay_out(left), -1.0))
+            found.append((tree_tag(Path(fp).stem, ""), fp, "", lay_out(left), -1.0, [0, 0]))
     best = {}
     for entry in found:
         if entry[0] not in best or entry[4] > best[entry[0]][4]:
             best[entry[0]] = entry
+    # One tree can serve many countries: `country = { modifier = { add = 10 OR = { tag = A tag = B } } }`. The game takes
+    # the one that is meant most for a country, also where that has one of its own.
+    shared: dict[str, tuple] = {}  # country -> (weight, entry)
+    for entry in found:
+        for other in dict.fromkeys(_TAG_IN_HEAD_RE.findall(entry[2])):
+            weight = tree_weight(entry[2], other) if other != entry[0] else 0
+            if weight > max(0, best[other][4] if other in best else 0, shared[other][0] if other in shared else 0):
+                shared[other] = weight, entry
     result: dict[str, dict] = {}
     for entry in found:
-        tag, fp, head, focuses, _weight = entry
-        stem, first = Path(fp).stem, best[tag] is entry
+        tag, fp, head, focuses, _weight, shift = entry
+        stem, first = Path(fp).stem, best[tag] is entry and tag not in shared
         key = tag if first else next(k for k in (stem, tree_id(head), *(f"{stem}_{n}" for n in range(2, 999))) if k and k not in result and k not in best)
-        result[key] = {"tag": tag, "file": fp, "label": country_label(tag) if first else key, "head": head, "focuses": focuses}
-    # One tree can serve many countries: `country = { modifier = { add = 10 OR = { tag = A tag = B } } }`.
-    for tag, fp, head, focuses, weight in found:
-        for other in dict.fromkeys(_TAG_IN_HEAD_RE.findall(head)):
-            if other not in result and tree_weight(head, other) > 0:
-                result[other] = {"tag": other, "file": fp, "label": country_label(other), "head": head, "focuses": focuses, "like": next(k for k, t in result.items() if t["focuses"] is focuses)}
+        result[key] = {"tag": tag, "file": fp, "label": country_label(tag) if first else key, "head": head, "focuses": focuses, **({"shift": shift} if any(shift) else {})}
+    for other, (_weight, entry) in shared.items():
+        like = next(k for k, t in result.items() if t["focuses"] is entry[3])
+        result[other] = {**result[like], "tag": other, "label": country_label(other), "like": like}
     return result
 
 

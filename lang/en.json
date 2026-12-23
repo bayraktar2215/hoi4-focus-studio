@@ -2470,5 +2470,7 @@
  "{0} odak bitince açılır, bırakılana kadar sürer. Şimdiye kadar biten: {1}": "Open once {0} focuses are done, and go on until given up. Done so far: {1}",
  "{0} ortak odağı bitirdi: {1}": "{0} finished the joint focus: {1}",
  "{0} ortak odağını hiçbir ağaç almıyor. focus_tree içine shared_focus = {0} yaz": "No tree takes in the shared focus {0}. Write shared_focus = {0} inside a focus_tree",
- "Önce {0} odak bitir": "Finish {0} focuses first"
+ "Önce {0} odak bitir": "Finish {0} focuses first",
+ "Bu ortak odak {0} dosyasında; ID'si yalnızca orada değişir. Kendi kopyanı istersen odağı çoğalt.": "This shared focus is in {0}; its ID can only be changed there. Duplicate it if you want a copy of your own.",
+ "Kendi kendini soran değer: {0}": "A value that asks for itself: {0}"
 }

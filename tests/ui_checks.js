@@ -261,6 +261,25 @@ check('searching icons leaves the search of the tree alone', async (p) => {
   eq(await p.inputValue('#search-input'), 'focus');
 });
 
+check('copies of shared focuses belong to the tree and are exported, the shared ones stay in their file', async (p) => {
+  const from = 'common/national_focus/a_shared.txt', shared = { kind: 'shared_focus', from };
+  await useDraft(p, [node(1, 7, 0), node(2, 11, 0), node(3, 11, 1, shared), node(4, 0, 2, shared), node(5, 15, 0, { kind: 'shared_focus' })]);
+  const out = await p.evaluate(async () => {
+    const draft = getActiveDraftObj(), find = (id) => getActiveNodes().find(n => n.id === id);
+    draft.head = 'id = t\nshared_focus = TST_3\nshared_focus = TST_5\n'; draft.shift = [7, 0];
+    duplicateFocus(find('TST_3'));
+    const copy = getActiveNodes().at(-1), kept = [renameFocus(find('TST_3'), 'TST_x'), renameFocus(find('TST_5'), 'TST_mine')];
+    const { txt } = await prepareExport();
+    return { copy: [copy.from, copy.kind], kept, head: draft.head, ids: [...txt.matchAll(/^\t*id = (TST_\w+)[^]*?\bx = (\d+)/gm)].map(m => [m[1], Number(m[2])]), named: [...txt.matchAll(/shared_focus = (\w+)/g)].map(m => m[1]), id: copy.id };
+  });
+  eq([out.copy, out.kept], [[null, null], [false, true]]);
+  eq(out.head, 'id = t\nshared_focus = TST_3\nshared_focus = TST_mine\n');
+  eq(out.ids, [['TST_1', 0], ['TST_2', 4], [out.id, 6], ['TST_mine', 8]]);
+  eq(out.named, ['TST_3', 'TST_mine']);
+  // From a file: what the open mod does not have in that place becomes the tree's own.
+  eq(await p.evaluate(() => { importJson(JSON.stringify({ format: 2, head: 'id = t', nodes: getActiveNodes() }), 'replace'); return getActiveNodes().filter(n => n.from).length; }), 0);
+});
+
 check('a dropped draft file is imported after a question', async (p) => {
   await useDraft(p, [node(1, 4, 0)]);
   await p.evaluate((focus) => {

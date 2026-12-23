@@ -1977,6 +1977,91 @@ check('every modifier can be traced to where it comes from', () => {
   for (const x of g.ledger()) near(g.sums().mods[x.key] || 0, { stability_factor: 0, army_attack_factor: 0.15, operative_slot: 1 }[x.key], x.key);
 });
 
+check('what a subject builds counts for its overlord at once, as after loading', () => {
+  const play = twoLands({ autonomy: { autonomy_puppet: 'min_freedom_level = 0.4 modifier = { cic_to_overlord_factor = 0.25 }' } }), g = start([], { play });
+  g.run('puppet = BBB');
+  const before = g.sums().factories.civ;
+  g.run('3 = { add_extra_state_shared_building_slots = 12 add_building_construction = { type = industrial_complex level = 8 instant_build = yes } }');
+  const now = g.sums().factories.civ, h = start([], { play });
+  h.load(g.save());
+  eq([now > before, h.sums().factories.civ], [true, now]);
+  g.run('BBB = { set_autonomy = { target = BBB autonomy_state = autonomy_free } } end_puppet = BBB');
+  eq(g.sums().factories.civ, 3, 'and no more once it is free');
+});
+
+check('a reason for war that ends leaves the others, and scripts may change them meanwhile', () => {
+  const expire = ['on_wargoal_expire', 'effect = { FROM = { remove_wargoal = { target = BBB type = all } } }'];
+  const g = start([], { play: twoLands() });
+  g.world.c.AAA.v['wargoal@BBB'] = 1;  // justified: no kind, no end
+  g.run('create_wargoal = { target = BBB type = annex_everything expire = 5 }'); g.play(7);
+  eq(g.test('has_wargoal_against = BBB'), true);
+  g.run('remove_wargoal = { target = BBB type = all }');
+  eq(g.test('has_wargoal_against = BBB'), false);
+  const h = start([], { play: twoLands({ onActions: [expire] }) });
+  h.run('create_wargoal = { target = BBB type = annex_everything expire = 5 } create_wargoal = { target = BBB type = topple_government expire = 5 }'); h.play(7);
+  eq(h.test('has_wargoal_against = BBB'), false);
+});
+
+check('scripts that call each other, and values made of themselves, come to an end', () => {
+  const g = start([focus('A', { aiWillDo: 'base = mtth:a' })], { play: twoLands({ onActions: [['on_guarantee', 'effect = { give_guarantee = BBB give_guarantee = CCC }']], chances: { a: 'base = 1 modifier = { factor = mtth:a }' }, constants: { b: 'constant:b' } }) });
+  const t = Date.now();
+  g.run('give_guarantee = BBB');
+  eq([Date.now() - t < 2000, [...g.problems.keys()].some(x => /on_guarantee/.test(x))], [true, true]);
+  g.run('set_variable = { x = constant:b }');
+  eq(g.statuses(), ['open']);
+});
+
+check('a country of the computer gives up a continuous focus that it may no longer have', () => {
+  const g = world([{ tag: 'AAA', head: '', focuses: TEN }], { play: { palettes: ['id = p default = yes focus = { id = calm available = { NOT = { has_country_flag = shut } } modifier = { stability_factor = 0.2 } }'] }, options: { ai: true } });
+  g.play(1);
+  for (const f of TEN) g.world.c.AAA.done[f.id] = 1;
+  g.play(15);
+  eq(g.world.c.AAA.mind.steady, 'calm');
+  g.run('AAA = { set_country_flag = shut }'); g.play(8);
+  eq(g.world.c.AAA.mind.steady || '', '');
+});
+
+check('a spirit that counts only while a condition holds follows it day by day, also after loading', () => {
+  const play = { ideas: { proud: { cat: 'country', body: 'do_effect = { check_variable = { x > 2 } } modifier = { political_power_gain = 5 }' } } }, g = start([], { play }), gain = (x) => { const before = pp(x); x.play(1); return Math.round(pp(x) - before); };
+  g.run('add_ideas = proud'); eq([gain(g), gain(g)], [2, 2]);
+  g.run('set_variable = { x = 3 }'); eq([gain(g), gain(g)], [7, 7]);
+  const h = start([], { play }); h.load(g.save()); eq(gain(h), 7);
+  g.run('set_variable = { x = 1 }'); eq(gain(g), 2);
+});
+
+check('command power can be raised above its usual limit', () => {
+  const g = start([], { play: { ideas: { staff: { cat: 'country', body: 'modifier = { max_command_power = 100 }' } } } });
+  g.run('add_command_power = 500');
+  eq(g.view().command, 200);
+  g.run('add_ideas = staff add_command_power = 500');
+  eq(g.view().command, 300);
+});
+
+check('the best of a ranking stays in the variable that a script names', () => {
+  const g = start([], { play: twoLands({ scorers: { s2: 'targets = { target_root_trigger = { always = yes } targets = { BBB } targets_dynamic = no score = { base = 5 } }' } }) });
+  g.run('get_highest_scored_country = { scorer = s2 var = best }');
+  eq(g.test('has_variable = best'), true);
+  g.run('get_highest_scored_country_temp = { scorer = s2 var = other }');
+  eq(g.test('has_variable = other'), false);
+});
+
+check('whoever only looks draws no numbers', () => {
+  const g = start([focus('A', { available: 'set_temp_variable_to_random = { var = x min = 0 max = 10 } check_variable = { x > 5 }' })]), { seed } = g.world, first = g.statuses()[0];
+  eq([...new Set([1, 2, 3, 4, 5].map(() => g.statuses()[0]))], [first]);
+  eq(g.world.seed, seed);
+  const days = new Set();
+  for (let i = 0; i < 30; i++) { g.play(1); days.add(g.statuses()[0]); }
+  eq(days.size, 2, 'another day, another number');
+});
+
+check('two people made on one day are two, and nobody is put on a list', () => {
+  const g = start([]), n = Object.keys(g.world.c.AAA.men).length;
+  g.run('generate_character = { name = "One" advisor = { slot = political_advisor idea_token = one } } generate_character = { name = "Two" advisor = { slot = political_advisor idea_token = two } }');
+  eq(Object.keys(g.world.c.AAA.men).length - n, 2);
+  g.run('add_to_array = { array = global.x value = FROM.FROM } add_to_array = { array = global.x value = 4 }');
+  eq(g.world.gv['x^'], [4]);
+});
+
 const PALETTE = `id = common default = yes focus = { id = drill daily_cost = 2 modifier = { army_attack_factor = 0.1 } select_effect = { set_country_flag = drilling } cancel_effect = { clr_country_flag = drilling } }
   focus = { id = study available = { has_stability > 0.9 } modifier = { research_speed_factor = 0.1 } }`;
 const TEN = Array.from({ length: 11 }, (_, i) => ({ id: `F${i}`, x: i, y: 0, cost: 1, prereqs: [], mutually: [], reward: '' }));

@@ -26,7 +26,7 @@ CHANCE_WORDS = set("factor base add days months years hours value".split())
 # Between the commands or conditions of a block, but neither: how a loop runs, what a tooltip says.
 SETTINGS = set("""limit tooltip random_select_amount include_invisible prioritize chance seed log amount count break array value index
     start end compare add variable name icon generate_only seasonal text localization_key debug trait_name display_individual_scopes
-    original_tag origin_country has_name""".split())
+    original_tag original_tag_to_check origin_country has_name""".split())
 JOINERS = {"and", "or", "not", "if", "else", "else_if", "hidden_trigger", "hidden_effect", "custom_trigger_tooltip", "custom_override_tooltip", "count_triggers", "effect_tooltip", "random",
            "while_loop_effect", "for_loop_effect", "for_each_loop", "for_each_scope_loop", "any_of", "all_of", "any_of_scopes", "all_of_scopes", "random_scope_in_array"}
 SWITCHED = {"for_each_scope_loop", "any_of_scopes", "all_of_scopes", "random_scope_in_array"}  # in the scope of whatever stands in the list
@@ -46,6 +46,7 @@ IDEOLOGIES = {"democratic", "communism", "fascism", "neutrality"}
 HISTORY = set("capital oob set_oob set_naval_oob set_air_oob owner controller victory_points buildings set_convoys recruit_character".split())
 PUT_TOGETHER = re.compile(r"[\[\]@^?:]")
 TAG = re.compile(r"^[A-Z][A-Z0-9]{2}$")
+PERSON = re.compile(r"^[A-Z][A-Z0-9]{2}_\w+$")  # characters are named so, and their name leads to them
 DATE = re.compile(r"^\d+\.\d+\.\d+")
 MOST = 6  # lines kept of the same slip in one file
 
@@ -98,6 +99,9 @@ class Code:
                 self.block([e for e in v if e[0].lower() not in SETTINGS or e[0] == "limit"], kind, (*scopes, to))
                 continue
             self.use(kind, k, scopes[-1], line)
+            if isinstance(v, list) and PERSON.match(k):  # a person, or else `judge` says that nobody knows the name
+                self.block(v, kind, (*scopes, ""))
+                continue
             for key, inner, _at in v if isinstance(v, list) else []:  # what a command does later stands in its own block
                 if isinstance(inner, list) and (key in COMMANDS or key.startswith("on_")):
                     self.block(inner, "effect", ("",))
@@ -151,7 +155,7 @@ def scope_after(key: str, scopes: tuple):
         return "COUNTRY" if key not in ("AND", "NOT") else None
     if key.isdigit():
         return "STATE"
-    if key.startswith(("var:", "event_target:", "global_event_target:", "mio:", "sp:", "token:", "character:")) or "." in key and key.split(".")[0].lower() in HERE | TO_COUNTRY | {"capital"}:
+    if key.startswith(("var:", "event_target:", "global_event_target:", "mio:", "sp:", "token:", "character:")) or "." in key and (TAG.match(key.split(".")[0]) or key.split(".")[0].isdigit() or key.split(".")[0].lower() in HERE | TO_COUNTRY | {"capital"}):
         return ""
     low = key.lower()
     if low == "this":
@@ -254,7 +258,7 @@ def documented() -> dict:
         return {name: frozenset() if scopes == "any" else frozenset(scopes.split()) for scopes, names in part.items() for name in names.split()}
     patterns = "|".join(re.escape(p).replace("<", "\0").replace(">", "\1") for p in raw["modifierPatterns"])
     return {"effect": by_name(raw["effects"]), "trigger": by_name(raw["triggers"]), "modifier": set(raw["modifiers"].split()),
-            "pattern": re.compile("^(?:" + re.sub("\0[^\1]*\1", r"\\w+", patterns) + r"|modifier_army_sub_unit_\w+)$"), "moment": set(raw["onActions"].split())}
+            "pattern": re.compile("^(?:" + re.sub("\0[^\1]*\1", r"\\w+", patterns) + r"|modifier_army_sub_unit_\w+)$", re.I), "moment": set(raw["onActions"].split())}
 
 
 def judge(scripts: list, own: dict[str, set], said: dict[str, set]) -> tuple[list, dict]:
@@ -269,12 +273,13 @@ def judge(scripts: list, own: dict[str, set], said: dict[str, set]) -> tuple[lis
             close = difflib.get_close_matches(name, pool, 1, 0.84)
             near[kind, name] = close[0] if close else ""
         return near[kind, name]
-    lower = {kind: {n.lower() for n in names[kind]} for kind in ("effect", "trigger")}
+    lower = {kind: {n.lower() for n in names[kind]} for kind in ("effect", "trigger", "modifier")}
+    ours = {n.lower() for n in own.get("modifier", ())}
     for rel, found in scripts:
         for (kind, name, scope), (count, lines) in found.get("code", {}).items():
             def tell(level: str, what: str, *more) -> None:
                 issues.extend([level, what, rel, line, *more] for line in lines)
-            if name in own.get(kind, ()):
+            if name in own.get(kind, ()) or kind in ("effect", "trigger") and name in own.get("character", ()):
                 continue  # what the mod wrote itself is looked at where it is written
             if kind == "moment":
                 base = re.sub(r"_[A-Z][A-Z0-9]{2}$", "", name)
@@ -282,7 +287,8 @@ def judge(scripts: list, own: dict[str, set], said: dict[str, set]) -> tuple[lis
                     tell("bad" if closest(kind, base) else "maybe", "no-moment", name, closest(kind, base))
                     continue
             elif kind == "modifier":
-                if name not in names["modifier"] and not names["pattern"].match(name):
+                # The game reads the names of modifiers in capitals as well as in small letters.
+                if name.lower() not in lower[kind] and not names["pattern"].match(name) and name.lower() not in ours:
                     tell("bad" if closest(kind, name) else "maybe", "no-modifier", name, closest(kind, name))
                     continue
             else:

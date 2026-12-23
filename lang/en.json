@@ -668,7 +668,6 @@
  "Aynı ittifakta: {0}": "In a faction with {0}",
  "Açık eventin seçeneğini seç": "Choose an option of the open event",
  "Ağacı oyunu açmadan oyna": "Play the tree without opening the game",
- "Ağaç değişimi oynatılmıyor: {0}": "Switching trees is not played: {0}",
  "Barış": "Peace",
  "Barış yap": "Make peace",
  "Barış: {0}": "Peace with {0}",
@@ -2311,5 +2310,9 @@
  "ittifak kuralı": "faction rule",
  "ittifak şablonu": "faction template",
  "{0}: bu kuruluşta böyle bir özellik yok: {1}.": "{0}: this organization has no such trait: {1}.",
- "Kuruluşta bu özellik iki kez tanımlı: {0}": "The organization defines this trait twice: {0}"
+ "Kuruluşta bu özellik iki kez tanımlı: {0}": "The organization defines this trait twice: {0}",
+ "Bu odak ağacı modda yok: {0}": "The mod has no such focus tree: {0}",
+ "Odak ağacı değişti: {0}": "The focus tree changed: {0}",
+ "Odak ağacı: {0}": "Focus tree: {0}",
+ "Teknolojileri alınır: {0}": "Takes over the technologies of {0}"
 }

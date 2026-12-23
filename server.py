@@ -1374,6 +1374,10 @@ def tree_tag(stem: str, head: str) -> str:
     return m.group(1) if m else stem[:3].upper()
 
 
+def tree_id(head: str) -> str:
+    return next((v.strip('"') for k, _op, v, is_block in iter_entries(head) if k == "id" and not is_block), "")
+
+
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
     started = time.monotonic()
     descriptor = descriptor_time()
@@ -2428,6 +2432,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     picked: dict[str, dict] = {kind: {} for kind in kinds}
     picked["ideas"].update(hired)
     words: set[str] = set()
+    # The trees that a script can load, by their own id. The country of the page has its files in the texts already.
+    trees_by_id = {tree_id(t["head"]): t for t in bundle["trees"].values()}
+    loads: list[str] = []
     while texts:
         fresh = "\n".join(texts)
         texts = []
@@ -2437,6 +2444,10 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
             for name in new_words & library[kind].keys():
                 picked[kind][name] = library[kind][name]
                 texts.append(library[kind][name]["body"] if kind == "ideas" else library[kind][name])
+        for name in new_words & trees_by_id.keys():
+            loads.append(name)
+            if not full and trees_by_id[name]["tag"] != tag:
+                texts.append(json.dumps(trees_by_id[name]["focuses"], ensure_ascii=False))
         called = {eid: all_events[eid] for eid in new_words & all_events.keys() - events.keys()}
         missing = {w for w in new_words if _EVENT_ID_RE.fullmatch(w)} - all_events.keys()
         if missing and GAME_ROOT:
@@ -2517,6 +2528,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "bookmarks": library["bookmarks"],
         "onActions": on_actions,
         "events": list(events.values()),
+        "loads": sorted(loads),
         "ideaTags": library["ideaTags"],
         "buildings": library["buildings"],
         "stateCats": library["stateCats"],

@@ -774,7 +774,7 @@
       date: (v, op) => { const d = dayOf(v), f = COMPARE[op]; return () => f(W.day, d); },
       has_start_date: (v, op) => { const d = dayOf(v), f = COMPARE[op]; return () => f(W.start, d); },
       threat: (v, op) => check(op, () => W.threat / 100, v),
-      has_completed_focus: v => c => (landlord(c) === tag ? byId.has(v) || play.loc[v] ? Boolean(country(tag).done[v]) : false : peek(landlord(c)) && peek(landlord(c)).done[v] ? true : full ? false : null),
+      has_completed_focus: v => c => (landlord(c) === tag ? Boolean(country(tag).done[v]) : peek(landlord(c)) && peek(landlord(c)).done[v] ? true : full ? false : null),
       has_focus_tree: v => c => { const t = landlord(c); if (t !== tag && !full) return null; const { id } = groveOf(t); return !id || id === v; },
       focus_progress: v => { const p = find(v, 'progress') || { op: '>', v: '0' }, id = get(v, 'focus'); return c => minded(c, (x, t) => (x.done[id] ? COMPARE[p.op](1, Number(p.v)) : COMPARE[p.op](((mindOf(t).focus || NO_MIND).id === id ? mindOf(t).focus.p / mindOf(t).focus.need : 0), Number(p.v)))); },
       has_government: v => { const g = groupOf(v), t = isTag(v) || scopeKey(v) ? toTag(v) : null; return (c) => { const a = here(c).gov; if (!a) return null; return t ? a === country(t(c)).gov : a === g; }; },
@@ -826,6 +826,9 @@
       has_tech: v => c => { const t = landlord(c), r = words(v).every(x => here(c).tech[x] || (full && t !== tag && techs.has(x) && (techs.get(x).year || 0) <= W.day / 365)); return r ? true : (t === tag ? play.start : full) ? false : null; },
       has_dlc: () => () => W.dlc, is_historical_focus_on: v => yesNo(v, () => W.hist), is_ironman: v => yesNo(v, () => false), is_debug: v => yesNo(v, () => false),
       is_tutorial: v => yesNo(v, () => false), difficulty: (v, op) => check(op, () => 2, v), game_rules_allow_achievements: v => yesNo(v, () => false),
+      days_since_capitulated: (v, op) => check(op, c => (here(c).fell ? W.day - here(c).fell : 1e6), v),
+      num_researched_technologies: (v, op) => check(op, c => Object.keys(here(c).tech).length, v), can_research: v => c => (landlord(c) === tag ? researchable().includes(v) : null),
+      has_doctrine: v => c => Boolean(here(c).tech[v]),
       has_capitulated: v => yesNo(v, gaveUp), surrender_progress: (v, op) => check(op, losing, v),
       is_dynamic_country: v => yesNo(v, c => Boolean(here(c).was)), is_exiled: v => yesNo(v, gaveUp), is_government_in_exile: v => yesNo(v, gaveUp),
       has_civil_war: v => yesNo(v, c => Boolean(rivalOf(landlord(c)))), is_justifying_wargoal_against: v => { const t = toTag(v); return c => Boolean(W.just[landlord(c)]) && W.just[landlord(c)].on === t(c); },
@@ -1430,8 +1433,20 @@
       reverse_add_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const f = c => effect({ k: 'add_opinion_modifier', op: '=', v: [{ k: 'target', op: '=', v: landlord(c) }, { k: 'modifier', op: '=', v: id }] }); return c => { const x = t(c); if (x) f(c)(into(c, x)); }; },
       complete_national_focus: v => (c) => { const id = isList(v) ? get(v, 'focus', '') : v, t = landlord(c), f = (t === tag || full) && groveOf(t).byId.get(id); if (f || t === tag) finish(f, 'done', t); else here(c).done[id] = W.day; },
       unlock_national_focus: v => (c) => { const t = landlord(c), f = (t === tag || full) && groveOf(t).byId.get(v); if (f) { ownMind(t).open[f.id] = 1; frontiers.delete(t); } },
-      uncomplete_national_focus: v => (c) => { delete here(c).done[isList(v) ? get(v, 'focus', '') : v]; frontiers.delete(landlord(c)); },
-      mark_focus_tree_layout_dirty: () => c => findHidden(actor(c)), load_focus_tree: v => () => problem(T('Ağaç değişimi oynatılmıyor: {0}', isList(v) ? get(v, 'tree', '') : v)),
+      uncomplete_national_focus: v => (c) => {
+        const t = landlord(c), { done } = country(t), m = mindOf(t), first = isList(v) ? get(v, 'focus', '') : v, { byId } = groveOf(t), todo = [byId.get(first)].filter(Boolean);
+        delete done[first];
+        // With the children goes what has none of its parents left.
+        while (todo.length && isList(v) && get(v, 'uncomplete_children') === 'yes') for (const f of todo.pop().children) if (done[f.id] && !parentsDone(f, done, m)) { delete done[f.id]; todo.push(f); }
+        if (m.focus && byId.has(m.focus.id) && !parentsDone(byId.get(m.focus.id), done, m)) m.focus = null;
+        frontiers.delete(t);
+      },
+      mark_focus_tree_layout_dirty: () => c => findHidden(actor(c)), load_focus_tree: (v) => {
+        const id = isList(v) ? get(v, 'tree', '') : v, from = isList(v) && get(v, 'copy_completed_from') ? toTag(get(v, 'copy_completed_from')) : null, keep = isList(v) && get(v, 'keep_completed') === 'yes';
+        return c => loadTree(id, landlord(c), { keep, from: from ? from(c) : '' });
+      },
+      inherit_technology: v => { const t = toTag(v); return (c) => { const x = t(c); if (x) { Object.assign(here(c).tech, country(x).tech); touchTech(landlord(c)); } }; },
+      unit_leader_event: v => fireLater(v), set_occupation_law_where_available: v => effect({ k: 'set_occupation_law', op: '=', v }),
       activate_decision: v => c => takeDecision(v, true, actor(c)), remove_decision: v => c => endDecision(v, false, actor(c)), activate_mission: v => c => startMission(v, actor(c)),
       remove_mission: v => c => { delete ownMind(actor(c)).mis[v]; touch(actor(c)); }, activate_targeted_decision: v => c => { const t = toTag(get(v, 'target', '')); takeDecision(`${get(v, 'decision', '')}@${t(c)}`, true, actor(c)); },
       unlock_decision: () => nothing, activate_decision_category: () => nothing, unlock_decision_category: () => nothing,
@@ -2051,6 +2066,8 @@
       has_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && (f.g || NOTHING)[v]); }, has_completed_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && ((f.g || NOTHING)[v] || NOTHING).ok); },
       faction_goal_fulfillment: v => { const tests = v.filter(e => e.k === 'value').map(e => check(e.op, (c) => { const f = pactOf(landlord(c)); return f ? goalPart(f, get(v, 'goal', '')) : 0; }, e.v)); return (c) => { let r = true; for (const t of tests) { const x = t(c); if (x === false) return false; if (x === null) r = null; } return r; }; },
       faction_manifest_fulfillment: (v, op) => check(op, (c) => { const f = pactOf(landlord(c)); return f && f.man ? goalPart(f, f.man) : 0; }, v), has_faction_template: v => c => (pactOf(landlord(c)) || NOTHING).tpl === v,
+      faction_influence_ratio: (v, op) => check(op, c => { const inf = (pactOf(landlord(c)) || NOTHING).inf || NOTHING, all = Object.values(inf).reduce((a, b) => a + b, 0); return all ? (inf[landlord(c)] || 0) / all : 0; }, v),
+      faction_influence_rank: (v, op) => check(op, c => { const f = pactOf(landlord(c)), inf = (f || NOTHING).inf || NOTHING; return f ? 1 + f.in.filter(t => (inf[t] || 0) > (inf[landlord(c)] || 0)).length : 0; }, v),
       faction_influence_score: (v, op) => check(op, c => ((pactOf(landlord(c)) || NOTHING).inf || NOTHING)[landlord(c)] || 0, v), faction_power_projection: (v, op) => check(op, c => (pactOf(landlord(c)) || NOTHING).pow || 0, v), has_active_rule: v => c => Object.values((pactOf(landlord(c)) || NOTHING).r || NOTHING).includes(v),
     });
     const amountOf = (v) => number(isList(v) ? get(v, 'value', '0') : v), amountIn = (n, c) => valueOf(n, c) || 0;
@@ -2255,25 +2272,45 @@
     for (const f of focuses) for (const r of f.rivals) if (!r.rivals.includes(f)) r.rivals.push(f);  // the game reads one-sided ones like this too
     return { focuses, byId, skippable: focuses.some(f => f.bypass && f.autoBypass), branches: focuses.filter(f => f.allow) };
     }
-    const ours = { ...plant(data.focuses || []), id: get(parse(data.head || ''), 'id', '') }, { focuses, byId } = ours;
+    const treeId = (head) => get(parse(head || ''), 'id', '');
+    const ours = { ...plant(data.focuses || []), id: treeId(data.head) };
+    // A country may be given another tree while the game runs, see load_focus_tree. `woods`: those that the mod can load, by their id.
+    const treeOfMod = (id) => (data.woods || NOTHING)[id] || (data.trees || NONE).find(x => !x.ready && treeId(x.head) === id);
+    const woodland = once(id => { const x = treeOfMod(id); return x ? { ...plant(x.focuses), id } : NO_GROVE; });
+    const grove = () => groveOf(tag);
     /* The trees of the other countries: that of the mod, else the ready-made one: a branch that some have of their own and
        a part common to all. They are compiled when a country first looks at its tree. */
     const planted = once((n) => { const x = data.trees[n]; return plant(x.focuses, x.common ? 1000 : 0); });
     const NO_GROVE = { focuses: NONE, byId: new Map(), skippable: false, branches: NONE, ready: true, id: '' };
     const groves = new Map();
     function groveOf(t) {
-      if (t === tag) return ours;
+      if (t === tag) return W && W.tree ? woodland(W.tree) : ours;
       if (!full) return NO_GROVE;
-      const root = (peek(t) || {}).was || t;  // who breaks away in a civil war goes on with the same tree
+      const other = peek(t) || NOTHING;
+      if (other.tree) return woodland(other.tree);
+      const root = other.was || t;  // who breaks away in a civil war goes on with the same tree
       let g = groves.get(root);
       if (g) return g;
       const all = data.trees.map((x, n) => [x, n]), mod = all.find(([x]) => !x.ready && x.tag === root), parts = mod ? [mod] : all.filter(([x]) => x.ready && (x.tag === root || x.common)), some = parts.map(([, n]) => planted(n));
       g = !some.length ? NO_GROVE : {
         focuses: some.flatMap(x => x.focuses), byId: some.length === 1 ? some[0].byId : new Map(some.flatMap(x => [...x.byId])),
-        skippable: some.some(x => x.skippable), branches: some.flatMap(x => x.branches), ready: !mod, id: get(parse(parts[0][0].head || ''), 'id', ''),
+        skippable: some.some(x => x.skippable), branches: some.flatMap(x => x.branches), ready: !mod, id: treeId(parts[0][0].head),
       };
       groves.set(root, g);
       return g;
+    }
+    // What was finished stays known; in the new tree it counts only when asked for. A focus that both have goes on.
+    function loadTree(id, t, { keep = false, from = '' } = {}) {
+      if (t !== tag && !full) return;
+      const c = country(t), m = ownMind(t), root = t === tag ? ours.id : (delete c.tree, groveOf(t).id);
+      if (id !== root && !treeOfMod(id)) { problem(T('Bu odak ağacı modda yok: {0}', id)); return; }
+      if (t === tag) W.tree = id === root ? '' : id; else if (id !== root) c.tree = id;
+      const { focuses, byId } = groveOf(t), done = from ? country(from).done : keep ? c.done : NOTHING;
+      for (const f of focuses) { if (done[f.id]) c.done[f.id] = done[f.id]; else delete c.done[f.id]; delete m.byp[f.id]; delete m.open[f.id]; }
+      if (m.focus && !byId.has(m.focus.id)) m.focus = null;
+      findHidden(t);
+      touch(t);
+      if (t === tag) { note('focus', T('Odak ağacı değişti: {0}', id)); stops.push({ kind: 'tree', id }); }
     }
     // The states that a focus speaks of. The numbers in a random_list are chances, not states.
     const NAMES_STATE = /(^|_)state(_core|_claim|_owner|_controller)?$|^capital$/;  // not num_of_states or state_count
@@ -4599,7 +4636,7 @@
       if (c.out) return;
       if (rival && !country(rival).out && heldBy(rival).length) { reunite(rival, t); return; }
       if (isGreat(t) || peoplesOf(t) > 12e6) tell({ k: 'fall', a: t, b: strongest(c.wars.filter(x => !country(x).out)) || by, id: chief(t), n: W.day - Math.min(...c.wars.map(x => begun(t, x)), W.day), dead: Math.round(c.dead) });
-      c.out = 1; pacts++;
+      c.out = 1; c.fell = W.day; pacts++;
       if (t === tag) c.div = {};
       for (const id of Object.keys(c.arm)) dropStack(t, id);
       c.mov = [];
@@ -6110,12 +6147,12 @@
       if (techs.size && (W.ai || W.auto.tech)) planResearch();
 
       if (W.focus) {
-        const f = byId.get(W.focus.id), ok = f.ready === yes || easy.checks || f.ready(self()) !== false;
+        const f = grove().byId.get(W.focus.id), ok = f.ready === yes || easy.checks || f.ready(self()) !== false;
         if (easy.focus) W.focus.p = W.focus.need;
         if (!ok && f.cancels && !f.goesOn) { note('cancel', T('Koşul bozuldu, odak iptal: {0}', plain(f.title)), { id: f.id }); W.focus = null; stops.push({ kind: 'cancel', id: f.id }); }
         else if (ok || f.goesOn) { if (++W.focus.p >= W.focus.need) finish(f, 'done'); }
       }
-      if (ours.skippable) { const c = self(); for (const f of reachable()) if (f.bypass && f.autoBypass && f.bypass(c) === true) finish(f, 'bypassed'); }
+      if (grove().skippable) { const c = self(); for (const f of reachable()) if (f.bypass && f.autoBypass && f.bypass(c) === true) finish(f, 'bypassed'); }
 
       followUp(tag);
       if (starters.length) startMissions(tag, starters);
@@ -6127,7 +6164,7 @@
       if (W.day % 7 === 0) { onAction(weekly[0]); onAction(weekly[1]); }
       if (dateOf(W.day)[2] === 1) {
         onAction(monthly[0]); onAction(monthly[1]);
-        if (ours.branches.length) findHidden();
+        if (grove().branches.length) findHidden();
         if (me.elections && me.every && me.voted !== undefined && W.day - me.voted >= me.every * 30.4) { me.voted = W.day; note('gov', T('Seçim zamanı')); onAction('on_new_term_election'); }
       }
       if (W.day % 20 === 0 && natural.length) happen(tag, natural, 20);
@@ -6135,7 +6172,7 @@
       if (W.ai) {
         if (!W.focus) { const f = chooseFocus(); if (f) begin(f.id); }
         decide(tag);
-      } else if (!W.focus && !W.idle && focuses.length) { W.idle = 1; stops.push({ kind: 'idle' }); }
+      } else if (!W.focus && !W.idle && grove().focuses.length) { W.idle = 1; stops.push({ kind: 'idle' }); }
       if (W.focus) W.idle = 0;
     }
     function expire() {
@@ -6246,7 +6283,8 @@
       for (const id in W.s) { const b = baseStates.get(Number(id)); if (b) W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl }, ...W.s[id] }; else delete W.s[id]; }
       if (!W.great.length) rankPowers();
       // The mod may have changed since: what it no longer contains cannot go on.
-      if (W.focus && !byId.has(W.focus.id)) W.focus = null;
+      if (W.tree && !treeOfMod(W.tree)) W.tree = '';
+      if (W.focus && !grove().byId.has(W.focus.id)) W.focus = null;
       for (const m of [W, ...Object.values(W.c).map(c => c.mind).filter(Boolean)]) for (const list of [m.dec, m.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
       for (const c of Object.values(W.c)) if (c.spj) { const known = (id) => (play.projects || NOTHING)[id] !== undefined; c.spj.on = c.spj.on.filter(x => known(x.id)); c.spj.ask = c.spj.ask.filter(a => known(a.p)); }
       const old = W.v < 4;
@@ -6399,6 +6437,7 @@
       white_peace: (v, c) => [line(T('Barış: {0}', nameOf(isList(v) ? get(v, 'tag', '') : v, c)))], release: (v, c) => [line(T('Bağımsız olur: {0}', nameOf(v, c)))],
       create_country_leader: v => [line(T('Yeni lider: {0}', text(get(v, 'name', '')) || get(v, 'name', '')))], promote_character: v => { const id = isList(v) ? get(v, 'character', '') : v; return [line(T('Yeni lider: {0}', text(get(parse(play.characters[id] || ''), 'name', id)) || id))]; },
       complete_national_focus: v => [line(T('Odak hemen biter: {0}', focusName(isList(v) ? get(v, 'focus', '') : v)), 'good')], unlock_national_focus: v => [line(T('Odak açılır: {0}', focusName(v)), 'good')],
+      load_focus_tree: v => [line(T('Odak ağacı: {0}', isList(v) ? get(v, 'tree', '') : v))], inherit_technology: v => [line(T('Teknolojileri alınır: {0}', nameOf(v)), 'good')], unit_leader_event: v => [explainEvent(v)],
       set_technology: v => v.filter(e => e.k && e.k !== 'popup').map(e => line(T('Teknoloji: {0}', text(e.k) || e.k), 'good')),
       add_tech_bonus: v => [line(`${T('Araştırma')}: ${text(get(v, 'name', '')) || words(get(v, 'category', '')).join(', ')} ${find(v, 'bonus') ? share(Number(get(v, 'bonus', '0'))) : ''} ×${get(v, 'uses', '1')}`, 'good')],
       add_resource: v => { const n = constant(get(v, 'amount', '0')); return [line(`${resourceName(get(v, 'type', ''))}: ${signed(typeof n === 'number' ? n : 0)}`, typeof n === 'number' ? tone(n) : '')]; },
@@ -6596,7 +6635,8 @@
     // Everything that can happen in this country, one by one: { from, run }.
     function everyDeed() {
       const list = [];
-      for (const f of focuses) {
+      const woods = Object.keys(data.woods || NOTHING).filter(id => id !== ours.id).flatMap(id => woodland(id).focuses);  // those that a script can load
+      for (const f of [...grove().focuses, ...woods]) {
         list.push({ from: `focus:${f.id}`, run: () => f.reward(self()) });
         if (f.select !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.select(self()) });
         if (f.skipped !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.skipped(self()) });
@@ -6872,11 +6912,11 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, everyDeed, tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
+      ...institutions, look, changes, expect, strangeNames, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
       reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
       takeStops() { const s = stops; stops = []; return s; },
-      complete(id) { finish(byId.get(id), 'done'); },
+      complete(id) { finish(grove().byId.get(id), 'done'); },
       answer(i) { if (W.ask.length && i < eventOf(W.ask[0].id).options.length) choose(W.ask.shift(), i); },
       get pending() { return W.ask.length ? eventView(W.ask[0]) : null; },
       fireEvent(id) { fire({ id, to: tag, from: tag }); return events.has(id); },
@@ -7038,7 +7078,7 @@
           id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: kindName(s.cat), slots: own ? slotsOf(s) : s.slots, used,
           buildings: Object.entries(s.b).filter(([, n]) => n).map(([b, n]) => ({ id: b, name: buildingName(b), n })), resources: Object.entries(s.r || {}).filter(([, n]) => n).map(([r, n]) => ({ id: r, name: resourceName(r), n })),
           sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
-          queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
+          queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: grove().focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
         };
       },
       // One state with everything that can be tried on it, and where each number comes from.
@@ -7081,7 +7121,7 @@
         };
       },
       decisionNeeds: (id) => { const d = decisions.get(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d)); },
-      focusNeeds: (id) => { const f = byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
+      focusNeeds: (id) => { const f = grove().byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
       // States by name or number, those of the played country first.
       findStates(find = '', most = 14) {
         const own = [], other = [], q = find.trim().toLocaleLowerCase();

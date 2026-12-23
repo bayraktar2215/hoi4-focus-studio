@@ -630,6 +630,25 @@ class InstitutionsTest(unittest.TestCase):
         for kind in ("orgPolicies", "rewards", "specs", "agency", "alliances"):
             self.assertTrue(mine[kind] and mine[kind] == other[kind], kind)
 
+    def test_a_tree_that_a_script_loads_brings_what_it_needs(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            mod = Path(tmp) / "mod"
+            tree = lambda name, fid, reward: f"focus_tree = {{ id = {name} focus = {{ id = {fid} x = 0 y = 0 cost = 1 completion_reward = {{ {reward} }} }} }}"
+            for rel, text in {
+                "common/national_focus/TST_focus.txt": tree("first_tree", "TST_a", "country_event = tst.1"),
+                "common/national_focus/OTH_focus.txt": tree("second_tree", "OTH_a", "add_ideas = only_there"),
+                "common/national_focus/UNU_focus.txt": tree("third_tree", "UNU_a", "add_ideas = nobody_asks"),
+                "events/t.txt": "add_namespace = tst\ncountry_event = { id = tst.1 is_triggered_only = yes option = { name = a load_focus_tree = { tree = second_tree } } }",
+                "common/ideas/i.txt": "ideas = { country = { only_there = { modifier = { stability_factor = 0.1 } } nobody_asks = { } } }",
+            }.items():
+                (mod / rel).parent.mkdir(parents=True, exist_ok=True)
+                (mod / rel).write_text(text, encoding="utf-8")
+            server.configure({"gamePath": False, "readyWorld": False}, mod, Path(tmp), Path(tmp) / ".studio_token")
+            play = server.build_play_data("WORKTREE", server.build_ref_bundle("WORKTREE", ""), "TST")
+        self.assertIn("second_tree", play["loads"])
+        self.assertNotIn("third_tree", play["loads"])
+        self.assertEqual([i for i in ("only_there", "nobody_asks") if i in play["ideas"]], ["only_there"])
+
     def test_the_constants_of_a_file_are_put_in(self):
         body = self.play("DMO")["orgs"]["DMO_harbour_works_organization"]
         self.assertNotIn("@", body)

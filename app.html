@@ -4474,7 +4474,7 @@
     play.sprites = new Set(data.sprites);
     play.data = {
       play: data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
-      focuses: watching() ? [] : play.nodes.map(costed), ...(data.trees ? { trees: play.trees = treesOfAll(data.trees) } : {}),
+      woods: woodsOf(), focuses: watching() ? [] : play.nodes.map(costed), ...(data.trees ? { trees: play.trees = treesOfAll(data.trees) } : {}),
     };
     const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format, live: true, calm: play.calm });
     play.seed = (before && before.seed) || newSeed();
@@ -4482,6 +4482,7 @@
     if (!before && play.begin && !play.begin.history) game.setHistory(false);
     play.begin = null;
     play.game = game;
+    play.treeNow = '';
     closeFilm();
     Object.assign(play, { screens: null, screen: '', film: null, filmKept: null });
     play.points = [{ day: game.world.day, label: T('Oyunun başı'), s: game.save() }];
@@ -4749,6 +4750,7 @@
         if (!game.world.ai) go = false;
       } else if (s.kind === 'peace') { play.terms = fairTerms(); PLAY_ACTIONS.table(); }
       else if (s.kind === 'super') meetMoment(s);
+      else if (s.kind === 'tree' && !watching()) { play.goal = ''; toast(T('Odak ağacı değişti: {0}', s.id)); }
       else if (['project', 'prize', 'agency', 'goal'].includes(s.kind)) {
         const line = [...game.log].reverse().find(x => x.kind === 'org');
         if (s.kind === 'prize') { toast(T('Deneme bir sonuç verdi, seçimini bekliyor')); go = false; if (!play.game.world.ai && play.panel !== 'projects') openPanel('projects'); } else if (line && !watching()) toast(line.text);
@@ -5030,6 +5032,7 @@
     $('play-new').disabled = !game && !CFG.readyWorld;
     if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = $('play-inst').hidden = true; closeMap(); } return; }
     play.missed = false;
+    followTree();
     const watch = watching(), late = now || performance.now() - play.drawn > 240, changed = watch && atlas.open ? false : drawCards(), running = play.clock > 0;
     if (watch) { if (late) { drawWorldBar(); drawLook(); } } else {
       if (late) play.forces = forcesNow();
@@ -5753,7 +5756,7 @@
   function runTests(list = scenarios(), fill = '') {
     if (!list.length) return;
     if (play.testing) play.testing.terminate();
-    const worker = play.testing = new Worker('/sim.js'), { data } = play, end = () => { worker.terminate(); if (play.testing === worker) play.testing = null; drawLab(); };
+    const worker = play.testing = new Worker('/sim.js'), end = () => { worker.terminate(); if (play.testing === worker) play.testing = null; drawLab(); };
     worker.onerror = (e) => { toast(e.message || 'sim.js', true); end(); };
     worker.onmessage = ({ data: m }) => {
       if (m.progress !== undefined) return;
@@ -5763,7 +5766,7 @@
       const x = list[0], more = m.result[0].more.filter(q => fill === true || q.startsWith(`? ${fill} = {`)).slice(0, 40);
       if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(play.game.tag); runTests([x]); }
     };
-    worker.postMessage({ data, tests: true, options: { list: list.map(({ id, name, text, start }) => ({ id, name, text, start, write: Boolean(fill) })), words: DICT } });
+    worker.postMessage({ data: forWorker(list.map(x => x.text).join('\n')), tests: true, options: { list: list.map(({ id, name, text, start }) => ({ id, name, text, start, write: Boolean(fill) })), words: DICT } });
     drawLab();
   }
   function drawLab() {
@@ -5794,7 +5797,7 @@
     const worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
     worker.onerror = (e) => end(e.message || 'sim.js');
     worker.onmessage = ({ data: m }) => { if (m.progress !== undefined) return; end(m.error); if (m.result && play.game) keepScenario({ ...newTest(name, m.result), of: id }); };
-    worker.postMessage({ data: play.data, write: true, options: { kind, id, words: DICT } });
+    worker.postMessage({ data: forWorker(), write: true, options: { kind, id, words: DICT } });
   }
   // One for every focus that has none yet: what the mod does today, so that a later mistake shows.
   function writeTests() {
@@ -5814,7 +5817,7 @@
       end(m.error);
       if (m.result) runTests();
     };
-    worker.postMessage({ data: play.data, write: true, options: { kind: 'focus', list, words: DICT } });
+    worker.postMessage({ data: forWorker(), write: true, options: { kind: 'focus', list, words: DICT } });
     drawLab();
   }
   function labRun(code) { runLine(`${play.inputs.labState} = { ${code} }`); drawPanel(true); }
@@ -6742,7 +6745,7 @@
       if (play.src === 'mod' && names.length) try { result.places = await (await fetch(`/api/find?ref=${encodeURIComponent(state.ref)}&${names.map(n => `word=${encodeURIComponent(n)}`).join('&')}`)).json(); } catch (_) { /* then without the lines */ }
       done(result);
     };
-    worker.postMessage({ data, all: true, options: { words: DICT } });
+    worker.postMessage({ data: forWorker(), all: true, options: { words: DICT } });
   }
 
   const fileLine = (file, line) => `<span class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(file)}:${line}</span>`;
@@ -6977,7 +6980,7 @@
         drawPlay(true);
       };
       play.workers.push(worker);
-      worker.postMessage({ data: play.data, options: { runs, until, assume, words: DICT, seed: seed + first * 7919 } });
+      worker.postMessage({ data: forWorker(), options: { runs, until, assume, words: DICT, seed: seed + first * 7919 } });
       first += runs;
     }
     drawPlay(true);
@@ -7000,6 +7003,33 @@
 
   const draftNodes = (tree) => tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
   const costed = (f) => ({ ...f, cost: costOf(f), groups: f.prereqs });
+  // What load_focus_tree can plant, by the id of the tree. Only what is loaded is copied.
+  function headId({ head = '' }) {
+    for (let was; was !== head;) { was = head; head = head.replace(/\{[^{}]*\}/g, ' '); }
+    return (/\bid\s*=\s*"?([\w.-]+)/.exec(head) || [])[1] || '';
+  }
+  function woodsOf() {
+    const woods = {}, add = (t, nodes) => { const id = headId(t); if (id) woods[id] = { head: t.head, tree: t, get focuses() { return nodes(t).map(costed); } }; };
+    for (const t of Object.values(state.refData.trees)) if (isPlayable(t)) add(t, x => x.focuses);
+    if (play.mine) for (const t of Object.values(state.drafts)) if (isPlayable(t)) add(t, draftNodes);
+    return woods;
+  }
+  // What a worker is given: of those trees only the ones that a script names.
+  function forWorker(text = '') {
+    const { woods } = play.data, named = new Set([...(play.data.play.loads || []), ...Object.keys(woods).filter(id => text.includes(id))]);
+    return { ...play.data, woods: Object.fromEntries([...named].filter(id => woods[id]).map(id => [id, { head: woods[id].head, focuses: woods[id].focuses }])) };
+  }
+  // Another tree was loaded, or the time before that is back: its cards take the place of the old ones.
+  function followTree() {
+    const { game } = play, id = watching() ? '' : game.treeId();
+    if (id === play.treeNow) return;
+    const wood = play.data.woods[id];
+    play.treeNow = id;
+    play.nodes = wood ? (wood.tree.nodes ? draftNodes(wood.tree) : wood.tree.focuses) : playNodes();
+    play.shown = [];
+    clearPlan();
+    renderTree();
+  }
   // The trees that the others play: those of the mod, over them the drafts, and the ready-made ones for everybody else.
   function treesOfAll(ready) {
     const own = new Map();

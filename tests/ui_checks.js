@@ -1457,6 +1457,23 @@ check('a special project asks what its prototype shall bring, the agency grows a
   eq(await p.evaluate(() => play.game.pact().goals[0].ok), true);
 });
 
+check('a tree that is loaded while playing takes the place of the old one, and goes with the way back', async (p) => {
+  await playMod(p);
+  const ids = () => p.evaluate(() => [play.game.treeId(), play.nodes.map(n => n.id).slice(0, 2).join(), document.querySelectorAll('.focus-card').length > 0]), before = await ids();
+  await p.evaluate(() => {
+    const nodes = [0, 1].map(i => ({ ...state.refData.trees.DMO.focuses[0], id: `NEW_${i}`, title: `New ${i}`, x: i * 2, y: i, prereqs: i ? [['NEW_0']] : [], mutually: [], available: '', bypass: '', extra: [], reward: 'add_political_power = 5' }));
+    play.data.woods.second = { head: 'id = second', tree: { focuses: nodes }, get focuses() { return nodes.map(costed); } };
+    act('x', g => g.run('load_focus_tree = second'));
+  });
+  eq(await ids(), ['second', 'NEW_0,NEW_1', true]);
+  await p.evaluate(() => PLAY_ACTIONS.begin('NEW_0'));
+  await p.evaluate(() => advance(play.game.world.day + 400, false));
+  eq(await p.evaluate(() => play.game.status(play.game.byId.get('NEW_0'))), 'done');
+  eq(await p.evaluate(() => forWorker('NEW').woods.second === undefined && Boolean(forWorker('load second').woods.second.focuses[1].groups.length)), true, 'a worker gets only the trees it needs');
+  await p.evaluate(() => { while (play.points.length > 1 && play.game.treeId()) PLAY_ACTIONS.undo(); });
+  eq(await ids(), before);
+});
+
 check('a phone fits every page of the institutions', async (p) => {
   await playMod(p);
   eq(await p.isVisible('#play-inst'), true);

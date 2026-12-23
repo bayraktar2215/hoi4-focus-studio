@@ -15,13 +15,13 @@ const holds = (value, what) => { if (!value) throw new Error(what); };
 const focus = (id, more = {}) => ({ id, title: id, cost: 1, groups: [], mutually: [], available: '', bypass: '', reward: '', extra: [], ...more });
 const event = (id, more = {}) => ({ id, type: 'country_event', title: id, desc: '', picture: '', isTriggeredOnly: true, fireOnlyOnce: false, options: [{ label: 'ok', effect: '' }], extra: [], ...more });
 // A country with 50 % stability whose ruling party nobody supports, where political power grows by exactly 2 a day.
-const start = (focuses = [], { play = {}, events = [], options = {}, history = '' } = {}) => Sim.createGame({
+const start = (focuses = [], { play = {}, events = [], options = {}, history = '', more = {} } = {}) => Sim.createGame({
   play: {
     tag: 'AAA', hasGame: true, start: `capital = 1 set_stability = 0.5 set_war_support = 0.5 ${history || 'set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 }'}`, ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {},
     ideologies: {}, categories: {}, decisions: [], states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 } }],
     tags: ['AAA', 'BBB'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [], ...play,
   },
-  head: '', focuses, events, start: '1936.1.1',
+  head: '', focuses, events, start: '1936.1.1', ...more,
 }, { seed: 1, ...options }).reset();
 const pp = (g) => g.view().pp;
 const status = (g, ...ids) => ids.map(id => g.status(g.byId.get(id))).join(' ');
@@ -1661,6 +1661,36 @@ check('what the new systems change is told, can be expected and is saved', () =>
   h.load(g.save());
   eq(h.save(), g.save());
   eq(h.orgView('smiths').traits[0].state, 'done');
+});
+
+check('load_focus_tree plants another tree: what was done, what goes on, and the way back', () => {
+  const woods = { second: { head: 'id = second', focuses: [focus('A', { reward: 'add_political_power = 1000' }), focus('NEW', { groups: [['A']], cost: 5 })] } };
+  const g = start([focus('A'), focus('B', { cost: 5 })], { more: { head: 'id = first', woods } });
+  g.begin('A'); g.play(7); g.begin('B'); g.play(3);
+  const kept = g.save();
+  g.run('load_focus_tree = { tree = second keep_completed = yes }');
+  eq([g.treeId(), g.focuses.map(f => f.id), status(g, 'A', 'NEW'), g.world.focus], ['second', ['A', 'NEW'], 'done open', null], 'kept');
+  g.run('if = { limit = { has_focus_tree = second } set_country_flag = there }'); holds(g.world.c.AAA.fl.there, 'the condition does not know the tree');
+  g.begin('NEW'); g.play(35); eq(status(g, 'NEW'), 'done');
+  const later = g.save();
+  g.load(kept); eq([g.treeId(), g.world.focus.id, status(g, 'A', 'B')], ['', 'B', 'done active'], 'taken back');
+  g.load(later); eq([g.treeId(), status(g, 'A', 'NEW')], ['second', 'done done'], 'saved with the game');
+  g.run('load_focus_tree = first'); eq([g.treeId(), status(g, 'A', 'B')], ['', 'open open'], 'without keep_completed it begins anew');
+  g.run('load_focus_tree = nowhere'); eq(g.treeId(), ''); holds([...g.problems.keys()].join().includes('nowhere'), 'a tree that is not there is not told');
+});
+
+check('a focus is taken back with what hung on it', () => {
+  const g = start([focus('A'), focus('B', { groups: [['A']] }), focus('C', { groups: [['B', 'D']] }), focus('D')]);
+  for (const id of ['A', 'B', 'C', 'D']) g.complete(id);
+  g.run('uncomplete_national_focus = { focus = A uncomplete_children = yes }');
+  eq(status(g, 'A', 'B', 'C', 'D'), 'open locked done done');
+});
+
+check('technologies can be taken over, counted and asked for', () => {
+  const g = start([], { play: { techs: { a: { cost: 1, year: 1936, path: [] }, b: { cost: 1, year: 1936, path: [] } } } });
+  g.run('BBB = { set_technology = { a = 1 } } inherit_technology = BBB');
+  g.run('if = { limit = { has_tech = a num_researched_technologies = 1 can_research = b NOT = { can_research = a } days_since_capitulated > 9999 } set_country_flag = right }');
+  holds(g.world.c.AAA.fl.right, 'a condition was wrong');
 });
 
 let failed = 0;

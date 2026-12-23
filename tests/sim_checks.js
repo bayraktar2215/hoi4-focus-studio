@@ -1215,6 +1215,18 @@ check('who had a state on the first day of a later start is at home there', () =
   eq(Boolean(rule()), true, 'from the earlier start on it is foreign land');
 });
 
+check('who fights far from home takes land for the stronger friend that lives closer to it', () => {
+  const men = (list) => ({ at: Object.fromEntries(Object.entries(list).map(([id, n]) => [id, { Guard: n }])), t: { Guard: GUARD } });
+  // BBB lives in state 3 and has more factories, but no troops. CCC comes from state 7 and takes state 2 from DDD.
+  const g = atWar({ others: { BBB: men({}), CCC: men({ 3: 9 }), DDD: men({ 8: 1 }) } });
+  g.run('set_capital = { state = 3 } transfer_state = 3 create_faction = "West" add_to_faction = CCC', 'BBB');
+  g.run('transfer_state = 2', 'DDD');
+  for (const t of ['BBB', 'CCC']) g.run('declare_war_on = { target = DDD type = annex_everything }', t);
+  g.load(g.save());
+  until(g, () => g.holderOf(2) !== 'DDD', 60);
+  eq([g.log.some(x => /: CCC$/.test(x.text)) || g.country('CCC').sc > 0, g.country('BBB').sc > 0, g.holderOf(2)], [true, false, 'BBB']);
+});
+
 check('a core makes taken land its own', () => {
   const g = atWar();
   g.run('transfer_state = 7', 'AAA');

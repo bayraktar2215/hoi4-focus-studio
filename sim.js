@@ -2401,6 +2401,8 @@
       return Math.hypot(Math.min(dx, ground.w - dx), ground.y[i] - ground.y[j]);
     }
     const farOff = (a, b) => (ground ? apart(a, b) / step : 1);
+    // On the other side of the world: further than Moscow is from Tokyo.
+    const abroad = (home, id) => Boolean(ground && home) && apart(home, id) > ground.w * 0.3 && farOff(home, id) > 20;
     const terrainOf = (id) => (ground && ground.terrain && ground.terrain[ground.at.get(id)]) || 'plains';
     const coastal = (id) => coastAt[id] === 1;
     const REACH = 7;  // how far a landing can go, in states
@@ -3647,10 +3649,22 @@
       if (warKnown) for (const [x] of [...postedAt(id)]) stepBack(x, id);
       return true;
     }
+    // Who fights far from home takes land for the stronger friend that lives closer to it: no Japanese Champagne.
+    function keeper(id, t, old) {
+      const home = chief(t);
+      if (!ground || !home) return t;
+      let best = t, near = farOff(home, id) - 2;
+      for (const x of sideOf(t).with) {
+        if (x === t || !allied(x, t) || country(x).out || country(x).lord || !atWar(x, old) || factoriesOf(x).all <= factoriesOf(t).all) continue;
+        const seat = chief(x), d = seat ? farOff(seat, id) : Infinity;
+        if (d < near) { near = d; best = x; }
+      }
+      return best;
+    }
     function capture(id, t) {
       const s = stateOf(id), old = holder(id), home = s.owner, owner = country(home);
       // A state that belongs to a friend goes back to them. What a subject takes is held by the country it belongs to.
-      const lord = t !== tag && country(t).lord, to = s.owner !== t && !owner.out && (friends(t, s.owner) || owner.lord === t) ? s.owner : lord && !country(lord).out && atWar(lord, old) ? lord : t;
+      const lord = t !== tag && country(t).lord, to = s.owner !== t && !owner.out && (friends(t, s.owner) || owner.lord === t) ? s.owner : lord && !country(lord).out && atWar(lord, old) ? lord : t === tag ? t : keeper(id, t, old);
       if (!setHolder(id, to)) return;
       country(t).sc += worthOf(s) + (s.b.industrial_complex || 0) + (s.b.arms_factory || 0);
       delete W.bat[id];
@@ -3699,10 +3713,15 @@
         for (let i = 0; i < line.length; i++) for (const n of nearTo.get(line[i]) || NONE) if (mine.has(n) && !taken.has(n)) { taken.set(n, taken.get(line[i])); line.push(n); }
       }
       const beside = ground ? Object.keys(W.c).filter(x => x !== t && x !== tag && !W.c[x].out && !atWar(x, t) && W.c[x].wars.some(w => c.wars.includes(w)) && heldBy(x).length) : NONE;
-      const heir = strongest(beside.filter(x => allied(t, x))) || strongest(beside), victor = strongest(c.wars.filter(w => !country(w).out && (w === by || allied(w, by)))) || by;
+      const kin = beside.filter(x => allied(t, x)), victor = strongest(c.wars.filter(w => !country(w).out && (w === by || allied(w, by)))) || by;
+      // The strongest friend on this side of the world; a far one only where the victor is as far away.
+      const heirOf = (id) => {
+        const close = (x) => !abroad(chief(x), id);
+        return strongest(kin.filter(close)) || strongest(beside.filter(close)) || (close(victor) ? victor : strongest(kin) || strongest(beside) || victor);
+      };
       // Where an ally's troops stand, the ally holds on; nobody else's stay behind.
       for (const id of mine) {
-        const next = taken.get(id) || heir || victor, guests = postedAt(id).filter(([x]) => x !== next && atWar(x, next)).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
+        const next = taken.get(id) || heirOf(id), guests = postedAt(id).filter(([x]) => x !== next && atWar(x, next)).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
         setHolder(id, guests.length ? guests[0][0] : next);
       }
       country(by).sc += 10;
@@ -4082,19 +4101,21 @@
       // Where divisions are wanted
       const want = new Map(), root = side.root, ours = new Set(free.map(f => root[f.id])), sails = side.ports.size > 0;
       let sum = 0;
+      const home = chief(t);
       const ask = (id, w) => { if (!w || !(ours.has(root[id]) || (sails && side.ports.has(root[id])))) return; want.set(id, (want.get(id) || 0) + w); sum += w; };
       for (const f of side.front) {
+        const mine = holder(f.id) === t;
+        if (!mine && abroad(home, f.id)) continue;  // no troops of Japan for the fronts of its friends in Europe
         let foes = 0, worth = 0;
         for (const x of f.foes) {
           const there = postedAt(x);
           for (let i = 0; i < there.length; i++) { const y = there[i][0], a = there[i][1]; if (side.foes.has(y)) foes += sizeOf(a) * (0.3 + 0.7 * a.h) / Math.max(1, sideOfFoe(y, x)); }
           worth = Math.max(worth, worthOf(stateOf(x)));
         }
-        ask(f.id, (1 + foes + worth / 12) * (holder(f.id) === t ? 1 : side.with.size > 1 && country(t).lord !== holder(f.id) ? 0.6 : 1));
+        ask(f.id, (1 + foes + worth / 12) * (mine ? 1 : side.with.size > 1 && country(t).lord !== holder(f.id) ? 0.6 : 1));
       }
       const landFront = sum > 0;
       for (const id of shoresOf(side).by.get(t) || NONE) if (!side.hot.has(id)) ask(id, landFront ? 0.25 + worthOf(stateOf(id)) / 60 : 1 + worthOf(stateOf(id)) / 20);
-      const home = chief(t);
       if (home) ask(home, landFront ? 0.5 : 1);
       if (!sum) return;
       const way = onTheWay();

@@ -1318,6 +1318,161 @@ check('the life of the other countries can be stopped and started', () => {
   eq(g.world.live, 0);
 });
 
+
+/* ----- states in detail */
+
+const land = (more = {}) => ({ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 }, p: '11 12 13', sea: '12', tw: [['11', 5], ['12', 1]], ...more });
+const plot = (state = {}, play = {}, more = {}) => start([], { play: { states: [land(state)], ...play }, ...more });
+const lab = (g) => g.stateLab(1);
+const work = (g, b) => lab(g).works.find(x => x.b === b);
+
+check('a state has the places of its category, more from scripts, and the shares of modifiers', () => {
+  const g = plot({}, { stateCats: { city: 'local_building_slots = 7 local_manpower = 0.5', town: 'local_building_slots = 3' }, ideas: { plan: { cat: 'country', law: false, body: 'modifier = { global_building_slots_factor = 0.2 }' } } });
+  eq([lab(g).places.total, lab(g).places.used], [7, 4]);
+  g.run('1 = { add_extra_state_shared_building_slots = 3 }');
+  eq(lab(g).places.total, 10, 'three more');
+  g.run('add_ideas = plan');
+  eq([lab(g).places.total, lab(g).places.parts.map(x => x.f || x.n)], [12, [7, 3, 0.2]], 'a fifth more');
+  g.run('1 = { set_state_category = town }');
+  eq([lab(g).places.total, g.test('1 = { has_state_category = town }')], [7, true], 'a smaller category');
+  g.run('1 = { add_extra_state_shared_building_slots = 90 }');
+  eq(lab(g).places.total, 25, 'the limit of the game');
+  g.run('1 = { set_state_category = moon }');
+  eq([lab(g).cat, [...g.problems.keys()].length], ['town', 1], 'an unknown category');
+});
+
+check('the places are filled one by one: standing, damaged, under construction, free, locked', () => {
+  const g = plot();
+  g.run('1 = { damage_building = { type = industrial_complex damage = 1.5 } }');
+  g.order('arms_factory', 1, 1);
+  const n = lab(g).cells.reduce((o, c) => ({ ...o, [c.k]: (o[c.k] || 0) + 1 }), {});
+  eq(n, { full: 2, hurt: 2, busy: 1, free: 1, shut: 19 });
+});
+
+check('without a free place nothing is built, and it is told', () => {
+  const g = plot();
+  g.run('1 = { add_building_construction = { type = arms_factory level = 5 instant_build = yes } }');
+  eq([g.stateOf(1).b.arms_factory, [...g.problems.keys()].length], [2, 1], 'two places were left');
+  g.run('1 = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = arms_factory level = 1 instant_build = yes } }');
+  eq([g.stateOf(1).b.arms_factory, g.problems.size], [3, 1]);
+  eq([g.test('1 = { free_building_slots = { building = arms_factory size > 0 } }'), g.test('1 = { free_building_slots = { building = arms_factory size > 0 include_locked = yes } }')], [false, true], 'locked ones count when asked for');
+});
+
+check('without instant_build a building joins the queue', () => {
+  const g = plot();
+  g.run('1 = { add_building_construction = { type = arms_factory level = 1 } }');
+  eq([g.stateOf(1).b.arms_factory || 0, lab(g).line.map(q => [q.b, q.n])], [0, [['arms_factory', 1]]]);
+  g.setEasy('build', true);
+  g.day();
+  eq([g.stateOf(1).b.arms_factory, lab(g).line.length], [1, 0], 'at once in the laboratory');
+});
+
+check('a building in a province stands there: ports by the sea, forts where the script says', () => {
+  const g = plot();
+  g.run('1 = { add_building_construction = { type = bunker level = 3 province = 13 instant_build = yes } add_building_construction = { type = naval_base level = 2 instant_build = yes } }');
+  eq(g.stateOf(1).pb, { 13: { bunker: 3 }, 12: { naval_base: 2 } });
+  g.run('1 = { add_building_construction = { type = coastal_bunker level = 1 province = { all_provinces = yes limit_to_coastal = yes } instant_build = yes } }');
+  eq(g.stateOf(1).pb[12], { naval_base: 2, coastal_bunker: 1 });
+  eq([g.test('1 = { any_province_building_level = { province = { id = 13 } building = bunker level > 2 } }'), g.test('1 = { any_province_building_level = { province = { id = 11 } building = bunker level > 0 } }')], [true, false]);
+  g.run('1 = { remove_building = { type = bunker level = 3 province = 13 } }');
+  eq([g.stateOf(1).pb[13], g.stateOf(1).b.bunker], [undefined, undefined]);
+});
+
+check('a damaged building does not work until it is repaired', () => {
+  const g = plot({ b: { industrial_complex: 6 } });
+  eq(g.view().factories.civ, 6);
+  g.run('1 = { damage_building = { type = industrial_complex damage = 2 } }');
+  eq([g.view().factories.civ, g.test('1 = { non_damaged_building_level = { building = industrial_complex level < 5 } }'), g.test('has_damaged_buildings = yes')], [4, true, true]);
+  const saved = g.save();
+  let days = 0;
+  while (g.stateOf(1).dm && days++ < 500) g.day();
+  eq([g.view().factories.civ, days < 500, g.world.dmg], [6, true, {}], 'as good as new');
+  g.load(saved);
+  for (let i = 0; i < days; i++) g.day();
+  eq(g.view().factories.civ, 6, 'the same after loading');
+});
+
+check('modifiers of a state are used where they belong and end on their day', () => {
+  const g = plot({ r: { steel: 10 } }, { dynamic: { rich: 'enable = { always = yes } state_resource_steel = 4 local_manpower = 1' }, ideas: { draft: { cat: 'country', law: false, body: 'modifier = { conscription = 0.01 }' } } });
+  g.run('add_ideas = draft');
+  const men = g.view().manpower, steel = () => g.economy().resources.find(r => r.id === 'steel').n;
+  g.run('1 = { add_dynamic_modifier = { modifier = rich days = 5 } }');
+  eq([steel(), g.view().manpower, g.test('1 = { has_dynamic_modifier = { modifier = rich } }')], [14, men * 2, true]);
+  g.run('1 = { add_state_modifier = { modifier = { local_resources_factor = 0.5 state_resource_steel = 6 } } }');
+  eq([steel(), lab(g).mods.length], [30, 2]);
+  g.play(6);
+  eq([steel(), g.view().manpower, g.test('1 = { has_dynamic_modifier = { modifier = rich } }')], [24, men, false], 'only the script is left');
+  g.run('1 = { add_resource = { type = steel amount = 10 days = 3 } }');
+  eq(steel(), 39);
+  g.play(4);
+  eq(steel(), 24);
+});
+
+check('the history script of a state runs on the first day', () => {
+  const g = plot({ do: 'add_extra_state_shared_building_slots = 2 set_state_flag = old_town' });
+  eq([lab(g).places.total, g.test('1 = { has_state_flag = old_town }')], [8, true]);
+});
+
+check('a civilian factory is turned into an arms factory and keeps its place', () => {
+  const g = plot({ b: { industrial_complex: 6 } });
+  eq([lab(g).places.used, g.convert('industrial_complex', 1, 1)], [6, 1]);
+  for (let i = 0; i < 600 && lab(g).line.length; i++) g.day();
+  eq([g.stateOf(1).b.industrial_complex, g.stateOf(1).b.arms_factory, lab(g).places.used], [5, 1, 6]);
+});
+
+check('a technology opens a building, and its next levels', () => {
+  const g = plot({}, { techs: { radio: { cats: [], lv: { radar_station: 1 } }, radio2: { cats: [], lv: { radar_station: 3 } } } });
+  eq([work(g, 'radar_station').tech, Boolean(work(g, 'radar_station').why), g.order('radar_station', 1, 2)], [0, true, 0]);
+  g.run('set_technology = { radio = 1 }');
+  eq(g.order('radar_station', 1, 2), 1);
+  g.run('set_technology = { radio2 = 1 }');
+  eq(g.order('radar_station', 1, 5), 2);
+});
+
+check('impassable land is no place to build', () => {
+  const g = plot({ no: 1 });
+  eq([g.test('1 = { impassable = yes }'), g.order('arms_factory', 1, 1), Boolean(work(g, 'arms_factory').why)], [true, 0, true]);
+});
+
+check('a changed state is told in words', () => {
+  const g = plot(), was = g.look();
+  g.run('1 = { set_building_level = { type = bunker level = 2 province = 13 } damage_building = { type = industrial_complex damage = 1 } add_resource = { type = oil amount = 3 } }');
+  const said = g.changes(was).join(' | ');
+  for (const word of ['13', '0 → 2', 'Hasar', '0 → 3']) holds(said.includes(word), `${word} in: ${said}`);
+});
+
+/* ----- the laboratory */
+
+check('in the quiet world nothing happens by itself', () => {
+  const nations = { BBB: [['', { capital: 2, politics: ['neutrality'] }]], CCC: [['', { capital: 3, wars: ['BBB'] }]] };
+  const g = start([], { play: { nations, states: [land(), { ...land(), id: 2, owner: 'BBB', cores: ['BBB'] }, { ...land(), id: 3, owner: 'CCC', cores: ['CCC'] }], tags: ['AAA', 'BBB', 'CCC'] }, options: { calm: true, live: true } });
+  eq([g.world.live, g.world.calm], [0, 1]);
+  const was = g.look();
+  g.play(400);
+  eq(g.changes(was).filter(x => /BBB|CCC|STATE|Eyalet/.test(x)), []);
+  eq(g.test('BBB = { has_stability > 0 }'), true, 'the others can be asked');
+});
+
+check('shortcuts of the laboratory: at once, without a price, without conditions', () => {
+  const g = start([focus('A', { cost: 10, available: 'has_war = yes' })]);
+  eq(status(g, 'A'), 'blocked');
+  g.setEasy('checks', true);
+  g.setEasy('focus', true);
+  g.setEasy('free', true);
+  eq([status(g, 'A'), pp(g) >= 1000, g.begin('A')], ['open', true, true]);
+  g.day();
+  eq(status(g, 'A'), 'done');
+});
+
+check('a scenario runs in a fresh world, and a wrong answer or an unknown command fails', () => {
+  const data = (() => { const g = {}; g.play = { tag: 'AAA', hasGame: true, start: 'capital = 1 set_stability = 0.5', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, statics: {}, bops: {}, ideologies: {}, categories: {}, decisions: [], states: [land()], tags: ['AAA', 'BBB'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] }; return { ...g, head: '', focuses: [focus('A', { cost: 1, reward: 'country_event = e.1' })], events: [event('e.1', { options: [{ label: 'x', effect: 'set_country_flag = one' }, { label: 'y', effect: 'set_country_flag = two' }] })], start: '1936.1.1' }; })();
+  const run = (text) => Sim.runScenarios(data, { list: [{ id: 'x', name: 'x', text }] })[0], marks = (r) => r.steps.map(s => (s.ok ? 1 : 0)).join('');
+  const good = run('# first\nbaşla A\ngün 10\nseç 2\n? has_country_flag = two\n?! has_country_flag = one\n1 = {\n  set_building_level = {\n type = arms_factory level = 2 }\n}\n? 1 = { arms_factory > 1 }\nbekle 40 has_political_power > 60');
+  eq([good.ok, good.asked, marks(good)], [true, 4, '111111111'], 'all right');
+  eq(marks(run('odak B\nadd_stabilty = 0.1\n? has_war = yes\nseç 1\n1 = { set_building_level = {')), '00000', 'all wrong');
+  eq(marks(run('odak A\ngün 5\n? has_country_flag = one')), '111', 'the first choice where none is made');
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

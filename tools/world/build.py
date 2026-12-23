@@ -26,6 +26,8 @@ import rules
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "world"
 OWN_IDS = 5001  # states without a well-known number begin here
+SLOTS = {"small_island": 1, "pastoral": 1, "rural": 2, "town": 4, "large_town": 5, "city": 6, "large_city": 8, "metropolis": 10, "megalopolis": 12}
+MOST_BUILT = 20  # factories in one state: with 25 places at most, some stay free
 SPIRITS = {"SOV": "SOV_great_purge", "ENG": "ENG_memory_of_the_trenches", "FRA": "FRA_divided_republic", "USA": "USA_great_depression", "CHI": "CHI_army_of_warlords"}
 SPIRITS_1939 = {"SOV": "", "ENG": "ENG_steady_resolve", "FRA": "FRA_divided_republic", "USA": "USA_recovery", "CHI": "CHI_reformed_army"}  # in their place
 FACTIONS = {"Allies": "WORLD_allies", "Chinese United Front": "WORLD_united_front"}
@@ -226,6 +228,18 @@ def main(source: Path) -> None:
             wealth = sum(zone.factories) / max(0.05, zone.people)
             s["roads"] = max(1, min(5, round(0.6 + 1.6 * wealth ** 0.45 + 0.35 * math.log10(max(1, s["people"] / max(1, s["size"]) / 100)))))
 
+    # No state holds more factories than it has places for: what is too much goes to the next ones of the country.
+    for t in sorted({s["owner"] for s in states}):
+        own = sorted((s for s in states if s["owner"] == t), key=lambda s: -s["people"])
+        for s in own:
+            while sum(s["built"].values()) > MOST_BUILT:
+                k = max(("industrial_complex", "arms_factory", "dockyard"), key=s["built"].get)
+                to = min((x for x in own if k != "dockyard" or water[states.index(x) + 1]), key=lambda x: (sum(x["built"].values()) + 1) / (x["people"] + 1))
+                if to is s:
+                    break
+                s["built"][k] -= 1
+                to["built"][k] += 1
+
     def category(s: dict) -> str:
         n, people = sum(s["built"].values()), s["people"]
         if s["size"] < 40 and people < 400000:
@@ -293,6 +307,8 @@ def main(source: Path) -> None:
         port = f" {first_of[i] + 10} = {{ naval_base = {max(1, min(10, round((big / 1.5e5) ** 0.6) + 1 + s['built']['dockyard'] // 2))} }}" if water[i + 1] and big > 20000 else ""
         lines.append("\t\tbuildings = { " + " ".join(f"{k} = {v}" for k, v in built.items()) + port + " }")
         lines += [f"\t\t{date} = {{ owner = {new}{''.join(f' add_core_of = {c}' for c in cores.split())} }}" for date, new, cores in dated[i]]
+        if (extra := sum(s["built"].values()) + 2 - SLOTS.get(category(s), 0)) > 2:  # the great cities have more places than others of their kind
+            lines[lines.index(next(x for x in lines if x.startswith("\thistory")))] += f" add_extra_state_shared_building_slots = {extra}"
         text.append("\n".join(lines) + "\n\t}\n\tprovinces = { " + " ".join(str(first_of[i] + k + 10) for k in range(len(mine))) + " }\n}\n")
     write("history/states/!studio.txt", "".join(text))
 

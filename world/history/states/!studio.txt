@@ -124,7 +124,7 @@ state = { id = 57 name = "STATE_57" manpower = 2222142 state_category = large_to
 }
 state = { id = 5006 name = "STATE_5006" manpower = 6802581 state_category = megalopolis
 	resources = { steel = 92 }
-	history = { owner = GER add_core_of = GER
+	history = { owner = GER add_core_of = GER add_extra_state_shared_building_slots = 5
 		victory_points = { 28 5 }
 		buildings = { infrastructure = 3 industrial_complex = 8 arms_factory = 7 air_base = 3 }
 	}
@@ -1025,10 +1025,10 @@ state = { id = 1 name = "STATE_1" manpower = 727547 state_category = town
 	provinces = { 202 }
 }
 state = { id = 16 name = "STATE_16" manpower = 7636048 state_category = megalopolis
-	history = { owner = FRA add_core_of = FRA
+	history = { owner = FRA add_core_of = FRA add_extra_state_shared_building_slots = 10
 		victory_points = { 203 40 }
 		victory_points = { 204 1 }
-		buildings = { infrastructure = 3 industrial_complex = 14 arms_factory = 7 air_base = 5 }
+		buildings = { infrastructure = 3 industrial_complex = 13 arms_factory = 7 air_base = 5 }
 	}
 	provinces = { 203 204 }
 }
@@ -1214,7 +1214,7 @@ state = { id = 8 name = "STATE_8" manpower = 300000 state_category = town
 	provinces = { 237 }
 }
 state = { id = 7 name = "STATE_7" manpower = 4461358 state_category = megalopolis
-	history = { owner = HOL add_core_of = HOL
+	history = { owner = HOL add_core_of = HOL add_extra_state_shared_building_slots = 6
 		victory_points = { 238 20 }
 		buildings = { infrastructure = 4 industrial_complex = 8 arms_factory = 3 dockyard = 5 air_base = 6 238 = { naval_base = 6 } }
 	}
@@ -1500,9 +1500,9 @@ state = { id = 188 name = "STATE_188" manpower = 724122 state_category = town
 	provinces = { 326 }
 }
 state = { id = 126 name = "STATE_126" manpower = 7475746 state_category = megalopolis
-	history = { owner = ENG add_core_of = ENG
+	history = { owner = ENG add_core_of = ENG add_extra_state_shared_building_slots = 10
 		victory_points = { 327 40 }
-		buildings = { infrastructure = 4 industrial_complex = 13 arms_factory = 5 dockyard = 9 air_base = 6 327 = { naval_base = 10 } }
+		buildings = { infrastructure = 4 industrial_complex = 7 arms_factory = 5 dockyard = 8 air_base = 6 327 = { naval_base = 10 } }
 	}
 	provinces = { 327 }
 }
@@ -1566,10 +1566,10 @@ state = { id = 5136 name = "STATE_5136" manpower = 2374461 state_category = city
 	provinces = { 335 }
 }
 state = { id = 5137 name = "STATE_5137" manpower = 6585119 state_category = megalopolis
-	history = { owner = ENG add_core_of = ENG
+	history = { owner = ENG add_core_of = ENG add_extra_state_shared_building_slots = 10
 		victory_points = { 336 7 }
 		victory_points = { 337 3 }
-		buildings = { infrastructure = 4 industrial_complex = 10 arms_factory = 4 dockyard = 7 air_base = 4 336 = { naval_base = 9 } }
+		buildings = { infrastructure = 4 industrial_complex = 9 arms_factory = 4 dockyard = 7 air_base = 4 336 = { naval_base = 9 } }
 	}
 	provinces = { 336 337 }
 }
@@ -1945,7 +1945,7 @@ state = { id = 5182 name = "STATE_5182" manpower = 200000 state_category = tiny_
 	provinces = { 423 }
 }
 state = { id = 219 name = "STATE_219" manpower = 5283574 state_category = megalopolis
-	history = { owner = SOV add_core_of = SOV
+	history = { owner = SOV add_core_of = SOV add_extra_state_shared_building_slots = 8
 		victory_points = { 424 40 }
 		victory_points = { 425 1 }
 		victory_points = { 426 1 }
@@ -1955,7 +1955,7 @@ state = { id = 219 name = "STATE_219" manpower = 5283574 state_category = megalo
 }
 state = { id = 195 name = "STATE_195" manpower = 2959984 state_category = megalopolis
 	resources = { aluminium = 14 }
-	history = { owner = SOV add_core_of = SOV
+	history = { owner = SOV add_core_of = SOV add_extra_state_shared_building_slots = 4
 		victory_points = { 427 11 }
 		buildings = { infrastructure = 3 industrial_complex = 5 arms_factory = 4 dockyard = 5 air_base = 3 427 = { naval_base = 10 } }
 	}
@@ -2773,9 +2773,9 @@ state = { id = 5282 name = "STATE_5282" manpower = 65525 state_category = pastor
 	provinces = { 753 754 }
 }
 state = { id = 5283 name = "STATE_5283" manpower = 16376093 state_category = megalopolis
-	history = { owner = JAP add_core_of = JAP
+	history = { owner = JAP add_core_of = JAP add_extra_state_shared_building_slots = 10
 		victory_points = { 755 40 }
-		buildings = { infrastructure = 3 industrial_complex = 14 arms_factory = 10 dockyard = 9 air_base = 5 755 = { naval_base = 10 } }
+		buildings = { infrastructure = 3 industrial_complex = 6 arms_factory = 7 dockyard = 7 air_base = 5 755 = { naval_base = 10 } }
 	}
 	provinces = { 755 }
 }
@@ -2787,7 +2787,7 @@ state = { id = 5284 name = "STATE_5284" manpower = 6024917 state_category = metr
 	provinces = { 756 }
 }
 state = { id = 5285 name = "STATE_5285" manpower = 10373968 state_category = megalopolis
-	history = { owner = JAP add_core_of = JAP
+	history = { owner = JAP add_core_of = JAP add_extra_state_shared_building_slots = 7
 		victory_points = { 757 19 }
 		victory_points = { 758 3 }
 		buildings = { infrastructure = 3 industrial_complex = 7 arms_factory = 5 dockyard = 5 air_base = 3 757 = { naval_base = 10 } }
@@ -2798,7 +2798,7 @@ state = { id = 5286 name = "STATE_5286" manpower = 2549784 state_category = larg
 	resources = { oil = 3 }
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 759 3 }
-		buildings = { infrastructure = 3 air_base = 3 759 = { naval_base = 3 } }
+		buildings = { infrastructure = 3 arms_factory = 1 air_base = 3 759 = { naval_base = 3 } }
 	}
 	provinces = { 759 }
 }
@@ -2814,7 +2814,7 @@ state = { id = 5288 name = "STATE_5288" manpower = 3154577 state_category = city
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 762 2 }
 		victory_points = { 763 2 }
-		buildings = { infrastructure = 3 air_base = 3 762 = { naval_base = 3 } }
+		buildings = { infrastructure = 3 industrial_complex = 1 dockyard = 1 air_base = 3 762 = { naval_base = 3 } }
 	}
 	provinces = { 762 763 }
 }
@@ -2839,7 +2839,7 @@ state = { id = 5291 name = "STATE_5291" manpower = 3113043 state_category = city
 	resources = { chromium = 3 }
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 768 3 }
-		buildings = { infrastructure = 3 air_base = 3 768 = { naval_base = 3 } }
+		buildings = { infrastructure = 3 industrial_complex = 2 air_base = 3 768 = { naval_base = 3 } }
 	}
 	provinces = { 768 }
 }
@@ -2854,21 +2854,21 @@ state = { id = 5292 name = "STATE_5292" manpower = 4490377 state_category = city
 state = { id = 5293 name = "STATE_5293" manpower = 3086171 state_category = city
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 770 3 }
-		buildings = { infrastructure = 3 air_base = 3 770 = { naval_base = 3 } }
+		buildings = { infrastructure = 3 industrial_complex = 1 air_base = 3 770 = { naval_base = 3 } }
 	}
 	provinces = { 770 }
 }
 state = { id = 5294 name = "STATE_5294" manpower = 1684697 state_category = large_town
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 771 4 }
-		buildings = { infrastructure = 3 air_base = 3 771 = { naval_base = 4 } }
+		buildings = { infrastructure = 3 arms_factory = 1 air_base = 3 771 = { naval_base = 4 } }
 	}
 	provinces = { 771 }
 }
 state = { id = 5295 name = "STATE_5295" manpower = 4227455 state_category = city
 	history = { owner = JAP add_core_of = JAP
 		victory_points = { 772 4 }
-		buildings = { infrastructure = 3 industrial_complex = 1 air_base = 3 772 = { naval_base = 3 } }
+		buildings = { infrastructure = 3 industrial_complex = 2 air_base = 3 772 = { naval_base = 3 } }
 	}
 	provinces = { 772 }
 }
@@ -2899,7 +2899,7 @@ state = { id = 5298 name = "STATE_5298" manpower = 5894634 state_category = larg
 	history = { owner = JAP add_core_of = KOR
 		victory_points = { 778 10 }
 		victory_points = { 779 7 }
-		buildings = { infrastructure = 2 industrial_complex = 1 778 = { naval_base = 8 } }
+		buildings = { infrastructure = 2 industrial_complex = 3 778 = { naval_base = 8 } }
 	}
 	provinces = { 778 779 }
 }
@@ -2908,7 +2908,7 @@ state = { id = 527 name = "STATE_527" manpower = 4224834 state_category = city
 	history = { owner = JAP add_core_of = KOR
 		victory_points = { 780 9 }
 		victory_points = { 781 2 }
-		buildings = { infrastructure = 2 industrial_complex = 1 780 = { naval_base = 7 } }
+		buildings = { infrastructure = 2 industrial_complex = 1 arms_factory = 1 780 = { naval_base = 7 } }
 	}
 	provinces = { 780 781 }
 }
@@ -2918,7 +2918,7 @@ state = { id = 5299 name = "STATE_5299" manpower = 3935117 state_category = city
 		victory_points = { 782 4 }
 		victory_points = { 783 3 }
 		victory_points = { 784 1 }
-		buildings = { infrastructure = 2 782 = { naval_base = 4 } }
+		buildings = { infrastructure = 2 industrial_complex = 1 dockyard = 1 782 = { naval_base = 4 } }
 	}
 	provinces = { 782 783 784 }
 }
@@ -3607,7 +3607,7 @@ state = { id = 5375 name = "STATE_5375" manpower = 6634175 state_category = larg
 		victory_points = { 976 11 }
 		victory_points = { 977 1 }
 		victory_points = { 978 1 }
-		buildings = { infrastructure = 2 industrial_complex = 1 976 = { naval_base = 9 } }
+		buildings = { infrastructure = 2 industrial_complex = 2 976 = { naval_base = 9 } }
 	}
 	provinces = { 976 977 978 979 }
 }
@@ -4497,7 +4497,7 @@ state = { id = 5477 name = "STATE_5477" manpower = 4636523 state_category = city
 		victory_points = { 1259 3 }
 		victory_points = { 1260 2 }
 		victory_points = { 1261 1 }
-		buildings = { infrastructure = 2 1259 = { naval_base = 3 } }
+		buildings = { infrastructure = 2 industrial_complex = 1 1259 = { naval_base = 3 } }
 	}
 	provinces = { 1259 1260 1261 1262 1263 }
 }
@@ -4512,7 +4512,7 @@ state = { id = 5479 name = "STATE_5479" manpower = 2956339 state_category = larg
 	history = { owner = ENG add_core_of = SUD
 		victory_points = { 1267 11 }
 		victory_points = { 1268 2 }
-		buildings = { infrastructure = 1 }
+		buildings = { infrastructure = 1 industrial_complex = 1 }
 	}
 	provinces = { 1267 1268 1269 1270 1271 }
 }
@@ -4654,7 +4654,7 @@ state = { id = 5496 name = "STATE_5496" manpower = 3700000 state_category = larg
 		victory_points = { 1316 2 }
 		victory_points = { 1317 1 }
 		victory_points = { 1318 1 }
-		buildings = { infrastructure = 1 }
+		buildings = { infrastructure = 1 industrial_complex = 1 }
 	}
 	provinces = { 1315 1316 1317 1318 }
 }
@@ -4664,7 +4664,7 @@ state = { id = 5497 name = "STATE_5497" manpower = 2870167 state_category = larg
 		victory_points = { 1320 3 }
 		victory_points = { 1321 1 }
 		victory_points = { 1322 1 }
-		buildings = { infrastructure = 1 1319 = { naval_base = 7 } }
+		buildings = { infrastructure = 1 industrial_complex = 1 1319 = { naval_base = 7 } }
 	}
 	provinces = { 1319 1320 1321 1322 }
 }
@@ -5224,7 +5224,7 @@ state = { id = 5564 name = "STATE_5564" manpower = 7281195 state_category = larg
 		victory_points = { 1545 4 }
 		victory_points = { 1546 4 }
 		victory_points = { 1547 1 }
-		buildings = { infrastructure = 2 industrial_complex = 1 1544 = { naval_base = 10 } }
+		buildings = { infrastructure = 2 industrial_complex = 2 1544 = { naval_base = 10 } }
 	}
 	provinces = { 1544 1545 1546 1547 }
 }
@@ -5244,7 +5244,7 @@ state = { id = 5566 name = "STATE_5566" manpower = 5671048 state_category = city
 		victory_points = { 1553 5 }
 		victory_points = { 1554 3 }
 		victory_points = { 1555 3 }
-		buildings = { infrastructure = 2 }
+		buildings = { infrastructure = 2 industrial_complex = 1 }
 	}
 	provinces = { 1552 1553 1554 1555 }
 }
@@ -5254,7 +5254,7 @@ state = { id = 5567 name = "STATE_5567" manpower = 5176295 state_category = city
 		victory_points = { 1557 4 }
 		victory_points = { 1558 3 }
 		victory_points = { 1559 1 }
-		buildings = { infrastructure = 2 1556 = { naval_base = 4 } }
+		buildings = { infrastructure = 2 industrial_complex = 1 1556 = { naval_base = 4 } }
 	}
 	provinces = { 1556 1557 1558 1559 }
 }
@@ -5265,7 +5265,7 @@ state = { id = 5568 name = "STATE_5568" manpower = 3599999 state_category = larg
 		victory_points = { 1561 5 }
 		victory_points = { 1562 2 }
 		victory_points = { 1563 1 }
-		buildings = { infrastructure = 1 1560 = { naval_base = 6 } }
+		buildings = { infrastructure = 1 dockyard = 1 1560 = { naval_base = 6 } }
 	}
 	provinces = { 1560 1561 1562 1563 }
 }
@@ -5299,14 +5299,14 @@ state = { id = 5571 name = "STATE_5571" manpower = 3468299 state_category = larg
 state = { id = 5572 name = "STATE_5572" manpower = 1462771 state_category = large_town
 	history = { owner = USA add_core_of = USA
 		victory_points = { 1572 3 }
-		buildings = { infrastructure = 3 air_base = 3 }
+		buildings = { infrastructure = 3 industrial_complex = 1 air_base = 3 }
 	}
 	provinces = { 1572 1573 1574 1575 }
 }
 state = { id = 5573 name = "STATE_5573" manpower = 1719199 state_category = large_town
 	history = { owner = USA add_core_of = USA
 		victory_points = { 1576 2 }
-		buildings = { infrastructure = 3 air_base = 3 }
+		buildings = { infrastructure = 3 industrial_complex = 1 air_base = 3 }
 	}
 	provinces = { 1576 1577 1578 1579 1580 }
 }
@@ -5397,12 +5397,12 @@ state = { id = 5583 name = "STATE_5583" manpower = 3318976 state_category = city
 }
 state = { id = 5584 name = "STATE_5584" manpower = 12867767 state_category = megalopolis
 	resources = { oil = 260 }
-	history = { owner = USA add_core_of = USA
+	history = { owner = USA add_core_of = USA add_extra_state_shared_building_slots = 10
 		victory_points = { 1613 20 }
 		victory_points = { 1614 8 }
 		victory_points = { 1615 3 }
 		victory_points = { 1616 1 }
-		buildings = { infrastructure = 3 industrial_complex = 14 arms_factory = 4 dockyard = 8 air_base = 3 1613 = { naval_base = 10 } }
+		buildings = { infrastructure = 3 industrial_complex = 8 arms_factory = 4 dockyard = 8 air_base = 3 1613 = { naval_base = 10 } }
 	}
 	provinces = { 1613 1614 1615 1616 }
 }
@@ -5416,7 +5416,7 @@ state = { id = 5585 name = "STATE_5585" manpower = 1831355 state_category = larg
 }
 state = { id = 5586 name = "STATE_5586" manpower = 8364652 state_category = megalopolis
 	resources = { oil = 380 }
-	history = { owner = USA add_core_of = USA
+	history = { owner = USA add_core_of = USA add_extra_state_shared_building_slots = 7
 		victory_points = { 1621 12 }
 		victory_points = { 1622 10 }
 		victory_points = { 1623 5 }
@@ -5429,7 +5429,7 @@ state = { id = 5586 name = "STATE_5586" manpower = 8364652 state_category = mega
 state = { id = 5587 name = "STATE_5587" manpower = 5060676 state_category = large_city
 	history = { owner = USA add_core_of = USA
 		victory_points = { 1626 2 }
-		buildings = { infrastructure = 3 air_base = 3 1626 = { naval_base = 2 } }
+		buildings = { infrastructure = 3 industrial_complex = 3 air_base = 3 1626 = { naval_base = 2 } }
 	}
 	provinces = { 1626 1627 1628 1629 1630 }
 }
@@ -5463,7 +5463,7 @@ state = { id = 5590 name = "STATE_5590" manpower = 1863450 state_category = larg
 	provinces = { 1639 1640 1641 1642 }
 }
 state = { id = 5591 name = "STATE_5591" manpower = 7785112 state_category = megalopolis
-	history = { owner = USA add_core_of = USA
+	history = { owner = USA add_core_of = USA add_extra_state_shared_building_slots = 7
 		victory_points = { 1643 13 }
 		victory_points = { 1644 7 }
 		victory_points = { 1645 5 }
@@ -5523,7 +5523,7 @@ state = { id = 5597 name = "STATE_5597" manpower = 335880 state_category = rural
 	provinces = { 1663 }
 }
 state = { id = 5598 name = "STATE_5598" manpower = 4236932 state_category = megalopolis
-	history = { owner = USA add_core_of = USA
+	history = { owner = USA add_core_of = USA add_extra_state_shared_building_slots = 3
 		victory_points = { 1664 20 }
 		buildings = { infrastructure = 3 industrial_complex = 9 arms_factory = 1 dockyard = 3 air_base = 3 1664 = { naval_base = 10 } }
 	}
@@ -5719,7 +5719,7 @@ state = { id = 5620 name = "STATE_5620" manpower = 2714929 state_category = city
 state = { id = 5621 name = "STATE_5621" manpower = 1750000 state_category = town
 	history = { owner = USA add_core_of = PUE
 		victory_points = { 1737 8 }
-		buildings = { infrastructure = 1 1737 = { naval_base = 6 } }
+		buildings = { infrastructure = 1 industrial_complex = 1 1737 = { naval_base = 6 } }
 	}
 	provinces = { 1737 }
 }

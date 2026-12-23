@@ -192,9 +192,17 @@
     const full = Boolean(data.trees), watched = tag === OBSERVER;
     // The numbers of the rules: from common/defines where the game or the mod has them, else the usual ones.
     const RULE = (name, usual) => (Number.isFinite((play.defines || {})[name]) ? play.defines[name] : usual);
+    // The mod's categories of states: { slots, more: the other numbers that a state gets from it }.
+    const kindsOfState = new Map();
+    for (const [id, body] of Object.entries(play.stateCats || {})) {
+      const all = parse(body).filter(e => !isList(e.v) && isNumber(e.v)).map(e => [e.k, Number(e.v)]);
+      kindsOfState.set(id, { slots: all.reduce((n, [k, v]) => (k === 'local_building_slots' ? n + v : n), 0), more: all.filter(([k]) => k !== 'local_building_slots') });
+    }
+    const slotsOfKind = (cat) => (kindsOfState.has(cat) ? kindsOfState.get(cat).slots : SLOTS[cat] ?? 0);
+    const kindKnown = (cat) => kindsOfState.has(cat) || cat in SLOTS;
     const baseStates = new Map();
     const statesKnown = (play.states || []).some(s => s.owner === tag || watched);
-    if (statesKnown) for (const s of play.states) baseStates.set(s.id, { ...s, slots: SLOTS[s.cat] ?? 0, fl: {} });
+    if (statesKnown) for (const s of play.states) baseStates.set(s.id, { ...s, slots: slotsOfKind(s.cat), fl: {} });
     else baseStates.set(0, { id: 0, name: '', owner: tag, cores: [tag], mp: 0, b: {}, slots: 25, fl: {}, made: true });
 
     const typeGroup = {};  // sub-ideology -> ideology
@@ -297,6 +305,7 @@
         if (!b) return null;
         s = W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl } };
       }
+      sums.delete(id);
       // Only who owns it and who holds it count it. When it changes hands, `moves` empties the rest.
       factories.delete(s.owner); riches.delete(s.owner);
       if (s.con) { factories.delete(s.con); riches.delete(s.con); }
@@ -316,6 +325,9 @@
     }
     const held = new Map();  // who holds the seats of the played country, by seat
     const riches = new Map();  // resources of a country, until a state or a modifier changes
+    const sums = new Map();    // what the modifiers of a state add up to, until something in it changes
+    let stirring = false;      // a modifier of a state takes its numbers from a variable
+    const stir = () => { if (stirring) { sums.clear(); factories.clear(); riches.clear(); } };
     const touch = (t) => { modifiers.delete(t); riches.delete(t); };
     const OCCUPIED = 0.25;  // what an occupied state gives, before its people have settled down or risen up
     // Land that was taken and whose people belong to somebody else has cmp, how far they go along, and rst, how far they resist.
@@ -337,6 +349,7 @@
       }
       return all;
     }
+    const WORKS = { ...FACTORIES };  // buildings that count as factories; a mod may have more of them, see `yards`
     const landlord = (c) => (typeof c.s === 'string' ? c.s : (stateOf(c.s) || {}).owner);
     const here = (c) => country(landlord(c));
     // Only the country being played is simulated; numbers of the others are not known.
@@ -345,7 +358,7 @@
     const minded = (c, read) => { const t = landlord(c); return t && (t === tag || full) ? read(country(t), t) : null; };
     const actor = (c) => (full && landlord(c)) || tag;  // whose decisions a script means
     // In a living world the others are simulated as well, as far as their files say how they begin.
-    const sure = (t) => t === tag || Boolean(W.live && nations.has(t));
+    const sure = (t) => t === tag || Boolean((W.live || W.calm) && nations.has(t));
     const known = (c, read) => { const t = landlord(c); return sure(t) ? read(country(t), t) : null; };
 
     function exists(t) {
@@ -366,20 +379,20 @@
       for (const id of ownedBy(t)) {
         const s = stateOf(id), { b } = s;
         if (s.con) { away++; continue; }  // somebody else holds it
-        const share = underRule(s, t), to = share === 1 ? f : part;
-        for (const k in FACTORIES) to[FACTORIES[k]] += (b[k] || 0) * share;
+        const share = underRule(s, t) * (local(s, 'local_factories') + 1), to = share === 1 ? f : part;
+        for (const k in WORKS) to[WORKS[k]] += (s.dm ? sound(s, k) : b[k] || 0) * share;
       }
       for (const k in part) f[k] += Math.floor(part[k]);
       // An occupied state works for the occupier, but badly.
       const all = heldBy(t);
       if (all.length > ownedBy(t).length - away) {
         const some = { civ: 0, mil: 0, nav: 0 };
-        for (const id of all) { const s = stateOf(id), { b, owner, cores } = s; if (owner !== t) { const share = cores.includes(t) ? 0.9 : underForce(s); for (const k in FACTORIES) some[FACTORIES[k]] += (b[k] || 0) * share; } }
+        for (const id of all) { const s = stateOf(id), { b, owner, cores } = s; if (owner !== t) { const share = (cores.includes(t) ? 0.9 : underForce(s)) * (local(s, 'local_factories') + 1); for (const k in WORKS) some[WORKS[k]] += (s.dm ? sound(s, k) : b[k] || 0) * share; } }
         for (const k in some) f[k] += Math.floor(some[k]);
       }
       const c = peek(t);
       // What a script or a hand from outside took away may be more than what is left after a defeat.
-      if (c) for (const k in FACTORIES) if (c.offs[k]) f[FACTORIES[k]] = Math.max(0, f[FACTORIES[k]] + c.offs[k]);
+      if (c) for (const k in WORKS) if (c.offs[k]) f[WORKS[k]] = Math.max(0, f[WORKS[k]] + c.offs[k]);
       f.all = f.civ + f.mil + f.nav;
       factories.set(t, f);
       return f;
@@ -393,7 +406,9 @@
     // Some dynamic modifiers take their numbers from variables: then a change of a variable changes the modifiers.
     const moving = Object.values(play.dynamic || {}).some(body => parse(body).some(e => !isList(e.v) && !isNumber(e.v) && !['yes', 'no'].includes(e.v) && !['icon', 'name', 'desc'].includes(e.k)));
     // Those that read the game itself (num_of_civilian_factories) are added up anew every day.
-    const alive = once(id => parse(play.dynamic[id]).some(e => { if (isList(e.v) || isNumber(e.v)) return false; const { key } = place(e.v); return key in READ || key.includes('@'); }));
+    const alive = once(id => parse(play.dynamic[id]).some(e => { if (e.k === 'enable' && isList(e.v)) return true; if (isList(e.v) || isNumber(e.v)) return false; const { key } = place(e.v); return key in READ || key.includes('@'); }));
+    const terms = once(id => { const ast = parse(play.dynamic[id]), of = (k) => (find(ast, k) ? conditions(get(ast, k, [])) : null); return { on: of('enable'), off: of('remove_trigger') }; });
+    const applies = (id, c) => { const { on } = terms(id); return !on || on(c) !== false; };
     const dynamicNumbers = once(id => parse(play.dynamic[id]).filter(e => !isList(e.v) && e.v !== 'yes' && e.v !== 'no' && !['icon', 'name', 'desc'].includes(e.k)).map(e => [e.k, number(e.v)]));
 
     function modifiersOf(t) {
@@ -413,12 +428,26 @@
         for (const m in b.m) add(staticNumbers(m));
       }
       for (const id of (leaderOf(t) || {}).traits || []) add(traitNumbers(id));
-      for (const id in c.dyn) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
+      for (const id in c.dyn) if (applies(id, self(t))) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
+      for (const [b, y] of grants) for (const id of heldBy(t)) { const s = stateOf(id); if (s.b[b] && (!y.for.length || y.for.includes(t))) add(y.land.map(([k, n]) => [k, n * sound(s, b)])); }
       for (const id in mindOf(t).dec) { const d = decisions.get(id); if (d) add(d.numbers); }
       sum.goods = goods;  // the factors of consumer goods multiply
       return sum;
     }
     const mod = (t, key) => modifiersOf(t)[key] || 0;
+    // The same, one by one: [{ name, n }]. What is left over comes from places that are not told apart.
+    function partsOf(t, key) {
+      const whole = mod(t, key), out = [], c = country(t);
+      if (!whole) return out;
+      const add = (name, list) => { let n = 0; for (const [k, v] of list || NONE) if (k === key) n += typeof v === 'function' ? Number(v(self(t))) || 0 : v; if (n) out.push({ name, n }); };
+      for (const id in c.ideas) { const i = ideaOf(id); if (i) add(ideaName(id), i.numbers); }
+      for (const id in c.tech) add(text(id) || id, numbers(parse((techs.get(id) || NOTHING).mods || '')));
+      for (const id in c.dyn) if (applies(id, self(t))) add(text(id) || id, dynamicNumbers(id));
+      for (const id of (leaderOf(t) || NOTHING).traits || NONE) add(text(id) || id, traitNumbers(id));
+      const rest = whole - out.reduce((n, x) => n + x.n, 0);
+      if (Math.abs(rest) > 1e-9) out.push({ name: T('Diğer'), n: rest });
+      return out;
+    }
     const leaderOf = (t) => { const c = country(t); return c.leads[c.gov] || null; };
 
     const stability = (t) => {
@@ -433,7 +462,10 @@
       return { gain, factor, stability: effect, focus, daily: gain * Math.max(0, 1 + factor + effect) - focus };
     }
     // How many of its people a state sends: from land that was taken few come.
-    const willing = (s, t) => (taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1);
+    function willing(s, t) {
+      const n = taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1, m = stateMods(s);
+      return m === NOTHING ? n : Math.max(0, n + (s.cores.includes(t) ? 0 : (m.local_non_core_manpower || 0) + (m.non_core_manpower || 0))) * Math.max(0, 1 + (m.local_manpower || 0) + (m.recruitable_population_factor || 0));
+    }
     function manpower(t) {
       let people = 0;
       for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += (s.mp || 0) * willing(s, t); }
@@ -466,9 +498,9 @@
       industrial_complex: T('Sivil fabrika'), arms_factory: T('Askeri fabrika'), dockyard: T('Tersane'), infrastructure: T('Altyapı'),
       air_base: T('Hava üssü'), naval_base: T('Deniz üssü'), bunker: T('Kara tahkimatı'), coastal_bunker: T('Kıyı tahkimatı'),
       anti_air_building: T('Hava savunması'), radar_station: T('Radar'), synthetic_refinery: T('Sentetik rafineri'),
-      fuel_silo: T('Yakıt deposu'), nuclear_reactor: T('Nükleer reaktör'), rail_way: T('Demiryolu'), supply_node: T('İkmal merkezi'),
+      fuel_silo: T('Yakıt deposu'), nuclear_reactor: T('Nükleer reaktör'), rail_way: T('Demiryolu'), supply_node: T('İkmal merkezi'), rocket_site: T('Roket sahası'),
     };
-    const buildingName = (b) => text(b) || BUILDINGS[b] || b;
+    const buildingName = (b) => text(b) || BUILDINGS[b] || b.replace(/_/g, ' ');
     const focusName = (id, t = tag) => { const f = groveOf(t).byId.get(id); return (f && f.title) || text(id) || id; };
     const eventName = (id) => { const e = events.get(id); return (e && e.title && plain(e.title)) || id; };
 
@@ -583,7 +615,9 @@
     };
     const READ_AT = {
       modifier: (c, k) => mod(landlord(c), k), party_popularity: (c, k) => (here(c).pop[groupOf(k)] || 0) / 100,
-      building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? s.b[k] || 0 : null; },
+      building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? storeys(s, k) : null; },
+      non_damaged_building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? sound(s, k) : null; },
+      damaged_building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? (s.b[k] || 0) - sound(s, k) : null; },
       resource: (c, k) => (statesKnown ? resourcesOf(landlord(c))[k] || 0 : null), resource_produced: (c, k) => READ_AT.resource(c, k),
     };
     READ_AT.non_damaged_building_level = READ_AT.building_level;
@@ -605,10 +639,11 @@
           return typeof s === 'string' ? country(s).v : (stateOf(s) || {}).v || NONE;
         },
         write(c) {  // the sums of modifiers are thrown away here: read what the new value needs before
-          if (world) { if (moving) modifiers.clear(); return W.gv; }
+          if (world) { if (moving) { modifiers.clear(); stir(); } return W.gv; }
           const { s } = context(c);
-          if (typeof s === 'string') { if (moving) touch(s); return country(s).v; }
+          if (typeof s === 'string') { if (moving) { touch(s); stir(); } return country(s).v; }
           const x = writeState(s);
+          if (moving) stir();
           return x ? x.v || (x.v = {}) : {};
         },
       };
@@ -708,7 +743,8 @@
       return null;
     };
 
-    const BUILDING_KEYS = new Set([...Object.keys(BUILDINGS)]);
+    const resourceNames = [...new Set([...(play.resources || []), ...(play.states || []).flatMap(s => Object.keys(s.r || {}))])];
+    const BUILDING_KEYS = new Set([...Object.keys(BUILDINGS), ...Object.keys(play.buildings || {})]);
     const TRIGGERS = {
       always: v => { const r = v !== 'no'; return () => r; },
       AND: v => conditions(v), hidden_trigger: v => conditions(v), custom_trigger_tooltip: v => conditions(without(v, 'tooltip')),
@@ -805,10 +841,25 @@
       state: v => { const id = Number(v); return c => (statesKnown ? c.s === id : null); },
       is_coastal: v => yesNo(v, c => (ground && ground.at.has(c.s) ? coastal(c.s) : null)), is_on_continent: never, region: never,
       is_controlled_by_ROOT_or_ally: never,
+      // Room for one more: shared places, or levels of a building that needs none. Locked places are those up to the limit of the game.
       free_building_slots: (v) => {
-        const size = find(v, 'size') || { op: '>', v: '0' };
-        return (c) => { const s = stateOf(c.s); if (!s) return null; let used = 0; for (const k in FACTORIES) used += s.b[k] || 0; return COMPARE[size.op](Math.max(0, s.slots - used), Number(size.v)); };
+        const size = find(v, 'size') || { op: '>', v: '0' }, b = get(v, 'building', ''), all = get(v, 'include_locked') === 'yes', busy = get(v, 'include_constructions') === 'yes', at = get(v, 'province', '');
+        return check(size.op, (c) => {
+          const s = stateOf(c.s), y = yards.get(b);
+          if (!s) return null;
+          const waits = (shared) => (busy ? queued(c.s, b, shared, s.owner, at) : 0);
+          if (y && y.prov) return Math.max(0, (y.max || 99) - (at ? inProvince(s, b, at) : Math.min(...provincesOf(s).map(p => inProvince(s, b, p)), 99)) - waits(false));
+          const own = y && y.max ? y.max - (s.b[b] || 0) - waits(false) : 99;
+          return y && !y.shared ? own : Math.max(0, Math.min(own, (all ? MOST_SLOTS : slotsOf(s)) - usedSlots(s) - waits(true)));
+        }, size.v);
       },
+      any_province_building_level: v => { const e = find(v, 'level') || { op: '>', v: '0' }, b = get(v, 'building', ''), n = number(e.v); return (c) => { const s = stateOf(c.s); return s ? placesOf(get(v, 'province', []), s, b, c).some(p => COMPARE[e.op](inProvince(s, b, p), valueOf(n, c))) : null; }; },
+      can_construct_building: v => (c) => { const s = stateOf(c.s), t = typeof c.r === 'string' ? c.r : (s || NOTHING).owner; return s ? room(v, c.s, t) > 0 : null; },
+      impassable: v => yesNo(v, c => { const s = stateOf(c.s); return s && !s.made ? Boolean(s.no) : null; }),
+      has_damaged_buildings: v => yesNo(v, c => heldBy(landlord(c)).some(id => stateOf(id).dm)),
+      has_resources_amount: v => { const e = find(v, 'amount') || { op: '>', v: '0' }, r = get(v, 'resource', ''), at = find(v, 'state') ? who(get(v, 'state')) : c => c.s; return check(e.op, c => { const s = stateOf(at(c)); return s && !s.made ? (get(v, 'delivered') === 'yes' ? depositOf(s, r).all : ((s.r || NOTHING)[r] || 0)) : null; }, e.v); },
+      resource_count_trigger: v => conditions(v), num_owned_neighbour_states: (v, op) => check(op, c => (ground && typeof c.s === 'number' ? (nearTo.get(c.s) || NONE).filter(id => stateOf(id).owner === stateOf(c.s).owner).length : null), v),
+      occupation_law: v => c => { const s = stateOf(c.s); return s && !s.made ? lawOf(s) === v : null; },
       building_count_trigger: v => conditions(v),
       has_opinion: v => { const t = toTag(get(v, 'target', '')), e = find(v, 'value') || { op: '>', v: '0' }; return (c) => { const o = here(c).op[t(c)]; return o === undefined ? null : COMPARE[e.op](o.n, Number(e.v)); }; },
       has_opinion_modifier: v => c => Object.values(here(c).op).some(o => o.by.includes(v)),
@@ -816,7 +867,7 @@
       check_variable: v => variableTest(v), has_variable: v => { const at = place(isList(v) ? get(v, 'which', '') : v); return c => at.key in at.read(c); },
       has_decision: v => c => Object.keys(mindOf(actor(c)).dec).some(id => id.split('@')[0] === v), has_active_mission: v => c => Object.keys(mindOf(actor(c)).mis).some(id => id.split('@')[0] === v),
       has_cosmetic_tag: v => c => here(c).cos === v,
-      has_dynamic_modifier: v => c => (get(v, 'modifier', '') in here(c).dyn),
+      has_dynamic_modifier: v => { const id = isList(v) ? get(v, 'modifier', '') : v, t = isList(v) && find(v, 'scope') ? toTag(get(v, 'scope')) : null; return (c) => { if (typeof c.s !== 'number') return id in here(c).dyn; const s = stateOf(c.s) || NOTHING; return id in (s.dyn || NOTHING) && (!t || (s.only || NOTHING)[id] === t(c)); }; },
       has_event_target: v => c => Boolean(c.o.tg && v in c.o.tg) || v in W.tgt, has_guaranteed: v => { const t = toTag(v); return c => known(c, x => Boolean(x.v[`guarantee@${t(c)}`])); },
       is_in_array: v => { const [name, value] = listAndValue(v), at = place(name || ''), n = value === undefined ? c => c.s : scoped(value); return c => items(at, c).includes(valueOf(n, c)); },
       any_of_scopes: v => scopesInList(v, true), all_of_scopes: v => scopesInList(v, false), any_of: v => scopesInList(v, true, true), all_of: v => scopesInList(v, false, true),
@@ -850,7 +901,7 @@
       // Of a state. How far a colony of the first day goes along is known once a script has said so.
       state_population: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? s.mp || 0 : null; }, v), state_population_k: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? (s.mp || 0) / 1000 : null; }, v),
       has_state_category: v => (c) => { const s = stateOf(c.s); return s && s.cat ? s.cat === v : null; },
-      non_damaged_building_level: v => { const e = find(v, 'level') || { op: '>', v: '0' }, b = get(v, 'building', ''); return check(e.op, c => { const s = stateOf(c.s); return s ? s.b[b] || 0 : null; }, e.v); },
+      non_damaged_building_level: v => { const e = find(v, 'level') || { op: '>', v: '0' }, b = get(v, 'building', ''); return check(e.op, c => { const s = stateOf(c.s); if (!s) return null; const y = yards.get(b); return y && y.prov ? s.b[b] || 0 : sound(s, b); }, e.v); },
       compliance: (v, op) => check(op, c => temper(c.s, 'cmp'), v), resistance: (v, op) => check(op, c => temper(c.s, 'rst'), v), has_resistance: v => yesNo(v, c => { const n = temper(c.s, 'rst'); return n === null ? null : n > 0; }), has_active_resistance: v => TRIGGERS.has_resistance(v),
       is_demilitarized_zone: v => yesNo(v, c => Boolean((stateOf(c.s) || {}).dmz)), is_occupied: v => yesNo(v, c => { const s = stateOf(c.s); return s && !s.made ? holder(c.s) !== s.owner : null; }), is_occupied_state: v => TRIGGERS.is_occupied(v),
       occupied_country_tag: v => { const t = toTag(v); return c => { const s = stateOf(c.s); return s && !s.made ? s.owner === t(c) && holder(c.s) !== s.owner : null; }; },
@@ -884,7 +935,8 @@
       let f = null, asks = false;
       const { k, v, op } = e;
       if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { damaged(e); f = yes; } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
-      else if (BUILDING_KEYS.has(k)) f = check(op, c => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s && !s.made ? s.b[k] || 0 : null; }, v);
+      else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, () => builtBy(c.s, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
+      else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, () => resourcesOf(c.s)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
       else {
         const list = isList(v) && listKey(k, ['any_', 'all_']);
         const to = isList(v) && scopeKey(k);
@@ -1068,11 +1120,47 @@
       vanish(t, by, T('{0}, {1} ülkesini ilhak etti', countryName(by), countryName(t)));
       goHome();
     }
-    function build(c, v, sign = 1) {
-      const type = get(v, 'type', ''), level = number(get(v, 'level', '1'));
-      const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]);
-      if (s && !isList(type)) { s.b[type] = Math.max(0, (s.b[type] || 0) + sign * (valueOf(level, c) || 0)); works++; madePort(type); }
+    // Which state a script means: the one it names, the one it is in, or the first of the country.
+    const siteOf = (v, c) => { const at = isList(v) && find(v, 'state') ? who(get(v, 'state'))(c) : typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]; return at === undefined ? null : Number(at); };
+    // The provinces of `province = 12`, `{ id = 12 id = 13 }` or `{ all_provinces = yes limit_to_coastal = yes }`. Which
+    // provinces lie at a border is not known here: those of a state at the border all do.
+    function placesOf(v, s, b, c) {
+      if (!isList(v)) return v === undefined ? NONE : [String(valueOf(number(v), c) ?? v)];
+      const says = (k) => find(v, k) && get(v, k) !== 'no', named = all(v, 'id').map(e => String(valueOf(number(e.v), c) ?? e.v));
+      const towns = s.tw || NONE, port = find(v, 'limit_to_victory_point');
+      return (named.length ? named : provincesOf(s)).filter(p => (!says('limit_to_coastal') || byTheSea(s, p)) && (!says('limit_to_naval_base') || inProvince(s, 'naval_base', p) > 0)
+        && (!says('limit_to_border') || !ground || (nearTo.get(s.id) || NONE).some(x => stateOf(x).owner !== s.owner))
+        && (!port || isList(port.v) || towns.some(([t, n]) => t === p && (isNumber(port.v) ? COMPARE[port.op](n, Number(port.v)) : n > 0))));
     }
+    const typesOf = (v, s) => (find(v, 'tags') ? words(get(v, 'tags')).flatMap(tag2 => [...yards].filter(([b, y]) => (y.tags || NONE).includes(tag2) && s.b[b]).map(([b]) => b)) : [get(v, 'type', '')].filter(b => b && !isList(b)));
+    // `add_building_construction` and `remove_building`. As in the game nothing is built where no place is left,
+    // and without `instant_build = yes` it only joins the queue.
+    function build(c, v, sign = 1) {
+      const id = siteOf(v, c), level = Math.round(valueOf(number(get(v, 'level', '1')), c) || 0) * sign, s = id === null ? null : stateOf(id);
+      if (!s) return;
+      const wanted = level > 0 && !s.made && (landlord(c) === tag || s.owner === tag);
+      for (const b of typesOf(v, s)) {
+        const y = yards.get(b), spots = y && y.prov ? (find(v, 'province') ? placesOf(get(v, 'province'), s, b, c) : [siteFor(s, b)]) : [''];
+        if (level > 0 && !y && !BUILDING_KEYS.has(b)) problem(T('Bilinmeyen bina: {0}', b));
+        for (const p of spots) {
+          if (level <= 0) { buildUp(id, b, level, p); continue; }
+          const now = p ? inProvince(s, b, p) : s.b[b] || 0, most = y && y.max ? y.max - now : 99, free = y && y.shared && !s.made ? slotsOf(s) - usedSlots(s) : 99, n = Math.max(0, Math.min(level, most, free));
+          if (n < level && wanted) problem(free < Math.min(level, most) ? T('{0}: boş yapı yeri yok, {1} yapılamadı ({2} yerine {3})', plain(stateName(id)), buildingName(b), level, Math.max(0, free)) : T('{0}: {1} en yüksek düzeyde', plain(stateName(id)), buildingName(b)));
+          if (!n) continue;
+          if (get(v, 'instant_build') === 'yes' || !sure(s.owner) || s.made) buildUp(id, b, n, p);
+          else { const { que } = country(s.owner), last = que.find(q => q.b === b && q.s === id && !q.was && (q.at || '') === p); if (last) last.n += n; else que.push({ b, s: id, n, p: 0, ...(p ? { at: p } : {}) }); }
+        }
+      }
+    }
+    function harmBy(c, v) {
+      const id = siteOf(v, c), s = id === null ? null : stateOf(id), n = valueOf(number(get(v, 'damage', '1')), c) || 0, speed = valueOf(number(get(v, 'repair_speed_modifier', '0')), c) || 0;
+      if (s) for (const b of typesOf(v, s)) for (const p of (yards.get(b) || NOTHING).prov ? (find(v, 'province') ? placesOf(get(v, 'province'), s, b, c) : [siteFor(s, b)]) : ['']) damage(id, b, n, p, speed);
+    }
+    // Numbers that a script writes itself: `modifier = { local_manpower = 0.1 }`, or the name of a static modifier.
+    const written = (v, c) => (isList(v) ? v.filter(e => !isList(e.v)).map(e => [e.k, Number(valueOf(number(e.v), c)) || 0]) : v);
+    const untilOf = (v, c) => { const d = isList(v) && find(v, 'days') ? valueOf(number(get(v, 'days')), c) || 0 : 0; if (d) W.due = Math.min(W.due, W.day + d); return d ? W.day + d : 0; };
+    // State modifiers can change what its owner has.
+    const changed = (s) => { sums.delete(s.id); touch(s.owner); if (s.con) touch(s.con); };
     function leaderFrom(id, role) {
       const who = parse(play.characters[id] || '');
       const portraits = get(who, 'portraits', []), set = get(portraits, 'civilian', get(portraits, 'army', []));
@@ -1158,7 +1246,7 @@
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_mines',
       'add_daily_mastery', 'add_mastery_bonus', 'give_market_access',
-      'set_party_name', 'add_trait', 'damage_building', 'add_state_modifier', 'add_province_modifier', 'set_occupation_law', 'set_garrison_strength', 'generate_scientist_character',
+      'set_party_name', 'add_trait', 'generate_scientist_character',
       'add_breakthrough_progress', 'add_breakthrough_points', 'set_equipment_fraction',
       'add_intel', 'create_intelligence_agency', 'upgrade_intelligence_agency', 'add_operation_token', 'modify_tech_sharing_bonus']);
 
@@ -1236,7 +1324,7 @@
       set_capital: v => (c) => { here(c).cap = Number(isList(v) ? get(v, 'state', '0') : v); pacts++; }, capital: v => EFFECTS.set_capital(v),
       set_technology: v => (c) => { for (const e of v) if (e.k && e.k !== 'popup') { if (e.v === '0') delete here(c).tech[e.k]; else here(c).tech[e.k] = 1; } touchTech(landlord(c)); },
       add_tech_bonus: v => (c) => { if (landlord(c) !== tag && full) return; here(c).bon.push({ name: get(v, 'name', ''), n: Number(get(v, 'uses', '1')) || 1, b: valueOf(number(get(v, 'bonus', '0')), c) || 0, a: valueOf(number(get(v, 'ahead_reduction', '0')), c) || 0, cats: all(v, 'category').flatMap(e => words(e.v)), techs: all(v, 'technology').flatMap(e => words(e.v)) }); },
-      add_resource: v => { const type = get(v, 'type', ''), n = number(get(v, 'amount', '0')), at = find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = at ? at(c) : c.s, s = typeof id === 'number' ? writeState(id) : null; if (s) (s.r = { ...s.r })[type] = Math.max(0, (s.r[type] || 0) + (valueOf(n, c) || 0)); else here(c).res[type] = (here(c).res[type] || 0) + (valueOf(n, c) || 0); }; },
+      add_resource: v => { const type = get(v, 'type', ''), n = number(get(v, 'amount', '0')), at = find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = at ? at(c) : c.s, s = typeof id === 'number' ? writeState(id) : null; if (s && find(v, 'days')) { s.sm = [...(s.sm || NONE), [[[`temporary_state_resource_${type}`, valueOf(n, c) || 0]], untilOf(v, c)]]; changed(s); } else if (s) (s.r = { ...s.r })[type] = Math.max(0, (s.r[type] || 0) + (valueOf(n, c) || 0)); else here(c).res[type] = (here(c).res[type] || 0) + (valueOf(n, c) || 0); }; },
       add_advisor_role: v => { const id = get(v, 'character', ''), role = get(v, 'advisor', []), text = role.map(source).join(' '), token = get(role, 'idea_token', `${id}_${get(role, 'slot', '')}`); return (c) => { const x = here(c); x.men[id] = 1; x.roles[token] = [id, text]; held.clear(); touch(landlord(c)); if (get(v, 'activate') === 'yes') addIdea(landlord(c), token); }; },
       remove_advisor_role: v => { const id = get(v, 'character', ''), slot = get(v, 'slot', ''); return (c) => { const x = here(c); for (const i of rolesOf(x, id, slot)) { dropIdea(landlord(c), i.id); x.roles[i.id] = 0; } }; },
       activate_advisor: v => (c) => { const i = advisor(v, c); if (i) { here(c).men[i.person] = 1; addIdea(landlord(c), i.id); } else problem(T('Danışman bulunamadı: {0}', isList(v) ? get(v, 'character', '') : v)); },
@@ -1253,10 +1341,25 @@
       add_power_balance_modifier: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; if (b) { b.m[get(v, 'modifier', '')] = 1; touch(landlord(c)); } },
       remove_power_balance_modifier: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; if (b) { delete b.m[get(v, 'modifier', '')]; touch(landlord(c)); } },
       remove_all_power_balance_modifiers: v => (c) => { const b = here(c).bop[isList(v) ? get(v, 'id', '') : v]; if (b) { b.m = {}; touch(landlord(c)); } },
-      add_building_construction: v => c => build(c, v), remove_building: v => c => build(c, v, -1),
+      add_building_construction: v => c => build(c, v), remove_building: v => c => build(c, v, -1), damage_building: v => c => harmBy(c, v),
+      construct_building_in_random_province: v => (c) => { const s = writeState(c.s); if (s) for (const e of v) if (!isList(e.v)) { const list = provincesOf(s).filter(p => !(yards.get(e.k) || NOTHING).coast || byTheSea(s, p)); setLevel(c.s, e.k, valueOf(number(e.v), c) || 0, list[Math.floor(random() * list.length)]); } },
+      modify_building_resources: v => { const b = get(v, 'building', ''), r = get(v, 'resource', ''), n = number(get(v, 'amount', '0')); return (c) => { const x = here(c); x.brs = { ...x.brs, [b]: { ...(x.brs || NOTHING)[b] } }; x.brs[b][r] = (x.brs[b][r] || 0) + (valueOf(n, c) || 0); touch(landlord(c)); }; },
+      add_state_modifier: v => { const what = find(v, 'modifier') ? get(v, 'modifier') : v; return (c) => { const s = writeState(siteOf(v, c)); if (s) { s.sm = [...(s.sm || NONE), [written(what, c), untilOf(v, c)]]; changed(s); } }; },
+      add_province_modifier: v => (c) => {
+        const s = writeState(siteOf(v, c)), until = s ? untilOf(v, c) : 0;
+        if (s) for (const p of placesOf(get(v, 'province', []), s, '', c)) { s.pm = { ...s.pm, [p]: { ...(s.pm || NOTHING)[p] } }; for (const m of words(get(v, 'static_modifiers', []))) s.pm[p][m] = until; }
+      },
+      remove_province_modifier: v => (c) => {
+        const s = writeState(siteOf(v, c));
+        if (s && s.pm) for (const p of placesOf(get(v, 'province', []), s, '', c)) if (s.pm[p]) { s.pm = { ...s.pm, [p]: { ...s.pm[p] } }; for (const m of words(get(v, 'static_modifiers', []))) delete s.pm[p][m]; if (!Object.keys(s.pm[p]).length) delete s.pm[p]; }
+      },
+      set_occupation_law: v => (c) => { const law = v === 'default_law' ? '' : v; if (typeof c.s === 'number') { const s = writeState(c.s); if (s) { if (law) s.law = law; else delete s.law; changed(s); } } else { const by = c.p && typeof c.p.s === 'string' ? c.p.s : c.s, x = country(by); x.laws = { ...x.laws, [by === c.s ? '' : c.s]: law }; if (!law) delete x.laws[by === c.s ? '' : c.s]; sums.clear(); } },
+      set_garrison_strength: v => { const n = number(v); return (c) => { const s = writeState(c.s); if (s) s.gar = clamp(valueOf(n, c) || 0, 0, 1); }; },
+      add_resistance_target: v => { const n = number(isList(v) ? get(v, 'amount', '0') : v); return (c) => { const s = writeState(c.s); if (s) { s.sm = [...(s.sm || NONE), [[['resistance_target', (valueOf(n, c) || 0) / 100]], untilOf(v, c), ...(isList(v) && find(v, 'id') ? [get(v, 'id')] : [])]]; changed(s); } }; },
+      remove_resistance_target: v => (c) => { const s = writeState(c.s); if (s && s.sm) { s.sm = s.sm.filter(m => m[2] === undefined || m[2] !== (isList(v) ? get(v, 'id', '') : v)); changed(s); } },
       add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); factories.clear(); },
-      add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) s.slots += valueOf(n, c); }; },
-      set_state_category: v => (c) => { const s = writeState(c.s); if (s && v in SLOTS) { s.slots += SLOTS[v] - (SLOTS[s.cat] || 0); s.cat = v; } },
+      add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) { s.slots += valueOf(n, c) || 0; works++; } }; },
+      set_state_category: v => (c) => { const s = writeState(c.s); if (!s) return; if (kindKnown(v)) { s.slots += slotsOfKind(v) - slotsOfKind(s.cat); s.cat = v; changed(s); } else problem(T('Bilinmeyen eyalet kategorisi: {0}', v)); },
       set_state_name: v => (c) => { const s = writeState(c.s); if (s) s.label = text(isList(v) ? '' : v) || (isList(v) ? s.label : v); },
       add_core_of: v => { const t = toTag(v); return (c) => { const s = writeState(c.s); if (s && !s.cores.includes(t(c))) { s.cores.push(t(c)); athome(s, c.s); } }; },
       remove_core_of: v => { const t = toTag(v); return (c) => { const s = writeState(c.s); if (s) s.cores = s.cores.filter(x => x !== t(c)); }; },
@@ -1264,7 +1367,7 @@
       remove_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s) s.cores = s.cores.filter(x => x !== landlord(c)); }; },
       add_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), true); }, remove_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), false); }, add_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), true); }, remove_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), false); },
       owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') cede(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
-      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) { s.vp = (s.vp || 0) + n; moves++; } }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { const s = writeState(c.s); if (!s) return; for (const e of v) if (!isList(e.v)) s.b[e.k] = Number(e.v); works++; },
+      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) { s.vp = (s.vp || 0) + n; moves++; } }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { if (!stateOf(c.s)) return; for (const e of v) if (!isList(e.v)) setLevel(c.s, e.k, valueOf(number(e.v), c) || 0); else for (const x of e.v) if (!isList(x.v)) setLevel(c.s, x.k, valueOf(number(x.v), c) || 0, e.k); },
       transfer_state: v => { const id = who(v); return c => cede(id(c), landlord(c)); },
       transfer_state_to: v => { const t = toTag(v); return c => cede(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
       set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return c => setHolder(id(c), landlord(c)); },
@@ -1300,7 +1403,10 @@
       add_nuclear_bombs: amount((x, n) => { x.nuk = Math.max(0, (x.nuk || 0) + n); }), set_nuclear_bombs: amount((x, n) => { x.nuk = Math.max(0, n); }),
       remove_targeted_decision: v => { const t = toTag(get(v, 'target', '')); return c => endDecision(`${get(v, 'decision', '')}@${t(c)}`, false, actor(c)); },
       set_capital_state: v => EFFECTS.set_capital(v),
-      set_building_level: v => { const type = get(v, 'type', ''), n = number(get(v, 'level', '0')); return (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s && !isList(type)) { s.b[type] = Math.max(0, valueOf(n, c) || 0); works++; madePort(type); } }; },
+      set_building_level: v => { const type = get(v, 'type', ''), n = number(get(v, 'level', '0')); return (c) => {
+        const id = siteOf(v, c), s = id === null ? null : stateOf(id);
+        if (s && !isList(type)) for (const p of (yards.get(type) || NOTHING).prov ? (find(v, 'province') ? placesOf(get(v, 'province'), s, type, c) : [siteFor(s, type)]) : ['']) setLevel(id, type, valueOf(n, c) || 0, p);
+      }; },
       ...Object.fromEntries([['compliance', 'cmp'], ['resistance', 'rst']].flatMap(([k, at]) => [['add', 1], ['set', 0]].map(([how, more]) => [`${how}_${k}`, (v) => { const n = number(v); return (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) s[at] = clamp((more ? s[at] || 0 : 0) + (valueOf(n, c) || 0), 0, 100); }; }]))),
       set_demilitarized_zone: v => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) { if (v === 'no') delete s.dmz; else s.dmz = 1; } },
       give_guarantee: v => { const t = toTag(v); return (c) => { here(c).v[`guarantee@${t(c)}`] = 1; }; },
@@ -1322,9 +1428,20 @@
       unlock_decision: () => nothing, activate_decision_category: () => nothing, unlock_decision_category: () => nothing,
       add_days_remove: v => c => { const id = get(v, 'decision', ''), { dec } = mindOf(actor(c)); if (dec[id]) dec[id] += Number(get(v, 'days', '0')); },
       add_days_mission_timeout: v => c => { const id = get(v, 'mission', ''), { mis } = mindOf(actor(c)); if (mis[id]) mis[id] += Number(get(v, 'days', '0')); },
-      add_dynamic_modifier: v => { const id = get(v, 'modifier', ''), d = Number(get(v, 'days', '0')); return (c) => { here(c).dyn[id] = d ? W.day + d : 0; if (d) W.due = Math.min(W.due, W.day + d); touch(landlord(c)); }; },
-      force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); },
-      remove_dynamic_modifier: v => (c) => { delete here(c).dyn[isList(v) ? get(v, 'modifier', '') : v]; touch(landlord(c)); },
+      add_dynamic_modifier: v => { const id = get(v, 'modifier', ''); return (c) => {
+        const until = untilOf(v, c), s = typeof c.s === 'number' ? writeState(c.s) : null;
+        if (play.dynamic[id] === undefined) problem(T('Dinamik değişken bulunamadı: {0}', id));
+        if (!s) { here(c).dyn[id] = until; touch(landlord(c)); return; }
+        s.dyn = { ...s.dyn, [id]: until };
+        if (find(v, 'scope')) s.only = { ...s.only, [id]: toTag(get(v, 'scope'))(c) };
+        if (alive(id) || dynamicNumbers(id).some(([, n]) => typeof n === 'function')) stirring = true;
+        changed(s);
+      }; },
+      force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); sums.clear(); },
+      remove_dynamic_modifier: v => (c) => {
+        const id = isList(v) ? get(v, 'modifier', '') : v, s = typeof c.s === 'number' ? writeState(c.s) : null;
+        if (!s) { delete here(c).dyn[id]; touch(landlord(c)); } else if (s.dyn && id in s.dyn) { s.dyn = { ...s.dyn }; delete s.dyn[id]; if (s.only) { s.only = { ...s.only }; delete s.only[id]; } changed(s); }
+      },
       save_event_target_as: v => (c) => { (c.o.tg || (c.o.tg = {}))[v] = c.s; }, save_global_event_target_as: v => (c) => { W.tgt[v] = c.s; }, clear_global_event_target: v => () => { delete W.tgt[v]; },
       set_major: v => (c) => { here(c).v.major = v === 'yes' ? 1 : 0; },
       clear_variable: v => { const at = place(v); return (c) => { const x = at.write(c); delete x[at.key]; delete x[`${at.key}^`]; }; },
@@ -1616,7 +1733,7 @@
       if (m.hid[f.id]) return 'hidden';
       if (excluded(f, done)) return 'excluded';
       if (!parentsDone(f, done, m)) return 'locked';
-      const r = f.ready(c);
+      const r = W.easy.checks && c.s === tag ? true : f.ready(c);
       return r === true ? 'open' : r === null ? 'unsure' : 'blocked';
     }
     function statuses(t = tag) {
@@ -1707,6 +1824,7 @@
       if (m.mis[d.id] !== undefined) return 'mission';
       if ((d.once && m.taken[d.id]) || (m.wait[d.id] || 0) > W.day) return 'waiting';
       const c = at(d, t);
+      if (W.easy.checks && t === tag && !(isMission(d) && !d.selectable) && d.targetReady(c) !== false) return 'open';
       if (d.catShown(c) === false || d.shown(c) === false || d.targetReady(c) === false) return 'hidden';
       if (isMission(d) && !d.selectable) return 'hidden';
       const r = d.ready(c);
@@ -1929,22 +2047,133 @@
 
     /* ----- economy: consumer goods, construction, resources */
 
-    // Used where the game's own files are not there to be read. cost: production needed for one level, max: levels in a state
+    // Used where the game's own files are not there to be read. cost: production needed for one level, max: levels in a
+    // state or, for prov, in a province, coast: only by the sea, conv: what it costs to turn another factory into it
     const YARD = {
-      industrial_complex: { cost: 10800, shared: 1, fast: 1 }, arms_factory: { cost: 7200, shared: 1, fast: 1 }, dockyard: { cost: 6400, shared: 1, fast: 1 }, synthetic_refinery: { cost: 14500, shared: 1, max: 3, fast: 1 }, fuel_silo: { cost: 5000, shared: 1, fast: 1 },
-      infrastructure: { cost: 6000, max: 5 }, air_base: { cost: 1250, max: 10, fast: 1 }, anti_air_building: { cost: 2500, max: 5, fast: 1 }, radar_station: { cost: 3375, max: 6, fast: 1 }, nuclear_reactor: { cost: 30000, max: 1, fast: 1 },
+      industrial_complex: { cost: 10800, shared: 1, max: 20, fast: 1, conv: 9000 }, arms_factory: { cost: 7200, shared: 1, max: 20, fast: 1, conv: 4000 }, dockyard: { cost: 6400, shared: 1, max: 20, fast: 1, coast: 1 }, synthetic_refinery: { cost: 14500, shared: 1, max: 3, fast: 1 }, fuel_silo: { cost: 5000, shared: 1, max: 15, fast: 1 },
+      infrastructure: { cost: 6000, max: 5 }, air_base: { cost: 1250, max: 10, fast: 1 }, anti_air_building: { cost: 2500, max: 5, fast: 1 }, radar_station: { cost: 3375, max: 6, fast: 1 }, nuclear_reactor: { cost: 30000, shared: 1, max: 1, fast: 1 }, rocket_site: { cost: 6400, shared: 1, max: 3, fast: 1 },
+      naval_base: { cost: 5000, max: 10, fast: 1, prov: 1, coast: 1 }, bunker: { cost: 500, more: 500, max: 10, prov: 1 }, coastal_bunker: { cost: 500, more: 500, max: 10, prov: 1, coast: 1 }, supply_node: { cost: 20000, max: 1, prov: 1 },
     };
     const yards = new Map(Object.entries(YARD));
     for (const [id, body] of Object.entries(play.buildings || {})) {
-      const ast = parse(body), cap = get(ast, 'level_cap', []), cost = Number(get(ast, 'base_cost', '0'));
-      if (!cost) continue;
-      const province = Boolean(find(cap, 'province_max')) || get(ast, 'provincial') === 'yes';
-      if (province) { yards.delete(id); continue; }  // a place on the map is needed
-      yards.set(id, {
+      const ast = parse(body), cap = get(ast, 'level_cap', []), cost = Number(get(ast, 'base_cost', '0')), usual = YARD[id] || NOTHING, says = (k) => find(cap, k) || find(ast, k);
+      const prov = Boolean(find(cap, 'province_max')) || get(ast, 'provincial') === 'yes', given = get(ast, 'country_modifiers', []), y = {
         cost, more: Number(get(ast, 'per_level_extra_cost', '0')) || 0, shared: get(cap, 'shares_slots', get(ast, 'shares_slots')) === 'yes' ? 1 : 0,
-        max: Number(get(cap, 'state_max', get(ast, 'max_level', '0'))) || 0, fast: get(ast, 'infrastructure_construction_effect') === 'yes' ? 1 : 0,
-      });
+        max: Number(get(cap, prov ? 'province_max' : 'state_max', get(ast, 'max_level', '0'))) || 0, fast: get(ast, 'infrastructure_construction_effect') === 'yes' ? 1 : 0,
+        prov: prov ? 1 : 0, coast: says('only_costal') || says('only_coastal') ? 1 : usual.coast || 0, conv: Number(get(ast, 'base_cost_conversion', usual.conv || '0')) || 0,
+        state: numbers(get(ast, 'state_modifiers', [])), land: numbers(get(given, 'modifiers', given)), for: words(get(given, 'enable_for_controllers', [])), tags: all(ast, 'tags').flatMap(e => words(e.v)).concat(find(ast, 'specialization') ? ['facility'] : []),
+      };
+      if (!cost && !y.max) continue;
+      yards.set(id, y);
+      for (const [k, kind] of [['general_production', 'civ'], ['military_production', 'mil'], ['naval_production', 'nav']]) if (Number(get(ast, k, '0')) > 0) WORKS[id] = kind;
     }
+    const grants = [...yards].filter(([, y]) => (y.land || NONE).length), giving = [...yards].filter(([, y]) => (y.state || NONE).length);
+    for (const [id, t] of Object.entries(play.techs || {})) for (const b in t.lv || NOTHING) { const y = yards.get(b); if (y) (y.tech || (y.tech = [])).push([id, t.lv[b]]); }
+
+    /* states: slots, buildings and modifiers
+
+       b: the levels of its buildings, pb: { province: { building: level } } of those that stand in a province; these are
+       in b as well, as far as the rest of the game needs them. dm: { 'building' or 'building@province': [damage, speed of
+       the repair] }, dyn: { modifier: until }, only: { modifier: the country it is meant for }, sm: [[what, until], ...]
+       from scripts, pm: { province: { modifier: until } }, law: the occupation law, gar: strength of the garrison. */
+    const placesKnown = new Map();
+    const splitOnce = (text) => { let v = placesKnown.get(text); if (!v) placesKnown.set(text, v = text.split(' ')); return v; };
+    const provincesOf = (s) => (s.p ? splitOnce(s.p) : s.pb ? Object.keys(s.pb) : NONE);
+    const byTheSea = (s, p) => (s.sea !== undefined ? Boolean(s.sea) && splitOnce(s.sea).includes(p) : ground ? coastal(s.id) : true);
+    const inProvince = (s, b, p) => ((s.pb && s.pb[p]) || NOTHING)[b] || 0;
+    // The levels of a building: those in the provinces together.
+    function storeys(s, b) {
+      const y = yards.get(b);
+      if (!y || !y.prov || !s.pb) return s.b[b] || 0;
+      let n = 0;
+      for (const p in s.pb) n += s.pb[p][b] || 0;
+      return n;
+    }
+    const harm = (s, key) => ((s.dm && s.dm[key]) || NONE)[0] || 0;
+    const sound = (s, b) => Math.max(0, Math.floor((s.b[b] || 0) - harm(s, b) + 1e-9));  // levels that work
+    // What the rest of the game sees of the buildings in the provinces: ports together, of the fortresses the usual level.
+    function tallyUp(s, b) {
+      let n = 0, some = 0;
+      for (const p in s.pb) if (s.pb[p][b]) { n += Math.max(0, s.pb[p][b] - harm(s, `${b}@${p}`)); some++; }
+      n = b === 'bunker' || b === 'coastal_bunker' ? Math.round(n / Math.max(1, some)) : Math.floor(n + 1e-9);
+      if (n) s.b[b] = n; else delete s.b[b];
+    }
+    for (const s of baseStates.values()) for (const p in s.pb || NOTHING) for (const b in s.pb[p]) if (s.b[b] === undefined) { s.b = { ...s.b }; tallyUp(s, b); }
+    // Where a building without a place of its own goes: where it stands already, or by the sea, or to the greatest town.
+    function siteFor(s, b, free = false) {
+      const y = yards.get(b), all = provincesOf(s), fits = all.filter(p => (!y.coast || byTheSea(s, p)) && (!free || inProvince(s, b, p) < (y.max || 99)));
+      const towns = s.tw || NONE, worth = (p) => (inProvince(s, b, p) ? 1000 : 0) + ((towns.find(t => t[0] === p) || NONE)[1] || 0);
+      return fits.reduce((best, p) => (best === '' || worth(p) > worth(best) ? p : best), '') || (all.length || free ? '' : '0');
+    }
+    function setLevel(id, b, n, p) {
+      const y = yards.get(b), s = writeState(id);
+      if (!s) return;
+      n = Math.max(0, Math.round(n));
+      if (y && y.prov) {
+        const at = p || siteFor(s, b) || provincesOf(s)[0] || '0';
+        s.pb = { ...s.pb, [at]: { ...(s.pb || NOTHING)[at], [b]: n } };
+        if (!n) { delete s.pb[at][b]; mend(s, `${b}@${at}`, 0); if (!Object.keys(s.pb[at]).length) delete s.pb[at]; }
+        tallyUp(s, b);
+      } else { s.b[b] = n; if (harm(s, b) > n) mend(s, b, n); }
+      works++;
+      madePort(b);
+      if (grants.length) touch(holder(id));
+    }
+    const buildUp = (id, b, by, p) => { const s = stateOf(id); if (s) setLevel(id, b, (yards.get(b) || NOTHING).prov ? inProvince(s, b, p || siteFor(s, b)) + by : (s.b[b] || 0) + by, p || ((yards.get(b) || NOTHING).prov ? siteFor(s, b) : '')); };
+    function mend(s, key, n, speed) {
+      const old = s.dm && s.dm[key];
+      if (n > 0) { s.dm = { ...s.dm, [key]: [round2(n), speed ?? (old ? old[1] : 0)] }; W.dmg[s.id] = 1; }
+      else if (old) { s.dm = { ...s.dm }; delete s.dm[key]; if (!Object.keys(s.dm).length) delete s.dm; }
+    }
+    function damage(id, b, n, p, speed = 0) {
+      const s = writeState(id), y = yards.get(b), key = y && y.prov ? `${b}@${p || siteFor(s, b)}` : b;
+      if (!s) return;
+      mend(s, key, Math.min(y && y.prov ? inProvince(s, b, key.slice(b.length + 1)) : s.b[b] || 0, harm(s, key) + n), speed);
+      if (y && y.prov) tallyUp(s, b);
+      works++;
+    }
+    // Every day something of each damaged building is put right: the more factories the holder has, the more.
+    const REPAIR = 8;  // much faster than building anew
+    function repairs() {
+      for (const key in W.dmg) {
+        const id = Number(key), old = stateOf(id), t = old && old.dm ? holder(id) : '';
+        if (!old || !old.dm) { delete W.dmg[key]; continue; }
+        if (W.bat[id] || !t) continue;
+        const s = writeState(id), list = Object.keys(s.dm), hands = clamp(factoriesOf(t).civ, 1, PER_PROJECT) * REPAIR * PER_FACTORY / list.length, m = stateMods(s);
+        for (const k of list) {
+          const b = k.split('@')[0], speed = 1 + mod(t, 'industry_repair_factor') + mod(t, `repair_speed_${b}_factor`) + (m[`state_repair_speed_${b}_factor`] || 0) + (s.dm[k][1] || 0);
+          const left = s.dm[k][0] - hands * Math.max(0, speed) / ((yards.get(b) || NOTHING).cost || 7200);
+          if (left < 0.005) mend(s, k, 0); else s.dm[k] = [left, s.dm[k][1]];
+          if ((yards.get(b) || NOTHING).prov) tallyUp(s, b);
+        }
+        works++;
+      }
+    }
+
+    // Everything that changes a state, each with its numbers: its category, modifiers from scripts, buildings, the law of who occupies it.
+    const loud = [...kindsOfState.values()].some(k => k.more.length) || giving.length > 0 || Object.keys(play.occupation || {}).length > 0;
+    const lawNumbers = once(id => numbers(get(parse((play.occupation || {})[id] || ''), 'state_modifier', [])));
+    const usualLaw = Object.keys(play.occupation || {}).find(id => /^default/.test(id)) || Object.keys(play.occupation || {}).find(id => get(parse(play.occupation[id]), 'starting_law') === 'yes') || '';
+    const lawOf = (s) => { const h = s.con || s.owner; return s.law || (country(h).laws || NOTHING)[s.cores[0]] || (country(h).laws || NOTHING)[''] || usualLaw; };
+    function influences(s) {
+      const out = [], own = (n) => (typeof n === 'function' ? Number(n(new Ctx(s.id, s.id, s.owner, null))) || 0 : n), kind = kindsOfState.get(s.cat);
+      if (kind && kind.more.length) out.push({ kind: 'cat', id: s.cat, numbers: kind.more });
+      for (const id in s.dyn || NOTHING) if (!(s.only && s.only[id]) || s.only[id] === s.owner) if (applies(id, new Ctx(s.id, s.id, s.owner, null))) out.push({ kind: 'dyn', id, until: s.dyn[id], numbers: dynamicNumbers(id).map(([k, n]) => [k, own(n)]) });
+      for (const [what, until] of s.sm || NONE) out.push({ kind: 'script', id: typeof what === 'string' ? what : '', until, numbers: typeof what === 'string' ? staticNumbers(what) : what });
+      for (const [b, y] of giving) if (s.b[b]) { const n = sound(s, b); if (n) out.push({ kind: 'built', id: b, n, numbers: y.state.map(([k, v]) => [k, v * n]) }); }
+      if (taken(s) && !s.cores.includes(holder(s.id)) && lawOf(s)) out.push({ kind: 'law', id: lawOf(s), numbers: lawNumbers(lawOf(s)) });
+      return out;
+    }
+    function stateMods(s) {
+      if (!loud && !s.dyn && !s.sm) return NOTHING;
+      let sum = sums.get(s.id);
+      if (sum) return sum;
+      for (const x of influences(s)) for (const [k, n] of x.numbers) { sum = sum || {}; sum[k] = (sum[k] || 0) + n; }
+      sums.set(s.id, sum = sum || NOTHING);
+      return sum;
+    }
+    const local = (s, key) => (loud || s.dyn || s.sm ? stateMods(s)[key] || 0 : 0);
+
     const PER_FACTORY = RULE('BASE_FACTORY_SPEED', 5), PER_PROJECT = RULE('MAX_CIV_FACTORIES_PER_LINE', 15);  // production of a civilian factory in a day, factories on one building
 
     const PER_ROAD = RULE('INFRA_MAX_CONSTRUCTION_COST_EFFECT', 1) / 5;
@@ -1956,38 +2185,86 @@
       return { share: part, factories: Math.min(f.civ, Math.floor((f.civ + f.mil) * part + 1e-9)) };
     }
     const spareFactories = (t) => Math.max(0, factoriesOf(t).civ - consumerGoods(t).factories - (t === tag ? imports() : 0));
-    const slotsOf = (s) => { const t = full && s.owner ? s.owner : tag; return Math.floor(s.slots * (1 + mod(t, 'global_building_slots_factor')) + mod(t, 'global_building_slots')); };
+    // Places for buildings that share them: those of the category and of scripts, then the shares of technologies and laws.
+    const MOST_SLOTS = RULE('MAX_SHARED_SLOTS', 25);
+    const builder = (s) => (full && s.owner ? s.owner : tag);
+    function slotsOf(s) {
+      if (s.made) return s.slots;
+      const t = builder(s), m = stateMods(s), extra = m.local_building_slots || 0;
+      return clamp(Math.floor((s.slots + extra) * (s.bf ?? 1) * (1 + mod(t, 'global_building_slots_factor') + (m.local_building_slots_factor || 0)) + mod(t, 'global_building_slots') + 1e-9), 0, MOST_SLOTS);
+    }
     const usedSlots = (s) => { let n = 0; for (const [k, y] of yards) if (y.shared) n += s.b[k] || 0; return n; };
-    const queued = (id, b, shared, t = tag) => { let n = 0; for (const q of country(t).que) if (q.s === id && (shared ? (yards.get(q.b) || {}).shared : q.b === b)) n += q.n; return n; };
-    // How many more levels of a building fit into a state, with what is already in the queue.
-    function room(b, id, t = tag) {
+    const queued = (id, b, shared, t = tag, at = '') => { let n = 0; for (const q of country(t).que) if (q.s === id && (shared ? (yards.get(q.b) || {}).shared && !q.was : q.b === b && (!at || q.at === at))) n += q.n; return n; };
+    // How high a building may be built with what a country has researched.
+    const allowedBy = (t, y) => { if (!y.tech) return 99; const { tech } = country(t); let n = 0; for (const [id, level] of y.tech) if (tech[id]) n = Math.max(n, level); return n; };
+    // Why nothing more fits, for who asks: '' if something does.
+    function hindrance(b, id, t = tag, at = '') {
       const y = yards.get(b), s = stateOf(id);
-      if (!y || !s || s.owner !== t || s.con) return 0;
-      const own = y.max ? y.max - (s.b[b] || 0) - queued(id, b, false, t) : 99;
+      if (!y || !s) return T('Bilinmeyen bina');
+      if (s.no) return T('Geçilmez eyalet');
+      if (s.owner !== t) return T('Eyalet senin değil');
+      if (s.con) return T('Eyalet işgal altında');
+      if (y.coast && ground && !coastal(id)) return T('Kıyı gerekir');
+      if (allowedBy(t, y) < 1) return T('Teknoloji gerekir: {0}', y.tech.map(([x]) => plain(text(x) || x)).join(', '));
+      if (y.shared && slotsOf(s) - usedSlots(s) - queued(id, b, true, t) < 1) return T('Boş yapı yeri yok');
+      return room(b, id, t, at) > 0 ? '' : allowedBy(t, y) < (y.max || 99) && allowedBy(t, y) < 99 ? T('Daha yükseği için yeni teknoloji gerekir') : T('En yüksek düzeyde');
+    }
+    // How many more levels of a building fit into a state, with what is already in the queue. at: the province
+    function room(b, id, t = tag, at = '') {
+      const y = yards.get(b), s = stateOf(id);
+      if (!y || !s || s.owner !== t || s.con || s.no) return 0;
+      if (y.coast && ground && !coastal(id)) return 0;
+      const most = Math.min(y.max || 99, allowedBy(t, y));
+      if (y.prov) {
+        const one = (p) => Math.max(0, most - inProvince(s, b, p) - queued(id, b, false, t, p));
+        if (at) return one(at);
+        let n = 0;
+        for (const p of provincesOf(s)) if (!y.coast || byTheSea(s, p)) n = Math.max(n, one(p));
+        return n;
+      }
+      const own = most - (s.b[b] || 0) - queued(id, b, false, t);
       return Math.max(0, Math.min(own, y.shared ? slotsOf(s) - usedSlots(s) - queued(id, b, true, t) : 99));
     }
-    const buildCost = (b, id) => { const y = yards.get(b), s = stateOf(id); return y.cost + (y.more || 0) * ((s && s.b[b]) || 0); };
-    const buildSpeed = (b, id, t = tag) => PER_FACTORY * Math.max(0.1, 1 + mod(t, 'production_speed_buildings_factor') + mod(t, `production_speed_${b}_factor`)) * (1 + (yards.get(b).fast ? PER_ROAD * ((stateOf(id) || { b: {} }).b.infrastructure || 0) : 0));
-    function order(b, id, n = 1, t = tag) {
-      const fits = Math.min(n, room(b, id, t)), { que } = country(t), last = que.find(q => q.b === b && q.s === id);
+    const TURNS = { industrial_complex: 'conversion_cost_mil_to_civ_factor', arms_factory: 'conversion_cost_civ_to_mil_factor' };
+    const buildCost = (b, id, q = NOTHING, t = tag) => { const y = yards.get(b), s = stateOf(id); return q.was ? (y.conv || y.cost) * Math.max(0.1, 1 + mod(t, TURNS[b] || '')) : y.cost + (y.more || 0) * (!s ? 0 : y.prov ? inProvince(s, b, q.at || siteFor(s, b)) : s.b[b] || 0); };
+    function buildSpeed(b, id, t = tag) {
+      const s = stateOf(id) || { b: NOTHING }, m = s.id === undefined ? NOTHING : stateMods(s);
+      return PER_FACTORY * Math.max(0.1, 1 + mod(t, 'production_speed_buildings_factor') + mod(t, `production_speed_${b}_factor`) + (m.state_production_speed_buildings_factor || 0) + (m[`state_production_speed_${b}_factor`] || 0)) * (1 + (yards.get(b).fast ? PER_ROAD * (s.b.infrastructure || 0) : 0));
+    }
+    function order(b, id, n = 1, t = tag, at = '') {
+      const y = yards.get(b), place = y && y.prov ? at || [...provincesOf(stateOf(id) || NOTHING)].filter(p => room(b, id, t, p) > 0 && (!y.coast || byTheSea(stateOf(id), p))).sort((p, q) => inProvince(stateOf(id), b, q) - inProvince(stateOf(id), b, p))[0] || '' : '';
+      const fits = Math.min(n, room(b, id, t, place)), { que } = country(t), last = que.find(q => q.b === b && q.s === id && !q.was && (q.at || '') === place);
       if (fits <= 0) return 0;
-      if (last) last.n += fits; else que.push({ b, s: id, n: fits, p: 0 });
+      if (last) last.n += fits; else que.push({ b, s: id, n: fits, p: 0, ...(place ? { at: place } : {}) });
       return fits;
     }
+    // A civilian factory becomes an arms factory, or the other way round: it keeps its place.
+    const turnsInto = (b) => ({ industrial_complex: 'arms_factory', arms_factory: 'industrial_complex' })[b] || '';
+    const turning = (id, b, t = tag) => country(t).que.reduce((n, q) => n + (q.s === id && q.was === b ? q.n : 0), 0);
+    function convert(b, id, n = 1, t = tag) {
+      const to = turnsInto(b), s = stateOf(id);
+      if (!to || !s || s.owner !== t || s.con || !yards.get(to)) return 0;
+      const fits = Math.min(n, (s.b[b] || 0) - turning(id, b, t), (yards.get(to).max || 99) - (s.b[to] || 0) - queued(id, to, false, t)), { que } = country(t), last = que.find(q => q.b === to && q.s === id && q.was);
+      if (fits <= 0) return 0;
+      if (last) last.n += fits; else que.push({ b: to, s: id, n: fits, p: 0, was: b });
+      return fits;
+    }
+    // In the laboratory everything in the queue stands the next day, and nothing is ever short.
+    function finishWorks(c) { for (const q of c.que.splice(0)) { if (!stateOf(q.s) || !yards.has(q.b)) continue; if (q.was) buildUp(q.s, q.was, -q.n); buildUp(q.s, q.b, q.n, q.at); note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s)))); } }
+    function plenty(c) { c.pp = Math.max(c.pp, 1000); c.cp = Math.max(c.cp, 150); c.xp = c.xp.map(n => Math.max(n, 500)); }
     function construct(c, t = tag, days = 1) {
       let left = spareFactories(t);
       for (let i = 0; i < c.que.length && left > 0; i++) {
         const q = c.que[i], n = Math.min(left, PER_PROJECT), s = stateOf(q.s);
-        if (!s || s.owner !== t || !yards.has(q.b)) { c.que.splice(i--, 1); continue; }
+        if (!s || s.owner !== t || !yards.has(q.b) || (q.was && !s.b[q.was])) { c.que.splice(i--, 1); continue; }
         if (s.con) continue;  // occupied: it waits
         left -= n;
         q.p += n * buildSpeed(q.b, q.s, t) * days;
-        const cost = buildCost(q.b, q.s);
+        const cost = buildCost(q.b, q.s, q, t);
         if (q.p < cost) continue;
         q.p -= cost;
-        const w = writeState(q.s);
-        w.b[q.b] = (w.b[q.b] || 0) + 1; works++;
-        madePort(q.b);
+        if (q.was) buildUp(q.s, q.was, -1);
+        buildUp(q.s, q.b, 1, q.at);
         if (t === tag) note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s))));
         if (--q.n <= 0) c.que.splice(i--, 1);
       }
@@ -2015,13 +2292,24 @@
       return f.mil < (f.mil + f.civ) * (c.wars.length ? 0.6 : ARMS[kind] + late + (kind === 'd' ? W.threat / 400 : 0));
     }
 
-    const resourceNames = [...new Set([...(play.resources || []), ...(play.states || []).flatMap(s => Object.keys(s.r || {}))])];
+    const PER_LEVEL = RULE('INFRASTRUCTURE_RESOURCE_BONUS', 0);  // more of everything for each level of the roads
+    // What a state gives of a resource: what lies there, more of it from modifiers, and then the shares.
+    function depositOf(s, k) {
+      const m = stateMods(s), base = (s.r && s.r[k]) || 0, add = (m[`state_resource_${k}`] || 0) + (m[`temporary_state_resource_${k}`] || 0) - (m[`state_resource_cost_${k}`] || 0);
+      const factor = (m.state_resources_factor || 0) + (m.local_resources_factor || 0) + (m[`state_resources_${k}_factor`] || 0), roads = PER_LEVEL * (s.b.infrastructure || 0);
+      return { base, add, factor, roads, all: Math.max(0, (base + add) * Math.max(0, 1 + factor + roads)) };
+    }
     function resourcesOf(t) {
       if (countedAt !== moves) recount();
       const known = riches.get(t);
       if (known) return known;
       const sum = {}, c = country(t), m = 1 + mod(t, 'local_resources_factor');
-      for (const id of heldBy(t)) { const s = stateOf(id), { r, owner } = s, share = owner === t ? underRule(s, t) : underForce(s) * 2; for (const k in r) sum[k] = (sum[k] || 0) + r[k] * share; }
+      for (const id of heldBy(t)) {
+        const s = stateOf(id), { r, owner } = s, share = owner === t ? underRule(s, t) : underForce(s) * 2;
+        if (!PER_LEVEL && stateMods(s) === NOTHING) for (const k in r) sum[k] = (sum[k] || 0) + r[k] * share;
+        else for (const k of resourceNames) { const n = depositOf(s, k).all; if (n) sum[k] = (sum[k] || 0) + n * share; }
+        for (const b in c.brs || NOTHING) if (s.b[b]) for (const k in c.brs[b]) sum[k] = (sum[k] || 0) + c.brs[b][k] * sound(s, b) * share;
+      }
       for (const k in sum) sum[k] = Math.floor(sum[k] * Math.max(0, m + mod(t, `local_resources_${k}_factor`)));
       for (const k in c.res) sum[k] = (sum[k] || 0) + c.res[k];
       riches.set(t, sum);
@@ -2388,6 +2676,7 @@
       const long = [];
       for (let i = 0; i < g.near.length; i += 2) {
         const a = g.ids[g.near[i]], b = g.ids[g.near[i + 1]];
+        if ((baseStates.get(a) || NOTHING).no || (baseStates.get(b) || NOTHING).no) continue;
         nearTo.get(a).push(b); nearTo.get(b).push(a);
         long.push(apart(a, b));
       }
@@ -3477,10 +3766,10 @@
       for (const id of list) {
         const s = W.s[id], hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h));
         const cmp = s.cmp || 0, rst = s.rst || 0, most = s.owner === h ? 85 : 55, w = writeState(id);
-        const gain = (most - cmp) * 0.045 * Math.max(0, own.pace + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + own.gain;
-        const goal = clamp(own.goal + (hope ? 30 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + (home ? 100 * mod(home, 'resistance_target_on_our_occupied_states') : 0), 0, 100);
+        const m = stateMods(s), gain = (most - cmp) * 0.045 * Math.max(0, own.pace + (m.compliance_growth || 0) + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + own.gain + 28 * (m.compliance_gain || 0);
+        const goal = clamp(own.goal + 100 * (m.resistance_target || 0) + (hope ? 30 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + (home ? 100 * mod(home, 'resistance_target_on_our_occupied_states') : 0), 0, 100);
         w.cmp = round2(clamp(cmp + gain, 0, 100));
-        w.rst = round2(goal > rst ? Math.min(goal, rst + own.rise) : Math.max(goal, rst - 5));
+        w.rst = round2(goal > rst ? Math.min(goal, rst + own.rise * Math.max(0, 1 + (m.resistance_growth || 0))) : Math.max(goal, rst - 5));
         if (w.rst > 25) {  // guards that do not come home
           const men = Math.round((w.rst - 25) * (s.mp || 0) / 1e6);
           if (h === tag) c.mp -= men;  // what the others have lost is taken off when their men are counted
@@ -3955,7 +4244,7 @@
       if (!warKnown) return;
       if (W.day % 30 === 0) { rebuild(); if (W.day >= ATOM_FROM || W.mile.atoms) atomDay(); }
       const on = fighters();
-      if (!on.length) return;
+      if (!on.length || (W.calm && !W.woke)) return;  // in the laboratory the wars of the first day stand still until another one begins
       for (const t of on) if (t !== tag && !W.c[t].on) raise(t);
       crowd = null;
       if (W.day % 3 === 1 && ground) seaWar();
@@ -4330,6 +4619,7 @@
     /* beginning a war: friends come along */
     const callable = (t) => t === tag || !peek(t) || !peek(t).gone;
     function startWar(a, b) {
+      if (W.running) W.woke = 1;
       if (!a || !b || a === b || atWar(a, b)) return;
       if (!warKnown) { war(a, b); onAction('on_declare_war', a, b); return; }
       const x = country(a), y = country(b), helpers = (t, against) => Object.keys(W.c).filter(f => f !== t && f !== against && callable(f) && ownedBy(f).length && allied(t, f) && !allied(f, against) && !country(f).out);
@@ -4907,7 +5197,7 @@
       for (const [i, slot] of fillLab().entries()) {
         if (!slot.t) { slot.f = Math.min(SAVED_DAYS, (slot.f || 0) + 1); continue; }
         const t = techs.get(slot.t);
-        slot.p += techStep(t, slot);
+        slot.p += W.easy.tech ? 1e9 : techStep(t, slot);
         if (slot.p < techNeed(t) - 1e-9) continue;
         country(tag).lab[i] = { t: '', f: 0 };
         learn(tag, slot.t);
@@ -5153,17 +5443,24 @@
       }
     }
 
-    const anyAlive = Object.keys(play.dynamic || {}).some(alive);
+    const anyAlive = Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
+    // Dynamic modifiers go when their own condition says so.
+    function leaveModifiers() {
+      for (const t in W.c) for (const id in W.c[t].dyn) { const { off } = terms(id); if (off && off(self(t)) === true) { delete W.c[t].dyn[id]; touch(t); } }
+      for (const id in W.s) for (const m in W.s[id].dyn || NOTHING) { const { off } = terms(m), n = Number(id); if (off && off(new Ctx(n, n, W.s[id].owner, null)) === true) { const w = writeState(n); w.dyn = { ...w.dyn }; delete w.dyn[m]; changed(w); } }
+    }
     function day() {
       if (W.over) return;
       const me = country(tag);
       if (W.deal && (W.ai || W.day > W.deal.d + 30)) settle(W.deal, null);
       W.day++;
       W.hour = 0;
-      if (anyAlive) for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; }
+      if (anyAlive) { for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; } stir(); }
       const end = W.day * 24 + 24;
       while (W.q.length && W.q[0].at < end) { const job = W.q.shift(); W.hour = Math.max(0, job.at - W.day * 24); fire(job); }
       W.hour = 0;
+      if (removable) leaveModifiers();
+      repairs();
       occupation();
       if (watched) {
         if (W.day >= W.due) expire();
@@ -5172,6 +5469,8 @@
         othersDay();
         return;
       }
+      const { easy } = W;
+      if (easy.free) plenty(me);
       me.pp = clamp(me.pp + politicalPower(tag).daily, -1000, 2000);
       me.cp = clamp(me.cp + commandGain(tag), 0, 200);
       const drift = modifiersOf(tag);
@@ -5184,7 +5483,7 @@
       for (const [g, key] of drifts) if (drift[key]) shiftSupport(me, g, drift[key]);
       if (W.day % 7 === 0) { me.st = clamp(me.st + (drift.stability_weekly || 0), 0, 1); me.ws = clamp(me.ws + (drift.war_support_weekly || 0), 0, 1); }
       if (W.day >= W.due) expire();
-      if (me.que.length) construct(me);
+      if (me.que.length) (easy.build ? finishWorks : construct)(me);
       if (techs.size) studyDay();
       if (me.lines.length) makeDay(me);
       if (me.trn.length) trainDay(me);
@@ -5199,7 +5498,8 @@
       if (techs.size && (W.ai || W.auto.tech)) planResearch();
 
       if (W.focus) {
-        const f = byId.get(W.focus.id), ok = f.ready === yes || f.ready(self()) !== false;
+        const f = byId.get(W.focus.id), ok = f.ready === yes || easy.checks || f.ready(self()) !== false;
+        if (easy.focus) W.focus.p = W.focus.need;
         if (!ok && f.cancels && !f.goesOn) { note('cancel', T('Koşul bozuldu, odak iptal: {0}', plain(f.title)), { id: f.id }); W.focus = null; stops.push({ kind: 'cancel', id: f.id }); }
         else if (ok || f.goesOn) { if (++W.focus.p >= W.focus.need) finish(f, 'done'); }
       }
@@ -5210,7 +5510,7 @@
 
       warDay();
       worldDay();
-      if (full) othersDay();
+      if (full && !W.calm) othersDay();
       onAction(daily[0]); onAction(daily[1]);
       if (W.day % 7 === 0) { onAction(weekly[0]); onAction(weekly[1]); }
       if (dateOf(W.day)[2] === 1) {
@@ -5233,6 +5533,13 @@
         for (const id in c.ideas) if (c.ideas[id]) { if (c.ideas[id] <= W.day) { dropIdea(t, id); if (t === tag) note('idea', T('Süresi doldu: {0}', plain(ideaName(id)))); } else W.due = Math.min(W.due, c.ideas[id]); }
         for (const id in c.dyn) if (c.dyn[id]) { if (c.dyn[id] <= W.day) { delete c.dyn[id]; touch(t); } else W.due = Math.min(W.due, c.dyn[id]); }
       }
+      const over = (until) => { if (until && until > W.day) W.due = Math.min(W.due, until); return Boolean(until) && until <= W.day; };
+      for (const id in W.s) {
+        const s = W.s[id];
+        if (s.dyn) for (const m in s.dyn) if (over(s.dyn[m])) { const w = writeState(Number(id)); w.dyn = { ...w.dyn }; delete w.dyn[m]; changed(w); }
+        if (s.sm && s.sm.filter(m => over(m[1])).length) { const w = writeState(Number(id)); w.sm = w.sm.filter(m => !m[1] || m[1] > W.day); changed(w); }
+        for (const p in s.pm || NOTHING) for (const m in s.pm[p]) if (over(s.pm[p][m])) { s.pm = { ...s.pm, [p]: { ...s.pm[p] } }; delete s.pm[p][m]; }
+      }
     }
 
     /* ----- start, save, rewind */
@@ -5242,7 +5549,7 @@
       W = {
         v: 6, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: Number((play.bookmarks || []).find(b => b[2] && dayOf(b[1]) === start)?.[2]) || 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
-        live: (o.live ?? options.live) ? 1 : 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], past: 0, late: [], running: false, quiet: true, auto: { ...(o.auto || {}) }, great: [], mile: {}, home: {},
+        live: (o.live ?? (options.live && !options.calm)) ? 1 : 0, calm: options.calm ? 1 : 0, easy: {}, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0, logged: 0, hist2: [], past: 0, late: [], dmg: {}, running: false, quiet: true, auto: { ...(o.auto || {}) }, great: [], mile: {}, home: {},
       };
       if (watched) W.ai = true;
       readNations(start);
@@ -5252,6 +5559,7 @@
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
+      for (const s of baseStates.values()) if (s.do) effects(parse(s.do))(new Ctx(s.id, s.id, s.owner, null));  // what the file of the state says itself
       for (const s of baseStates.values()) for (const [date, body] of s.later || []) if (dayOf(date) <= start) later.push([dayOf(date), body, s.id]);
       for (const [, body, id] of later.sort((a, b) => a[0] - b[0])) effects(parse(body))(new Ctx(id, id, id, null));
       const now = [], dated = [];
@@ -5278,7 +5586,7 @@
       return api;
     }
     // What was worked out from the world before this one.
-    function forget() { heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
+    function forget() { sums.clear(); stirring = moving && Object.values(W.s).some(s => s.dyn); heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
     // What is compared has been written down already, so the text of a save is put together from the pieces.
     const plainNow = new Map();
@@ -5321,6 +5629,7 @@
       if (W.v < 5) Object.assign(W, { live: 0, hand: 0, bat: {}, just: {}, mail: [], deal: null, over: 0, dice: 0, asked: 0 });  // before wars were fought
       if (!W.great) Object.assign(W, { great: [], mile: {} });
       if (!W.home) W.home = {};
+      if (!W.dmg) Object.assign(W, { dmg: {}, calm: 0, easy: {} });
       for (const t in W.c) W.c[t] = { ...blank(t), ...W.c[t] };
       for (const id in W.s) { const b = baseStates.get(Number(id)); if (b) W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl }, ...W.s[id] }; else delete W.s[id]; }
       if (!W.great.length) rankPowers();
@@ -5346,7 +5655,7 @@
       }
       for (const slot of country(tag).lab) if (slot.t && !techs.has(slot.t)) Object.assign(slot, { t: '', p: 0 });
       for (const id in country(tag).bop) if (!bops.has(id)) delete country(tag).bop[id];
-      country(tag).que = country(tag).que.filter(q => yards.has(q.b) && stateOf(q.s));
+      country(tag).que = country(tag).que.filter(q => yards.has(q.b) && stateOf(q.s) && (!q.at || yards.get(q.b).prov));
       country(tag).lines = country(tag).lines.filter(l => (gearOf(l.e) || {}).cost > 0 && l.p >= 0);
       if (log.length > W.logged) log.length = W.logged;
       if (W.v < 5) for (const t in W.c) if (W.c[t].wars.length) W.c[t].at0 = W.day;
@@ -5398,10 +5707,22 @@
       max_planning: T('En yüksek plan bonusu'), planning_speed: T('Plan hazırlama hızı'), max_dig_in: T('En derin siper'), fuel_gain_factor: T('Yakıt üretimi'), max_fuel_factor: T('Yakıt deposu'),
       navy_capital_ship_attack_factor: T('Büyük gemilerin saldırısı'), navy_capital_ship_defence_factor: T('Büyük gemilerin savunması'), navy_screen_attack_factor: T('Refakat gemilerinin saldırısı'), navy_screen_defence_factor: T('Refakat gemilerinin savunması'),
       navy_submarine_attack_factor: T('Denizaltı saldırısı'), navy_submarine_defence_factor: T('Denizaltı savunması'), naval_coordination: T('Filo uyumu'), convoy_escort_efficiency: T('Konvoy koruması'), convoy_raiding_efficiency_factor: T('Konvoy avı'),
+      local_building_slots: T('Yapı yeri'), local_building_slots_factor: T('Yapı yeri'), global_building_slots: T('Yapı yeri'), local_factories: T('Kullanılabilen fabrika'), local_manpower: T('Buradan gelen insan gücü'), local_non_core_manpower: T('Yabancı halktan insan gücü'), non_core_manpower: T('Yabancı halktan insan gücü'),
+      recruitable_population_factor: T('Askere alma çarpanı'), state_resources_factor: T('Kaynak kazancı'), state_production_speed_buildings_factor: T('İnşaat hızı'), compliance_growth: T('Uyum artışı'), compliance_gain: T('Günlük uyum'), resistance_target: T('Direniş hedefi'), resistance_growth: T('Direniş artışı'), resistance_decay: T('Direnişin azalması'),
+      local_supplies: T('İkmal'), required_garrison_factor: T('Gereken garnizon'), resistance_damage_to_garrison: T('Garnizon kayıpları'), industry_repair_factor: T('Onarım hızı'),
       air_superiority_efficiency: T('Avcı uçaklarının etkisi'), air_cas_efficiency: T('Yakın destek uçaklarının etkisi'), air_attack_factor: T('Hava saldırısı'), air_defence_factor: T('Hava savunması'), air_strategic_bomber_bombing_factor: T('Stratejik bombardıman'),
     };
     // Some numbers are better when they fall.
     const LOWER = /consumer_goods|_time|cost|justify|attrition|penalty|consumption/, NEUTRAL = /_drift$|^power_balance_|^min_export$/;
+    // Names that hold the name of a building or a resource.
+    const WITH_NAMES = [
+      [/^(?:state_)?production_speed_(\w+)_factor$/, buildingName, T('{0} yapım hızı')], [/^(?:state_)?repair_speed_(\w+)_factor$/, buildingName, T('{0} onarım hızı')],
+      [/^(?:temporary_)?state_resource_(?!cost_)(\w+)$/, resourceName, '{0}'], [/^state_resource_cost_(\w+)$/, resourceName, T('{0} gideri')], [/^(?:state|local)_resources_(\w+)_factor$/, resourceName, T('{0} kazancı')],
+      [/^state_(\w+)_max_level_terrain_limit$/, buildingName, T('{0} arazi sınırı')],
+    ];
+    function ownWords(key) { for (const [test, name, words3] of WITH_NAMES) { const m = test.exec(key); if (m && (name === resourceName || BUILDING_KEYS.has(m[1]))) return words3.replace('{0}', name(m[1])); } return ''; }
+    // What the simulation makes of the modifiers of a state; the others are only shown.
+    const LIVED = /^(local_building_slots(_factor)?|local_factories|local_manpower|(local_)?non_core_manpower|recruitable_population_factor|(temporary_)?state_resource_\w+|(state|local)_resources_(\w+_)?factor|state_(production|repair)_speed_\w+|compliance_(growth|gain)|resistance_(target|growth))$/;
     function describeModifiers(body) {
       const out = [];
       for (const e of body || []) {
@@ -5409,9 +5730,9 @@
         const n = Number(e.v);
         if (!Number.isFinite(n)) continue;
         const name = MODIFIER_NAMES[e.k] !== undefined ? MODIFIER_NAMES[e.k] : plain(text(`MODIFIER_${e.k.toUpperCase()}`) || text(e.k))
-          || (/^production_speed_\w+_factor$/.test(e.k) && BUILDING_KEYS.has(e.k.slice(17, -7)) ? T('{0} yapım hızı', buildingName(e.k.slice(17, -7))) : /_drift$/.test(e.k) ? T('Günlük {0} desteği', ideologyName(e.k.slice(0, -6))) : e.k.replace(/_/g, ' '));
+          || ownWords(e.k) || ( /_drift$/.test(e.k) ? T('Günlük {0} desteği', ideologyName(e.k.slice(0, -6))) : e.k.replace(/_/g, ' '));
         if (!name) continue;
-        const flat = /_gain$|_drift$|^max_(?!planning|\w+_factor$)|_slot|_range$/.test(e.k) || Math.abs(n) >= 5;
+        const flat = /_gain$|_drift$|^max_(?!planning|\w+_factor$)|_slots?$|_range$|^(temporary_)?state_resource_/.test(e.k) || Math.abs(n) >= 5;
         out.push(line(`${name}: ${flat ? signed(n) : share(n)}`, NEUTRAL.test(e.k) ? '' : tone(LOWER.test(e.k) ? -n : n)));
       }
       return out;
@@ -5614,7 +5935,8 @@
       return [...new Set([...resourceNames, ...Object.keys(all), ...Object.keys(free)])].map(id => ({ id, name: resourceName(id), n: all[id] || 0, free: free[id] || 0, imports: c.imp[id] || 0, more: spareFactories(tag) > 0 && (c.imp[id] || 0) * PER_TRADE < market(id) }));
     }
     // How long a building takes with the factories that are free; null when there are none.
-    const buildDays = (b, id) => { const n = Math.min(PER_PROJECT, spareFactories(tag)); return n > 0 ? Math.ceil(buildCost(b, id) / (n * buildSpeed(b, id))) : null; };
+    const kindName = (cat) => plain(text(cat) || SIZES[cat] || String(cat).replace(/_/g, ' '));
+    const buildDays = (b, id, q) => { const n = Math.min(PER_PROJECT, spareFactories(tag)); return n > 0 ? Math.ceil(buildCost(b, id, q) / (n * buildSpeed(b, id))) : null; };
     const priceOf = (g) => Object.entries(g.res).map(([r, n]) => ({ name: resourceName(r), n }));
     // The names that no table knows, with what they come from and the name that was probably meant.
     // `real`: the language has it, it is only not simulated here.
@@ -5678,6 +6000,8 @@
         for (const k of keys(a.stock, b.stock)) move(gearName(k), a.stock[k], b.stock[k], whole);
         for (const k of keys(a.div, b.div)) if (JSON.stringify(a.div[k]) !== JSON.stringify(b.div[k])) { say(T('Tümenler değişti')); break; }
         for (const k of keys(a.op, b.op)) if (JSON.stringify(a.op[k]) !== JSON.stringify(b.op[k])) say(T('{0} ile ilişki değişti', countryName(k)));
+        const asked = (l) => (l || NONE).reduce((o, q) => { const k = `${buildingName(q.b)} (${plain(stateName(q.s))})`; o[k] = (o[k] || 0) + q.n; return o; }, {}), [was, is] = [asked(a.que), asked(b.que)];
+        for (const k of Object.keys(is)) if (is[k] > (was[k] || 0)) say(T('inşaata eklendi: {0} ×{1}', k, is[k] - (was[k] || 0)));
         if (a.fac !== b.fac) say(b.fac ? T('Bir ittifaka katıldı') : T('İttifaktan ayrıldı'));
         if (a.lord !== b.lord) say(b.lord ? T('Kukla oldu: {0}', countryName(b.lord)) : T('Bağımsız oldu'));
         if (a.bon.length < b.bon.length) say(T('Araştırma bonusu'));
@@ -5688,7 +6012,18 @@
         if (!a) continue;
         if (a.owner !== b.owner) say(`${countryName(a.owner)} → ${countryName(b.owner)}`);
         if ((a.con || a.owner) !== (b.con || b.owner) && b.con) say(T('işgal eden: {0}', countryName(b.con)));
-        for (const k of keys(a.b, b.b)) if ((a.b[k] || 0) !== (b.b[k] || 0)) say(`${buildingName(k)}: ${a.b[k] || 0} → ${b.b[k] || 0}`);
+        for (const k of keys(a.b, b.b)) if (!(yards.get(k) || NOTHING).prov && (a.b[k] || 0) !== (b.b[k] || 0)) say(`${buildingName(k)}: ${a.b[k] || 0} → ${b.b[k] || 0}`);
+        if (a.pb !== b.pb) for (const p of keys(a.pb, b.pb)) for (const k of keys((a.pb || {})[p], (b.pb || {})[p])) { const [x, y] = [inProvince(a, k, p), inProvince(b, k, p)]; if (x !== y) say(`${buildingName(k)} (${T('il {0}', p)}): ${x} → ${y}`); }
+        for (const k of keys(a.dm, b.dm)) if (harm(a, k) !== harm(b, k)) say(`${T('Hasar')}, ${buildingName(k.split('@')[0])}: ${num(harm(a, k))} → ${num(harm(b, k))}`);
+        if (a.cat !== b.cat) say(`${T('Kategori')}: ${kindName(a.cat)} → ${kindName(b.cat)}`);
+        list(say, T('dinamik modifier'), a.dyn, b.dyn, x => text(x) || x);
+        const added = (b.sm || NONE).filter(x => !(a.sm || NONE).some(y => JSON.stringify(y) === JSON.stringify(x)));
+        for (const [what] of added) for (const l of describeModifiers(isList(what) ? what.map(([k, n]) => ({ k, v: String(n) })) : NONE)) say(`+ ${l.t}`);
+        if ((a.sm || NONE).length > (b.sm || NONE).length) say(T('eyalet değiştiricisi kalktı'));
+        for (const p of keys(a.pm, b.pm)) list(say, T('il {0}', p), (a.pm || {})[p], (b.pm || {})[p], x => text(x) || x);
+        if (a.law !== b.law) say(`${T('İşgal yasası')}: ${text(b.law || '') || b.law || T('varsayılan')}`);
+        for (const k of keys(a.r, b.r)) if (((a.r || {})[k] || 0) !== ((b.r || {})[k] || 0)) say(`${resourceName(k)}: ${num((a.r || {})[k] || 0)} → ${num((b.r || {})[k] || 0)}`);
+        if ((a.mp || 0) !== (b.mp || 0)) say(`${T('Nüfus')}: ${whole(a.mp || 0)} → ${whole(b.mp || 0)}`);
         list(say, T('ulusal toprak'), asKeys(a.cores), asKeys(b.cores), countryName); list(say, T('hak iddiası'), asKeys(a.clm), asKeys(b.clm), countryName); list(say, 'flag', a.fl, b.fl); values(say, a.v, b.v);
         for (const [k, name] of [['cmp', T('Uyum')], ['rst', T('Direniş')]]) if ((a[k] || 0) !== (b[k] || 0)) say(`${name}: ${num(a[k] || 0)} → ${num(b[k] || 0)}`);
         if (Boolean(a.dmz) !== Boolean(b.dmz)) say(b.dmz ? T('Silahsız bölge') : T('Silahsız bölge değil'));
@@ -5773,9 +6108,9 @@
         return {
           ...f, goods, spare, busy: Math.min(spare, c.que.length * PER_PROJECT), auto: Boolean(W.auto.build), exported,
           queue: c.que.map((q, i) => {
-            const n = Math.min(left, PER_PROJECT), cost = buildCost(q.b, q.s), rate = n * buildSpeed(q.b, q.s);
+            const n = Math.min(left, PER_PROJECT), cost = buildCost(q.b, q.s, q), rate = n * buildSpeed(q.b, q.s);
             left -= n;
-            return { i, b: q.b, name: buildingName(q.b), state: stateName(q.s), n: q.n, share: clamp(q.p / cost, 0, 1), factories: n, days: rate ? Math.ceil((cost - q.p) / rate) : null };
+            return { i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), state: stateName(q.s), at: q.at || '', n: q.n, share: clamp(q.p / cost, 0, 1), factories: n, days: rate ? Math.ceil((cost - q.p) / rate) : null };
           }),
           trade: imports(c),
           resources: resourceList(all),
@@ -5784,7 +6119,7 @@
       },
       buildings: () => [...yards].map(([id, y]) => ({ id, name: buildingName(id), cost: y.cost })),
       sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: buildDays(b, id) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
-      order, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
+      order, convert, setLevel, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
       setAuto(what, on) { W.auto[what] = on; country(tag).planned = ''; if (!on) return; if (what === 'arms' && gear.size) planMaking(); if (what === 'army' && armyKnown) planArmy(); if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); if (what === 'doctrine' && docs.size) { planDrill(country(tag)); planDoctrines(tag); } },
       hasGear: gear.size > 0, hasArmy: armyKnown, perTrade: PER_TRADE, trade,
       production() {
@@ -5823,6 +6158,7 @@
       doctrineLines: (id) => describeModifiers(parse((docs.get(id) || NOTHING).mods || '')),
       // War: the ground from the map, who stands where, orders, the peace table and the other countries.
       setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, armySize: (id) => { const a = country(tag).arm[id]; return a ? sizeOf(a) : 0; }, frontStates: () => sideOf(tag).front.flatMap(f => (country(tag).arm[f.id] || holder(f.id) === tag ? [f.id] : NONE)), holderOf: holder, seaTo, muster,
+      setEasy(key, on) { if (on) W.easy[key] = 1; else delete W.easy[key]; if (key === 'free' && on) plenty(country(tag)); if (key === 'checks') { usables.clear(); findHidden(); } },
       setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
@@ -5861,12 +6197,52 @@
         const own = s.owner === tag && !s.con, used = usedSlots(s);
         return {
           rule: taken(s) && !s.cores.includes(holder(id)) ? { cmp: s.cmp || 0, rst: s.rst || 0, restless: (s.rst || 0) >= RESTLESS } : null,
-          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: plain(text(s.cat) || SIZES[s.cat] || s.cat.replace(/_/g, ' ')), slots: own ? slotsOf(s) : s.slots, used,
+          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: s.mp || 0, category: kindName(s.cat), slots: own ? slotsOf(s) : s.slots, used,
           buildings: Object.entries(s.b).filter(([, n]) => n).map(([b, n]) => ({ id: b, name: buildingName(b), n })), resources: Object.entries(s.r || {}).filter(([, n]) => n).map(([r, n]) => ({ id: r, name: resourceName(r), n })),
           sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
           queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
         };
       },
+      // One state with everything that can be tried on it, and where each number comes from.
+      stateLab(id) {
+        const s = stateOf(id);
+        if (!s || s.made) return null;
+        const t = s.owner || tag, m = stateMods(s), holds = holder(id), { que } = country(t), all = provincesOf(s), shown = (list) => describeModifiers(list.map(([k, n]) => ({ k, v: String(round2(n * 100) / 100) }))).map((x, i) => ({ ...x, key: list[i] && list[i][0] }));
+        const factor = mod(t, 'global_building_slots_factor'), nation = mod(t, 'global_building_slots'), total = slotsOf(s), used = usedSlots(s), kind = slotsOfKind(s.cat);
+        const parts = [{ name: T('Kategori: {0}', kindName(s.cat)), n: kind }];
+        if (s.slots !== kind) parts.push({ name: T('Betiklerin eklediği'), n: s.slots - kind });
+        if (m.local_building_slots) parts.push({ name: T('Eyalet değiştiricileri'), n: m.local_building_slots });
+        if (s.bf !== undefined && s.bf !== 1) parts.push({ name: 'buildings_max_level_factor', by: s.bf });
+        for (const x of partsOf(t, 'global_building_slots_factor')) parts.push({ name: x.name, f: x.n });
+        if (m.local_building_slots_factor) parts.push({ name: T('Eyalet değiştiricileri'), f: m.local_building_slots_factor });
+        if (nation) for (const x of partsOf(t, 'global_building_slots')) parts.push({ name: x.name, n: x.n, late: true });
+        const buildings = [...yards].map(([b, y]) => {
+          const at = y.prov ? all.filter(p => !y.coast || byTheSea(s, p) || inProvince(s, b, p)).map(p => ({ p, n: inProvince(s, b, p), hurt: harm(s, `${b}@${p}`) })) : NONE;
+          return { b, name: buildingName(b), shared: Boolean(y.shared), prov: Boolean(y.prov), n: storeys(s, b), hurt: y.prov ? at.reduce((n, x) => n + x.hurt, 0) : harm(s, b), max: Math.min(y.max || 99, 99), tech: allowedBy(t, y), queued: queued(id, b, false, t), why: hindrance(b, id, t), cost: buildCost(b, id, NOTHING, t), days: t === tag ? buildDays(b, id) : null, turns: turnsInto(b), at };
+        }).filter(x => x.n || x.queued || !(yards.get(x.b).coast && ground && !coastal(id)));
+        // The places one by one, as they are filled: what stands there, what is being built, what is free, and up to the limit of the game.
+        const cells = [];
+        for (const x of buildings) if (x.shared) { const turn = turning(id, x.b, t); for (let i = 0; i < x.n; i++) cells.push({ b: x.b, k: i >= x.n - Math.ceil(x.hurt - 1e-9) ? 'hurt' : i < turn ? 'turn' : 'full' }); }
+        for (const q of que) if (q.s === id && !q.was && (yards.get(q.b) || NOTHING).shared) for (let i = 0; i < q.n; i++) cells.push({ b: q.b, k: 'busy', share: i ? 0 : clamp(q.p / buildCost(q.b, id, q, t), 0, 1) });
+        const over = cells.length - total;
+        for (let i = cells.length; i < total; i++) cells.push({ k: 'free' });
+        for (let i = Math.max(total, cells.length); i < MOST_SLOTS; i++) cells.push({ k: 'shut' });
+        const KINDS = { cat: T('Kategori'), dyn: T('Dinamik değiştirici'), script: T('Betik'), built: T('Bina'), law: T('İşgal yasası') };
+        const mods = influences(s).map(x => ({ kind: x.kind, from: KINDS[x.kind], id: x.id, name: x.kind === 'cat' ? kindName(x.id) : x.kind === 'built' ? `${buildingName(x.id)} ×${x.n}` : plain(text(x.id) || x.id) || T('Betik'), until: x.until || 0, lines: shown(x.numbers).map(l => ({ ...l, idle: !LIVED.test(l.key || '') })) }));
+        const asleep = Object.keys(s.dyn || NOTHING).filter(x => !mods.some(y => y.kind === 'dyn' && y.id === x));
+        const people = mod(t, 'conscription') * (1 + mod(t, 'conscription_factor')), share = willing(s, t);
+        return {
+          ...api.stateView(id), key: s.name, con: s.con || '', conName: s.con ? countryName(s.con) : '', claims: (s.clm || NONE).map(x => ({ tag: x, name: countryName(x) })), cat: s.cat, shut: Boolean(s.no), coast: Boolean(ground && coastal(id)), dmz: Boolean(s.dmz),
+          kinds: (kindsOfState.size ? [...kindsOfState.keys()] : Object.keys(SLOTS)).map(k => ({ id: k, name: kindName(k), n: slotsOfKind(k) })).sort((a, b) => a.n - b.n),
+          places: { total, used, queued: queued(id, '', true, t), over: Math.max(0, over), most: MOST_SLOTS, raw: s.slots, parts, factor }, cells, works: buildings,
+          provinces: all.map(p => ({ id: p, sea: byTheSea(s, p), worth: ((s.tw || NONE).find(x => x[0] === p) || NONE)[1] || 0, name: plain(text(`VICTORY_POINTS_${p}`)), mods: Object.entries((s.pm || NOTHING)[p] || NOTHING).map(([k, until]) => ({ id: k, name: text(k) || k, until })) })),
+          mods, asleep: asleep.map(x => ({ id: x, name: text(x) || x })), people: { all: s.mp || 0, share, sent: Math.round((s.mp || 0) * share * people), law: people },
+          deposits: resourceNames.map(r => ({ id: r, name: resourceName(r), ...depositOf(s, r) })).filter(x => x.base || x.add || x.all), more: resourceNames.map(r => [r, resourceName(r)]),
+          law: lawOf(s), laws: Object.keys(play.occupation || {}).map(l => [l, text(l) || l]), flags: Object.keys(s.fl || NOTHING), vars: Object.entries(s.v || NOTHING).map(([k, n]) => [k, isList(n) ? `[${n.join(', ')}]` : n]), script: s.do || '', held: holds,
+          line: que.map((q, i) => ({ i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), n: q.n, at: q.at || '', here: q.s === id, share: clamp(q.p / buildCost(q.b, q.s, q, t), 0, 1) })).filter(q => q.here),
+        };
+      },
+      focusNeeds: (id) => { const f = byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
       statesOf: (id, t = tag) => { const f = groveOf(t).byId.get(id); return f ? statesOf(f) : NONE; },
       hasResearch: techs.size > 0,
       research() {
@@ -5972,10 +6348,104 @@
     return { count: list.length, wrong: [...wrong.values()], strange: game.strangeNames() };
   }
 
+  // What can be typed besides script: name, how it is written. The page explains them, see SHORT_LINES in app.html.
+  const LINES = [
+    ['not', /^\?\s*!\s*(.+)$/s], ['ask', /^(?:\?|ko.ul|test)\s*(.+)$/is], ['event', /^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['focus', /^(?:odak|focus)\s+(\S+)$/i], ['begin', /^(?:ba.la|begin)\s+(\S+)$/i],
+    ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
+    ['until', /^(?:bekle|wait)\s+(\d+)\s*\??\s*(.+)$/is], ['date', /^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i], ['war', /^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i], ['peace', /^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i],
+    ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+(\S+)$/i],
+  ];
+  const readLine = (line) => { for (const [k, test] of LINES) { const m = test.exec(line); if (m) return { k, a: m[1], b: m[2] }; } return { k: 'code', a: line }; };
+  // The steps of a scenario: one a line, script may go over several; what follows # is said, not done.
+  function readSteps(text) {
+    const steps = [];
+    let part = '', depth = 0, from = 0;
+    for (const [i, raw] of String(text).split('\n').entries()) {
+      const line = raw.replace(/#.*$/, '').trim();
+      if (!line) { const said = /#\s*(.+)$/.exec(raw); if (said && !part) steps.push({ k: 'say', a: said[1], line: i + 1, text: said[1] }); continue; }
+      if (!part) from = i + 1;
+      part += (part ? ' ' : '') + line;
+      depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+      if (depth > 0) continue;
+      steps.push({ ...readLine(part), line: from, text: part });
+      part = ''; depth = 0;
+    }
+    if (part) steps.push({ k: 'code', a: part, line: from, text: part, open: true });
+    return steps;
+  }
+  const EASY = { insaat: 'build', build: 'build', odak: 'focus', focus: 'focus', teknoloji: 'tech', tech: 'tech', kosul: 'checks', checks: 'checks', bedava: 'free', free: 'free' };
+
+  // Runs one scenario in a fresh world. Every step tells what it did; a question that is answered with no, and a
+  // command that the language does not know, make it fail.
+  function runScenario(game, { text, start, seed = 1 }, T) {
+    game.reset({ seed, ...(start ? { start } : {}) });
+    const steps = readSteps(text), out = [], strange0 = new Set(game.strangeNames().map(x => x.key));
+    let as = game.tag, ok = true, asked = 0;
+    const next = (i) => { for (let j = i + 1; j < steps.length; j++) if (steps[j].k !== 'say') return steps[j]; return null; };
+    // Days go by. An event waits for the line after it, if that one answers; else its first choice is taken.
+    const travel = (until, i, step, enough) => {
+      while (game.world.day < until && !game.world.over && !(enough && enough())) {
+        if (game.pending) { const said = next(i); if (said && said.k === 'answer') break; step.list.push(T('Event çıktı: {0}. İlk seçenek seçildi.', game.pending.id)); game.answer(0); continue; }
+        game.day();
+      }
+      game.takeStops();
+      if (game.pending) step.list.push(T('Cevap bekleyen event: {0}', game.pending.id));
+    };
+    for (const [i, s] of steps.entries()) {
+      const step = { ...s, ok: true, list: [] }, { world } = game, say = (t, good = step.ok) => { step.list.push(t); step.ok = good; };
+      if (s.k === 'say') { out.push(step); continue; }
+      const before = game.look(), wrong = new Set(game.problems.keys());
+      const known = (yes, what) => { if (!yes) say(T('Böyle bir {0} yok: {1}.', what, s.a), false); return yes; };
+      try {
+        if (s.k === 'ask' || s.k === 'not') {
+          const r = game.test(s.a, as), want = s.k === 'ask';
+          asked++;
+          step.ok = r === want;
+          step.needs = game.why(s.a, as);
+          step.list.push(r === true ? T('Doğru') : r === false ? T('Yanlış') : T('Bilinmiyor'));
+        } else if (s.k === 'until') {
+          asked++;
+          const from = world.day;
+          travel(from + Number(s.a), i, step, () => game.test(s.b, as) === true);
+          step.ok = game.test(s.b, as) === true;
+          say(step.ok ? T('{0} gün sonra doğru', world.day - from) : T('{0} günde olmadı', world.day - from));
+          if (!step.ok) step.needs = game.why(s.b, as);
+        } else if (s.k === 'days') travel(world.day + Number(s.a), i, step);
+        else if (s.k === 'date') travel(dayOf(s.a), i, step);
+        else if (s.k === 'as') { if (known(game.exists(s.a.toUpperCase()), T('ülke'))) as = s.a.toUpperCase(); }
+        else if (s.k === 'easy') { const key = EASY[s.a.toLowerCase().replace(/ş/g, 's').replace(/ı/g, 'i')]; if (known(key, T('kolaylık'))) game.setEasy(key, true); }
+        else if (s.k === 'answer') { if (game.pending) { const n = Number(s.a); if (n >= 1 && n <= game.pending.options.length) game.answer(n - 1); else say(T('Bu eventin {0} seçeneği var.', game.pending.options.length), false); } else say(T('Cevap bekleyen event yok.'), false); }
+        else if (s.k === 'event') { if (known(game.eventIds().includes(s.a), 'event')) { if (s.b) game.run(`${s.b.toUpperCase()} = { country_event = ${s.a} }`); else game.fireEvent(s.a); } }
+        else if (s.k === 'focus') { if (known(game.byId.has(s.a), T('odak'))) { if (world.focus && world.focus.id === s.a) world.focus = null; game.complete(s.a); } }
+        else if (s.k === 'begin') { if (known(game.byId.has(s.a), T('odak')) && !game.begin(s.a)) { say(world.focus ? T('Başka bir odak sürüyor.') : T('Odak şu an başlatılamıyor.'), false); step.needs = game.focusNeeds(s.a); } }
+        else if (s.k === 'decision') { if (known(game.decisions.has(s.a), T('karar'))) game.run(`activate_decision = ${s.a}`); }
+        else if (s.k === 'war' || s.k === 'peace') game.setWar(s.a.toUpperCase(), s.k === 'war');
+        else game.run({ idea: `add_ideas = ${s.a}`, tech: `set_technology = { ${s.a} = 1 }`, state: `${(s.b || game.tag).toUpperCase()} = { transfer_state = ${s.a} }`, split: `start_civil_war = { ideology = ${s.a} size = ${s.b || 0.5} }` }[s.k] || s.a, as);
+      } catch (e) { say(T('Çalışırken durdu: {0}', String((e && e.message) || e)), false); }
+      if (s.open) say(T('Kapanmayan parantez'), false);
+      if (!['ask', 'not', 'until', 'as', 'easy'].includes(s.k)) {
+        for (const x of game.problems.keys()) if (!wrong.has(x)) say(x, false);
+        for (const x of game.strangeNames()) if (!strange0.has(x.key)) { strange0.add(x.key); say(x.real ? T('{0} oyunda var, burada hesaplanmıyor.', x.key) : x.near ? T('{0} tanınmıyor. Şunu mu demek istedin: {1}?', x.key, x.near) : T('{0} tanınmıyor.', x.key), x.real ? step.ok : false); }
+        const list = game.changes(before);
+        step.list.push(...list.slice(0, 30));
+        if (list.length > 30) step.list.push(T('ve {0} değişiklik daha', list.length - 30));
+        if (!list.length && !step.list.length && s.k === 'code') { step.list.push(T('Çalıştı ama hiçbir şey değişmedi.')); step.none = true; }
+      }
+      step.day = game.world.day;
+      ok = ok && step.ok;
+      out.push(step);
+    }
+    return { ok, asked, day: game.world.day, steps: out };
+  }
+  function runScenarios(data, { list = [], calm = true, words = null, progress = null } = {}) {
+    const T = speaker(words), game = createGame(data, { T, date: undefined, calm, live: true });
+    return list.map((x, i) => { const done = runScenario(game, x, T); if (progress) progress(i + 1, list.length); return { id: x.id, name: x.name, ...done }; });
+  }
+
   // What a war needs of the map, from what the worker in map.js has read. ids: the states in its order.
   const groundOf = (ids, m, seas) => ({ ids, seas, near: Array.from(m.near, i => i - 1), coast: Array.from(m.coast.subarray(1, ids.length + 1)), x: Array.from(m.cx.subarray(1, ids.length + 1)), y: Array.from(m.cy.subarray(1, ids.length + 1)), w: m.w, terrain: m.terrain });
 
-  const lib = { createGame, study, tryAll, parse, dayOf, dateOf, groundOf };
+  const lib = { createGame, study, tryAll, runScenarios, readLine, readSteps, parse, dayOf, dateOf, groundOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.FocusSim = lib;
 
@@ -5983,7 +6453,7 @@
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
     root.onmessage = ({ data: job }) => {
       try {
-        const result = (job.all ? tryAll : study)(job.data, { ...job.options, progress: (n, of) => { if (n % 5 === 0) root.postMessage({ progress: n / of }); } });
+        const result = (job.all ? tryAll : job.tests ? runScenarios : study)(job.data, { ...job.options, progress: (n, of) => { if (n % 5 === 0) root.postMessage({ progress: n / of }); } });
         root.postMessage({ result });
       } catch (e) { root.postMessage({ error: String((e && e.message) || e) }); }
     };

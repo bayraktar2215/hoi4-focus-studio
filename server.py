@@ -1079,6 +1079,18 @@ def parse_loc(text: str, _rel: str = "") -> dict[str, str]:
     return {k: v.replace("\\n", "\n").replace('\\"', '"') if "\\" in v else v for k, v in _LOC_RE.findall(text)}
 
 
+def asset_path(path: str) -> str:
+    """gfx/a/b.dds, however the script writes it: gfx//a//b.dds and gfx\\\\a\\\\b.dds are common."""
+    return re.sub(r"[\\/]+", "/", path).lstrip("/")
+
+
+_TEXTURE_RE = re.compile(r'\btexturefile\d?\s*=\s*(?:"([^"\n]+)"|([^\s"}]+))', re.I)
+
+
+def parse_textures(text: str, _rel: str = "") -> list[str]:
+    return [asset_path(a or b) for a, b in _TEXTURE_RE.findall(strip_comments(text))]
+
+
 def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
     sprites: dict[str, str] = {}
     text = strip_comments(text)
@@ -1091,7 +1103,7 @@ def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
         tf = re.search(r'texturefile\s*=\s*"([^"]+)"', blk, re.I)
         if nm and tf:
             sname = nm.group(1)
-            tpath = tf.group(1).replace("\\", "/")
+            tpath = asset_path(tf.group(1))
             if not sname.endswith("_shine"):
                 sprites[sname] = tpath
     return sprites
@@ -1287,7 +1299,7 @@ def _cached_bundle(ref: str, commit_key: str) -> dict | None:
         cached = _TREE_CACHE.get((ref, commit_key))
     if not cached or ref != "WORKTREE" or time.monotonic() - cached["_checkedAt"] < _BUNDLE_CHECK_SECONDS:
         return cached
-    if worktree_signature(cached["spriteMap"], cached["leaders"]) != cached["_signature"]:
+    if worktree_signature(cached["textures"]) != cached["_signature"]:
         return None
     cached["_checkedAt"] = time.monotonic()
     return cached
@@ -1298,11 +1310,11 @@ def descriptor_time() -> int:
     return descriptor.stat().st_mtime_ns if descriptor.is_file() else 0
 
 
-def worktree_signature(sprites: dict, leaders: dict, files: dict | None = None, descriptor: int | None = None) -> tuple:
+def worktree_signature(textures: list[str], files: dict | None = None, descriptor: int | None = None) -> tuple:
     """Changes with the mod on disk. A build passes what it has read, so that a file saved meanwhile counts as new."""
     if files is None:
         files = file_versions("WORKTREE", SOURCE_FOLDERS[:-1])
-    return (hash(frozenset(files.items())), worktree_asset_signature([*sprites.values(), *leaders.values()]),
+    return (hash(frozenset(files.items())), worktree_asset_signature(textures, files),
             descriptor_time() if descriptor is None else descriptor)
 
 
@@ -1316,10 +1328,12 @@ def build_ref_bundle(ref: str, commit_key: str) -> dict:
         return _cached_bundle(ref, commit_key) or _build_ref_bundle(ref, commit_key)
 
 
-def worktree_asset_signature(paths) -> str:
-    """Changes whenever a texture on disk changes, so browsers can cache icons by this value."""
-    h = hashlib.blake2b(digest_size=8)
-    for rel in sorted({str(p).replace("\\", "/").lstrip("/") for p in paths}):
+def worktree_asset_signature(textures: list[str], files: dict) -> str:
+    """Changes whenever a picture on disk changes, so browsers can cache it by this value."""
+    h = hashlib.blake2b(repr(sorted((rel, v) for rel, v in files.items() if rel.startswith("gfx/"))).encode(), digest_size=8)
+    for rel in textures:
+        if rel in files:
+            continue
         try:
             st = (MOD_ROOT / rel).stat()
         except OSError:
@@ -1410,7 +1424,9 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
         "_checkedAt": started,
     }
     if ref == "WORKTREE":
-        bundle["_signature"] = worktree_signature(sprite_map, leaders, files, descriptor)
+        # Also those that are no plain sprites: backgrounds of windows and bars.
+        bundle["textures"] = sorted({t for _rel, found in parse_files(ref, "textures", gfx_files, parse_textures) for t in found})
+        bundle["_signature"] = worktree_signature(bundle["textures"], files, descriptor)
         bundle["assetSig"] = bundle["_signature"][1]
     with _LOCK:
         _TREE_CACHE[(ref, commit_key)] = bundle
@@ -1588,14 +1604,14 @@ def parse_gfx_details(text: str, _rel: str = "") -> dict[str, dict]:
         fields = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(block)}
         pair = lambda key: [script_number(v, 0) for _k, _op, v, sub in iter_entries(fields.get(key, "")) if not sub]
         kind = m.group(1).lower()
-        sprite = {"file": (fields.get("texturefile") or fields.get("texturefile1") or "").replace("\\", "/")}
+        sprite = {"file": asset_path(fields.get("texturefile") or fields.get("texturefile1") or "")}
         if fields.get("noofframes", "1") != "1":
             sprite["frames"] = script_number(fields["noofframes"], 1)
         if kind.startswith("cornered") and pair("bordersize"):
             sprite["border"] = pair("bordersize")
         if kind == "progressbartype":
             sprite["bar"] = [[script_number(x, 0) for x in re.findall(r"[\d.]+", fields.get(k, ""))] for k in ("color", "colortwo")]
-            sprite["under"] = fields.get("texturefile2", "").replace("\\", "/")
+            sprite["under"] = asset_path(fields.get("texturefile2", ""))
             sprite["up"] = fields.get("horizontal") == "no"
         if pair("size"):
             sprite["size"] = pair("size")
@@ -1759,23 +1775,24 @@ def pick_windows(ref: str, bundle: dict, guis: dict[str, str]) -> dict[str, str]
     return found
 
 
-def pick_pictures(ref: str, bundle: dict, names: set[str]) -> dict[str, dict]:
-    """Files and sizes of the pictures that the windows can show."""
+def pick_pictures(ref: str, bundle: dict, names: set[str], starts: tuple[str, ...]) -> dict[str, dict]:
+    """Files and sizes of the pictures that the windows can show; `starts` are names that the game completes itself."""
+    wanted = lambda name: name in names or name.startswith(starts)
     inside = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("interface/") and rel.endswith(".gfx"))
     found = {name: dict(sprite) for _rel, sprites in parse_files(ref, "gfx_details", inside, parse_gfx_details)
-             for name, sprite in sprites.items() if name in names}
-    if GAME_ROOT and names - found.keys():
+             for name, sprite in sprites.items() if wanted(name)}
+    if GAME_ROOT and (starts or names - found.keys()):
         everything = from_game("sprites in detail", lambda: {
             name: sprite for rel in game_files("interface") if rel.endswith(".gfx")
             for name, sprite in parse_gfx_details(read_game_bytes(rel).decode("utf-8-sig", errors="replace")).items()})
-        found.update((name, dict(everything[name])) for name in names - found.keys() if name in everything)
+        found.update((name, dict(sprite)) for name, sprite in everything.items() if name not in found and wanted(name))
     if not found:
         return {}
     own = {rel.lower(): (rel, v) for rel, v in file_versions(ref, ["gfx"]).items()}
     files = {}
     for sprite in found.values():
         for rel in filter(None, (sprite["file"], sprite.get("under"))):
-            files[rel] = own.get(rel.lower().lstrip("/"), (rel, FROM_GAME))
+            files[rel] = own.get(rel.lower(), (rel, FROM_GAME))
     new = [f for f in set(files.values()) if f not in _IMAGE_SIZES]
     for file, raw in zip(new, read_many(ref, new)):
         _IMAGE_SIZES[file] = image_size(raw)
@@ -1866,8 +1883,14 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
             for name in scripted:  # a text may be chosen by a script, which names more texts
                 body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
                 todo += _WORD_RE.findall(body)
-                picked["triggers"].update((w, library["triggers"][w]) for w in _WORD_RE.findall(body) if w in library["triggers"])
-    shown = {w for text in (*guis.values(), *windows.values(), *loc.values(), *picked["scriptedTexts"].values()) for w in re.findall(r"\bGFX_[\w.\-]+", text)} if guis else set()
+                asked = [body]
+                while asked:  # its triggers may ask others
+                    for w in _WORD_RE.findall(asked.pop()):
+                        if w in library["triggers"] and w not in picked["triggers"]:
+                            asked.append(picked["triggers"].setdefault(w, library["triggers"][w]))
+    named = [m for text in (*guis.values(), *windows.values(), *loc.values(), *picked["scriptedTexts"].values())
+             for m in re.findall(r"\b(GFX_[\w.\-]+)(\[?)", text)] if guis else []
+    shown, starts = {name for name, more in named if not more}, tuple({name for name, more in named if more})
     sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
     pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
     pictures |= {f"GFX_{n}" for n in slots} | {f"GFX_{n}_medium" for n in techs}
@@ -1893,7 +1916,7 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         "resources": library["resources"],
         "guis": guis,
         "windows": windows,
-        "pictures": pick_pictures(ref, bundle, shown) if shown else {},
+        "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},
         "loc": loc,
         "sprites": sorted(pictures & sprites),
         "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),
@@ -2168,7 +2191,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def send_texture(self, ref: str, rel: str) -> None:
         """A texture by its path, from the mod or else from the game. Nothing outside gfx/ is served."""
-        rel = rel.replace("\\", "/").lstrip("/")
+        rel = asset_path(rel)
         ext = Path(rel).suffix.lower()
         parts = rel.split("/")
         if parts[0].lower() != "gfx" or ".." in parts or ext not in (".dds", ".tga", ".png"):

@@ -57,7 +57,7 @@ The game's own files are read as well when the game is found (see `gamePath`): s
 - The AI multiplies each focus's `ai_will_do` by a random number and takes the highest; a focus right after the last one counts 1.5 times.
 - Taken from memory, not checked against the current game version:
   - A civilian factory gives 5 production a day, at most 15 work on one building, and each level of infrastructure makes construction 20% faster. Without the game's files, the building costs are from memory too.
-  - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower.
+  - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower. Sub-technologies are researched after their parent.
   - Scripted windows for the player's country, a decision category or the focus screen are drawn. Animations and the `ai_` blocks are left out.
   - Events with `mean_time_to_happen` are drawn every 20 days.
 

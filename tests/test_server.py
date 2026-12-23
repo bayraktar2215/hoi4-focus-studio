@@ -303,6 +303,33 @@ class GameFolderTest(unittest.TestCase):
         self.assertEqual((list(play["bops"]), list(play["guis"]), sorted(play["windows"])), (["TST_scale"], ["TST_bank"], ["TST_bank_window", "TST_bill"]))
         self.assertEqual(play["pictures"], {"GFX_coin": {"file": "gfx/coin.dds", "frames": 2, "w": 8, "h": 4}})
 
+    def test_pictures_and_texts_of_windows_are_found_however_they_are_written(self):
+        self.write(self.mod, {
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = player_context window_name = "TST_bank_window" '
+                                          'properties = { level = { image = "GFX_level_[?TST_lvl|0]" } } } }',
+            "common/scripted_triggers/t.txt": "outer_check = { inner_check = yes }\ninner_check = { has_war = no }",
+            "common/scripted_localisation/t.txt": "defined_text = { name = GetMood text = { trigger = { outer_check = yes } localization_key = TST_good } }",
+            "localisation/english/w_l_english.yml": 'l_english:\n TST_note:0 "[GetMood]"\n TST_good:0 "Good"\n',
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" background = { name = "bg" quadTextureSprite = "GFX_panel" } '
+                               'iconType = { name = "level" spriteType = "GFX_level_0" } instantTextBoxType = { name = "note" text = "TST_note" } } }',
+            "interface/t.gfx": 'spriteTypes = { spriteType = { name = "GFX_level_0" texturefile = "gfx//interface//level0.dds" } '
+                               'spriteType = { name = "GFX_level_1" texturefile = "gfx\\\\interface\\\\level1.dds" } spriteType = { name = "GFX_other" texturefile = "gfx/interface/level1.dds" } '
+                               'corneredTileSpriteType = { name = "GFX_panel" texturefile = "gfx/interface/panel.dds" borderSize = { x = 1 y = 1 } } }',
+        })
+        (self.mod / "gfx/interface").mkdir(parents=True, exist_ok=True)
+        for name, width in (("level0", 8), ("level1", 8), ("panel", 16)):
+            (self.mod / f"gfx/interface/{name}.dds").write_bytes(dds(bytes(4 * width * 4), size=(width, 4)))
+        play = self.play()
+        self.assertEqual({name: (p["file"], p["w"]) for name, p in play["pictures"].items()},
+                         {"GFX_level_0": ("gfx/interface/level0.dds", 8), "GFX_level_1": ("gfx/interface/level1.dds", 8), "GFX_panel": ("gfx/interface/panel.dds", 16)})
+        self.assertIn("inner_check", play["triggers"])
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        self.assertEqual(bundle["spriteMap"]["GFX_level_0"], "gfx/interface/level0.dds")
+        version = server.asset_version(bundle)
+        (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
+        self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
+        self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
     def test_a_changed_file_is_seen(self):
         self.assertIn("0.5", self.play()["ideas"]["shared_spirit"]["body"])
         self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.75 } } } }"})

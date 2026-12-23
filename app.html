@@ -4147,7 +4147,10 @@
         game.log.length = 0;
         game.log.push(...before.log);
         play.cut = 1;
-      } catch (_) { game.load(play.points[0].s); }
+      } catch (_) {
+        game.load(play.points[0].s);
+        toast(T('Kayıtlı oyun açılamadı, yeni oyun başladı'));
+      }
     }
   }
   const newSeed = () => Math.floor(Math.random() * 2 ** 30) + 1;
@@ -4451,7 +4454,7 @@
       else if (play.plan.size) html = `<span><b>${T('Koşulların sağlanması bekleniyor')}</b>${goal}</span>${stop}`;
       else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>`;
     }
-    if (playNow.shown !== html) { playNow.shown = html; playNow.innerHTML = html; }
+    if (playNow.shown !== html && !play.held) { playNow.shown = html; playNow.innerHTML = html; }
     playNow.classList.toggle('wait', wait);
   }
 
@@ -4821,10 +4824,10 @@
     press($('play-screens'), Boolean(shown));
     if (!shown) { box.shown = ''; tipFor(null); return; }
     const tabs = [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join(''), row = playScreen.querySelector('.screen-tabs');
-    if (row.shown !== tabs) { row.shown = tabs; row.innerHTML = tabs; }
+    if (row.shown !== tabs && !play.held) { row.shown = tabs; row.innerHTML = tabs; }
     put(playScreen.querySelector('.screen-note'), shown.skipped.length ? T('Bu ekrandaki şu parçalar çizilemiyor: {0}', shown.skipped.join(', ')) : '');
     const html = partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
-    if (box.shown !== html) {
+    if (box.shown !== html && !play.held) {
       const held = box.contains(document.activeElement) ? document.activeElement.dataset.w : '';
       box.shown = html;
       box.innerHTML = html;
@@ -4860,6 +4863,7 @@
   playScreen.addEventListener('pointerleave', () => tipFor(null));
   const noHover = matchMedia('(hover: none)');
   function useScreen(el, how) {
+    play.held = false;
     if (el.classList.contains('off')) { tipFor(el.closest('[data-tip]')); return; }
     const { w } = el.dataset, id = play.screen;
     act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how));
@@ -4899,7 +4903,8 @@
     play.html = html;
     showDrawer(kind === 'focus' ? id : play.panel, content[0], content[1], content[2]);
   }
-  drawer.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
+  // Between press and release a button must stay the same element, or the browser reports no click.
+  for (const el of [drawer, playNow, playScreen]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; }, 0); });
 
   /* ----- the computer plays many games */

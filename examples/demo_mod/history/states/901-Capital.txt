@@ -2,7 +2,7 @@ state = {
 	id = 901
 	name = "STATE_901"
 	manpower = 3200000
-	state_category = city
+	state_category = metropolis
 
 	resources = {
 		steel = 24

@@ -242,6 +242,8 @@
     const techNumbers = once(id => (techs.has(id) ? numbers(parse(techs.get(id).mods)) : []));
     // Some dynamic modifiers take their numbers from variables: then a change of a variable changes the modifiers.
     const moving = Object.values(play.dynamic || {}).some(body => parse(body).some(e => !isList(e.v) && !isNumber(e.v) && !['yes', 'no'].includes(e.v) && !['icon', 'name', 'desc'].includes(e.k)));
+    // Those that read the game itself (num_of_civilian_factories) are added up anew every day.
+    const alive = once(id => parse(play.dynamic[id]).some(e => { if (isList(e.v) || isNumber(e.v)) return false; const { key } = place(e.v); return key in READ || key.includes('@'); }));
     const dynamicNumbers = once(id => parse(play.dynamic[id]).filter(e => !isList(e.v) && e.v !== 'yes' && e.v !== 'no' && !['icon', 'name', 'desc'].includes(e.k)).map(e => [e.k, number(e.v)]));
 
     function modifiersOf(t) {
@@ -441,7 +443,7 @@
           const { s } = context(c);
           return typeof s === 'string' ? country(s).v : (stateOf(s) || {}).v || NONE;
         },
-        write(c) {
+        write(c) {  // the sums of modifiers are thrown away here: read what the new value needs before
           if (world) { if (moving) modifiers.clear(); return W.gv; }
           const { s } = context(c);
           if (typeof s === 'string') { if (moving) touch(s); return country(s).v; }
@@ -906,9 +908,9 @@
         const at = place(name), n = scoped(value), cut = at.key.indexOf('^');
         if (cut > 0) {
           const list = `${at.key.slice(0, cut)}^`, index = number(at.key.slice(cut + 1));
-          return (c) => { const box = temp || list in c.t ? c.t : at.write(c), items = box[list] || (box[list] = []), i = valueOf(index, c); items[i] = combine(items[i] || 0, valueOf(n, c) ?? 0); };
+          return (c) => { const i = valueOf(index, c), by = valueOf(n, c) ?? 0, box = temp || list in c.t ? c.t : at.write(c), items = box[list] || (box[list] = []); items[i] = combine(items[i] || 0, by); };
         }
-        return (c) => { const box = temp ? c.t : at.write(c); box[at.key] = combine(box[at.key] || 0, valueOf(n, c) ?? 0); };
+        return (c) => { const by = valueOf(n, c) ?? 0, box = temp ? c.t : at.write(c); box[at.key] = combine(box[at.key] || 0, by); };
       });
       return (c) => { for (const j of jobs) j(c); };
     };
@@ -919,7 +921,7 @@
 
     // Happens in the game, but nothing that is simulated depends on it.
     const SILENT = new Set(['custom_effect_tooltip', 'effect_tooltip', 'log', 'show_ideas_tooltip', 'unlock_decision_tooltip',
-      'unlock_decision_category_tooltip', 'custom_override_tooltip', 'tooltip', 'show_mio_tooltip', 'force_update_dynamic_modifier', 'play_song',
+      'unlock_decision_category_tooltip', 'custom_override_tooltip', 'tooltip', 'show_mio_tooltip', 'play_song',
       'reset_state_name', 'set_keyed_oob', 'oob', 'set_oob', 'load_oob', 'set_naval_oob', 'set_air_oob', 'set_convoys', 'goto_province', 'goto_state', 'hidden_trigger',
       'save_global_event_target_as_tooltip', 'major']);
     // Real changes that are shown and logged, but have no numbers here to act on.
@@ -975,7 +977,7 @@
       set_technology: v => (c) => { for (const e of v) if (e.k && e.k !== 'popup') { if (e.v === '0') delete here(c).tech[e.k]; else here(c).tech[e.k] = 1; } touchTech(landlord(c)); },
       add_tech_bonus: v => (c) => { here(c).bon.push({ name: get(v, 'name', ''), n: Number(get(v, 'uses', '1')) || 1, b: valueOf(number(get(v, 'bonus', '0')), c) || 0, a: valueOf(number(get(v, 'ahead_reduction', '0')), c) || 0, cats: all(v, 'category').flatMap(e => words(e.v)), techs: all(v, 'technology').flatMap(e => words(e.v)) }); },
       add_resource: v => { const type = get(v, 'type', ''), n = number(get(v, 'amount', '0')), at = find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = at ? at(c) : c.s, s = typeof id === 'number' ? writeState(id) : null; if (s) (s.r = { ...s.r })[type] = Math.max(0, (s.r[type] || 0) + (valueOf(n, c) || 0)); else here(c).res[type] = (here(c).res[type] || 0) + (valueOf(n, c) || 0); }; },
-      add_advisor_role: v => { const id = get(v, 'character', ''), role = get(v, 'advisor', []), text = role.map(source).join(' '), token = get(role, 'idea_token', `${id}_${get(role, 'slot', '')}`); return (c) => { const x = here(c); x.men[id] = 1; x.roles[token] = [id, text]; held.clear(); if (get(v, 'activate') === 'yes') addIdea(landlord(c), token); }; },
+      add_advisor_role: v => { const id = get(v, 'character', ''), role = get(v, 'advisor', []), text = role.map(source).join(' '), token = get(role, 'idea_token', `${id}_${get(role, 'slot', '')}`); return (c) => { const x = here(c); x.men[id] = 1; x.roles[token] = [id, text]; held.clear(); touch(landlord(c)); if (get(v, 'activate') === 'yes') addIdea(landlord(c), token); }; },
       remove_advisor_role: v => { const id = get(v, 'character', ''), slot = get(v, 'slot', ''); return (c) => { const x = here(c); for (const i of rolesOf(x, id, slot)) { dropIdea(landlord(c), i.id); x.roles[i.id] = 0; } }; },
       activate_advisor: v => (c) => { const i = advisor(v, c); if (i) { here(c).men[i.person] = 1; addIdea(landlord(c), i.id); } else problem(T('Danışman bulunamadı: {0}', isList(v) ? get(v, 'character', '') : v)); },
       deactivate_advisor: v => (c) => { const i = advisor(v, c); if (i) dropIdea(landlord(c), i.id); },
@@ -1034,12 +1036,13 @@
       add_days_remove: v => () => { const id = get(v, 'decision', ''); if (W.dec[id]) W.dec[id] += Number(get(v, 'days', '0')); },
       add_days_mission_timeout: v => () => { const id = get(v, 'mission', ''); if (W.mis[id]) W.mis[id] += Number(get(v, 'days', '0')); },
       add_dynamic_modifier: v => { const id = get(v, 'modifier', ''), d = Number(get(v, 'days', '0')); return (c) => { here(c).dyn[id] = d ? W.day + d : 0; if (d) W.due = Math.min(W.due, W.day + d); touch(landlord(c)); }; },
+      force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); },
       remove_dynamic_modifier: v => (c) => { delete here(c).dyn[isList(v) ? get(v, 'modifier', '') : v]; touch(landlord(c)); },
       save_event_target_as: v => (c) => { W.tgt[v] = c.s; }, save_global_event_target_as: v => EFFECTS.save_event_target_as(v), clear_global_event_target: v => () => { delete W.tgt[v]; },
       set_major: v => (c) => { here(c).v.major = v === 'yes' ? 1 : 0; },
       clear_variable: v => { const at = place(v); return (c) => { const x = at.write(c); delete x[at.key]; delete x[`${at.key}^`]; }; },
       round_variable: v => { const at = place(v); return (c) => { const x = at.write(c); x[at.key] = Math.round(x[at.key] || 0); }; }, round_temp_variable: v => (c) => { c.t[v] = Math.round(c.t[v] || 0); },
-      clamp_variable: v => { const at = place(get(v, 'var', '')), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { const x = at.write(c); x[at.key] = clamp(x[at.key] || 0, valueOf(lo, c), valueOf(hi, c)); }; },
+      clamp_variable: v => { const at = place(get(v, 'var', '')), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { const least = valueOf(lo, c), most = valueOf(hi, c), x = at.write(c); x[at.key] = clamp(x[at.key] || 0, least, most); }; },
       clamp_temp_variable: v => { const n = get(v, 'var', ''), lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); return (c) => { c.t[n] = clamp(c.t[n] || 0, valueOf(lo, c), valueOf(hi, c)); }; },
       randomize_variable: v => { const at = place(get(v, 'var', '')), lo = Number(get(v, 'min', '0')), hi = Number(get(v, 'max', '1')); return (c) => { at.write(c)[at.key] = lo + random() * (hi - lo); }; },
       for_each_loop: v => loop(v), for_each_scope_loop: v => loop(v, true),
@@ -1626,7 +1629,7 @@
     const TECH_DAYS = 100, SAVED_DAYS = 30;  // days for a cost of 1 at normal speed; days an empty slot saves
     const techs = new Map(Object.entries(play.techs || {}));
     const before = new Map();
-    for (const [id, t] of techs) for (const to of t.to || []) (before.get(to) || before.set(to, []).get(to)).push(id);
+    for (const [id, t] of techs) for (const to of [...(t.to || []), ...(t.subs || [])]) (before.get(to) || before.set(to, []).get(to)).push(id);
     const techAllowed = once(id => { const t = techs.get(id); return conditions([...parse(t.allow || ''), ...parse(t.allow_branch || '')]); });
     const yearNow = () => W.day / 365;
     const techAhead = (t) => Math.max(0, (t.year || 0) - yearNow());
@@ -1701,7 +1704,6 @@
     function learn(t, id) {
       const x = techs.get(id);
       addTech(t, id);
-      for (const s of (x && x.subs) || []) addTech(t, s);
       if (x && x.on_research_complete) effects(parse(x.on_research_complete))(self(t));
     }
     function studyDay() {
@@ -1891,10 +1893,12 @@
 
     const [daily, weekly, monthly] = ['daily', 'weekly', 'monthly'].map(k => [`on_${k}`, `on_${k}_${tag}`]);
 
+    const anyAlive = Object.keys(play.dynamic || {}).some(alive);
     function day() {
       const me = country(tag);
       W.day++;
       W.hour = 0;
+      if (anyAlive) for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; }
       const end = W.day * 24 + 24;
       while (W.q.length && W.q[0].at < end) { const job = W.q.shift(); W.hour = Math.max(0, job.at - W.day * 24); fire(job); }
       W.hour = 0;
@@ -1980,7 +1984,7 @@
     function reset(o = {}) {
       const start = dayOf(o.start || data.start || '1936.1.1');
       W = {
-        v: 2, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
+        v: 3, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
         logged: 0, hist2: [], running: false, quiet: true, auto: { ...(o.auto || {}) },
       };
@@ -2011,11 +2015,10 @@
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.focus && !byId.has(W.focus.id)) W.focus = null;
       for (const list of [W.dec, W.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
-      if (W.v < 2) {  // saved before there were advisors, buildings and research
-        Object.assign(W, { v: 2, gv: {}, auto: {} });
+      if (W.v < 3) {  // saved before there were advisors, buildings and research
+        Object.assign(W, { v: 3, gv: W.gv || {}, auto: W.auto || {} });
         for (const t in W.c) {
-          const c = W.c[t];
-          Object.assign(c, newFields());
+          const c = W.c[t] = { ...newFields(), ...W.c[t] };
           for (const k in c.v) if (k.startsWith('character@')) { c.men[k.slice(10)] = 1; delete c.v[k]; }
         }
       }
@@ -2023,6 +2026,7 @@
       owned = null; usable = null; allowedJobs = null; frontier = null; techFrontier = null; modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
       for (const slot of country(tag).lab) if (slot.t && !techs.has(slot.t)) Object.assign(slot, { t: '', p: 0 });
       for (const id in country(tag).bop) if (!bops.has(id)) delete country(tag).bop[id];
+      country(tag).que = country(tag).que.filter(q => yards.has(q.b) && stateOf(q.s));
       if (log.length > W.logged) log.length = W.logged;
       return api;
     }
@@ -2260,7 +2264,7 @@
       fireEvent(id) { fire({ id, to: tag, from: tag }); return events.has(id); },
       run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); },
       test(script, scope = tag) { return conditions(parse(script))(new Ctx(scope, tag, tag, null)); },
-      assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); findHidden(); },
+      assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); usable = null; allowedJobs = null; findHidden(); },
       get assumptions() { return W.as; },
       explainAssumption(id) { const bar = id.indexOf('|'), s = id.slice(0, bar), scope = /^\d+$/.test(s) ? Number(s) : s; return { scope: scopeName(scope), t: explain(parse(id.slice(bar + 1))[0] || { k: '', v: '' }, new Ctx(scope, tag, tag, null)) }; },
       view() {

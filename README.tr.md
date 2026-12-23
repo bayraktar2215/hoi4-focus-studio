@@ -57,7 +57,7 @@ Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerl
 - AI her odağın `ai_will_do` değerini rastgele bir sayıyla çarpar ve en yükseğini alır; son biten odağın devamı 1,5 kat sayılır.
 - Hafızadan yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:
   - Sivil fabrika günde 5 üretim verir, bir yapıda en çok 15'i çalışır, altyapının her seviyesi inşaatı %20 hızlandırır. Oyunun dosyaları yoksa yapı maliyetleri de hafızadandır.
-  - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır.
+  - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır. Alt teknolojiler, bağlı oldukları teknolojiden sonra araştırılır.
   - Oyuncunun ülkesine, bir karar grubuna veya odak ekranına bağlı scripted GUI pencereleri çizilir. Animasyonlar ve `ai_` blokları atlanır.
   - `mean_time_to_happen` içeren eventler 20 günde bir denenir.
 

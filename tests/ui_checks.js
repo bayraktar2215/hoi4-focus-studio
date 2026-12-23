@@ -455,6 +455,18 @@ check('a window of the mod opens with its decision, and its buttons work', async
   await p.keyboard.press('Escape');
   eq(await p.evaluate(() => [document.getElementById('play-screen').classList.contains('hidden'), play.game.windows().length]), [true, 1], 'hidden, still open in the game');
   await p.click('#play-screens');
+  const hold = async (selector, change, seen) => {  // time goes on while the button is held down
+    const at = await p.locator(selector).boundingBox();
+    await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await p.mouse.down();
+    await p.evaluate(change);
+    await p.mouse.up();
+    eq(await p.evaluate(seen), true, `${selector} pressed while it changes`);
+  };
+  await hold('#play-screen button[data-w$="DMO_treasury_loan"]', () => { stopHere(); play.game.run('set_variable = { DMO_treasury = 5 }'); drawPlay(true); }, () => play.game.view().variables.DMO_treasury === 105);
+  await p.evaluate(() => { closeScreen(); PLAY_ACTIONS.auto(); stopHere(); });
+  await hold('#play-now [data-p="focus"]', () => { play.game.day(); drawPlay(true); }, () => play.panel.startsWith('focus:'));
+  await p.click('#play-screens');
   await press('DMO_treasury_close');
   eq(await game(p, g => g.windows().length), 0, 'closed by its own button');
 });

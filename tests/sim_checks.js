@@ -429,6 +429,69 @@ check('the computer appoints, builds and researches when it is told to', () => {
   eq([g.view().ideas.filter(i => i.job).length > 1, g.economy().queue.length > 0, g.test('has_tech = wheels')], [true, true, true]);
 });
 
+check('games of older versions go on, also when the mod has lost a building since', () => {
+  const g = governed({ history: 'set_research_slots = 1' });
+  g.run('add_political_power = 500');
+  g.play(20);
+  const old = JSON.parse(g.save());
+  for (const t in old.c) for (const k of ['men', 'roles', 'que', 'lab', 'bon', 'res', 'bop']) delete old.c[t][k];
+  Object.assign(old, { v: 2 });
+  delete old.auto;
+  const h = governed({ history: 'set_research_slots = 1' });
+  h.load(JSON.stringify(old));
+  h.play(1);
+  eq([h.world.day - h.world.start, h.economy().queue.length], [21, 0]);
+  const yard = { cost: 100, max: 5, shared: false }, own = (buildings) => governed({ play: { buildings } });
+  const k = own({ mint: yard, arms_factory: { ...yard, shared: true } });
+  k.order('mint', 1); k.order('arms_factory', 1);
+  const l = own({ arms_factory: { ...yard, shared: true } });
+  l.load(k.save());
+  eq(l.economy().queue.map(q => q.b), ['arms_factory'], 'what is gone leaves the queue');
+});
+
+check('modifiers follow the variables and values that they are made of', () => {
+  const dynamic = { mine: 'political_power_gain = my_gain', works: 'political_power_gain = num_of_civilian_factories' };
+  const gain = (g) => g.view().power.gain;
+  const g = start([], { play: { dynamic } });
+  g.run('set_variable = { my_gain = 4 } add_dynamic_modifier = { modifier = mine }');
+  eq(gain(g), 6);
+  g.run('set_variable = { my_gain = stability }');
+  eq(gain(g), 2.5, 'a value that asks for the modifiers itself');
+  g.run('set_variable = { my_gain = 9 } clamp_variable = { var = my_gain max = not_set }');
+  eq(gain(g), 2, 'clamped');
+  const h = start([], { play: { dynamic } });
+  h.run('add_dynamic_modifier = { modifier = works }');
+  const before = gain(h);
+  h.run('1 = { add_building_construction = { type = industrial_complex level = 1 instant_build = yes } }');
+  h.day();
+  eq(gain(h) - before, 1, 'one factory more');
+});
+
+check('a sub-technology is researched after its parent, not together with it', () => {
+  const g = governed({ play: { techs: { plane: { cost: 1, subs: ['carrier_plane'] }, carrier_plane: { cost: 1 } } }, history: 'set_research_slots = 1' });
+  eq(g.techOffers().map(t => t.id), ['plane']);
+  g.startResearch('plane');
+  g.play(100);
+  eq([g.test('has_tech = plane'), g.test('has_tech = carrier_plane'), g.techOffers().map(t => t.id)], [true, false, ['carrier_plane']]);
+});
+
+check('an answer to an unknown condition of an advisor counts at once', () => {
+  const g = governed({ play: { characters: { ...PEOPLE, cora: 'advisor = { slot = political_advisor idea_token = cora_pol allowed = { strange_trigger = 1 } cost = 10 }' } }, history: 'recruit_character = cora' });
+  eq(Boolean(offer(g, 'political_advisor', 'cora_pol')), true);
+  g.assume('AAA|strange_trigger = 1', false);
+  eq(Boolean(offer(g, 'political_advisor', 'cora_pol')), false);
+});
+
+check('new traits of a sitting advisor act at once', () => {
+  const g = governed({ play: { traits: { clever: 'political_power_gain = 1', wise: 'political_power_gain = 3' } } });
+  const role = (trait, more = '') => g.run(`add_advisor_role = { character = anna advisor = { slot = theorist idea_token = anna_new cost = 1 traits = { ${trait} } } ${more} }`);
+  const before = g.view().power.gain;
+  role('clever', 'activate = yes');
+  eq(g.view().power.gain - before, 1);
+  role('wise');
+  eq(g.view().power.gain - before, 3);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

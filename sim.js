@@ -5103,29 +5103,39 @@
     // What was worked out from the world before this one.
     function forget() { heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
+    // What is compared has been written down already, so the text of a save is put together from the pieces.
     const plainNow = new Map();
+    const piece = (out, k, js) => (js === undefined ? out : `${out}${out ? ',' : ''}"${k}":${js}`);
     function thin(t) {
-      const c = W.c[t], out = {};
+      const c = W.c[t];
+      let out = '';
       let b = plainNow.get(t);
       if (!b) { b = blank(t); for (const k in b) if (typeof b[k] === 'object') b[k] = JSON.stringify(b[k]); plainNow.set(t, b); }
-      for (const k in c) if (typeof c[k] === 'object' ? JSON.stringify(c[k]) !== b[k] : c[k] !== b[k]) out[k] = c[k];
-      return out;
+      for (const k in c) {
+        const v = c[k];
+        if (typeof v !== 'object') { if (v !== b[k]) out = piece(out, k, JSON.stringify(v)); continue; }
+        const js = JSON.stringify(v);
+        if (js !== b[k]) out = piece(out, k, js);
+      }
+      return `{${out}}`;
     }
     // The same for states: hundreds change hands in a great war.
     const groundNow = new Map();
     function thinState(id) {
-      const s = W.s[id], b = baseStates.get(Number(id)), out = {};
-      if (!b) return s;
+      const s = W.s[id], b = baseStates.get(Number(id));
+      let out = '';
+      if (!b) return JSON.stringify(s);
       let known = groundNow.get(id);
       if (!known) { known = {}; for (const k in b) if (typeof b[k] === 'object') known[k] = JSON.stringify(b[k]); groundNow.set(id, known); }
-      for (const k in s) if (s[k] !== b[k] && (typeof s[k] !== 'object' || JSON.stringify(s[k]) !== known[k])) out[k] = s[k];
-      return out;
+      for (const k in s) if (s[k] !== b[k]) { const js = JSON.stringify(s[k]); if (typeof s[k] !== 'object' || js !== known[k]) out = piece(out, k, js); }
+      return `{${out}}`;
     }
     const save = () => {
-      const c = {}, s = {};
-      for (const t in W.c) c[t] = t === tag ? W.c[t] : thin(t);
-      for (const id in W.s) s[id] = thinState(id);
-      return JSON.stringify({ ...W, c, s });
+      let all = '', c = '', s = '';
+      for (const t in W.c) c = piece(c, t, t === tag ? JSON.stringify(W.c[t]) : thin(t));
+      for (const id in W.s) s = piece(s, id, thinState(id));
+      for (const k in W) all = piece(all, k, k === 'c' ? `{${c}}` : k === 's' ? `{${s}}` : JSON.stringify(W[k]));
+      return `{${all}}`;
     };
     function load(saved) {
       W = typeof saved === 'string' ? JSON.parse(saved) : saved;

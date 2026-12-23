@@ -235,6 +235,7 @@
     };
     // Names that no table knows, collected while compiling: also in branches that never run.
     const strange = new Map(); // 'effect add_x' -> { kind, key, sample, from: ['focus:ID', ...] }
+    const met = new Set();     // what was run into since a scenario asked last: the same names, and code that cannot be read
     let origin = '';
     const compiled = (what, run) => { const before = origin; origin = what; try { return run(); } finally { origin = before; } };
     const doubt = (kind, e) => {
@@ -245,7 +246,7 @@
     };
     const flaws = [];          // found while the scripts are compiled, which happens once: they stay for every game
     const flaw = (map, key, value) => { flaws.push([map, key, value]); map.set(key, value); };
-    const damaged = (e) => flaw(problems, T('Bu kod okunamadı: {0}', source(e).slice(0, 200)), 0);
+    const damaged = (e) => { const text = T('Bu kod okunamadı: {0}', source(e).slice(0, 200)); flaw(problems, text, 0); return () => { met.add(text); return true; }; };
     const problem = (text) => { if (!problems.has(text)) problems.set(text, W ? W.day : 0); };
     const note = (kind, text, extra) => {
       if (W.quiet) return;
@@ -305,14 +306,15 @@
         if (!b) return null;
         s = W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl } };
       }
-      sums.delete(id);
+      sums.delete(id); spare[0].delete(id);
       // Only who owns it and who holds it count it. When it changes hands, `moves` empties the rest.
       factories.delete(s.owner); riches.delete(s.owner);
       if (s.con) { factories.delete(s.con); riches.delete(s.con); }
       return s;
     }
     let countedAt = -1;
-    const recount = () => { countedAt = moves; factories.clear(); riches.clear(); };
+    const uncount = () => { factories.clear(); riches.clear(); spare[1].clear(); spare[2].clear(); };
+    const recount = () => { countedAt = moves; uncount(); };
     function ownedBy(t) {
       if (!owned) {
         owned = new Map();
@@ -324,10 +326,20 @@
       return owned.get(t) || [];
     }
     const held = new Map();  // who holds the seats of the played country, by seat
-    const riches = new Map();  // resources of a country, until a state or a modifier changes
-    const sums = new Map();    // what the modifiers of a state add up to, until something in it changes
-    let stirring = false;      // a modifier of a state takes its numbers from a variable
-    const stir = () => { if (stirring) { sums.clear(); factories.clear(); riches.clear(); } };
+    let riches = new Map();  // resources of a country, until a state or a modifier changes
+    let sums = new Map();    // what the modifiers of a state add up to, until something in it changes
+    // Whether such a modifier is in force may depend on factories and slots, which it changes itself. So its condition
+    // is asked in a world without the modifiers that have one, and what is counted there is kept apart.
+    let spare = [new Map(), new Map(), new Map()], asking = false;
+    const swap = () => { const now = [sums, factories, riches]; [sums, factories, riches] = spare; spare = now; asking = !asking; };
+    const inPlain = (read) => { if (asking) return read(); swap(); try { return read(); } finally { swap(); } };
+    let stirring = null;     // a modifier of a state depends on something that changes by itself; null: to be looked up
+    const restless = (id) => play.dynamic[id] !== undefined && (alive(id) || dynamicNumbers(id).some(([, n]) => typeof n === 'function'));
+    const unsum = () => { sums.clear(); spare[0].clear(); };
+    const stir = () => {
+      if (stirring === null) { stirring = false; for (const id of baseStates.keys()) for (const x in stateOf(id).dyn || NOTHING) if (restless(x)) stirring = true; }
+      if (stirring) { unsum(); uncount(); }
+    };
     const touch = (t) => { modifiers.delete(t); riches.delete(t); };
     const OCCUPIED = 0.25;  // what an occupied state gives, before its people have settled down or risen up
     // Land that was taken and whose people belong to somebody else has cmp, how far they go along, and rst, how far they resist.
@@ -399,7 +411,7 @@
       return f;
     }
 
-    const numbers = (body) => (body || []).filter(e => !isList(e.v) && Number.isFinite(Number(e.v))).map(e => [e.k, Number(e.v)]);
+    const numbers = (body) => (isList(body) ? body : []).filter(e => !isList(e.v) && Number.isFinite(Number(e.v))).map(e => [e.k, Number(e.v)]);
     const inBlocks = (ast) => [...all(ast, 'modifier').flatMap(e => numbers(e.v)), ...all(ast, 'research_bonus').flatMap(e => numbers(e.v).map(([k, n]) => [`research@${k}`, n]))];
     const once = (read) => { const known = new Map(); return (id) => { let v = known.get(id); if (!v) known.set(id, v = read(id)); return v; }; };
     const traitNumbers = once(id => numbers(parse(play.traits[id])));
@@ -627,7 +639,6 @@
       damaged_building_level: (c, k) => { const s = typeof c.s === 'number' ? stateOf(c.s) : null; return s ? (s.b[k] || 0) - sound(s, k) : null; },
       resource: (c, k) => (statesKnown ? resourcesOf(landlord(c))[k] || 0 : null), resource_produced: (c, k) => READ_AT.resource(c, k),
     };
-    READ_AT.non_damaged_building_level = READ_AT.building_level;
     // Where a variable is kept: with a country or state, with the whole world (global.x) or only in this script.
     function place(name) {
       let key = String(name).replace(/^var:/, '').replace(/\?.*$/, ''), at = null, world = false;
@@ -947,7 +958,7 @@
       if (known) return known;
       let f = null, asks = false;
       const { k, v, op } = e;
-      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { damaged(e); f = yes; } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
+      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { f = damaged(e); } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
       else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => builtBy(t, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
       else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => resourcesOf(t)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
       else {
@@ -975,7 +986,7 @@
           };
         }
       }
-      if (!f) { doubt('trigger', e); f = never; asks = true; }
+      if (!f) { doubt('trigger', e); f = () => { met.add(`trigger ${k}`); return null; }; asks = true; }
       const base = f, name = source(e);
       let scope, id;
       if (asks) f = (c) => {
@@ -1175,7 +1186,7 @@
     const written = (v, c) => (isList(v) ? v.filter(e => !isList(e.v)).map(e => [e.k, Number(valueOf(number(e.v), c)) || 0]) : v);
     const untilOf = (v, c) => { const d = isList(v) && find(v, 'days') ? valueOf(number(get(v, 'days')), c) || 0 : 0; if (d) W.due = Math.min(W.due, W.day + d); return d ? W.day + d : 0; };
     // State modifiers can change what its owner has.
-    const changed = (s) => { sums.delete(s.id); touch(s.owner); if (s.con) touch(s.con); };
+    const changed = (s) => { sums.delete(s.id); spare[0].delete(s.id); touch(s.owner); if (s.con) touch(s.con); };
     function leaderFrom(id, role) {
       const who = parse(play.characters[id] || '');
       const portraits = get(who, 'portraits', []), set = get(portraits, 'civilian', get(portraits, 'army', []));
@@ -1483,10 +1494,10 @@
         if (!s) { here(c).dyn[id] = until; touch(landlord(c)); return; }
         s.dyn = { ...s.dyn, [id]: until };
         if (find(v, 'scope')) s.only = { ...s.only, [id]: toTag(get(v, 'scope'))(c) };
-        if (alive(id) || dynamicNumbers(id).some(([, n]) => typeof n === 'function')) stirring = true;
+        if (restless(id)) stirring = true;
         changed(s);
       }; },
-      force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); sums.clear(); },
+      force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); unsum(); },
       remove_dynamic_modifier: v => (c) => {
         const id = isList(v) ? get(v, 'modifier', '') : v, s = typeof c.s === 'number' ? writeState(c.s) : null;
         if (!s) { delete here(c).dyn[id]; touch(landlord(c)); } else if (s.dyn && id in s.dyn) { s.dyn = { ...s.dyn }; delete s.dyn[id]; if (s.only) { s.only = { ...s.only }; delete s.only[id]; } changed(s); }
@@ -1518,7 +1529,7 @@
       if (known) return known;
       const { k, v } = e;
       let f = null;
-      if (EFFECTS[k] && !(isList(v) && (k === 'owner' || k === 'controller'))) try { f = EFFECTS[k](v, e); } catch (_) { damaged(e); f = nothing; }
+      if (EFFECTS[k] && !(isList(v) && (k === 'owner' || k === 'controller'))) try { f = EFFECTS[k](v, e); } catch (_) { f = damaged(e); }
       else if (SILENT.has(k)) f = nothing;
       else {
         const list = isList(v) && listKey(k, ['every_', 'random_']);
@@ -1541,7 +1552,7 @@
             nested(() => body(c));
           };
         } else if (NOTED.has(k)) f = nothing;
-        else { doubt('effect', e); f = () => { if (W.running) miss(e); }; }
+        else { doubt('effect', e); f = () => { met.add(`effect ${k}`); if (W.running) miss(e); }; }
       }
       effectCache.set(e, f);
       return f;
@@ -1677,8 +1688,20 @@
     const orgLists = new Map();
     function orgsOf(t) {
       let list = orgLists.get(t);
-      if (!list) orgLists.set(t, list = Object.keys(play.orgs || NOTHING).filter(id => orgOf(id).allowed(self(t)) !== false));
+      if (!list) orgLists.set(t, list = Object.keys(play.orgs || NOTHING).filter(id => mayHave('org', id, t, orgOf(id))));
       return list;
+    }
+    // Most conditions only name countries. What the others said on the first day is kept with the game.
+    const LASTING = new Set(['original_tag', 'tag', 'always', 'has_dlc', 'AND', 'OR', 'NOT']);
+    const lasting = (ast) => !isList(ast) || ast.every(e => LASTING.has(e.k) && (!isList(e.v) || lasting(e.v)));
+    const mayHave = (kind, id, t, d) => { const first = ((W.may || NOTHING)[`${kind}:${id}`] || NOTHING)[t]; return first !== undefined ? first === 1 : d.allowed(self(t)) !== false; };
+    function firstChoice() {
+      const may = W.may || {}, want = [...Object.keys(play.orgs || NOTHING).map(id => ['org', id, orgOf(id)]), ...Object.keys(play.projects || NOTHING).map(id => ['project', id, projectOf(id)])].filter(([kind, id, d]) => !lasting(get(d.ast, 'allowed', [])) && !may[`${kind}:${id}`]);
+      if (!want.length) return;
+      const there = everyCountry();
+      for (const [kind, id, d] of want) { const said = may[`${kind}:${id}`] = {}; for (const t of there) said[t] = d.allowed(self(t)) === false ? 0 : 1; }
+      W.may = may;
+      orgLists.clear(); projectLists.clear();
     }
     const NO_ORG = Object.freeze({ f: 0, z: 1, t: NOTHING, pol: '', cd: 0, fl: NOTHING, v: NOTHING, b: NOTHING });
     const orgBox = (t, id) => (country(t).org || NOTHING)[id] || NO_ORG;
@@ -1824,22 +1847,23 @@
       return null;
     });
     const projectOf = once((id) => {
-      const ast = parse(play.projects[id]), story = get(ast, 'narrative', []), price = get(ast, 'breakthrough_cost', []);
+      const ast = parse(play.projects[id]), story = get(ast, 'narrative', []), price = get(ast, 'breakthrough_cost', []), spec = get(ast, 'specialization', '');
       const own = (isList(get(ast, 'unique_prototype_rewards', [])) ? get(ast, 'unique_prototype_rewards', []) : NONE).filter(e => isList(e.v)).map((e, i) => prizeOf(e.k || `${id}_reward_${i + 1}`, e.v));
       return {
-        id, ast, spec: get(ast, 'specialization', ''), key: get(story, 'name', id), desc: get(story, 'desc', `${id}_desc`), allowed: yesUnless(ast, 'allowed'), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'),
-        price: price.filter(e => e.k).map(e => [e.k, weight(e.v, 0)]), days: Math.max(1, Number(get(ast, 'prototype_time', '1')) || 1), step: Number(get(ast, 'complexity', '10')) || 10, needs: words(get(ast, 'special_project_parent', [])),
+        id, ast, spec: isList(spec) ? '' : spec, key: get(story, 'name', id), desc: get(story, 'desc', `${id}_desc`), allowed: yesUnless(ast, 'allowed'), shown: yesUnless(ast, 'visible'), ready: yesUnless(ast, 'available'),
+        price: (isList(price) ? price : []).filter(e => e.k).map(e => [e.k, weight(e.v, 0)]), days: Math.max(1, Number(get(ast, 'prototype_time', '1')) || 1), step: Number(get(ast, 'complexity', '10')) || 10, needs: words(get(ast, 'special_project_parent', [])),
         res: flat(get(get(ast, 'resource_cost', []), 'resources', [])), out: yieldOf(get(ast, 'project_output', [])), prizes: [...own, ...words(get(ast, 'generic_prototype_rewards', [])).map(genericPrize).filter(Boolean)], none: weight(get(ast, 'empty_reward_weight', undefined), RULE('DEFAULT_EMPTY_REWARD_WEIGHT', 1)),
       };
     });
     const projectLists = new Map();
-    const projectsOf = (t) => { let l = projectLists.get(t); if (!l) projectLists.set(t, l = Object.keys(play.projects || NOTHING).filter(id => projectOf(id).allowed(self(t)) !== false)); return l; };
+    const projectsOf = (t) => { let l = projectLists.get(t); if (!l) projectLists.set(t, l = Object.keys(play.projects || NOTHING).filter(id => mayHave('project', id, t, projectOf(id)))); return l; };
     const NO_LAB = Object.freeze({ done: NOTHING, on: NONE, pts: NOTHING, up: NOTHING, won: NOTHING, eq: NOTHING, kept: NOTHING, fl: NOTHING, v: NOTHING, ask: NONE });
     const labOf = (t) => country(t).spj || NO_LAB;
     const writeLab = (t) => { const c = country(t); return c.spj || (c.spj = { done: {}, on: [], pts: {}, up: {}, won: {}, eq: {}, kept: {}, fl: {}, v: {}, ask: [] }); };
     const projectName = (t, id) => localOf(t, (play.projects || NOTHING)[id] === undefined ? id : projectOf(id).key);
     const facilities = (t, spec) => ownedBy(t).flatMap((id) => { const s = stateOf(id); let n = 0; for (const [b, y] of yards) if (y.spec === spec) n += sound(s, b); return n ? [[id, n]] : NONE; });
     const facilityFor = (spec) => { for (const [b, y] of yards) if (y.spec === spec) return b; return ''; };
+    const whereProject = (id) => { const on = labOf(tag).on.find(x => x.id === id); return on ? { s: on.s, m: on.m } : { s: (facilities(tag, projectOf(id).spec)[0] || [0])[0], m: scientistsOf(tag)[0] || '' }; };
     const roomIn = (t, spec, id) => (facilities(t, spec).find(x => x[0] === id) || [0, 0])[1] - labOf(t).on.filter(x => x.s === id && projectOf(x.id).spec === spec).length;
     const priceOfProject = (t, id) => projectOf(id).price.map(([k, w]) => [k, Math.max(0, Math.round((w(self(t)) || 0) * 100) / 100)]).filter(x => x[1]);
     // done, active, open, poor (no breakthroughs), blocked, locked (one before it is missing), hidden
@@ -1908,7 +1932,7 @@
       const list = d.prizes.filter(p => on.i >= p.min && on.i < p.max && !(p.once && (l.won[on.id] || NOTHING)[p.id]) && !l.ask.some(a => a.p === on.id && a.r === p.id) && p.allowed(self(t)) !== false).map(p => [p, Math.max(0, p.w(c) || 0)]);
       let roll = random() * (list.reduce((n, x) => n + x[1], 0) + Math.max(0, d.none(c) || 0));
       for (const [p, w] of list) {
-        if ((roll -= w) > 0) continue;
+        if (!w || (roll -= w) > 0) continue;
         if (p.options.length > 1 && t === tag && !W.ai) { writeLab(t).ask.push({ p: on.id, r: p.id, on: { id: on.id, s: on.s, m: on.m }, u: W.day + ESTIMATE.choose }); stops.push({ kind: 'prize', id: p.id }); } else award(t, on, p, p.options.find(o => o.usual) || p.options[0]);
         return;
       }
@@ -1962,7 +1986,8 @@
       if (upgradeLevel(t, id) >= upgradeTop(id)) return;
       spy.up[id] = upgradeLevel(t, id) + 1;
       touch(t);
-      if (u) u.levels[spy.up[id] - 1].done(self(t));
+      const step = u && u.levels[spy.up[id] - 1];
+      if (step) step.done(self(t));
       if (t === tag) note('org', T('Teşkilat geliştirildi: {0}', plain(localOf(t, id))), { id });
     }
     const spyWorks = (t) => { const { job } = country(t).spy || NOTHING; return job ? (upgradesKnown.get(job.id) || NOTHING).during || NONE : NONE; };
@@ -2825,7 +2850,11 @@
     function influences(s) {
       const out = [], own = (n) => (typeof n === 'function' ? Number(n(new Ctx(s.id, s.id, s.owner, null))) || 0 : n), kind = kindsOfState.get(s.cat);
       if (kind && kind.more.length) out.push({ kind: 'cat', id: s.cat, numbers: kind.more });
-      for (const id in s.dyn || NOTHING) if (!(s.only && s.only[id]) || s.only[id] === s.owner) if (applies(id, new Ctx(s.id, s.id, s.owner, null))) out.push({ kind: 'dyn', id, until: s.dyn[id], numbers: dynamicNumbers(id).map(([k, n]) => [k, own(n)]) });
+      for (const id in s.dyn || NOTHING) if (!(s.only && s.only[id]) || s.only[id] === s.owner) {
+        if (asking && alive(id)) continue;
+        const read = () => applies(id, new Ctx(s.id, s.id, s.owner, null)) && dynamicNumbers(id).map(([k, n]) => [k, own(n)]), list = alive(id) ? inPlain(read) : read();
+        if (list) out.push({ kind: 'dyn', id, until: s.dyn[id], numbers: list });
+      }
       for (const [what, until] of s.sm || NONE) out.push({ kind: 'script', id: typeof what === 'string' ? what : '', until, numbers: typeof what === 'string' ? staticNumbers(what) : what });
       for (const [b, y] of giving) if (s.b[b]) { const n = sound(s, b); if (n) out.push({ kind: 'built', id: b, n, numbers: y.state.map(([k, v]) => [k, v * n]) }); }
       if (taken(s) && !s.cores.includes(holder(s.id)) && lawOf(s)) out.push({ kind: 'law', id: lawOf(s), numbers: lawNumbers(lawOf(s)) });
@@ -2919,7 +2948,20 @@
       return fits;
     }
     // In the laboratory everything in the queue stands the next day, and nothing is ever short.
-    function finishWorks(c, only = null) { const list = c.que; c.que = only ? list.filter(q => String(q.s) !== String(only)) : []; for (const q of list) { if (only && String(q.s) !== String(only)) continue; if (!stateOf(q.s) || !yards.has(q.b)) continue; if (q.was) buildUp(q.s, q.was, -q.n); buildUp(q.s, q.b, q.n, q.at); note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s)))); } }
+    function finishWorks(c, t, only = null) {
+      const list = c.que;
+      c.que = only ? list.filter(q => String(q.s) !== String(only)) : [];
+      for (const q of list) {
+        const s = stateOf(q.s);
+        if (only && String(q.s) !== String(only)) continue;
+        if (!s || s.owner !== t || !yards.has(q.b)) continue;
+        const n = q.was ? Math.min(q.n, s.b[q.was] || 0) : q.n;
+        if (!n) continue;
+        if (q.was) buildUp(q.s, q.was, -n);
+        buildUp(q.s, q.b, n, q.at);
+        note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s))));
+      }
+    }
     function plenty(c) { c.pp = Math.max(c.pp, 1000); c.cp = Math.max(c.cp, 150); c.xp = c.xp.map(n => Math.max(n, 500)); }
     function construct(c, t = tag, days = 1) {
       let left = spareFactories(t);
@@ -6026,9 +6068,11 @@
       live = { g, parts: new Map() };
       return { id, root: drawPart(guiRoot(g), self(), ''), skipped: [...g.skipped] };
     }
+    // How a button is called in a scenario: by its name, unless several have it.
+    const buttonCalled = (id, key) => { if (!drawWindow(id)) return key; const [node] = live.parts.get(key) || [], same = node ? [...live.parts.values()].filter(([x]) => x.name === node.name).length : 0; return same === 1 ? node.name : key; };
     function clickWindow(id, key, how = 'left') {
       if (!drawWindow(id)) return false;
-      const [node, c] = live.parts.get(key) || [], name = node && (CLICKS[how] || CLICKS.left).map(x => `${node.name}_${x}`).find(n => live.g.effects[n]);
+      const [node, c] = live.parts.get(key) || [...live.parts.values()].find(([x]) => x.name === key) || [], name = node && (CLICKS[how] || CLICKS.left).map(x => `${node.name}_${x}`).find(n => live.g.effects[n]);
       if (!name || (node.ready && node.ready(c) === false)) return false;
       W.hist2.push([W.day, 'w', `${id}|${key}`]);
       effects(live.g.effects[name])(c);
@@ -6124,6 +6168,8 @@
       }
     }
 
+    // Modifiers with a condition are looked at once a day, and after what somebody types.
+    const freshen = () => { if (anyAlive) { for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; } stir(); } };
     const anyAlive = Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
     // Dynamic modifiers go when their own condition says so.
     function leaveModifiers() {
@@ -6136,7 +6182,7 @@
       if (W.deal && (W.ai || W.day > W.deal.d + 30)) settle(W.deal, null);
       W.day++;
       W.hour = 0;
-      if (anyAlive) { for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; } stir(); }
+      freshen();
       const end = W.day * 24 + 24;
       while (W.q.length && W.q[0].at < end) { const job = W.q.shift(); W.hour = Math.max(0, job.at - W.day * 24); fire(job); }
       W.hour = 0;
@@ -6164,7 +6210,7 @@
       for (const [g, key] of drifts) if (drift[key]) shiftSupport(me, g, drift[key]);
       if (W.day % 7 === 0) { me.st = clamp(me.st + (drift.stability_weekly || 0), 0, 1); me.ws = clamp(me.ws + (drift.war_support_weekly || 0), 0, 1); }
       if (W.day >= W.due) expire();
-      if (me.que.length) (easy.build ? finishWorks : construct)(me);
+      if (me.que.length) (easy.build ? finishWorks : construct)(me, tag);
       if (techs.size) studyDay();
       if (me.lines.length) makeDay(me);
       if (haveProjects || me.spj) projectDay(tag);
@@ -6262,6 +6308,7 @@
       // Who has what on the first day, where a later start differs from the files of the states.
       for (const id in W.s) { const b = baseStates.get(Number(id)); if (b && b.owner !== W.s[id].owner) W.home[id] = W.s[id].owner; }
       W.past = deedsBefore(start);
+      firstChoice();
       rankPowers();
       W.running = true; W.quiet = Boolean(options.quiet);
       findHidden();
@@ -6271,7 +6318,7 @@
       return api;
     }
     // What was worked out from the world before this one.
-    function forget() { boons.clear(); orgLists.clear(); projectLists.clear(); sums.clear(); stirring = moving && Object.values(W.s).some(s => s.dyn); heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
+    function forget() { boons.clear(); orgLists.clear(); projectLists.clear(); unsum(); uncount(); stirring = null; heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
     // What is compared has been written down already, so the text of a save is put together from the pieces.
     const plainNow = new Map();
@@ -6298,6 +6345,9 @@
       let known = groundNow.get(id);
       if (!known) { known = {}; for (const k in b) if (typeof b[k] === 'object') known[k] = JSON.stringify(b[k]); groundNow.set(id, known); }
       for (const k in s) if (s[k] !== b[k]) { const js = JSON.stringify(s[k]); if (typeof s[k] !== 'object' || js !== known[k]) out = piece(out, k, js); }
+      let gone = null;
+      for (const k in b) if (s[k] === undefined && b[k] !== undefined) (gone = gone || []).push(k);
+      if (gone) out = piece(out, 'gone', JSON.stringify(gone));
       return `{${out}}`;
     }
     const save = () => {
@@ -6316,12 +6366,20 @@
       if (!W.home) W.home = {};
       if (!W.dmg) Object.assign(W, { dmg: {}, calm: 0, easy: {} });
       for (const t in W.c) W.c[t] = { ...blank(t), ...W.c[t] };
-      for (const id in W.s) { const b = baseStates.get(Number(id)); if (b) W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl }, ...W.s[id] }; else delete W.s[id]; }
+      for (const id in W.s) { const b = baseStates.get(Number(id)); if (b) W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl }, ...W.s[id] }; else { delete W.s[id]; continue; } for (const k of W.s[id].gone || NONE) delete W.s[id][k]; delete W.s[id].gone; }
       if (!W.great.length) rankPowers();
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.tree && !treeOfMod(W.tree)) W.tree = '';
       if (W.focus && !grove().byId.has(W.focus.id)) W.focus = null;
-      for (const m of [W, ...Object.values(W.c).map(c => c.mind).filter(Boolean)]) for (const list of [m.dec, m.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
+      // The quiet world does not know the decisions of the game itself: they wait until they are known again.
+      const { rest: put = {} } = W;
+      const rest = {};
+      for (const [who, m] of [['', W], ...Object.entries(W.c).map(([t, c]) => [t, c.mind]).filter(x => x[1])]) for (const kind of ['dec', 'mis']) {
+        const key = `${who}|${kind}`, list = m[kind], back = put[key] || NOTHING;
+        for (const id in back) if (!(id in list)) list[id] = back[id];
+        for (const id in list) if (!decisions.has(id)) { (rest[key] = rest[key] || {})[id] = list[id]; delete list[id]; }
+      }
+      if (Object.keys(rest).length) W.rest = rest; else delete W.rest;
       for (const c of Object.values(W.c)) if (c.spj) { const known = (id) => (play.projects || NOTHING)[id] !== undefined; c.spj.on = c.spj.on.filter(x => known(x.id)); c.spj.ask = c.spj.ask.filter(a => known(a.p)); }
       const old = W.v < 4;
       if (old) {  // saved before there were advisors, buildings and research, or before production and the army
@@ -6806,7 +6864,7 @@
       added(a.tech, b.tech, k => `has_tech = ${k}`);
       added(a.dyn, b.dyn, k => `has_dynamic_modifier = { modifier = ${k} }`, true);
       for (const id in b.men) if (b.men[id] === 1 && a.men[id] !== 1) out.push(`? has_character = ${id}`);
-      for (const k in b.v) if (!k.includes('@') && typeof b.v[k] === 'number' && b.v[k] !== (a.v || NOTHING)[k]) out.push(`? check_variable = { ${k} = ${round2(b.v[k])} }`);
+      for (const k in b.v) if (!k.includes('@') && typeof b.v[k] === 'number' && b.v[k] !== (a.v || NOTHING)[k]) out.push(...(round2(b.v[k]) === b.v[k] ? [`? check_variable = { ${k} = ${b.v[k]} }`] : [`? check_variable = { ${k} > ${round2(b.v[k] - 0.01)} }`, `? check_variable = { ${k} < ${round2(b.v[k] + 0.01)} }`]));
       for (const t of b.wars) if (!a.wars.includes(t)) out.push(`? has_war_with = ${t}`);
       if (a.gov !== b.gov) out.push(`? has_government = ${b.gov}`);
       if (a.fac !== b.fac) out.push(b.fac ? '? is_in_faction = yes' : '? is_in_faction = no');
@@ -6912,7 +6970,7 @@
           prizes: d.prizes.map(p => ({ name: plain(localOf(tag, p.key)), once: p.once, min: p.min, max: p.max, won: Boolean((l.won[id] || NOTHING)[p.id]), options: p.options.map(o => ({ name: plain(localOf(tag, o.key)), lines: yieldLines(o.out, c) })) })),
           places: facilities(tag, d.spec).filter(x => roomIn(tag, d.spec, x[0]) > 0).map(([s]) => ({ id: s, name: plain(stateName(s)) })), people: freeScientists(tag).map(m => ({ id: m, name: `${thingName(thing('man', tag, m))} (${skillIn(tag, m, d.spec)})` })) };
       },
-      startProject: (id, at, man) => startProject(tag, id, at, man), stopProject: id => stopProject(tag, id), finishProject: (id) => { const on = labOf(tag).on.find(x => x.id === id); completeProject(tag, id, on ? { s: on.s, m: on.m } : { s: (facilities(tag, projectOf(id).spec)[0] || [0])[0], m: scientistsOf(tag)[0] || '' }); return true; },
+      startProject: (id, at, man) => startProject(tag, id, at, man), stopProject: id => stopProject(tag, id), finishProject: (id) => { completeProject(tag, id, whereProject(id)); return true; }, whereProject,
       choosePrize: (i, option) => choosePrize(tag, i, option), breakThrough: (spec, n) => { const l = writeLab(tag); l.pts[spec] = Math.max(0, (l.pts[spec] || 0) + n); return true; }, newScientist: spec => newScientist(tag, spec ? { [spec]: 2 } : {}),
       agency() {
         const { spy } = country(tag), job = spy && spy.job;
@@ -6955,7 +7013,7 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, log, unknown, missing, problems, ideologies, statesKnown,
+      ...institutions, look, changes, expect, strangeNames, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
       reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
       takeStops() { const s = stops; stops = []; return s; },
@@ -6973,7 +7031,7 @@
           blocs: Object.keys(W.fac).filter(n => n !== c.fac && W.fac[n].in.length && !W.fac[n].in.some(x => atWar(x, t))).map(n => [n, plain(n)]),
         };
       },
-      run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); },
+      run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); freshen(); },
       test(script, scope = tag) { return conditions(parse(script))(new Ctx(scope, tag, tag, null)); },
       why(script, scope = tag) { return judge(parse(script), new Ctx(scope, tag, tag, null)); },
       assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); usables.clear(); allowedJobs.clear(); findHidden(); },
@@ -7078,7 +7136,7 @@
       setCalm(on) { W.calm = on ? 1 : 0; W.live = on ? 0 : 1; W.woke = country(tag).wars.length ? 1 : 0; usables.clear(); findHidden(); },
       hasState: (id) => baseStates.has(Number(id)),
       dynamicNames: () => Object.keys(play.dynamic || {}).map(id => [id, plain(text(id) || id)]),
-      finishAt(id) { const { owner } = stateOf(id); if (country(owner)) finishWorks(country(owner), id); },
+      finishAt(id) { const { owner } = stateOf(id); if (country(owner)) finishWorks(country(owner), owner, id); },
       repair(id, key = '') { const s = writeState(id); if (!s || !s.dm) return; for (const k of Object.keys(s.dm)) if (!key || k === key || k.startsWith(`${key}@`)) { mend(s, k, 0); if ((yards.get(k.split('@')[0]) || NOTHING).prov) tallyUp(s, k.split('@')[0]); } works++; },
       setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
@@ -7193,7 +7251,7 @@
         return out;
       },
       hasWindows: guis.size > 0, lostWindows: [...guis.values()].filter(g => (play.windows || {})[g.window] === undefined).map(g => g.window || g.id),
-      window: drawWindow, clickWindow,
+      window: drawWindow, clickWindow, buttonCalled,
       windowTip(id, key) {
         if (!drawWindow(id)) return [];
         const [node, c] = live.parts.get(key) || [];
@@ -7278,13 +7336,17 @@
 
   // What can be typed besides script: name, how it is written. The page explains them, see SHORT_LINES in app.html.
   const LINES = [
-    ['not', /^\?\s*!\s*(.+)$/s], ['ask', /^(?:\?|ko.ul|test)\s*(.+)$/is], ['event', /^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['focus', /^(?:odak|focus)\s+(\S+)$/i], ['begin', /^(?:ba.la|begin)\s+(\S+)$/i],
+    ['not', /^\?\s*!\s*(.+)$/s], ['ask', /^(?:\?\s*|(?:ko.ul|test)\s+(?!=))(.+)$/is], ['event', /^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['focus', /^(?:odak|focus)\s+(\S+)$/i], ['begin', /^(?:ba.la|begin)\s+(\S+)$/i],
     ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['take', /^(?:al|take)\s+(\S+)$/i], ['hire', /^(?:ata|hire)\s+(\S+)$/i], ['learn', /^(?:ara.t.r|research)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
     ['until', /^(?:bekle|wait)\s+(\d+)\s*\??\s*(.+)$/is], ['date', /^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i], ['war', /^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i], ['peace', /^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i],
-    ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+(\S+)$/i],
+    ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+([^\s=]+)(?:\s+(kapat|off))?$/i],
+    ['drop', /^(?:b.rak|abandon)$/i], ['fire', /^(?:g.revden\s+al|dismiss)\s+([^\s=]+)$/i], ['grow', /^(?:.zellik|trait)\s+([^\s=]+)\s+([^\s=]+)$/i], ['policy', /^(?:politika|policy)\s+([^\s=]+)(?:\s+([^\s=]+))?$/i],
+    ['team', /^(?:ekip|team)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['maker', /^(?:.retici|maker)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['halt', /^(?:proje\s+dur|project\s+stop)\s+([^\s=]+)$/i], ['project', /^(?:proje|project)\s+([^\s=]+)(?:\s+(\d+))?(?:\s+([^\s=]+))?$/i],
+    ['agency', /^(?:te.kilat|agency)(?:\s+([^\s=]+))?$/i], ['prize', /^(?:.d.l|prize)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['make', /^(?:.ret|produce)\s+([^\s=]+)$/i], ['train', /^(?:e.it|train)\s+(\d+)\s+([^=]+)$/i],
+    ['trade', /^(?:ticaret|trade)\s+([^\s=]+)\s+(-?\d+)$/i], ['adopt', /^(?:doktrin|doctrine)\s+([^\s=]+)$/i], ['press', /^(?:pencere|window)\s+([^\s=]+)\s+([^\s=]+)(?:\s+(\w+))?$/i],
     ['finish', /^(?:bitir|finish)\s+(\d+)$/i], ['mend', /^(?:onar|repair)\s+(\d+)(?:\s+(\S+))?$/i], ['turn', /^(?:d.n..t.r|convert)\s+(\d+)\s+(\S+)$/i],
   ];
-  const readLine = (line) => { for (const [k, test] of LINES) { const m = test.exec(line); if (m) return { k, a: m[1], b: m[2] }; } return { k: 'code', a: line }; };
+  const readLine = (line) => { for (const [k, test] of LINES) { const m = test.exec(line); if (m) return { k, a: m[1], b: m[2], c: m[3] }; } return { k: 'code', a: line }; };
   // The steps of a scenario: one a line, script may go over several; what follows # is said, not done.
   function readSteps(text) {
     const steps = [];
@@ -7305,9 +7367,9 @@
   const EASY = { insaat: 'build', build: 'build', odak: 'focus', focus: 'focus', teknoloji: 'tech', tech: 'tech', kosul: 'checks', checks: 'checks', bedava: 'free', free: 'free' };
 
   // Does what a line says, wherever it was written. Returns what is wrong with it, if anything.
-  function carryOut(game, { k, a, b }, as, T) {
+  function carryOut(game, { k, a, b, c }, as, T) {
     const { world } = game, up = (s) => String(s || '').toUpperCase(), no = (what) => ({ t: T('Böyle bir {0} yok: {1}.', what, a) }), refused = (t, needs) => ({ t, needs });
-    if (k === 'easy') { const key = EASY[a.toLowerCase().replace(/\u015f/g, 's').replace(/\u0131/g, 'i')]; if (!key) return no(T('kolaylık')); game.setEasy(key, true); return null; }
+    if (k === 'easy') { const key = EASY[a.toLowerCase().replace(/\u015f/g, 's').replace(/\u0131/g, 'i')]; if (!key) return no(T('kolaylık')); game.setEasy(key, !b); return null; }
     if (k === 'answer') {
       if (!game.pending) return refused(T('Cevap bekleyen event yok.'));
       const n = Number(a), of = game.pending.options.length;
@@ -7328,6 +7390,22 @@
       if (k === 'decision') game.run(`activate_decision = ${a}`); else if (game.takeDecision(a) === false) return refused(T('Karar şu an alınamıyor.'), game.decisionNeeds(a));
       return null;
     }
+    if (k === 'drop') { game.abandon(); return null; }
+    if (k === 'fire') return game.dismiss(a) === false ? refused(T('{0} şu an görevden alınamıyor.', a)) : null;
+    if (k === 'grow' || k === 'policy') {
+      if (!game.orgs().some(o => o.id === a)) return no(T('kuruluş'));
+      return (k === 'grow' ? game.growOrg(a, b) : game.givePolicy(a, b || '')) ? null : refused(T('{0} şu an seçilemiyor.', b));
+    }
+    if (k === 'team' || k === 'maker') return game.engage(k === 'team' ? 'lab' : 'line', Number(a) - 1, b || '') === false ? refused(T('{0} şu an görev alamıyor.', b)) : null;
+    if (k === 'project') return game.startProject(a, Number(b) || 0, c || '') ? null : refused(T('Proje şu an başlatılamıyor.'));
+    if (k === 'halt') { game.stopProject(a); return null; }
+    if (k === 'agency') return game.agencyWork(a || '') ? null : refused(T('Teşkilat şu an bunu yapamıyor.'));
+    if (k === 'prize') return game.choosePrize(Number(a) - 1, b) === false ? refused(T('Seçilecek deneme ödülü yok.')) : null;
+    if (k === 'make') return game.makeLine(a) === false ? refused(T('{0} üretilemiyor.', a)) : null;
+    if (k === 'train') return game.train(b.trim(), Number(a)) === false ? refused(T('{0} eğitilemiyor.', b)) : null;
+    if (k === 'trade') return game.trade(a, Number(b)) ? null : refused(T('Bu ticaret yapılamıyor.'));
+    if (k === 'adopt') return game.adoptDoctrine(a) === false ? refused(T('{0} şu an benimsenemiyor.', a)) : null;
+    if (k === 'press') return game.clickWindow(a, b, c || undefined) === false ? refused(T('Bu düğmeye basılamıyor.')) : null;
     if (k === 'hire') return game.appoint(a) === false ? refused(T('{0} şu an atanamıyor.', a)) : null;
     if (k === 'learn') return game.startResearch(a) === false ? refused(T('{0} şu an araştırılamıyor.', a)) : null;
     if (k === 'war' || k === 'peace') { if (!game.exists(up(a)) || up(a) === game.tag) return no(T('ülke')); game.setWar(up(a), k === 'war'); return null; }
@@ -7345,7 +7423,7 @@
   function runScenario(game, { text, start, seed = 1, write = false }, T) {
     game.reset({ seed, ...(start ? { start } : {}) });
     const first = write ? game.look() : null;
-    const steps = readSteps(text), out = [], strange0 = new Set(game.strangeNames().map(x => x.key));
+    const steps = readSteps(text), out = [], told = (x) => (x.real ? T('{0} oyunda var, burada hesaplanmıyor.', x.key) : x.near ? T('{0} tanınmıyor. Şunu mu demek istedin: {1}?', x.key, x.near) : T('{0} tanınmıyor.', x.key));
     let as = game.tag, ok = true, asked = 0;
     const next = (i) => { for (let j = i + 1; j < steps.length; j++) if (steps[j].k !== 'say') return steps[j]; return null; };
     // Days go by. An event waits for the line after it, if that one answers; else its first choice is taken.
@@ -7361,6 +7439,7 @@
       const step = { ...s, ok: true, list: [] }, { world } = game, say = (t, good = step.ok) => { step.list.push(t); step.ok = good; };
       if (s.k === 'say') { out.push(step); continue; }
       const before = game.look(), wrong = new Set(game.problems.keys());
+      game.met.clear();
       const known = (yes, what) => { if (!yes) say(T('Böyle bir {0} yok: {1}.', what, s.a), false); return yes; };
       try {
         if (s.k === 'ask' || s.k === 'not') {
@@ -7383,8 +7462,10 @@
       } catch (e) { say(T('Çalışırken durdu: {0}', String((e && e.message) || e)), false); }
       if (s.open) say(T('Kapanmayan parantez'), false);
       if (!['ask', 'not', 'until', 'as', 'easy'].includes(s.k)) {
-        for (const x of game.problems.keys()) if (!wrong.has(x)) say(x, false);
-        for (const x of game.strangeNames()) if (!strange0.has(x.key)) { strange0.add(x.key); say(x.real ? T('{0} oyunda var, burada hesaplanmıyor.', x.key) : x.near ? T('{0} tanınmıyor. Şunu mu demek istedin: {1}?', x.key, x.near) : T('{0} tanınmıyor.', x.key), x.real ? step.ok : false); }
+        for (const x of game.problems.keys()) if (!wrong.has(x) || game.met.has(x)) say(x, false);
+        // What the step ran into, and what it writes itself in a branch that did not run.
+        const said = new Set(s.text.split(/[\s={}<>"]+/));
+        for (const x of game.strangeNames()) if (game.met.has(`${x.kind} ${x.key}`) || said.has(x.key)) say(told(x), x.real ? step.ok : false);
         const list = game.changes(before);
         step.list.push(...list.slice(0, 30));
         if (list.length > 30) step.list.push(T('ve {0} değişiklik daha', list.length - 30));

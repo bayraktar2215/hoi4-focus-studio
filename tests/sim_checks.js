@@ -15,14 +15,15 @@ const holds = (value, what) => { if (!value) throw new Error(what); };
 const focus = (id, more = {}) => ({ id, title: id, cost: 1, groups: [], mutually: [], available: '', bypass: '', reward: '', extra: [], ...more });
 const event = (id, more = {}) => ({ id, type: 'country_event', title: id, desc: '', picture: '', isTriggeredOnly: true, fireOnlyOnce: false, options: [{ label: 'ok', effect: '' }], extra: [], ...more });
 // A country with 50 % stability whose ruling party nobody supports, where political power grows by exactly 2 a day.
-const start = (focuses = [], { play = {}, events = [], options = {}, history = '', more = {} } = {}) => Sim.createGame({
+const madeOf = (focuses = [], { play = {}, events = [], history = '', more = {} } = {}) => ({
   play: {
     tag: 'AAA', hasGame: true, start: `capital = 1 set_stability = 0.5 set_war_support = 0.5 ${history || 'set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 }'}`, ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {},
     ideologies: {}, categories: {}, decisions: [], states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 } }],
     tags: ['AAA', 'BBB'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [], ...play,
   },
   head: '', focuses, events, start: '1936.1.1', ...more,
-}, { seed: 1, ...options }).reset();
+});
+const start = (focuses, about = {}) => Sim.createGame(madeOf(focuses, about), { seed: 1, ...about.options }).reset();
 const pp = (g) => g.view().pp;
 const status = (g, ...ids) => ids.map(id => g.status(g.byId.get(id))).join(' ');
 
@@ -1709,6 +1710,88 @@ check('resource rights, embargoes and victory points act on states', () => {
   g.run('set_legitimacy = 40 add_legitimacy = 80 add_collaboration = { target = BBB value = 0.3 }');
   const told = g.changes(old).join('\n'); for (const x of ['5 → 12', '0 → 100', '%30', 'AAA']) holds(told.includes(x), `not told: ${x} in ${told}`);
   eq([g.test('has_legitimacy > 99'), g.test('has_collaboration = { target = BBB value > 0.25 }')], [true, true]);
+});
+
+check('whether a modifier of a state is in force may depend on what modifiers change', () => {
+  for (const when of ['OWNER = { num_of_factories > 2 }', 'free_building_slots = { building = arms_factory size > 0 include_locked = no }', 'steel > 1', 'industrial_complex > 2', 'can_construct_building = arms_factory']) {
+    const g = plot({ r: { steel: 10 } }, { dynamic: { grow: `enable = { ${when} } local_building_slots = 2 state_resource_steel = 4` } }), places = lab(g).places.total;
+    g.run('1 = { add_dynamic_modifier = { modifier = grow } }');
+    eq([lab(g).places.total - places, g.economy().resources.find(r => r.id === 'steel').n], [2, 14], when);
+  }
+});
+
+check('a modifier of a state follows a flag on the same day, also in a loaded game', () => {
+  const g = plot({}, { dynamic: { grow: 'enable = { OWNER = { has_country_flag = up } } local_building_slots = 5' } }), n = () => lab(g).places.total, places = n();
+  g.run('1 = { add_dynamic_modifier = { modifier = grow } }');
+  eq(n(), places); g.load(g.save());
+  g.run('set_country_flag = up'); eq(n(), places + 5);
+  g.run('clr_country_flag = up'); eq(n(), places);
+});
+
+check('what a state has lost stays lost in a saved game', () => {
+  const g = start([], { play: { tags: ['AAA', 'BBB'], states: [{ id: 1, name: 'A', owner: 'AAA', cores: ['AAA'], b: {} }, { id: 2, name: 'B', owner: 'AAA', con: 'BBB', cores: ['AAA'], b: {} }] } });
+  const holder = () => g.test('2 = { is_controlled_by = AAA }');
+  eq(holder(), false); g.run('set_state_controller = 2'); eq(holder(), true);
+  g.load(g.save()); eq(holder(), true, 'loaded');
+});
+
+check('decisions that this world does not know wait until they are known again', () => {
+  const make = (decisions) => start([], { play: { decisions, categories: { c: '' } } }), one = [['c', 'theirs', 'cost = 0 days_remove = 30 remove_effect = { set_country_flag = over }']];
+  const g = make(one); g.takeDecision('theirs'); g.play(3);
+  holds(g.world.dec.theirs, 'the decision is not running');
+  const calm = make([]); calm.load(g.save()); eq(calm.world.dec.theirs, undefined); calm.play(2);
+  const back = make(one); back.load(calm.save()); holds(back.world.dec.theirs, 'lost'); eq(back.world.rest, undefined);
+  back.play(40); holds(back.world.c.AAA.fl.over, 'it did not end');
+});
+
+check('what an organization and a project ask at the start holds for the whole game', () => {
+  const g = start([], { play: { orgs: { yard: 'allowed = { NOT = { has_country_flag = later } }', shed: 'allowed = { has_country_flag = later }', works: 'allowed = { original_tag = BBB }' }, specs: { s: '' }, projects: { p: 'specialization = s allowed = { NOT = { has_country_flag = later } }' } } });
+  const list = () => [g.orgs().map(o => o.id), g.projects().list.map(p => p.id)];
+  eq(list(), [['yard'], ['p']]); g.run('set_country_flag = later'); eq(list(), [['yard'], ['p']]);
+  g.load(g.save()); eq(list(), [['yard'], ['p']], 'loaded');
+});
+
+check('buildings are finished at once only where they still belong to the country', () => {
+  const states = [{ id: 1, name: 'A', cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 2 } }, { id: 2, name: 'B', cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 1 } }];
+  const g = start([], { play: { states } }); g.order('arms_factory', 2); g.run('BBB = { transfer_state = 2 }'); g.setEasy('build', true); g.day();
+  eq([g.stateOf(2).b.arms_factory || 0, g.world.c.AAA.que.length], [0, 0]);
+  const h = start([], { play: { states } }); h.convert('industrial_complex', 2, 1); h.run('2 = { remove_building = { type = industrial_complex level = 1 } }'); h.setEasy('build', true); h.day();
+  eq([h.stateOf(2).b.industrial_complex || 0, h.stateOf(2).b.arms_factory || 0], [0, 0], 'nothing to convert');
+});
+
+check('odd values in the files of institutions stop nothing', () => {
+  const g = start([], { play: { orgs: { odd: 'equipment_bonus = 5 initial_trait = { equipment_bonus = nope production_bonus = 3 } trait = { token = t equipment_bonus = 1 }' }, specs: { s: '' }, projects: { p: 'specialization = { nope = 1 } breakthrough_cost = nope' }, agency: { branch: 'empty = { }' } } });
+  g.setEasy('free', true); g.orgs(); g.orgView('odd'); g.projects(); g.projectView('p'); g.run('create_intelligence_agency = yes upgrade_intelligence_agency = empty'); g.agency(); g.play(2); g.load(g.save());
+});
+
+check('a prototype reward without weight is never drawn', () => {
+  for (let seed = 1; seed < 8; seed++) {
+    const g = start([], { play: { ...LAB, specs: { wonders: '' }, projects: { first: 'specialization = wonders prototype_time = 1 complexity = 20 generic_prototype_rewards = { none some }' }, rewards: { none: 'weight = { base = 0 } option = { token = a iteration_output = { country_effects = { set_country_flag = wrong } } }', some: 'weight = { base = 1 } option = { token = b iteration_output = { country_effects = { set_country_flag = right } } }' } }, history: withDoctor.history, options: { seed } });
+    g.startProject('first'); for (let i = 0; i < 90; i++) { g.day(); while (g.projects().ask.length) g.choosePrize(0); }
+    eq(g.world.c.AAA.fl.wrong, undefined, `seed ${seed}`);
+  }
+});
+
+check('every scenario tells the same mistake again, and only its own', () => {
+  const d = madeOf([focus('A', { reward: 'if = { limit = { has_war = yes } add_stabilty = 1 } add_politcal_power = 5' }), focus('B', { reward: 'add_stability = 0.1' })]);
+  const out = Sim.runScenarios(d, { list: ['odak A', 'odak A', 'odak B', 'kapalı\nif = { limit = { has_war = yes } add_mnpower = 5 }', 'load_focus_tree = nope', 'load_focus_tree = nope'].map((text, i) => ({ id: `${i}`, name: `${i}`, text })) });
+  eq(out.map(r => r.ok), [false, false, true, false, false, false]);
+  const lines = (i) => out[i].steps.flatMap(s => s.list || []).join(' '); holds(lines(1).includes('add_politcal_power'), 'the second one does not name it'); holds(!lines(2).includes('add_politcal_power'), 'told where it does not belong');
+});
+
+check('expectations written from a game hold in it, also with long fractions', () => {
+  const g = start([]), before = g.look();
+  g.run('set_variable = { third = 0.333333 } set_variable = { half = 0.5 } set_variable = { minus = -0.1234 }');
+  const text = g.expect(before); holds(text.join('\n').includes('half = 0.5'), text.join('\n'));
+  for (const line of text.filter(x => x.startsWith('?'))) eq(g.test(line.slice(1)), true, line);
+});
+
+check('a scenario can do what is done with a click', () => {
+  const d = madeOf([focus('F', { cost: 5 })], { play: { ...WORKS, ...LAB, ...AGENCY, equipment: { ...WORKS.equipment, ...LAB.equipment }, states: LAB.states }, history: withDoctor.history });
+  const run = (text) => { const r = Sim.runScenarios(d, { list: [{ id: 'x', name: 'x', text }] })[0]; return r.steps.map(s => (s.ok ? 1 : 0)).join('') + (r.ok ? '' : ` ${JSON.stringify(r.steps.filter(s => !s.ok))}`); };
+  eq(run('başla F\nbırak\n?! has_completed_focus = F\nkolay bedava\nözellik smiths barrels\n? mio:smiths = { is_mio_trait_completed = barrels }\naraştır better_rifles\nekip 1 smiths\nkolay bedava kapat'), '111111111');
+  eq(run('proje first 1 doctor\nproje dur first\nteşkilat\ntest_effect = yes\ntest has_war = no\nüret rifle_1').split(' ')[0], '111011', 'an unknown command is not taken for a question');
+  eq(run('özellik smiths nope\nproje nope\ndoktrin nope\neğit 2 Nobody\nticaret nope 1\npencere a b\nödül 1 a').split(' ')[0], '0000000');
 });
 
 let failed = 0;

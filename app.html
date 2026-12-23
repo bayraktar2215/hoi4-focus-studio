@@ -4308,7 +4308,7 @@
     saveGame();
     stopStudy();
     if (src === 'watch') { play.eye = isTag(play.tag) && play.tag !== OBSERVER ? play.tag : ''; Object.assign(atlas, { mode: 'owner', chosen: false }); }
-    Object.assign(play, { trees: [], full: src === 'watch', mine: true, chart: [], sight: null, camOn: null, src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
+    Object.assign(play, { trees: [], full: src === 'watch', wasFull: false, mine: true, chart: [], sight: null, camOn: null, src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
     play.plan.clear();
   }
 
@@ -4812,13 +4812,14 @@
   // Everything the player does goes through here, so that it can be taken back.
   // What was done, as the lines of a scenario. Who goes back in time has not done what came later.
   function noteDone(line) { settle(); play.did.push({ line, day: play.game.world.day, from: play.points[play.points.length - 1] }); if (play.did.length > 400) play.did.shift(); }
+  const taskLine = (kind, i, id) => `${kind === 'lab' ? T('ekip') : T('üretici')} ${Number(i) + 1}${id ? ` ${id}` : ''}`;
   function doneLines() { const { did, points, cut } = play; return cut < points.length ? did.filter(x => !x.from || points.indexOf(x.from) < cut) : did; }
   // line: how a scenario says the same.
   function act(label, run, line = '') {
     if (!play.game) return;
     closeFilm();  // it ends where the world is no longer
     mark(label);
-    if (line) noteDone(line);
+    if (line) noteDone(line); else if (label) noteDone(`# ${label} (${T('senaryo bunu yapamaz')})`);
     run(play.game);
     handleStops(false);
     drawScreens(true);
@@ -5086,7 +5087,7 @@
 
   const isSheet = () => getComputedStyle(drawer).position === 'absolute';
   const button = (action, value, label, { icon = '', cls = '', title = '', off = false } = {}) =>
-    `<button class="btn btn-sm ${cls}" type="button" data-p="${action}" data-v="${escapeHtml(String(value))}" ${title ? `title="${title}"` : ''} ${off ? 'disabled' : ''}>${icon ? ic(icon) : ''}${label}</button>`;
+    `<button class="btn btn-sm ${cls}" type="button" data-p="${action}" data-v="${escapeHtml(String(value))}" ${title ? `title="${escapeHtml(title)}"` : ''} ${off ? 'disabled' : ''}>${icon ? ic(icon) : ''}${label}</button>`;
   // A field whose text survives the panel being drawn again.
   const keep = (name, value = '') => `data-keep="${name}" value="${escapeHtml(play.inputs[name] ?? value)}"`;
 
@@ -5668,7 +5669,7 @@
       // One building: how many, how many more, and what can be done to it.
       const yard = (w) => {
         const [icon, c] = lookOf(w.b), open = now === w.b, up = `add_building_construction = { type = ${w.b} level = 1 instant_build = yes }`, down = `remove_building = { type = ${w.b} level = 1 }`;
-        const notes = [w.hurt ? T('hasar {0}', fine.format(w.hurt)) : '', w.queued ? T('{0} inşaatta', w.queued) : '', w.why && w.n < w.max ? w.why : '', w.tech < w.max ? T('teknolojiyle en çok {0}', w.tech) : ''].filter(Boolean).join(' · ');
+        const notes = [w.hurt ? T('hasar {0}', fine.format(w.hurt)) : '', w.queued ? T('{0} inşaatta', w.queued) : '', w.why && w.n < w.max ? escapeHtml(w.why) : '', w.tech < w.max ? T('teknolojiyle en çok {0}', w.tech) : ''].filter(Boolean).join(' · ');
         const more = !open ? '' : `<small>${T('Bir düzeyi {0} üretim tutar', number.format(w.cost))}${w.days ? ` · ${T('{0} gün', number.format(w.days))}` : ''} · <span class="mono">${escapeHtml(w.b)}</span></small>
           <small><span class="row" style="gap:4px;">${small('lab', `add_building_construction = { type = ${w.b} level = 1 }`, T('Kuyruğa ekle'), { icon: 'clock', off: Boolean(w.why), title: w.why })}${w.n ? small('lab', `damage_building = { type = ${w.b} damage = 1 }`, T('Hasar ver'), { icon: 'burst' }) : ''}${w.hurt ? small('mend', w.b, T('Onar'), { icon: 'check' }) : ''}${w.turns && w.n ? small('turn', w.b, T('{0} yap', escapeHtml(game.buildingName(w.turns))), { icon: 'sync' }) : ''}</span></small>
           ${w.at.length ? `<small><span class="pairs">${w.at.map(x => { const name = (s.provinces.find(y => y.id === x.p) || {}).name; return `<span>${T('il {0}', x.p)}${name ? ` · ${escapeHtml(name)}` : ''}${x.hurt ? ` · ${T('hasar {0}', fine.format(x.hurt))}` : ''}</span>${steps(small('lab', `remove_building = { type = ${w.b} level = 1 province = ${x.p} }`, '−', { off: !x.n, title: T('Bir düzey azalt') }), `<b>${x.n}</b>`, small('lab', `add_building_construction = { type = ${w.b} level = 1 province = ${x.p} instant_build = yes }`, '+', { off: x.n >= w.max, title: T('Bir düzey artır') }))}`; }).join('')}</span></small>` : ''}`;
@@ -5677,7 +5678,7 @@
           ${notes ? `<small>${notes}</small>` : ''}${more}</div>`;
       };
       const shared = s.works.filter(w => w.shared), others = s.works.filter(w => !w.shared && !w.prov), local = s.works.filter(w => w.prov);
-      const edit = picked && picked.shared ? yard(picked) : adding ? `<div class="col" style="gap:4px;">${shared.map(w => `<button class="tech" type="button" data-p="lab" data-v="${escapeHtml(`add_building_construction = { type = ${w.b} level = 1 instant_build = yes }`)}"><b>${escapeHtml(w.name)}</b><span>${w.n}/${w.max}</span><small>${w.why || T('hemen yapılır')}</small></button>`).join('')}</div>` : '';
+      const edit = picked && picked.shared ? yard(picked) : adding ? `<div class="col" style="gap:4px;">${shared.map(w => `<button class="tech" type="button" data-p="lab" data-v="${escapeHtml(`add_building_construction = { type = ${w.b} level = 1 instant_build = yes }`)}"><b>${escapeHtml(w.name)}</b><span>${w.n}/${w.max}</span><small>${w.why ? escapeHtml(w.why) : T('hemen yapılır')}</small></button>`).join('')}</div>` : '';
       const mods = s.mods.map(m => `<div class="play-card" style="gap:4px;"><div class="row" style="justify-content:space-between;"><b>${escapeHtml(m.name)}</b><span class="muted" style="font-size:11.5px;">${m.from}${m.until ? ` · ${T('{0} gün kaldı', m.until - game.world.day)}` : ''}</span></div>${effectsHtml(m.lines.map(l => ({ ...l, t: l.idle ? `${l.t} (${T('yalnızca gösterilir')})` : l.t })))}${m.kind === 'dyn' ? small('lab', `remove_dynamic_modifier = { modifier = ${m.id} }`, T('Kaldır'), { icon: 'trash' }) : ''}</div>`).join('');
       const tags = play.data.play.tags.map(t => [t, `${t} — ${game.countryName(t)}`]), dyn = game.dynamicNames();
       const select = (name, list, value, label) => `<select class="select" style="flex:1 1 0;min-width:0;" data-keep="${name}" aria-label="${label}">${list.map(([v, text]) => `<option value="${escapeHtml(v)}" ${v === (play.inputs[name] ?? value) ? 'selected' : ''}>${escapeHtml(game.plain(text))}</option>`).join('')}</select>`;
@@ -5769,7 +5770,7 @@
       const x = list[0], more = m.result[0].more.filter(q => fill === true || q.startsWith(`? ${fill} = {`)).slice(0, 40);
       if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(play.game.tag); runTests([x]); }
     };
-    worker.postMessage({ data: forWorker(list.map(x => x.text).join('\n')), tests: true, options: { list: list.map(({ id, name, text, start }) => ({ id, name, text, start, write: Boolean(fill) })), words: DICT } });
+    worker.postMessage({ data: forWorker(list.map(x => x.text).join('\n')), tests: true, options: { list: list.map(({ id, name, text, start, seed }) => ({ id, name, text, start, seed, write: Boolean(fill) })), words: DICT } });
     drawLab();
   }
   function drawLab() {
@@ -5782,7 +5783,7 @@
   // What was typed and clicked, with the days between. only: what concerns this state.
   function typedText(only = '') {
     let day = play.game.world.start;
-    const out = [], about = (line) => line.startsWith(`${only} = {`) || new RegExp(`^\\S+ ${only}\\b`).test(line);
+    const out = [], about = (line) => line.startsWith(`${only} = {`) || new RegExp(`^\\S+ ${only}\\b|(state|core|controller|owner|claim|capital)\\w*\\s*=\\s*${only}\\b`).test(line);
     for (const x of doneLines()) {
       if (only && !about(x.line)) continue;
       if (x.day > day) out.push(`${T('gün')} ${x.day - day}`);
@@ -5940,7 +5941,7 @@
     play.held = false;
     if (el.classList.contains('off')) { tipFor(el.closest('[data-tip]')); return; }
     const { w } = el.dataset, id = play.screen;
-    act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how));
+    act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how), `${T('pencere')} ${id} ${play.game.buttonCalled(id, w)}${how === 'left' ? '' : ` ${how}`}`);
     if (noHover.matches) tipFor(null);
   }
   playScreen.addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) useScreen(b, e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'control' : e.altKey ? 'alt' : 'left'); });
@@ -6907,6 +6908,10 @@
     ['war', T('savaş TAG'), T('savaş başlatır')], ['peace', T('barış TAG'), T('savaşı bitirir')],
     ['state', T('eyalet 49 TAG'), T('eyaleti o ülkeye verir')], ['finish', T('bitir 49'), T('eyaletteki inşaatı bitirir')], ['mend', T('onar 49'), T('eyaletteki hasarı onarır')], ['turn', T('dönüştür 49 arms_factory'), T('bir fabrikayı dönüştürür')],
     ['split', T('iç savaş communism 0.4'), T('ülkeni ikiye böler')], ['as', T('ülke TAG'), T('sonraki satırlar o ülkenin ağzından')], ['easy', T('kolay inşaat'), T('kolaylığı açar: inşaat, odak, teknoloji, koşul, bedava')],
+    ['drop', T('bırak'), T('süren odağı bırakır')], ['grow', T('özellik KURULUŞ ÖZELLİK'), T('kuruluşa puanıyla özellik seçer')], ['policy', T('politika KURULUŞ POLİTİKA'), T('kuruluşa politika verir')], ['team', T('ekip 1 KURULUŞ'), T('araştırma yuvasına tasarım ekibi verir')], ['maker', T('üretici 1 KURULUŞ'), T('üretim hattına üretici verir')],
+    ['project', T('proje ID'), T('özel projeyi başlatır')], ['halt', T('proje dur ID'), T('özel projeyi durdurur')], ['prize', T('ödül 1 ID'), T('bekleyen deneme ödülünü seçer')], ['agency', T('teşkilat ID'), T('istihbarat teşkilatını kurar veya geliştirir')],
+    ['fire', T('görevden al ID'), T('danışmanı görevden alır')], ['make', T('üret infantry_equipment_1'), T('üretim hattı açar')], ['train', T('eğit 2 Piyade'), T('tümen eğitir')], ['trade', T('ticaret steel 1'), T('kaynak alır, eksi sayı bırakır')], ['adopt', T('doktrin ID'), T('doktrin adımını benimser')],
+    ['press', T('pencere EKRAN DÜĞME'), T('modun kendi penceresinde bir düğmeye basar')],
   ];
   function runLine(line) {
     const { game } = play, lines = play.typed, s = FocusSim.readLine(line), as = play.as || game.tag;
@@ -7397,12 +7402,12 @@
     speed(v) { play.speed = Number(v); drawSpeed(); rememberPlace(); },
     begin(v) {
       const { game } = play;
-      act(T('Odak: {0}', game.plain(game.focusName(v))), g => { if (g.world.focus) g.abandon(); g.begin(v); }, `${T('başla')} ${v}`);
+      act(T('Odak: {0}', game.plain(game.focusName(v))), g => { if (g.world.focus) g.abandon(); g.begin(v); }, `${game.world.focus ? `${T('bırak')}\n` : ''}${T('başla')} ${v}`);
       clearPlan();
       if (isSheet()) hidePanel();
       startClock();
     },
-    abandon: () => act(T('Odak bırakıldı'), g => g.abandon()),
+    abandon: () => act(T('Odak bırakıldı'), g => g.abandon(), T('bırak')),
     finish: (v) => act(T('Hemen bitir'), g => { if (g.world.focus && g.world.focus.id === v) g.world.focus = null; g.complete(v); }, `${T('odak')} ${v}`),
     plan(v) { planTo(v); if (isSheet()) hidePanel(); },
     unplan() { clearPlan(); drawPlay(true); },
@@ -7474,34 +7479,34 @@
     },
     go(v) { play.panel = ''; openPanel(v); drawerBody.scrollTop = 0; },
     hire: (v) => act(play.game.plain(play.game.ideaName(v)), g => g.appoint(v), `${T('ata')} ${v}`),
-    dismiss: (v) => act(T('Görevden al: {0}', play.game.plain(play.game.ideaName(v))), g => g.dismiss(v)),
+    dismiss: (v) => act(T('Görevden al: {0}', play.game.plain(play.game.ideaName(v))), g => g.dismiss(v), `${T('görevden al')} ${v}`),
     build(v) {
       const b = drawerBody.querySelector('[data-keep="building"]').value, s = Number(drawerBody.querySelector('[data-keep="site"]').value);
       act(T('İnşaat'), g => g.order(b, s, Number(v)), buildLine(b, s, v));
     },
     hurry: (v) => act(T('İnşaat'), g => g.hurry(Number(v))),
-    'org-grow'(v) { const [id, key] = v.split(':'); act(T('Kuruluş özelliği'), g => g.growOrg(id, key), `mio:${id} = { complete_mio_trait = ${key} }`); },
+    'org-grow'(v) { const [id, key] = v.split(':'); act(T('Kuruluş özelliği'), g => g.growOrg(id, key), `${T('özellik')} ${id} ${key}`); },
     'org-give'(v) { const [id, key] = v.split(':'), line = `mio:${id} = { complete_mio_trait = ${key} }`; act(T('Kuruluş özelliği'), g => g.run(line), line); },
     'org-fund'(v) { const o = play.game.orgView(v), line = `mio:${v} = { add_mio_funds = ${Math.ceil(o.need - o.funds)} }`; act(T('Kuruluşu büyüt'), g => g.run(line), line); },
-    'org-policy'(v) { const [id, p] = v.split(':'); act(T('Kuruluş politikası'), g => g.givePolicy(id, p)); },
-    'org-task'(v) { const [kind, i, id] = v.split(':'); act(T('Kuruluşun işi'), g => g.engage(kind, Number(i), id)); },
+    'org-policy'(v) { const [id, p] = v.split(':'); act(T('Kuruluş politikası'), g => g.givePolicy(id, p), `${T('politika')} ${id}${p ? ` ${p}` : ''}`); },
+    'org-task'(v) { const [kind, i, id] = v.split(':'); act(T('Kuruluşun işi'), g => g.engage(kind, Number(i), id), taskLine(kind, i, id)); },
     'field-point'(v) { const line = `add_breakthrough_points = { specialization = ${v} value = 1 }`; act(T('Buluş puanı'), g => g.run(line), line); },
     'field-build'(v) { const line = `capital_scope = { add_building_construction = { type = ${v} level = 1 instant_build = yes } }`; act(T('Tesis kur'), g => g.run(line), line); },
-    prize(v) { const [i, id] = v.split(':'); act(T('Deneme ödülü'), g => g.choosePrize(Number(i), id)); },
-    'project-start': (v) => { const at = drawerBody.querySelector('[data-keep="projectAt"]'), man = drawerBody.querySelector('[data-keep="projectMan"]'); act(T('Özel proje'), g => g.startProject(v, at ? Number(at.value) : 0, man ? man.value : '')); },
-    'project-stop': (v) => act(T('Özel projeyi durdur'), g => g.stopProject(v)),
-    'project-end': (v) => act(T('Özel projeyi bitir'), g => g.finishProject(v), `complete_special_project = sp:${v}`),
+    prize(v) { const [i, id] = v.split(':'); act(T('Deneme ödülü'), g => g.choosePrize(Number(i), id), `${T('ödül')} ${Number(i) + 1} ${id}`); },
+    'project-start': (v) => { const at = drawerBody.querySelector('[data-keep="projectAt"]'), man = drawerBody.querySelector('[data-keep="projectMan"]'); act(T('Özel proje'), g => g.startProject(v, at ? Number(at.value) : 0, man ? man.value : ''), [T('proje'), v, ...(at && at.value ? [at.value, ...(man && man.value ? [man.value] : [])] : [])].join(' ')); },
+    'project-stop': (v) => act(T('Özel projeyi durdur'), g => g.stopProject(v), `${T('proje dur')} ${v}`),
+    'project-end'(v) { const { s, m } = play.game.whereProject(v); act(T('Özel projeyi bitir'), g => g.finishProject(v), `complete_special_project = ${s || m ? `{ project = sp:${v}${s ? ` state = ${s}` : ''}${m ? ` scientist = ${m}` : ''} }` : `sp:${v}`}`); },
     'new-scientist': () => act(T('Bilim insanı ekle'), (g) => { g.newScientist((g.projects().fields[0] || {}).id); }),
-    spy: (v) => act(T('İstihbarat teşkilatı'), g => g.agencyWork(v)), 'spy-stop': () => act(T('İstihbarat teşkilatı'), g => g.agencyStop()),
+    spy: (v) => act(T('İstihbarat teşkilatı'), g => g.agencyWork(v), `${T('teşkilat')}${v ? ` ${v}` : ''}`), 'spy-stop': () => act(T('İstihbarat teşkilatı'), g => g.agencyStop()),
     'spy-now': (v) => act(T('İstihbarat teşkilatı'), g => g.agencyNow(v), v ? `upgrade_intelligence_agency = ${v}` : 'create_intelligence_agency = yes'),
     mold: (v) => act(T('İttifak kur'), g => g.fromMold(v), `create_faction_from_template = ${v}`), 'goal-add': (v) => act(T('İttifak hedefi'), g => g.aim(v), `add_faction_goal = ${v}`), 'goal-drop': (v) => act(T('İttifak hedefi'), g => g.unaim(v), `remove_faction_goal = ${v}`),
     'goal-end': (v) => act(T('İttifak hedefi'), g => g.fulfil(v), `complete_faction_goal = ${v}`), 'pact-rule': (v) => act(T('İttifak kuralı'), g => g.setPactRule(v), `set_faction_rule = ${v}`),
     'build-at'(v) { const [b, s] = v.split(':'); act(T('İnşaat'), g => g.order(b, Number(s), 1), buildLine(b, s, 1)); },
-    trade(v) { const [r, n] = v.split(':'); act(T('Ticaret'), g => g.trade(r, Number(n))); },
-    make(v) { play.open = ''; act(T('Üretim hattı'), g => g.makeLine(v)); },
+    trade(v) { const [r, n] = v.split(':'); act(T('Ticaret'), g => g.trade(r, Number(n)), `${T('ticaret')} ${r} ${n}`); },
+    make(v) { play.open = ''; act(T('Üretim hattı'), g => g.makeLine(v), `${T('üret')} ${v}`); },
     size(v) { const [i, n] = v.split(':').map(Number); act(T('Üretim hattı'), g => g.sizeLine(i, n)); },
     unmake: (v) => act(T('Üretim hattı'), g => g.dropLine(Number(v))),
-    train(v) { const [n, name] = v.split(/:(.*)/s); act(T('Tümen eğit'), g => g.train(name, Number(n))); },
+    train(v) { const [n, name] = v.split(/:(.*)/s); act(T('Tümen eğit'), g => g.train(name, Number(n)), `${T('eğit')} ${n} ${name}`); },
     untrain: (v) => act(T('Tümen eğit'), g => g.untrain(Number(v))),
     take: (v) => act(T('Eyaleti kat'), g => g.run(`transfer_state = ${v}`), `transfer_state = ${v}`),
     places(v) { if (isSheet()) hidePanel(); openMap(v); },
@@ -7529,7 +7534,7 @@
     enlist: (v) => act(T('Yeni komutan'), g => g.hireCommander(v)),
     promote: (v) => act(T('Yeni mareşal'), g => g.promote(v)),
     branch(v) { play.inputs.branch = v; play.open = ''; drawPlay(true); },
-    adopt: (v) => act(T('Doktrin: {0}', play.game.plain(play.game.text(v) || v)), g => g.adoptDoctrine(v)),
+    adopt: (v) => act(T('Doktrin: {0}', play.game.plain(play.game.text(v) || v)), g => g.adoptDoctrine(v), `${T('doktrin')} ${v}`),
     stance(v) { const [t, what] = v.split(':'); act('', g => g.setStance(t, what)); },
     aim(v) { const on = !atlas.aim; if (!atlas.troops.size) atlas.troops.add(Number(v)); atlas.aim = on; if (on && isSheet()) { const { troops } = atlas; atlas.troops = new Set(); hidePanel(); Object.assign(atlas, { troops, aim: true }); toast(T('Haritada hedefi seç')); } drawPlay(true); },
     half() { atlas.half = !atlas.half; drawPlay(true); },
@@ -7599,11 +7604,11 @@
     'state-test'(id) {
       const text = typedText(id);
       if (!text) { toast(T('Bu eyalette henüz bir şey yapmadın'), true); return; }
-      keepScenario({ ...newTest(play.game.plain(play.game.nameOfState(Number(id))), `${text}\n? ${id} = { free_building_slots = { building = industrial_complex size > ${Math.max(0, freeOf(id)) - 1} include_locked = no } }`), start: startText() }, id);
+      keepScenario({ ...newTest(play.game.plain(play.game.nameOfState(Number(id))), `${text}\n? ${id} = { free_building_slots = { building = industrial_complex size > ${Math.max(0, freeOf(id)) - 1} include_locked = no } }`), start: startText(), seed: play.seed }, id);
     },
     test(v) { runTests(v ? scenarios().filter(x => x.id === v) : undefined); },
     'test-new'() { keepScenario(newTest(T('Yeni senaryo'), `# ${T('Ne deniyorsun?')}\n${T('gün')} 1\n? has_war = no`)); },
-    'test-typed'() { keepScenario({ ...newTest(T('Yaptıklarım, {0}', dayText(play.game.world.day)), typedText()), start: startText() }, true); },
+    'test-typed'() { keepScenario({ ...newTest(T('Yaptıklarım, {0}', dayText(play.game.world.day)), typedText()), start: startText(), seed: play.seed }, true); },
     'test-focus'() {
       const id = (play.inputs.testFocus || '').trim(), { game } = play;
       if (!game.byId.has(id)) { toast(T('Bu ID ile odak yok: {0}', id || '?'), true); return; }
@@ -7656,11 +7661,11 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
-    if (e.target.dataset.engage) { const [kind, i] = e.target.dataset.engage.split(':'), id = e.target.value; e.target.blur(); act(kind === 'lab' ? T('Tasarım ekibi') : T('Üretici'), g => g.engage(kind, Number(i), id)); return; }
+    if (e.target.dataset.engage) { const [kind, i] = e.target.dataset.engage.split(':'), id = e.target.value; e.target.blur(); act(kind === 'lab' ? T('Tasarım ekibi') : T('Üretici'), g => g.engage(kind, Number(i), id), taskLine(kind, i, id)); return; }
     if (e.target.dataset.auto) {
       const { auto } = e.target.dataset, on = e.target.checked;
       if (auto === 'live' && on && play.calm) { setCalm(false); return; }
-      if (auto.startsWith('easy:')) { act('', g => g.setEasy(auto.slice(5), on)); return; }
+      if (auto.startsWith('easy:')) { const key = auto.slice(5); act('', g => g.setEasy(key, on), `${T('kolay')} ${key}${on ? '' : ` ${T('kapat')}`}`); return; }
       if (auto === 'tests') { try { localStorage.setItem(TESTS_AUTO, on ? '1' : '0'); } catch (_) { /* storage blocked */ } return; }
       act('', g => { if (auto === 'live') g.setLive(on); else if (auto === 'history') g.setHistory(on); else if (auto === 'generals') g.setHand(!on); else if (auto.startsWith('drill:')) g.setDrill(Number(auto.slice(6)), on); else if (auto.startsWith('share:')) { if (on) g.leaveTo(auto.slice(6)); else g.takeOver(auto.slice(6)); } else g.setAuto(auto, on); });
       return;
@@ -7746,6 +7751,7 @@
     if (watching() || play.calm === on) return;
     pauseClock();
     play.calm = on;
+    if (on) play.wasFull = play.full; else if (play.wasFull) play.full = true;
     toast(on ? T('Sakin dünya: yalnızca modun ve sen') : T('Canlı dünya: öteki ülkeler de davranıyor'));
     openPlay();
   }

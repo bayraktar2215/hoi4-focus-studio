@@ -1271,6 +1271,7 @@ check('without a mod: with full AI the others play their trees and the own count
   await p.click('#pick-world [data-calm=""]');
   await p.check('#pick-full');
   await chosen(p, 'TUR');
+  for (const way of ['calm', 'live']) { await p.click(`#play-mode-${way}`); await p.waitForFunction((way) => !play.loading && !play.waiting && play.game && play.calm === (way === 'calm'), way, { timeout: 15000 }); }
   await p.evaluate(() => { for (let i = 0; i < 200; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
   eq(await p.evaluate(() => [play.src, play.full, play.game.watched, Object.keys(play.game.world.c.TUR.done).length, play.game.nationView('GER').done.length > 1, play.nodes.length > 30]), ['world', true, false, 0, true, true]);
 });
@@ -1406,6 +1407,16 @@ check('a phone fits every page of the laboratory', async (p) => {
   }
 });
 
+// What was done, written as a scenario and run in a world of its own, leads to the same place.
+const repeats = async (p, ...asked) => {
+  const [text, wrong] = await p.evaluate((asked) => {
+    const text = `${typedText()}\n${asked.map(x => `? ${x}`).join('\n')}`;
+    const [r] = FocusSim.runScenarios(forWorker(text), { list: [{ id: 'x', name: 'x', text, start: startText(), seed: play.seed }] });
+    return [text, r.steps.filter(s => !s.ok).map(s => `${s.text}: ${(s.list || []).join(' ')}`)];
+  }, asked);
+  eq(wrong, [], text);
+  return text;
+};
 check('an organization grows, takes its traits and works on a production line', async (p) => {
   await playMod(p);
   await p.click('#play-inst');
@@ -1424,13 +1435,16 @@ check('an organization grows, takes its traits and works on a production line', 
   await p.evaluate(() => openPanel('production'));
   await p.selectOption('[data-engage="line:0"]', '');
   eq(await p.evaluate(() => play.game.production().lines[0].org || ''), '', 'the line can be taken away from it');
-  eq(await p.evaluate(() => doneLines().map(x => x.line)), ['mio:DMO_harbour_works_organization = { add_mio_funds = 500 }', 'mio:DMO_harbour_works_organization = { complete_mio_trait = DMO_better_barrels }', 'mio:DMO_harbour_works_organization = { complete_mio_trait = DMO_open_workshop }'], 'a scenario can repeat it');
+const mine = 'DMO_harbour_works_organization';
+  eq(await p.evaluate(() => doneLines().map(x => x.line)), [`mio:${mine} = { add_mio_funds = 500 }`, `trait ${mine} DMO_better_barrels`, `mio:${mine} = { complete_mio_trait = DMO_open_workshop }`, `maker 1 ${mine}`, 'maker 1'], 'a scenario can repeat it');
+  await repeats(p, `mio:${mine} = { is_mio_trait_completed = DMO_open_workshop }`, `mio:${mine} = { is_mio_trait_completed = DMO_better_barrels }`);
   for (let i = 0; i < 6; i++) await p.evaluate(() => PLAY_ACTIONS.undo());
   eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').size), 1, 'every step was taken back');
 });
 
 check('a special project asks what its prototype shall bring, the agency grows and a faction has goals', async (p) => {
   await playMod(p);
+  await p.evaluate(() => play.game.reset({ start: startText(), seed: play.seed = 3 }));  // what a prototype brings is left to chance
   await p.evaluate(() => openPanel('projects'));
   await p.click('[data-v="project:DMO_storm_signals"]');
   await p.click('[data-p="project-start"]');
@@ -1455,6 +1469,31 @@ check('a special project asks what its prototype shall bring, the agency grows a
   await p.click('[data-v="goal:DMO_goal_strong_lakes"]');
   await p.click('[data-p="goal-end"]');
   eq(await p.evaluate(() => play.game.pact().goals[0].ok), true);
+  const text = await repeats(p, 'is_special_project_completed = sp:DMO_storm_signals', 'agency_upgrade_number = 1', 'has_intelligence_agency = yes');
+  for (const x of [/^project DMO_storm_signals/m, /^prize 1/m, /scientist = /, /^create_intelligence_agency = yes$/m, /^agency DMO_code_room$/m]) eq(x.test(text), true, `${x} in ${text}`);
+});
+
+check('what the player gives up or cannot be repeated is written down, and a state finds its own steps', async (p) => {
+  await playMod(p);
+  const [one, two] = await p.evaluate(() => play.nodes.filter(n => play.game.status(play.game.byId.get(n.id)) === 'open').map(n => n.id));
+  await p.evaluate(([one, two]) => { PLAY_ACTIONS.begin(one); advance(play.game.world.day + 3, false); PLAY_ACTIONS.begin(two || one); act('Something else', () => {}); runLine('DMN = { set_state_controller = 901 }'); runLine('903 = { set_state_flag = other }'); }, [one, two]);
+  eq(await p.evaluate(() => typedText().split('\n')), [`begin ${one}`, 'day 3', 'abandon', `begin ${two || one}`, '# Something else (a scenario cannot repeat this)', 'DMN = { set_state_controller = 901 }', '903 = { set_state_flag = other }']);
+  eq(await p.evaluate(() => typedText('901').split('\n').filter(x => !/^days? /.test(x))), ['DMN = { set_state_controller = 901 }']);
+  await repeats(p);
+});
+
+check('names from a mod are shown as text and never run', async (p) => {
+  const bad = '<img src=x onerror="window.pwned = 1">" onmouseover="window.pwned = 2';
+  await changed(p, '/api/play', (json) => {
+    json.techs.DMO_steel_frames.lv = { arms_factory: 3 }; json.techs.DMO_steel_frames.name = bad;
+    for (const k of ['DMO_steel_frames', 'DMO_institute', 'STATE_901', 'DMO_harbour_works_organization', 'DMO_storm_signals', 'DMO_code_room', 'DMO_better_barrels']) json.loc[k] = bad;
+  });
+  await playMod(p);
+  for (const page of ['slots:901', 'orgs', 'orgs:DMO_harbour_works_organization', 'projects', 'agency', 'pact', 'tests', 'tools', 'economy', 'research', 'production']) {
+    await p.evaluate((v) => { openPanel(v); document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); }, page);
+    if (page === 'slots:901') { await p.click('#drawer .lot.free'); eq(await p.evaluate(() => $('drawer-body').textContent.includes('<img src=x')), true, 'the name is there'); }
+    eq(await p.evaluate(() => [document.querySelectorAll('#drawer img[src="x"], #drawer [onmouseover], #drawer [onerror]').length, window.pwned]), [0, undefined], page);
+  }
 });
 
 check('a tree that is loaded while playing takes the place of the old one, and goes with the way back', async (p) => {

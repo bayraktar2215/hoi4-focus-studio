@@ -2225,7 +2225,7 @@
       const a = lumps[(nations.get(t) || {}).oob], first = startArmy(t), more = first === null ? 0 : newDivisions(t, first), name = usualTemplate(t), home = chief(t);
       if (first !== null) for (const id in a.at) post(t, holder(Number(id)) === t ? Number(id) : home, a.at[id], 1, 1, 10);
       const rest = first === null ? divisionsOf(t) : more;
-      c.on = 1;
+      c.on = Math.max(1, W.day);
       if (rest) post(t, home, { [name]: rest }, 1, 1, 0);
       c.pot = 0;
     }
@@ -2605,6 +2605,7 @@
     }
     // After a peace nobody stays in a foreign country.
     function goHome() {
+      for (const id in W.s) { const s = W.s[id]; if (s.con && s.con !== s.owner && !atWar(s.con, s.owner) && !friends(s.con, s.owner)) setHolder(Number(id), s.owner); }
       for (const t in W.c) {
         const c = W.c[t];
         for (const id of Object.keys(c.arm)) {
@@ -2616,7 +2617,6 @@
         }
       }
       for (const id of Object.keys(W.bat)) if (!atWar(W.bat[id].by, holder(Number(id)))) delete W.bat[id];
-      for (const id in W.s) { const s = W.s[id]; if (s.con && s.con !== s.owner && !atWar(s.con, s.owner) && !friends(s.con, s.owner)) setHolder(Number(id), s.owner); }
     }
 
     /* a day of war */
@@ -2627,6 +2627,7 @@
     }
     const general = () => !W.hand;
     function warDay() {
+      if (!warKnown) return;
       const on = fighters();
       if (!on.length) return;
       for (const t of on) if (t !== tag && !W.c[t].on) raise(t);
@@ -2690,7 +2691,9 @@
       }
     }
     // New divisions from what the factories have made beyond the losses.
+    const TRAINING = 60;  // days until the first of them are ready, as the player has to wait for theirs
     function grow(t, c) {
+      if (t !== tag && W.day - c.on < TRAINING) return;
       let sum = 0, n = 0;
       for (const id in c.arm) { const k = sizeOf(c.arm[id]); sum += c.arm[id].h * k; n += k; }
       if (n && sum / n < 0.85) return;
@@ -2716,7 +2719,14 @@
       const coming = {};
       for (const m of c.mov) { const n = sizeOf(m); coming[m.to] = (coming[m.to] || 0) + n; total += n; }
       const attacking = new Set();
-      for (const id in W.bat) for (const k in W.bat[id].from) if (k.startsWith(t)) attacking.add(Number(k.slice(4)));
+      // With the own front torn open, attacks that lead nowhere are broken off: the divisions are needed at home.
+      const torn = side.front.filter(f => holder(f.id) === t && !c.arm[f.id] && !coming[f.id]).length > 1;
+      for (const id in W.bat) for (const k in W.bat[id].from) if (k.startsWith(t)) {
+        const at = Number(k.slice(4)), b = W.bat[id];
+        if (torn && (b.p ?? 0.5) < 0.6 && c.arm[at] && !c.arm[at].m) { delete b.from[k]; continue; }
+        attacking.add(at);
+      }
+      if (torn) for (const id in W.bat) if (!Object.keys(W.bat[id].from).length) delete W.bat[id];
       for (const id in c.arm) { const a = c.arm[id]; if (a.m) continue; const n = sizeOf(a); total += n; free.push({ id: Number(id), n, a }); }
       if (!free.length) return;
       // Where divisions are wanted
@@ -2760,6 +2770,20 @@
           best.n -= n; gap -= n; sent++;
           if (best.n <= 0) free.splice(free.indexOf(best), 1);
         }
+      }
+      // Fresh divisions from behind relieve the tired ones at the front.
+      const rested = free.filter(f => c.arm[f.id] && f.n > 1 && !side.hot.has(f.id) && f.a.o > 0.85);
+      if (rested.length) for (const f of free) {
+        const a = c.arm[f.id];
+        if (!a || a.o > 0.5 || !side.hot.has(f.id) || coming[f.id] || sent >= 14) continue;
+        let from = null;
+        for (const r of rested) if (r.n > 1 && root.get(r.id) === root.get(f.id) && (!from || farOff(r.id, f.id) < farOff(from.id, f.id))) from = r;
+        if (!from) break;
+        const busy = attacking.has(f.id) || W.bat[f.id], n = Math.min(from.n - 1, Math.ceil(sizeOf(a) / 2), busy ? Math.max(0, Math.floor(fits(f.id) * 1.4) - sizeOf(a)) : 99);
+        if (n < 1) continue;
+        march(t, from.id, f.id, n);
+        from.n -= n; sent++;
+        if (!busy && sizeOf(a) > n) { march(t, f.id, from.id, n); f.n -= n; }
       }
       // Too many in one place starve: some go to the rear.
       for (const f of free) {
@@ -3012,7 +3036,7 @@
         if (c.gov && me.gov) add(natureOf(t) === natureOf(tag) ? T('Aynı yönetim') : T('Farklı yönetim'), natureOf(t) === natureOf(tag) ? 30 : what === 'pact' ? -10 : -30);
         add(T('Sana bakışı'), clamp(like, -100, 100) / 2);
         if (enemy) add(T('Ortak düşman'), 50);
-        add(T('Dünya gerilimi'), W.threat * (what === 'pact' ? 0.2 : 0.45));
+        add(T('Dünya gerginliği'), W.threat * (what === 'pact' ? 0.2 : 0.45));
         add(what === 'ask' ? T('Gücün') : T('Senin gücün'), clamp(Math.log2(Math.max(0.05, ratio)) * 14, -30, 30));
         if (what === 'pact' && EAGER[natureOf(t)] > 0.05 && ratio < 0.7) add(T('Senin topraklarını istiyor'), -40);
         if (what === 'join' && me.wars.length && !enemy) add(T('Savaştasın'), -35);
@@ -3024,7 +3048,7 @@
     function dealings(t) {
       const me = country(tag), c = country(t), out = [];
       if (t === tag || exists(t) === false) return out;
-      const add = (id, name, stop = '', answer = null, cost = COSTS[id] || 0) => out.push({ id, name, cost, stop: stop || (cost > me.pp ? T('Siyasi güç yetmiyor') : answer && answer.sum <= 0 ? T('Kabul etmez') : ''), answer });
+      const add = (id, name, stop = '', answer = null, cost = COSTS[id] || 0) => out.push({ id, name, cost, stop: stop || (cost > me.pp ? T('Politik Güç yetmiyor') : answer && answer.sum <= 0 ? T('Kabul etmez') : ''), answer });
       const lead = me.fac && W.fac[me.fac] && W.fac[me.fac].lead === tag;
       if (atWar(tag, t)) { add('peace', T('Beyaz barış öner'), c.fac && W.fac[c.fac] && W.fac[c.fac].lead !== t ? T('İttifakının lideri karar verir') : me.out ? T('Teslim oldun') : '', opinionOn('peace', t)); return out; }
       if (c.lord === tag) { add('free', T('Bağımsızlık ver')); return out; }
@@ -3967,7 +3991,7 @@
       },
       train, untrain,
       // War: the ground from the map, who stands where, orders, the peace table and the other countries.
-      setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, holderOf: holder, seaTo, muster,
+      setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, armySize: (id) => { const a = country(tag).arm[id]; return a ? sizeOf(a) : 0; }, frontStates: () => sideOf(tag).front.flatMap(f => (country(tag).arm[f.id] || holder(f.id) === tag ? [f.id] : NONE)), holderOf: holder, seaTo, muster,
       setHand(on) { W.hand = on ? 1 : 0; if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usable = null; allowedJobs = null; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
@@ -4056,7 +4080,8 @@
   function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, progress = null } = {}) {
     // Production and training cost time, and matter to a tree only where its scripts ask for them.
     const armed = /has_equipment|has_army_size|num_divisions|has_manpower/.test(JSON.stringify([data.focuses, data.events, ...['decisions', 'triggers', 'effects', 'onActions', 'ideas', 'guis', 'characters', 'bops', 'techs'].map(k => data.play[k])]));
-    const game = createGame(data, { ai: true, quiet: true, unarmed: !armed });
+    // Wars are not fought here: whether a tree works does not hang on the luck of a front, and a study takes seconds, not minutes.
+    const game = createGame(data, { ai: true, quiet: true, unarmed: !armed, war: false });
     const done = {}, events = {}, rulers = {};
     const end = dayOf(until), idle = [];
     for (let r = 0; r < runs; r++) {

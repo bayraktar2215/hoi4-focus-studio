@@ -77,6 +77,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
 
+    def test_the_play_tab_gets_what_a_war_needs(self):
+        play = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]
+        self.assertEqual([(s["id"], s["vp"]) for s in play["states"] if s["id"] < 903], [(901, 30), (902, 10)])
+        self.assertEqual(play["orders"]["DMO_1936"]["at"], {"901": {"Republican Guard": 2}, "902": {"Republican Guard": 1}})
+        # The neighbour: how it begins, where its army stands and what a division is made of.
+        [[date, begins]] = play["nations"]["DMN"]
+        self.assertEqual((date, begins["cap"], begins["gov"], begins["oob"]), ("", 904, "fascism", "DMN_1936"))
+        army = play["armies"]["DMN_1936"]
+        self.assertEqual(army["at"], {"903": {"Royal Infantry": 2}, "904": {"Royal Infantry": 1}, "905": {"Royal Infantry": 1}})
+        self.assertEqual(army["t"], {"Royal Infantry": [["DMO_guards"] * 6, []]})
+        self.assertEqual({k: play["units"]["DMO_guards"]["w"][k] for k in ("hp", "og", "wd")}, {"hp": 25, "og": 60, "wd": 2})
+        self.assertEqual(play["equipment"]["DMO_rifle_equipment"]["w"]["de"], 20)
+
     def test_the_map_is_packed_once_and_kept_by_the_browser(self):
         version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
         for path in ("/api/map?ref=WORKTREE", "/api/map/picture?ref=WORKTREE", "/map.js"):

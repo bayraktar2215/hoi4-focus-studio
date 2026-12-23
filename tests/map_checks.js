@@ -85,6 +85,14 @@ check('a name lies on its country and is not wider than it', async () => {
   eq((await ask('names', { own: Uint16Array.from([0, 1, 1, 65535]), long: Float32Array.from([0, 0]) })).length, 0, 'land of nobody');
 });
 
+check('a war learns which states touch, which have a coast and what the land is like', async () => {
+  const table = TABLE.replace('3;0;20;0;land;false;hills;1', '3;0;20;0;land;false;forest;1').replace('4;0;0;30;land;false;hills;1', '4;0;0;30;land;false;plains;1');
+  const ask = worker(packed(drawn('..aabbcc', '..aabbcc', '..aabbcc'), table)), map = await ask('read', { url: '', states: [[7, '2'], [8, '3'], [9, '4']], towns: [] });
+  eq(Array.from(map.near), [1, 2, 2, 3]);
+  eq(Array.from(map.coast.subarray(1, 4)).map(Boolean), [true, false, false]);
+  eq(map.terrain, ['hills', 'forest', 'plains']);
+});
+
 check('without a graphics card only what changed is painted again, with the same result', async () => {
   const rows = drawn('aaaacccc', 'aaaacccc', 'aabbcccc', '..bbccxx'), [red, blue, grey] = [0xff0000ff, 0xffff0000, 0xff333333];
   const looks = { before: { fill: [0, red, blue, grey], own: [0, 2, 3, 65535] }, after: { fill: [0, red, red, grey], own: [0, 2, 2, 65535] } };

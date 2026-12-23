@@ -79,7 +79,7 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 **Deneme** düğmesi (`T`) üç sayfalık bir laboratuvar açar:
 
 - **Eyalet**: eyaletin yapı yuvalarını tek tek gösterir: dolu, hasarlı, inşa edilen, boş ve kilitli. Yuvaya dokunup bina ekler, yıkar, hasar verir, onarır veya dönüştürürsün. Yuva sayısının nereden geldiğini satır satır yazar: eyalet kategorisi, teknoloji, yasa, modifier. Kategoriyi, nüfusu, kaynakları, çekirdekleri, sahibini, bayrakları, değişkenleri ve modifier'ları da değiştirebilirsin.
-- **Senaryolar**: "şu odağı bitir, 30 gün geçir, istikrar 0,5'ten büyük olmalı" gibi testler yazarsın. Yaptıklarından, bir odaktan veya bir karardan kendisi de yazar. Dosyalar değişince hepsi yeniden çalışır. Senaryolar `drafts/` klasöründe durur, modun değişmez.
+- **Senaryolar**: "şu odağı bitir, 30 gün geçir, istikrar 0,5'ten büyük olmalı" gibi testler yazarsın. Yaptıklarından, bir odaktan veya bir karardan kendisi de yazar. Tıklayarak yaptıklarının çoğu da satır olarak yazılır: odağı bırakmak, danışman, kuruluş özelliği, özel proje, üretim, ticaret, doktrin. Yazılamayanlar açıklama satırı olarak kalır. Dosyalar değişince hepsi yeniden çalışır. Senaryolar `drafts/` klasöründe durur, modun değişmez.
 - **Araçlar**: koşullara bakma, bedelsiz yap, hemen araştır, hemen inşa et gibi kolaylıklar.
 
 - **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.

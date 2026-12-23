@@ -79,7 +79,7 @@ Even with the historical course every game ends differently: Germany is sometime
 The **Testing** button (`T`) opens a laboratory with three pages:
 
 - **State**: shows the building slots of a state one by one: filled, damaged, under construction, empty and locked. Tap a slot to add, remove, damage, repair or convert a building. It lists where the number of slots comes from: state category, technology, law, modifier. You can also change the category, population, resources, cores, owner, flags, variables and modifiers.
-- **Scenarios**: write tests such as "finish this focus, let 30 days pass, stability has to be above 0.5". The studio can also write one from what you did, from a focus or from a decision. All of them run again when a file changes. They are kept in `drafts/`; your mod stays as it is.
+- **Scenarios**: write tests such as "finish this focus, let 30 days pass, stability has to be above 0.5". The studio can also write one from what you did, from a focus or from a decision. Most of what you do with a click becomes a line as well: giving up a focus, advisors, traits of organizations, special projects, production, trade, doctrines. What cannot be written stays as a comment. All of them run again when a file changes. They are kept in `drafts/`; your mod stays as it is.
 - **Tools**: ignore conditions, make everything free, research at once, build at once.
 
 - **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.

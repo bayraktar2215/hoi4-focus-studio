@@ -49,9 +49,16 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
 - Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
-- **Dünya** düğmesinin **Deneme** sayfasında istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
+- **İç savaş**: `start_civil_war` ülkeyi ikiye böler; topraklar, ordu, uçaklar ve gemiler paylaşılır. Kazanan taraf ülkenin tamamını alır.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
+### Modunu dene
+
+- **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Her şeyi dene**: her odak ödülünü, kararı ve event seçeneğini oyunun bir kopyasında birer kez çalıştırır, yanlış yazılmış komutları bulur. Süren oyunun değişmez.
+- **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
+- **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
+
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Uyum (compliance) ve direniş (resistance) değerleri tutulur ve koşullarda sorulabilir, ama kendiliğinden değişmez ve işgali etkilemez. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
 
 Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
@@ -61,7 +68,7 @@ Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klas
 
 - 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
 - 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.
-- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
+- **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. İspanya 1936'da ikiye bölünür. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
 - Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
 
 Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.

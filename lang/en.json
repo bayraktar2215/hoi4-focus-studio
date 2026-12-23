@@ -1698,5 +1698,6 @@
  "tarih 1939.9.1": "date 1939.9.1",
  "eyalet 49 TAG": "state 49 TAG",
  "iç savaş communism 0.4": "civil war communism 0.4",
- "ülkeni ikiye böler": "splits your country in two"
+ "ülkeni ikiye böler": "splits your country in two",
+ "Yeni ülke: {0}, {1} eyalet, {2} tümen": "New country: {0}, {1} {1|state|states}, {2} {2|division|divisions}"
 }

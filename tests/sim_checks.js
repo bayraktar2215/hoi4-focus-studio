@@ -1032,6 +1032,7 @@ check('what a command has changed is told in words', () => {
   holds(/x_flag/.test(told('set_country_flag = x_flag')), 'a flag');
   holds(/ateşkes: CCC/.test(told('set_truce = { target = CCC days = 30 }')), 'a truce');
   eq(told('if = { limit = { always = no } add_stability = 0.1 }'), '');
+  holds(/Yeni ülke: .*, 1 eyalet, 3 tümen/.test(told('start_civil_war = { ideology = fascism size = 0.5 states = { 3 } }')), 'a new country in one line');
 });
 
 check('a truce, rules, compliance and the like are kept and asked for', () => {

@@ -5131,6 +5131,7 @@
       const values = (say, a, b, mark = '') => { for (const k of keys(a, b)) if (JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k])) say(`${mark}${k}: ${show((a || {})[k] ?? 0)} → ${(b || {})[k] === undefined ? '−' : show(b[k])}`); };
       const asKeys = (l) => Object.fromEntries((l || []).map(x => [x, 1]));
       for (const t in W.c) {
+        if (!old.c[t] && W.c[t].was) { out.push(T('Yeni ülke: {0}, {1} eyalet, {2} tümen', countryName(t), ownedBy(t).length, Object.values(W.c[t].arm).reduce((n, x) => n + sizeOf(x), 0))); continue; }
         const a = old.c[t] || JSON.parse(JSON.stringify(blank(t))), b = W.c[t], say = (s) => out.push(t === tag ? s : `${countryName(t)}: ${s}`);
         const move = (name, x, y, how = num) => { if (Math.abs((y || 0) - (x || 0)) > 1e-9) say(`${name}: ${how(x || 0)} → ${how(y || 0)}`); };
         move(T('Politik Güç'), a.pp, b.pp); move(T('Temel istikrar'), a.st, b.st, percent); move(T('Temel savaş desteği'), a.ws, b.ws, percent); move(T('İnsan Gücü'), a.mp, b.mp, whole);

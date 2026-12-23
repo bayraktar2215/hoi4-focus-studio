@@ -49,9 +49,16 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
-- **World**, page **Testing**, lets you run any script or fire any event to test it.
+- **Civil war**: `start_civil_war` breaks a country in two; land, army, planes and ships are shared out. The winner gets the whole country.
 
-Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
+### Try your mod
+
+- **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
+- **Try everything**: runs every focus reward, decision and event option once on a copy of the game and finds misspelt commands. Your running game stays as it is.
+- **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
+- **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
+
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Compliance and resistance are kept and can be asked for in conditions, but they do not change by themselves or affect an occupation. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
 
 Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
@@ -61,7 +68,7 @@ When the game's files are not found, the studio uses a world of its own (the fol
 
 - 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
 - 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.
-- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
+- **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. Spain breaks in two in 1936. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
 - Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
 
 It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.

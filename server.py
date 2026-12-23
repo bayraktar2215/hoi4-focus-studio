@@ -45,7 +45,7 @@ except Exception:
 STUDIO_DIR = Path(__file__).resolve().parent
 APP_HTML = STUDIO_DIR / "app.html"
 SW_JS = STUDIO_DIR / "sw.js"
-SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js", "/super.js": STUDIO_DIR / "super.js"}
+SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js", "/super.js": STUDIO_DIR / "super.js", "/film.js": STUDIO_DIR / "film.js"}
 
 # One draft can hold a whole tree plus the snapshot it is compared with.
 MAX_DRAFT_BYTES = 16 * 1024 * 1024

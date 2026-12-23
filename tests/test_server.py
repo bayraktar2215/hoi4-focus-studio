@@ -105,6 +105,7 @@ class ServerTest(unittest.TestCase):
         self.assertGreater(len(full[1]["decisions"]), len(plain[1]["decisions"]))
         self.assertNotEqual(full[2]["ETag"], plain[2]["ETag"])
         self.assertEqual(self.call("GET", "/super.js")[0], 200)
+        self.assertEqual(self.call("GET", "/film.js")[0], 200)
         self.assertEqual(self.call("GET", "/super.js", token=False)[0], 401)
 
     def test_the_map_is_packed_once_and_kept_by_the_browser(self):

@@ -50,6 +50,8 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
 - Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
+- **İşgal**: alınan toprağın halkı zamanla uyum sağlar veya direnir. Uyum fabrikaları çalıştırır, direniş durdurur; askersiz kalan huzursuz eyalet, ülkesi hâlâ savaşıyorsa ayaklanıp ona geçebilir. Haritanın **Direniş** görünümü bunu renkle gösterir. `compliance` ve `resistance` ile ilgili etkiler ve koşullar da buraya bağlıdır.
+- **Müdahale et**: bir ülkenin sayfasından onu güçlendirebilir, zayıflatabilir, yönetimini değiştirebilir, savaşa sokabilir, barıştırabilir, bir ittifaka katabilir veya ikiye bölebilirsin. `←` geri alır. Modunun başka bir dünyada nasıl davrandığını denemek içindir.
 - **İç savaş**: `start_civil_war` ülkeyi ikiye böler; topraklar, ordu, uçaklar ve gemiler paylaşılır. Kazanan taraf ülkenin tamamını alır.
 
 ### Gözlemci modu ve süper eventler
@@ -61,6 +63,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Süper eventler**: dünya savaşı, teslim olan büyük ülke, düşen başkent, iç savaş, yeni ittifak, büyük kuşatma, atom bombası, barış ve benzerleri kendi resmi ve müziğiyle ekrana gelir. `Boşluk` sıradakine geçer, `Esc` hepsini kapatır. **Süper** sayfasında hepsi birikir; hepsini mi, yalnızca en büyükleri mi göreceğini ve sesi oradan seçersin. Resimler ve sesler tarayıcıda çizilip çalınır, hiçbiri oyundan alınmadı.
 - **Modunun süper eventleri** de aynı pencerede açılır: ID'sinde, resminde veya başlık anahtarında `super_event` ya da `superevent` geçen eventler böyle sayılır.
 - **Atla** sıradaki süper evente, takvim ise seçtiğin güne kadar olabildiğince hızlı ilerler. `←` geri sarar.
+- **Dünya filmi** (`F`): başından bugüne haritanın nasıl değiştiğini oynatır. Hızını seçer, istediğin güne sarar, **Video** düğmesiyle dosya olarak indirirsin. Bir ülkeyi oynarken de çalışır.
 - Bir ülkeyi kendin oynarken ötekilerin de ağaçlarını oynamasını istersen ülke seçerken **Tam yapay zekâ**yı aç. **Taslaklarım da oynasın** açıkken yapay zekâ, taslağı olan ülkeleri senin taslağınla oynar.
 
 Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, bazen hiç yenilmez. Oyun kuruluysa odak ağacını yalnızca modunda ağacı olan ülkeler oynar.
@@ -73,7 +76,7 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 - **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
 - **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Uyum (compliance) ve direniş (resistance) değerleri tutulur ve koşullarda sorulabilir, ama kendiliğinden değişmez ve işgali etkilemez. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. İşgal yasaları ve garnizon şablonları yoktur; direnişi eyaletteki birlikler bastırır. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
 
 Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 

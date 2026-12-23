@@ -170,7 +170,7 @@ ideas = {
 		SPR_empty_depots = { modifier = { army_defence_factor = -0.45 army_org_factor = -0.25 surrender_limit = -0.2 } }
 		WORLD_broken_line = { modifier = { army_attack_factor = -0.5 army_defence_factor = -0.6 army_org_factor = -0.4 army_morale_factor = -0.5 surrender_limit = -0.1 } }
 		WORLD_taken_by_surprise = { modifier = { army_attack_factor = -0.25 army_defence_factor = -0.15 army_org_factor = -0.15 } }
-		SOV_war_of_the_fatherland = { modifier = { army_attack_factor = 0.15 army_defence_factor = 0.6 army_org_factor = 0.1 conscription_factor = 0.35 surrender_limit = 0.4 } }
+		SOV_war_of_the_fatherland = { modifier = { army_attack_factor = -0.05 army_defence_factor = 0.6 army_org_factor = 0.1 conscription_factor = 0.35 surrender_limit = 0.4 } }
 		SOV_fresh_divisions = { modifier = { army_attack_factor = 0.15 army_defence_factor = 0.2 army_org_factor = 0.1 industrial_capacity_factory = 0.2 } }
 		WORLD_frozen_army = { modifier = { army_attack_factor = -0.35 army_defence_factor = -0.1 army_org_factor = -0.1 army_speed_factor = -0.4 } }
 		WORLD_stretched_too_far = { modifier = { army_attack_factor = -0.15 army_defence_factor = -0.1 army_org_factor = -0.1 } }

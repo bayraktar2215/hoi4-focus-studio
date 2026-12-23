@@ -1043,6 +1043,229 @@ check('without a mod: a great moment stops the clock, shows its window and goes 
   eq(await p.evaluate(() => [play.moment, $('play-super').classList.contains('hidden')]), [null, true]);
 });
 
+// Two moments that nobody has to wait for; the bar of their window runs out in a third of a second.
+const showMoments = (p, go = true) => p.evaluate((go) => {
+  play.show.level = 'off';
+  for (const [k, title] of [['fall', 'First'], ['bloc', 'Second']]) play.moments.push({ k, a: 'GER', b: 'ENG', title, text: 'x', day: play.game.world.day });
+  openMoment(go);
+  const bar = $('play-super').querySelector('.super-bar');
+  if (bar) bar.style.setProperty('--t', '0.3s');
+}, go);
+const momentOf = (p) => p.evaluate(() => (play.moment ? play.moment.title : null));
+
+check('without a mod: the window of a great moment has the keys to itself, waits behind other windows and ends with Esc', async (p) => {
+  await watchAll(p);
+  await rushTo(p, '1936.5.10');
+  await p.mouse.move(5, 5);
+  // The clock would go on by itself; behind the help it waits.
+  await p.evaluate(() => openModal('help-modal'));
+  await showMoments(p);
+  await p.waitForTimeout(700);
+  eq([await momentOf(p), await p.evaluate(() => play.clock)], ['First', 0], 'behind the help');
+  await p.evaluate(() => closeModals());
+  await p.waitForFunction(() => play.moment && play.moment.title === 'Second', null, { timeout: 3000 });
+  const day = await p.evaluate(() => play.game.world.day);
+  for (const key of ['ArrowLeft', 'm', '1']) await p.keyboard.press(key);
+  eq([await momentOf(p), await p.evaluate(() => [play.game.world.day, atlas.open])], ['Second', [day, true]], 'keys');
+  await p.keyboard.press('Escape');
+  eq([await momentOf(p), await p.evaluate(() => play.clock)], [null, 0]);
+  // One Esc closes them all.
+  await showMoments(p);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(500);
+  eq([await momentOf(p), await p.evaluate(() => [play.moments.length, play.clock, play.game.world.day])], [null, [0, 0, day]], 'all of them');
+  // Whoever has just moved the map keeps the place.
+  await p.evaluate(() => { atlas.touched = performance.now(); atlas.fly = null; });
+  await showMoments(p);
+  eq(await p.evaluate(() => Boolean(atlas.fly)), false, 'the view stays');
+  // The sound button does not hold the bar.
+  await p.click('#play-super [data-p="sound"]');
+  await p.mouse.move(5, 5);
+  await p.waitForFunction(() => !play.moment || play.moment.title === 'Second', null, { timeout: 3000 });
+  await p.evaluate(() => { closeMoments(); pauseClock(); });
+  // The arrow goes back a month, not to the start.
+  const now = await p.evaluate(() => { drawPlay(true); return play.game.world.day; });
+  await p.keyboard.press('ArrowLeft');
+  const back = await p.evaluate(() => play.game.world.day);
+  eq([back < now, now - back < 32], [true, true], 'a month');
+  // A new game leaves nothing of the old one open.
+  await showMoments(p);
+  await p.evaluate(() => restart({ start: '1936.1.1' }));
+  eq(await momentOf(p), null, 'a new game');
+});
+
+check('without a mod: a great moment passes without animations too, and time goes on after an answer', async (p) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await watchAll(p);
+  await p.mouse.move(5, 5);
+  await showMoments(p);
+  await p.waitForFunction(() => !play.moment || play.moment.title === 'Second', null, { timeout: 3000 });
+  await p.evaluate(() => { closeMoments(); pauseClock(); });
+  await showMoments(p, false);
+  await p.evaluate(() => { startClock(); nextMoment(); nextMoment(); });
+  eq(await p.evaluate(() => [play.moment, play.clock > 0]), [null, true]);
+  // A long diary loses its first days, but none of its great moments.
+  eq(await p.evaluate(() => {
+    pauseClock();
+    const { log, world } = play.game, line = (i) => ({ day: world.day, kind: 'news', text: String(i) });
+    log.length = 0; log.push({ ...line(0), s: { k: 'fall' } }, ...Array.from({ length: 3000 }, (x, i) => line(i)));
+    const kept = packGame().log;
+    return [kept.length, Boolean(kept[0].s), packGame(true).log.length];
+  }), [1501, true, 3001]);
+});
+
+check('without a mod: the film shows the world of every day, also after going back, and is saved as a video', async (p) => {
+  await watchAll(p);
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => /changed hands/.test((document.querySelector('.toast') || {}).textContent || ''));
+  await rushTo(p, '1938.8.1');
+  // What was written down day by day is the world of today, and it is small.
+  const right = () => p.evaluate(() => { const { film, game } = play; return [film.rows.length > 5, film.ids.every((id, i) => film.tags[film.now[i]] === game.holderOf(id)), film.rows.every((r, i) => !i || r[0] > film.rows[i - 1][0])]; });
+  eq(await right(), [true, true, true]);
+  await p.evaluate(() => { const i = play.points.findIndex(x => x.day > FocusSim.dayOf('1937.3.1')); goTo(i); rush(FocusSim.dayOf('1937.12.1')); });
+  await p.waitForFunction(() => !play.clock);
+  eq(await right(), [true, true, true], 'after going back');
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => atlas.film && atlas.film.day > play.film.from + 20);
+  eq(await p.evaluate(() => [document.querySelectorAll('.film-race li').length, atlas.film.playing, $('map-film').getAttribute('aria-pressed')]), [6, true, 'true']);
+  // By hand: the first day and the last one, from the keyboard.
+  await p.keyboard.press('Space');
+  await p.keyboard.press('End');
+  eq(await p.evaluate(() => [atlas.film.playing, atlas.film.day === play.game.world.day, play.film.ids.every((id, i) => atlas.film.holder(i) === play.game.holderOf(id))]), [false, true, true], 'the last day');
+  await p.keyboard.press('Home');
+  eq(await p.evaluate(() => [atlas.film.day === play.film.from, play.film.first.every((no, i) => atlas.film.holder(i) === play.film.tags[no])]), [true, true], 'the first day');
+  await p.keyboard.press('ArrowRight');
+  eq(await p.evaluate(() => atlas.film.day - play.film.from), 30);
+  // The video.
+  await p.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('.film [data-f="speed"]').click(); });
+  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('.film [data-f="save"]')]);
+  eq([/^focus-studio-1936-1937\.(mp4|webm)$/.test(file.suggestedFilename()), require('fs').statSync(await file.path()).size > 20000], [true, true], 'video');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [atlas.film, atlas.open, document.querySelector('.film')]), [null, true, null], 'closed');
+  // It is still there after the page was closed; and time ends it.
+  await p.evaluate(() => saveGame());
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && atlas.data);
+  eq(await right(), [true, true, true], 'found again');
+  await p.evaluate(() => { play.show.level = 'off'; return openFilm(); });
+  await p.waitForFunction(() => atlas.film);
+  await p.evaluate(() => startClock());
+  eq(await p.evaluate(() => [atlas.film, play.clock > 0]), [null, true]);
+});
+
+// Whether the film fits the world: today it shows who holds what, its days follow each other, and none is later than today.
+const filmFits = (p) => p.evaluate(() => { const { film, game } = play, { day } = game.world; return [film.ids.every((id, i) => film.tags[film.now[i]] === game.holderOf(id)), film.rows.every((r, i) => !i || r[0] > film.rows[i - 1][0]), film.rows.every(r => r[0] <= day), film.from <= day]; });
+const FITS = [true, true, true, true];
+const readAgain = async (p) => { await p.reload(); await p.waitForFunction(() => play.game && !play.loading && !play.waiting && atlas.data); };
+
+check('without a mod: the film survives going back, a page that is closed early, and a save without it', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1938.9.1');
+  const shape = () => p.evaluate(() => { const { from, rows, tags, first } = packFilm(play.film, play.game.world.day); return JSON.stringify([from, rows, tags, first]); });
+  // Back, closed, opened again: what came after that day was another story.
+  await p.evaluate(() => goTo(play.points.findIndex(x => x.day > FocusSim.dayOf('1937.10.1'))));
+  await readAgain(p);
+  eq(await filmFits(p), FITS, 'gone back and opened again');
+  await rushTo(p, '1938.6.1');
+  eq(await filmFits(p), FITS, 'played on');
+  // Closed again before the map was there: nothing is lost.
+  await p.evaluate(() => saveGame());
+  const had = await shape();
+  let let_go;
+  const held = new Promise(r => { let_go = r; });
+  await p.route('**/api/map?*', async (route) => { await held; await route.continue().catch(() => {}); });
+  await p.reload();
+  await p.waitForFunction(() => play.game && play.waiting && !play.film);
+  await p.evaluate(() => saveGame());
+  let_go();
+  await p.unroute('**/api/map?*');
+  await readAgain(p);
+  eq(await shape() === had, true, 'closed before the map was read');
+  // One of another map with as many states does not fit.
+  eq(await p.evaluate(() => { const kept = packFilm(play.film, play.game.world.day), { ids } = play.film; startFilm([ids[1], ids[0], ...ids.slice(2)], kept); const n = play.film.rows.length; startFilm(ids, kept); return [kept.rows.length > 0, n, play.film.rows.length === kept.rows.length]; }), [true, 0, true], 'another map');
+  // A save without a film: it begins on the day of the save, or on an earlier one that is gone back to.
+  await p.evaluate(() => { play.film = null; startFilm(atlas.data.ids); });
+  eq(await p.evaluate(() => [play.film.from === play.game.world.day, play.film.rows.length]), [true, 0]);
+  await p.evaluate(() => goTo(play.points.findIndex(x => x.day > FocusSim.dayOf('1937.3.1'))));
+  await rushTo(p, '1937.12.1');
+  eq(await filmFits(p), FITS, 'back before its first day');
+});
+
+check('without a mod: while the film is shown nothing else happens to the world', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1937.12.1');
+  // What was done today is in it.
+  await p.evaluate(() => act('x', g => g.meddle('split', 'SOV')));
+  await p.evaluate(() => { const ready = openFilm(); startClock(); return ready; });  // the clock was started while the film was on its way
+  eq(await p.evaluate(() => { atlas.film.run(false); atlas.film.step(1e6); return [play.clock, play.film.ids.every((id, i) => (atlas.film.holder(i) || '') === (play.game.holderOf(id) || ''))]; }), [0, true], 'today');
+  // A click on its line leaves the keys to the film.
+  const line = await p.locator('.film-line input').boundingBox();
+  await p.mouse.click(line.x + line.width * 0.4, line.y + line.height / 2);
+  const at = await p.evaluate(() => atlas.film.day);
+  await p.keyboard.press('ArrowRight');
+  eq(await p.evaluate((at) => [Math.round(atlas.film.day - at), Math.round(Number(document.querySelector('.film-line input').value) - atlas.film.day), atlas.film.playing], at), [30, 0, false], 'a month on');
+  await p.keyboard.press('Space');
+  eq(await p.evaluate(() => atlas.film.playing), true, 'space');
+  await p.keyboard.press('Space');
+  // The search of the map stays closed; an order, another day or a chosen state end the film.
+  await p.keyboard.press('Control+f');
+  eq(await p.evaluate(() => [Boolean(atlas.film), $('map-find').checkVisibility()]), [true, false], 'no search');
+  const ends = async (what, run) => { await p.evaluate(() => atlas.film || openFilm()); await p.waitForFunction(() => atlas.film); await p.evaluate(run); eq(await p.evaluate(() => atlas.film), null, what); };
+  await ends('a state', () => pickState(play.film.ids[0]));
+  await ends('a push', () => act('x', g => g.meddle('more', 'SWE')));
+  await ends('a day', () => advance(play.game.world.day + 1, false));
+});
+
+check('without a mod: another world may be chosen while the film is being recorded', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'off'; });
+  await rushTo(p, '1938.4.1');
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => atlas.film);
+  await p.click('.film [data-f="save"]');
+  await p.waitForFunction(() => atlas.film.taping && play.film.rows.some(r => atlas.film.day - r[0] > 1 && atlas.film.day - r[0] < 25), null, { polling: 'raf', timeout: 20000 });
+  await p.evaluate(() => { choosePlay('world', 'TUR'); switchTab('play'); });
+  await p.waitForFunction(() => play.game && play.tag === 'TUR' && !play.loading && !play.waiting, null, { timeout: 15000 });
+  eq(await p.evaluate(() => [atlas.film, document.querySelector('.film')]), [null, null]);
+});
+
+check('without a mod: who watches can push a country and take it back', async (p) => {
+  await watchAll(p);
+  await rushTo(p, '1936.4.10');
+  await p.evaluate(() => { place.sections.meddle = true; openPanel('nation:SWE'); });
+  const sweden = () => p.evaluate(() => { const c = play.game.nationView('SWE'); return [c.factories.all, c.divisions]; }), was = await sweden();
+  await p.click('#drawer [data-p="meddle"][data-v^="more:SWE"]');
+  const now = await sweden();
+  eq([now[0] > was[0], now[1] > was[1]], [true, true], 'stronger');
+  await p.selectOption('#drawer [data-keep="meddle-foe"]', 'NOR');
+  await p.click('#drawer [data-p="meddle"][data-v^="war:SWE"]');
+  eq(await p.evaluate(() => play.game.country('SWE').wars.includes('NOR')), true, 'at war');
+  await p.evaluate(() => closeMoments());
+  await p.click('#play-back');
+  eq(await p.evaluate(() => play.game.country('SWE').wars.length), 0, 'the war is taken back');
+  await p.click('#play-back');
+  eq(await sweden(), was, 'and the help');
+});
+
+check('without a mod: a state may be chosen on the map while another world is being fetched', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await chosen(p, 'TUR');
+  await p.evaluate(() => { if (!atlas.open) openMap(); });
+  await p.waitForFunction(() => atlas.data);
+  eq(await p.evaluate(() => {
+    pickState(play.game.ownedBy ? play.game.ownedBy('TUR')[0] : Number(Object.keys(play.game.world.s)[0] || 1));
+    const had = atlas.pick;
+    document.getElementById('play-src-watch').click();
+    const gone = !play.game;
+    pickState(had);
+    switchTab('draft'); switchTab('play');
+    return [had > 0, gone, atlas.pick];
+  }), [true, true, 0]);
+  await p.waitForFunction(() => play.game && play.game.watched && !play.loading && !play.waiting);
+});
+
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
   await p.waitForSelector('.pick-card');
   await p.check('#pick-full');

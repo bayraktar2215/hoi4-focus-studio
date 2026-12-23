@@ -2835,7 +2835,8 @@
       const t = builder(s), m = stateMods(s), extra = m.local_building_slots || 0;
       return clamp(Math.floor((s.slots + extra) * (s.bf ?? 1) * (1 + mod(t, 'global_building_slots_factor') + (m.local_building_slots_factor || 0)) + mod(t, 'global_building_slots') + 1e-9), 0, MOST_SLOTS);
     }
-    const usedSlots = (s) => { let n = 0; for (const [k, y] of yards) if (y.shared) n += s.b[k] || 0; return n; };
+    const sharing = [...yards].filter(([, y]) => y.shared).map(([k]) => k);
+    const usedSlots = (s) => { let n = 0; for (const k of sharing) n += s.b[k] || 0; return n; };
     const queued = (id, b, shared, t = tag, at = '') => { let n = 0; for (const q of country(t).que) if (q.s === id && (shared ? (yards.get(q.b) || {}).shared && !q.was : q.b === b && (!at || q.at === at))) n += q.n; return n; };
     // How high a building may be built with what a country has researched.
     const allowedBy = (t, y) => { if (!y.tech) return 99; const { tech } = country(t); let n = 0; for (const [id, level] of y.tech) if (tech[id]) n = Math.max(n, level); return n; };
@@ -2865,13 +2866,14 @@
         return n;
       }
       const own = most - (s.b[b] || 0) - queued(id, b, false, t);
-      return Math.max(0, Math.min(own, y.shared ? slotsOf(s) - usedSlots(s) - queued(id, b, true, t) : 99));
+      return own <= 0 ? 0 : Math.max(0, Math.min(own, y.shared ? slotsOf(s) - usedSlots(s) - queued(id, b, true, t) : 99));
     }
     const TURNS = { industrial_complex: 'conversion_cost_mil_to_civ_factor', arms_factory: 'conversion_cost_civ_to_mil_factor' };
     const buildCost = (b, id, q = NOTHING, t = tag) => { const y = yards.get(b), s = stateOf(id); return q.was ? (y.conv || y.cost) * Math.max(0.1, 1 + mod(t, TURNS[b] || '')) : y.cost + (y.more || 0) * (!s ? 0 : y.prov ? inProvince(s, b, q.at || siteFor(s, b)) : s.b[b] || 0); };
+    const speedKeys = once(b => [`production_speed_${b}_factor`, `state_production_speed_${b}_factor`]);
     function buildSpeed(b, id, t = tag) {
-      const s = stateOf(id) || { b: NOTHING }, m = s.id === undefined ? NOTHING : stateMods(s);
-      return PER_FACTORY * Math.max(0.1, 1 + mod(t, 'production_speed_buildings_factor') + mod(t, `production_speed_${b}_factor`) + (m.state_production_speed_buildings_factor || 0) + (m[`state_production_speed_${b}_factor`] || 0)) * (1 + (yards.get(b).fast ? PER_ROAD * (s.b.infrastructure || 0) : 0));
+      const s = stateOf(id) || { b: NOTHING }, m = s.id === undefined ? NOTHING : stateMods(s), [mine, its] = speedKeys(b);
+      return PER_FACTORY * Math.max(0.1, 1 + mod(t, 'production_speed_buildings_factor') + mod(t, mine) + (m.state_production_speed_buildings_factor || 0) + (m[its] || 0)) * (1 + (yards.get(b).fast ? PER_ROAD * (s.b.infrastructure || 0) : 0));
     }
     function order(b, id, n = 1, t = tag, at = '') {
       const y = yards.get(b), place = y && y.prov ? at || [...provincesOf(stateOf(id) || NOTHING)].filter(p => room(b, id, t, p) > 0 && (!y.coast || byTheSea(stateOf(id), p))).sort((p, q) => inProvince(stateOf(id), b, q) - inProvince(stateOf(id), b, p))[0] || '' : '';
@@ -2919,9 +2921,11 @@
       for (const b of wanted) {
         let best = null, top = -1;
         for (const id of own) {
-          if (room(b, id, t) < 1) continue;
-          const s = stateOf(id), score = (s.cores.includes(t) ? 100 : 0) + (b === 'infrastructure' ? -(s.b.infrastructure || 0) * 10 + s.slots : (s.b.infrastructure || 0) * 10 + Math.min(9, slotsOf(s) - usedSlots(s)));
-          if (score > top) { top = score; best = id; }
+          // Whether there is room is asked last, and only where it could be the best place.
+          const s = stateOf(id), roads = (s.b.infrastructure || 0) * 10, base = (s.cores.includes(t) ? 100 : 0) + (b === 'infrastructure' ? s.slots - roads : roads);
+          if (base + (b === 'infrastructure' ? 0 : 9) <= top) continue;
+          const score = b === 'infrastructure' ? base : base + Math.min(9, slotsOf(s) - usedSlots(s));
+          if (score > top && room(b, id, t) >= 1) { top = score; best = id; }
         }
         if (best !== null) { order(b, best, 1, t); return; }
       }

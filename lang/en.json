@@ -2314,5 +2314,13 @@
  "Bu odak ağacı modda yok: {0}": "The mod has no such focus tree: {0}",
  "Odak ağacı değişti: {0}": "The focus tree changed: {0}",
  "Odak ağacı: {0}": "Focus tree: {0}",
- "Teknolojileri alınır: {0}": "Takes over the technologies of {0}"
+ "Teknolojileri alınır: {0}": "Takes over the technologies of {0}",
+ ") laboratuvarı açar. Eyalet sayfasında yapı yuvalarını tek tek doldurur, boşaltır ve hasar verirsin. Senaryolar sayfasında modunun testlerini yazarsın, dosyalar değişince kendileri çalışır. Araçlar sayfası koşulları ve bedelleri kaldırır.": ") opens the laboratory. On the State page you fill, empty and damage building slots one by one. On the Scenarios page you write tests for your mod; they run by themselves when its files change. The Tools page lifts conditions and costs.",
+ ") modundaki sanayi kuruluşlarını, özel projeleri, istihbarat teşkilatını ve ittifak hedeflerini açar. Modunda bunlar yoksa düğme görünmez.": ") opens the industrial organizations, special projects, intelligence agency and faction goals of your mod. Without any of these in the mod there is no such button.",
+ "Deneme düğmesi (": "The Testing button (",
+ "K": "K",
+ "T": "T",
+ "Kurumlar düğmesi (": "The Institutions button (",
+ "dünyada hiçbir şey kendiliğinden olmaz: gördüğün her değişiklik modundan veya senden gelir.": "world: nothing happens by itself. Every change you see comes from your mod or from you.",
+ "dünyada öteki ülkeler de harekete geçer.": "world: the other countries act as well."
 }

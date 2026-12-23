@@ -204,7 +204,7 @@
     // What the known technologies give together; only a new technology changes it.
     const techSums = new Map();
     let techFrontier = null;  // technologies whose predecessors are known, in the order of the files
-    const touchTech = (t) => { techSums.delete(t); if (t === tag) techFrontier = onOffer = null; touch(t); };
+    const touchTech = (t) => { mights.delete(t); techSums.delete(t); if (t === tag) techFrontier = onOffer = null; touch(t); };
     function countTech(all, id) {  // the factors of consumer goods multiply, so they stay apart
       for (const e of techNumbers(id)) if (e[0] === 'consumer_goods_factor') all.goods.push(e); else all.sum.set(e[0], (all.sum.get(e[0]) || 0) + e[1]);
     }
@@ -874,6 +874,16 @@
       if (warKnown) goHome();  // nobody stays with a friend of yesterday
     }
     function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { s.owner = t; delete s.con; owned = heldLists = null; worked = null; moves++; } }
+    // A state that a script gives away. Who is at war and has nothing left is gone, and no troops stay behind.
+    function cede(id, t) {
+      const old = (stateOf(id) || {}).owner;
+      if (!t || (old === t && holder(id) === t)) return;
+      giveState(id, t);
+      if (!warKnown) return;
+      if (old && old !== t && country(old).wars.length && !heldOrOwned(old)) vanish(old, t, T('Haritadan silindi: {0}', countryName(old)));
+      goHome();
+      looseEnds();
+    }
     function annex(by, t) {
       if (!t || t === by) return;
       for (const id of [...ownedBy(t)]) giveState(id, by);
@@ -1062,17 +1072,17 @@
       add_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s && !s.cores.includes(landlord(c))) s.cores.push(landlord(c)); }; },
       remove_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s) s.cores = s.cores.filter(x => x !== landlord(c)); }; },
       add_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), true); }, remove_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), false); }, add_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), true); }, remove_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), false); },
-      owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') giveState(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
+      owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') cede(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
       victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) s.vp = (s.vp || 0) + n; }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) s.vp = Math.max(0, (s.vp || 0) + n); }, buildings: v => (c) => { const s = writeState(c.s); if (s) for (const e of v) if (!isList(e.v)) s.b[e.k] = Number(e.v); },
-      transfer_state: v => { const id = who(v); return c => giveState(id(c), landlord(c)); },
-      transfer_state_to: v => { const t = toTag(v); return c => giveState(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
+      transfer_state: v => { const id = who(v); return c => cede(id(c), landlord(c)); },
+      transfer_state_to: v => { const t = toTag(v); return c => cede(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
       set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return c => setHolder(id(c), landlord(c)); },
       declare_war_on: v => { const t = toTag(get(v, 'target', '')); return c => startWar(landlord(c), t(c)); },
       white_peace: v => { const t = toTag(isList(v) ? get(v, 'tag', '') : v); return c => { if (atWar(landlord(c), t(c))) whitePeace(landlord(c), t(c)); }; },
       create_wargoal: v => { const t = toTag(get(v, 'target', '')); return (c) => { here(c).v[`wargoal@${t(c)}`] = 1; }; },
       remove_wargoal: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { delete here(c).v[`wargoal@${t(c)}`]; }; },
       annex_country: v => { const t = toTag(get(v, 'target', '')); return c => annex(landlord(c), t(c)); },
-      puppet: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), by = landlord(c); if (!x || x === by) return; peace(by, x); setLord(x, by, 'autonomy_puppet'); goHome(); onAction('on_puppet', x, by); }; },
+      puppet: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), by = landlord(c); if (!x || x === by) return; for (const w of [...country(x).wars]) if (w === by || allied(by, w)) peace(x, w); if (country(x).fac && country(x).fac !== country(by).fac) leave(x); setLord(x, by, 'autonomy_puppet'); goHome(); looseEnds(); onAction('on_puppet', x, by); }; },
       set_autonomy: v => { const t = toTag(get(v, 'target', '')), a = get(v, 'autonomy_state', get(v, 'autonomous_state', '')); return (c) => { if (t(c)) setLord(t(c), a === 'autonomy_free' ? '' : landlord(c), a); }; },
       end_puppet: v => { const t = toTag(v); return (c) => { if (t(c)) setLord(t(c), ''); }; },
       release: v => { const t = toTag(v); return (c) => { const n = t(c); if (!n) return; const x = country(n); x.gone = 0; x.born = 1; for (const id of [...ownedBy(landlord(c))]) if (stateOf(id).cores.includes(n) && !stateOf(id).cores.includes(landlord(c))) giveState(id, n); note('map', T('Bağımsız oldu: {0}', countryName(n))); }; },
@@ -1897,7 +1907,7 @@
     const units = play.units || {}, orders = play.orders || {};
     const armyKnown = Object.keys(units).length > 0 || Object.keys(orders).length > 0;
     const count = (list) => { const n = {}; for (const e of list || []) if (e.k) n[e.k] = (n[e.k] || 0) + 1; return n; };
-    function template(v, x) { const name = get(v, 'name', ''); if (name) here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; }
+    function template(v, x) { const name = get(v, 'name', ''); if (name) { here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; mights.clear(); } }
     function needOf(name, c = country(tag)) {
       const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {} };
       for (const list of [t.r, t.s]) for (const id in list) {
@@ -2001,6 +2011,7 @@
 
     function readNations(start) {
       nations.clear();
+      plainNow.clear();
       for (const t in play.nations || {}) {
         const all = {};
         for (const [date, facts] of play.nations[t]) if (!date || dayOf(date) <= start) for (const k in facts) all[k] = isList(facts[k]) && isList(all[k]) ? [...all[k], ...facts[k]] : facts[k];
@@ -2237,7 +2248,7 @@
       if (!warKnown) return;
       const have = {};
       for (const id in c.arm) {
-        if (holder(Number(id)) !== tag && !friends(tag, holder(Number(id)))) { const { d, o, h } = c.arm[id], home = chief(tag); dropStack(tag, id); if (home) post(tag, home, d, o, h); }
+        if (holder(Number(id)) !== tag && (!allied(tag, holder(Number(id))) || atWar(tag, holder(Number(id))))) { const { d, o, h } = c.arm[id], home = chief(tag); dropStack(tag, id); if (home) post(tag, home, d, o, h); }
       }
       for (const box of [...Object.values(c.arm), ...c.mov]) for (const k in box.d) have[k] = (have[k] || 0) + box.d[k];
       for (const k in { ...have, ...c.div }) {
@@ -2251,7 +2262,7 @@
     }
 
     /* who fights beside whom */
-    const allied = (a, b) => { const x = country(a), y = country(b); return Boolean((x.fac && x.fac === y.fac) || x.lord === b || y.lord === a || (x.lord && x.lord === y.lord)); };
+    const allied = (a, b) => { if (!a || !b) return false; const x = country(a), y = country(b); return Boolean((x.fac && x.fac === y.fac) || x.lord === b || y.lord === a || (x.lord && x.lord === y.lord)); };
     const friends = (a, b) => a === b || (allied(a, b) && !atWar(a, b) && country(a).wars.some(w => country(b).wars.includes(w)));
     const sides = new Map();
     let sideMoves = -1, sidePacts = -1, still = false;  // still: states change hands one after another, look when they are done
@@ -2474,13 +2485,13 @@
           const m = c.mov[i];
           if (m.at > W.day) continue;
           c.mov.splice(i--, 1);
-          const h = holder(m.to), back = holder(m.from) === t || friends(t, holder(m.from)) ? m.from : chief(t);
+          const h = holder(m.to), before = () => (holder(m.from) === t || friends(t, holder(m.from)) ? m.from : chief(t)), back = before();
           if (h === t || friends(t, h)) { post(t, m.to, m.d, m.o, m.h, 0, m.m); continue; }
           if (!m.take || !atWar(t, h)) { if (back) post(t, back, m.d, m.o, m.h, 0, m.m); else strike(t, m.d); continue; }
           if (defendersOf(m.to, t).length) { if (back) { post(t, back, m.d, m.o, m.h, 0, m.m); if (t !== tag || general()) strikeAt(t, m.to, [back]); } else strike(t, m.d); continue; }
           capture(m.to, t);
           if (holder(m.to) === t || friends(t, holder(m.to))) post(t, m.to, m.d, m.o * 0.9, m.h, 0, m.m);
-          else if (back) post(t, back, m.d, m.o, m.h, 0, m.m);
+          else { const home = before(); if (home) post(t, home, m.d, m.o, m.h, 0, m.m); else strike(t, m.d); }  // the last state may have brought the peace
         }
       }
     }
@@ -2539,10 +2550,32 @@
     }
     // A war is over when a whole side has given up.
     function maybePeace(t, by) {
+      if (W.deal || !country(t).out || !atWar(t, by)) return;  // a script or another table has settled it, or it has to wait
       const losers = [t, ...Object.keys(W.c).filter(x => x !== t && W.c[x].wars.length && atWar(x, by) && allied(x, t) && heldOrOwned(x))];
       if (!losers.every(x => country(x).out)) return;
       const winners = [...new Set(losers.flatMap(x => country(x).wars))].filter(x => !losers.includes(x) && !country(x).out && heldBy(x).length);
       conference(winners.length ? winners : [by], losers);
+    }
+    // Who has given up cannot end a war alone: whenever a war ends, look whether anybody still fights for them.
+    let tying = false;
+    function looseEnds() {
+      if (!warKnown || tying) return;
+      tying = true;
+      for (let again = true, n = 0; again && n < 20; n++) {
+        again = false;
+        for (const t of Object.keys(W.c)) {
+          const c = W.c[t];
+          if (!c.out || c.gone) continue;
+          for (const w of [...c.wars]) {
+            if (!c.out || !atWar(t, w)) continue;
+            const was = pacts;
+            if (country(w).out) peace(t, w); else maybePeace(t, w);
+            if (pacts !== was) again = true;
+          }
+          if (c.out && !c.wars.length) { c.out = 0; pacts++; again = true; }
+        }
+      }
+      tying = false;
     }
     const heldOrOwned = (t) => heldBy(t).length > 0 || ownedBy(t).length > 0;
 
@@ -2593,6 +2626,7 @@
       for (const x of deal.l) { country(x).sc = 0; note('war', T('Barış yapıldı: {0}', countryName(x))); onAction('on_peaceconference_ended', turns[0], x); }
       goHome();
       frontier = null;
+      looseEnds();
     }
     function hand(id, t) { const s = writeState(id); if (!s) return; s.owner = t; delete s.con; owned = null; took(id, t); }
     function vanish(t, by, said) {
@@ -2601,6 +2635,7 @@
       leave(t);
       for (const x in W.c) if (W.c[x].lord === t) setLord(x, '');
       Object.assign(c, { gone: 1, born: 0, lord: '', arm: {}, mov: [], out: 0 });
+      W.mail = W.mail.filter(m => m.from !== t);
       posted = null; pacts++;
       if (said) note(near(t) || near(by) ? 'map' : 'world', said);
       onAction('on_annex', by, t);
@@ -2613,11 +2648,13 @@
         const c = W.c[t];
         for (const id of Object.keys(c.arm)) {
           const h = holder(Number(id));
-          if (h === t || allied(t, h)) continue;
+          if (h === t || (allied(t, h) && !atWar(t, h))) continue;
           const { d, o, h: full } = c.arm[id], to = chief(t);
           dropStack(t, id);
           if (to) post(t, to, d, o, full); else strike(t, d);
         }
+        if (t === tag || c.wars.length || !c.mov.length) continue;
+        for (const m of c.mov.splice(0)) { const to = holder(m.from) === t ? m.from : chief(t); if (to) post(t, to, m.d, m.o, m.h); }  // nobody marches on in peace
       }
       for (const id of Object.keys(W.bat)) if (!atWar(W.bat[id].by, holder(Number(id)))) delete W.bat[id];
     }
@@ -2631,6 +2668,7 @@
     const general = () => !W.hand;
     function warDay() {
       if (!warKnown) return;
+      if (W.day % 30 === 0) rebuild();
       const on = fighters();
       if (!on.length) return;
       for (const t of on) if (t !== tag && !W.c[t].on) raise(t);
@@ -2705,6 +2743,23 @@
       c.pot -= some * m.cost;
       post(t, home, { [name]: some }, 0.4, 1);
       if (t === tag) { c.mp -= some * m.mp; c.div[name] = (c.div[name] || 0) + some; }
+    }
+
+    // Whoever has been to war builds the army up again in peace, up to what it would have without one.
+    function rebuild() {
+      for (const t in W.c) {
+        const c = W.c[t];
+        if (t === tag || !c.on || c.gone || c.wars.length) continue;
+        let n = 0;
+        for (const id in c.arm) { const a = c.arm[id]; a.o = 1; a.h = Math.min(1, a.h + 0.1); n += sizeOf(a); }
+        const home = chief(t), name = usualTemplate(t), m = mightOf(t, name), first = startArmy(t) ?? guess(t);
+        if (!home) continue;
+        c.pot = Math.min(c.pot + 30 * dailyArms(t) * MIL_SHARE, 40000);
+        const some = Math.min(6, Math.floor(c.pot / m.cost), Math.min(first * 3 + 6, Math.floor(peopleOf(t) * 0.03 / 12000)) - n, Math.floor(menOf(t) / m.mp));
+        if (some < 1) continue;
+        c.pot -= some * m.cost;
+        post(t, home, { [name]: some }, 1, 1);
+      }
     }
 
     /* the generals: every front gets divisions by what stands opposite, and attacks where it pays */
@@ -2876,6 +2931,7 @@
     function whitePeace(a, b) {
       peace(a, b);
       goHome();
+      looseEnds();
       note(a === tag || b === tag ? 'war' : 'world', T('Barış: {0} - {1}', countryName(a), countryName(b)));
     }
 
@@ -3053,7 +3109,7 @@
       if (t === tag || exists(t) === false) return out;
       const add = (id, name, stop = '', answer = null, cost = COSTS[id] || 0) => out.push({ id, name, cost, stop: stop || (cost > me.pp ? T('Politik Güç yetmiyor') : answer && answer.sum <= 0 ? T('Kabul etmez') : ''), answer });
       const lead = me.fac && W.fac[me.fac] && W.fac[me.fac].lead === tag;
-      if (atWar(tag, t)) { add('peace', T('Beyaz barış öner'), c.fac && W.fac[c.fac] && W.fac[c.fac].lead !== t ? T('İttifakının lideri karar verir') : me.out ? T('Teslim oldun') : '', opinionOn('peace', t)); return out; }
+      if (atWar(tag, t)) { add('peace', T('Beyaz barış öner'), c.fac && W.fac[c.fac] && W.fac[c.fac].lead !== t && atWar(tag, W.fac[c.fac].lead) ? T('İttifakının lideri karar verir') : me.out ? T('Teslim oldun') : '', opinionOn('peace', t)); return out; }
       if (c.lord === tag) { add('free', T('Bağımsızlık ver')); return out; }
       if (!allied(tag, t)) {
         const own = W.just[tag];
@@ -3206,6 +3262,7 @@
       const { tech } = country(t);
       if (tech[id]) return;
       tech[id] = 1;
+      mights.delete(t);
       if (techSums.has(t)) countTech(techSums.get(t), id);
       touch(t);
       if (t !== tag) return;

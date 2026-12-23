@@ -878,6 +878,118 @@ check('a study does not fight wars, so that it stays quick', () => {
   eq(r.focuses.map(f => f.n), [3, 3]);
 });
 
+check('whoever gave up and was freed by a friend can fight and make peace again', () => {
+  const g = atWar({ mine: 1, theirs: 9, others: { CCC: { at: { 7: { Guard: 60 } }, t: { Guard: GUARD } } } });
+  g.run('create_faction = X add_to_faction = CCC');
+  g.setWar('BBB', true); g.run('CCC = { declare_war_on = { target = BBB type = x } }');
+  for (const id of [1, 2, 3]) g.run(`${id} = { set_state_controller_to = BBB }`);
+  Object.assign(g.country('AAA'), { out: 1, arm: {}, mov: [], div: {} });
+  until(g, () => !g.country('AAA').wars.length || g.world.over, 900);
+  eq([g.world.over || 0, g.country('AAA').out, g.countryView('AAA').states > 0, g.country('AAA').wars.length], [0, 0, true, 0]);
+});
+
+check('a separate peace does not leave a beaten country at war for ever', () => {
+  const g = atWar({ mine: 1, theirs: 9, others: { CCC: { at: { 7: { Guard: 1 } }, t: { Guard: GUARD } } } });
+  g.setWar('BBB', true); g.setWar('CCC', true);
+  g.country('BBB').out = 1;
+  for (const id of [4, 5, 6]) g.run(`${id} = { set_state_controller_to = AAA }`);
+  g.run('white_peace = CCC');
+  eq([g.country('BBB').wars, Boolean(g.world.deal)], [['AAA'], true], 'the table for the one that gave up');
+  g.makePeace({});
+  eq([g.country('BBB').wars, g.country('BBB').out, g.world.deal], [[], 0, null]);
+});
+
+check('two enemies that give up on the same day get a table each', () => {
+  const g = atWar({ mine: 14, theirs: 1 });
+  g.setWar('BBB', true); g.setWar('CCC', true);
+  for (const id of [4, 5, 6, 7]) g.run(`${id} = { set_state_controller_to = AAA }`);
+  for (const t of ['BBB', 'CCC']) Object.assign(g.country(t), { out: 1, arm: {}, mov: [] });
+  g.run('white_peace = DDD'); g.setWar('DDD', true); g.run('white_peace = DDD');
+  const first = g.world.deal.l[0];
+  g.makePeace({});
+  eq([first, g.world.deal && g.world.deal.l[0]], ['BBB', 'CCC']);
+  g.makePeace({});
+  eq([g.country('AAA').wars, g.world.deal], [[], null]);
+});
+
+check('a script that makes a beaten country a puppet frees it from the war and the alliance', () => {
+  const g = atWar({ mine: 14, theirs: 1 });
+  g.run('BBB = { create_faction = Y add_to_faction = CCC }');
+  g.setWar('BBB', true);
+  g.country('BBB').out = 1;
+  g.run('puppet = BBB');
+  const c = g.country('BBB');
+  eq([c.out, c.wars, c.lord, c.fac], [0, [], 'AAA', '']);
+});
+
+check('a country at war that loses its last state to a script is gone, with its letters', () => {
+  const g = atWar({ mine: 6 });
+  g.setWar('BBB', true);
+  g.world.mail.push({ k: 'peace', from: 'BBB', d: g.world.day });
+  for (const id of [4, 5, 6]) g.run(`CCC = { transfer_state = ${id} }`);
+  eq([g.country('AAA').wars, g.country('BBB').gone, g.world.mail.length], [[], 1, 0]);
+});
+
+check('a new template counts at once, and the same after loading', () => {
+  const odds = (reload) => {
+    const g = atWar({ mine: 6, theirs: 3 });
+    g.setHand(true); g.setWar('BBB', true); g.groundView(4);
+    g.run(`division_template = { name = "Guard" regiments = { ${'foot = { x = 0 y = 0 } '.repeat(20)}} }`);
+    if (reload) g.load(g.save());
+    return g.groundView(4).odds;
+  };
+  const before = (() => { const g = atWar({ mine: 6, theirs: 3 }); g.setHand(true); g.setWar('BBB', true); return g.groundView(4).odds; })();
+  eq([odds(false) === odds(true), odds(false) > before * 1.5], [true, true]);
+});
+
+check('troops in the land of a friend stay there in peace, also after loading', () => {
+  const g = atWar({ mine: 6 });
+  g.run('create_faction = X add_to_faction = CCC');
+  g.country('AAA').arm = { 7: { d: { Guard: 6 }, o: 1, h: 1, g: 5 } };
+  g.load(g.save());
+  g.play(5); g.groundView(7);
+  eq([g.armySize(7), g.armySize(1)], [6, 0]);
+  g.load(g.save());
+  eq(g.armySize(7), 6);
+  g.run('DDD = { transfer_state = 7 }');
+  eq([g.armySize(7), g.armySize(1)], [0, 6], 'not when the state is given to somebody else');
+});
+
+check('nobody marches on or stands in a foreign country after a peace', () => {
+  const g = atWar({ mine: 2, theirs: 6 });
+  g.setHand(true); g.setWar('BBB', true); g.play(2);
+  const c = g.country('BBB');
+  c.mov.push({ from: 4, to: 6, d: { Guard: 2 }, o: 1, h: 1, at: g.world.day + 3 });
+  g.run('white_peace = BBB');
+  eq([c.mov.length, Object.keys(c.arm).every(id => g.holderOf(Number(id)) === 'BBB')], [0, true]);
+});
+
+check('the member of an alliance decides itself once its leader has made peace', () => {
+  const g = atWar({ mine: 6 });
+  g.run('CCC = { create_faction = Y add_to_faction = BBB }');
+  g.setWar('BBB', true); g.setWar('CCC', true);
+  const stop = () => g.dealings('BBB').find(d => d.id === 'peace').stop;
+  eq(stop(), 'İttifakının lideri karar verir');
+  g.run('white_peace = CCC');
+  eq(stop() === 'İttifakının lideri karar verir', false);
+});
+
+check('an army is built up again in peace', () => {
+  const g = atWar({ mine: 14, theirs: 2 });
+  g.setWar('BBB', true); until(g, () => g.world.deal); g.makePeace({ BBB: { take: [] } });
+  const before = g.countryView('BBB').divisions;
+  g.play(700);
+  eq([before < 2, g.countryView('BBB').divisions > 4], [true, true]);
+});
+
+check('land without an owner is no country', () => {
+  const g = atWar({ mine: 6 });
+  g.world.s[8] = { ...g.stateView(8), owner: '', cores: [], b: {}, res: {} };
+  g.load(g.save());
+  g.sendTroops(3, 8); g.setWar('BBB', true); g.play(3);
+  eq(Boolean(g.world.c['']), false);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

@@ -4232,7 +4232,7 @@
         toast(T('Kayıtlı oyun açılamadı, yeni oyun başladı'));
       }
     }
-    play.terms = {};
+    play.terms = game.world.deal ? fairTerms() : {};
     play.waiting = data.map && game.warKnown ? readMap(mapKey()).then((m) => { const s = game.save(); game.setGround(m.ground); game.load(s); }, () => {}).then(() => {
       if (play.game !== game) return;
       play.waiting = null;
@@ -4289,6 +4289,7 @@
     if (play.cut >= points.length) { mark(''); play.book = game.log.slice(); }
     if (!play.book) play.book = game.log.slice();
     game.load(to.s);
+    play.terms = game.world.deal ? fairTerms() : {};
     game.log.length = 0;
     game.log.push(...play.book.slice(0, game.world.logged));
     play.cut = points.indexOf(to);
@@ -6126,7 +6127,7 @@
       tintMap();
     },
     fair() { play.terms = fairTerms(); drawPlay(true); tintMap(); },
-    sign() { const { terms } = play; act(T('Barış imzalandı'), g => g.makePeace(terms)); play.terms = {}; hidePanel(); tintMap(); toast(T('Barış imzalandı')); },
+    sign() { const { terms } = play; play.terms = {}; act(T('Barış imzalandı'), g => g.makePeace(terms)); if (!play.game.world.deal) hidePanel(); tintMap(); toast(T('Barış imzalandı')); },
     'log-only'(v) { play.inputs.log = v; drawPlay(true); },
     study: startStudy,
     unstudy() { stopStudy(); drawPlay(true); },

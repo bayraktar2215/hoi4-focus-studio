@@ -629,6 +629,12 @@ check('a game saved before there was an army gets the one of the start', () => {
   eq([h.army().divisions, h.test('has_army_size = { size > 10 }')], [12, true]);
 });
 
+check('divisions are counted by their type: what at least half of the battalions are', () => {
+  const foot = { mp: 1, days: 1, need: {}, cat: ['category_light_infantry', 'infantry'] }, tank = { mp: 1, days: 1, need: {}, cat: ['armor'] };
+  const g = armed({ history: 'oob = "A"', play: { units: { foot, tank }, orders: { A: { templates: ['name = "Foot" regiments = { foot = { x = 0 y = 0 } foot = { x = 0 y = 1 } tank = { x = 0 y = 2 } }', 'name = "Tank" regiments = { tank = { x = 0 y = 0 } foot = { x = 0 y = 1 } }'], divisions: { Foot: 7, Tank: 2 }, run: '' } } } });
+  eq(['size > 8', 'size > 6 type = infantry', 'size > 9 type = infantry', 'size > 1 type = armor', 'size > 2 type = armor'].map(x => g.test(`has_army_size = { ${x} }`)), [true, true, false, true, false]);
+});
+
 check('production and the army survive saving', () => {
   const g = armed({ history: TEMPLATE });
   g.makeLine('rifle_1'); g.trade('tungsten', 1); g.train('Guard', 2); g.play(30);

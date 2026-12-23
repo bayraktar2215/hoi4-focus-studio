@@ -1028,8 +1028,8 @@
       has_manpower: (v, op) => check(op, READ.manpower, v),
       has_army_experience: (v, op) => check(op, c => minded(c, x => x.xp[0]), v), has_navy_experience: (v, op) => check(op, c => minded(c, x => x.xp[1]), v), has_air_experience: (v, op) => check(op, c => minded(c, x => x.xp[2]), v),
       has_equipment: v => { const list = (v || []).filter(e => e.k).map(e => check(e.op, c => (kinds.has(e.k) ? mine(c, x => inStock(x, e.k)) : null), e.v)); return c => { let sure = true; for (const f of list) { const r = f(c); if (r === false) return false; if (r === null) sure = false; } return sure ? true : null; }; },
-      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, armySize, e.v); },
-      divisions_in_state: (v) => { const id = find(v, 'state') ? who(get(v, 'state')) : null, e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => { const at = id ? id(c) : c.s; return warKnown && typeof at === 'number' ? postedAt(at).reduce((n, [t, a]) => n + (t === landlord(id ? c : c.p || c) ? sizeOf(a) : 0), 0) : null; }, e.v); },
+      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }, type = get(v, 'type', ''); return check(e.op, type ? c => { const n = armySize(c); return n ? armyOfType(landlord(c), type) : n; } : armySize, e.v); },
+      divisions_in_state: (v) => { const id = find(v, 'state') ? who(get(v, 'state')) : null, type = get(v, 'type', get(v, 'unit', '')), e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => { const at = id ? id(c) : c.s; return warKnown && typeof at === 'number' ? postedAt(at).reduce((n, [t, a]) => n + (t === landlord(id ? c : c.p || c) ? countOf(t, a.d, type ? [type] : NONE) : 0), 0) : null; }, e.v); },
       fighting_army_strength_ratio: v => { const t = toTag(get(v, 'tag', '')), e = find(v, 'ratio') || { op: '>', v: '1' }; return check(e.op, (c) => { const a = landlord(c), b = t(c); return sure(a) && sure(b) ? powerOf(a) / Math.max(0.1, powerOf(b)) : null; }, e.v); },
       alliance_strength_ratio: (v, op) => check(op, (c) => { const t = landlord(c), foe = here(c).wars[0]; return foe && sure(t) ? strengthWith(t, foe) / Math.max(0.1, strengthWith(foe, t)) : null; }, v),
       num_divisions: (v, op) => check(op, armySize, v),
@@ -1133,14 +1133,14 @@
         return check(e.op, (c) => { const a = landlord(c), b = t(c); return b && warKnown && sure(a) && sure(b) ? size(a) / Math.max(0.1, size(b)) : null; }, e.v);
       }])),
       enemies_strength_ratio: (v, op) => check(op, c => known(c, (x, me) => (warKnown ? x.wars.reduce((n, w) => n + powerOf(w), 0) / Math.max(0.1, powerOf(me)) : null)), v),
-      has_navy_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') || find(v, 'archetype') ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? Math.round(total(shipsOf(me))) : null)), e.v); },
-      has_deployed_air_force_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? total(wingOf(me)) : null)), e.v); },
+      has_navy_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; const type = get(v, 'type', get(v, 'archetype', '')), k = type ? { capital_ship: 0, screen_ship: 1, submarine: 2 }[type] : -1; return k === undefined ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? Math.round(k < 0 ? total(shipsOf(me)) : shipsOf(me)[k]) : null)), e.v); },  // of single classes nothing is known
+      has_deployed_air_force_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; const type = get(v, 'type', ''), k = type ? planeSort(type) - 1 : -1; return type && k < 0 ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? (type ? wingOf(me)[k] : total(wingOf(me))) : null)), e.v); },
       has_army_manpower: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => known(c, (x, me) => (warKnown ? menOf(me) : null)), e.v); },
       casualties: (v, op) => check(op, c => known(c, x => x.dead), v), casualties_k: (v, op) => check(op, c => known(c, x => x.dead / 1000), v),
       has_fuel: (v, op) => check(op, c => (fuelKnown ? mine(c, () => tank(tag)[0] * 40) : null), v), fuel_ratio: (v, op) => check(op, c => (fuelKnown ? mine(c, () => { const fu = tank(tag); return fu[3] ? fu[0] / fu[3] : 0; }) : null), v),
       num_of_nukes: (v, op) => check(op, c => here(c).nuk || 0, v),
       has_tech_bonus: v => { const wants = [...all(v, 'technology'), ...all(v, 'category')].flatMap(e => words(e.v)); return c => minded(c, x => x.bon.some(b => wants.some(w => b.cats.includes(w) || b.techs.includes(w)))); },
-      num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(Number); return find(v, 'types') ? () => null : check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id).reduce((m, [t, a]) => m + (t === landlord(c) ? sizeOf(a) : 0), 0), 0) : null), e.v); },
+      num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(who), only = words(get(v, 'types', NONE)).filter(Boolean), not = words(get(v, 'exclude', NONE)).filter(Boolean); return check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id(c)).reduce((m, [t, a]) => m + (t === landlord(c) ? countOf(t, a.d, only, not) : 0), 0), 0) : null), e.v); },
       // Of a state. How far a colony of the first day goes along is known once a script has said so.
       state_population: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? s.mp || 0 : null; }, v), state_population_k: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? (s.mp || 0) / 1000 : null; }, v),
       has_state_category: v => (c) => { const s = stateOf(c.s); return s && s.cat ? s.cat === v : null; },
@@ -1245,7 +1245,7 @@
       has_border_war_with: v => { const to = who(v); return c => { const x = to(c), fits = (b, s) => (typeof s === 'number' ? b.s === s : b.t === s), me = typeof c.s === 'number' ? c.s : landlord(c); return (W.bw || NONE).some(b => (fits(b.a, me) && fits(b.d, x)) || (fits(b.d, me) && fits(b.a, x))); }; },
       has_border_war_between: v => { const [a, b] = ['attacker', 'defender'].map(k => who(get(v, k, get(v, 'state', '')))); return c => (W.bw || NONE).some(w => (w.a.s === a(c) && w.d.s === b(c)) || (w.a.s === b(c) && w.d.s === a(c))); },
       has_available_idea_with_traits: v => ideasWithTraits(v, (i, c) => ['open', 'unsure', 'poor'].includes(jobState(i, c))), has_allowed_idea_with_traits: v => ideasWithTraits(v, () => true),
-      army_manpower_in_state: v => { const at = who(get(v, 'state', 'THIS')); return sized(v, 'amount', c => { const id = at(c), t = landlord(c); return find(v, 'type') ? null : warKnown && typeof id === 'number' ? postedAt(id).reduce((n, [x, a]) => n + (x === t ? Object.keys(a.d).reduce((m, k) => m + mightOf(t, k).mp * a.d[k], 0) : 0), 0) : null; }); },
+      army_manpower_in_state: v => { const at = who(get(v, 'state', 'THIS')); return sized(v, 'amount', c => { const id = at(c), t = landlord(c), type = get(v, 'type', ''); return warKnown && typeof id === 'number' ? postedAt(id).reduce((n, [x, a]) => n + (x === t ? Object.keys(a.d).reduce((m, k) => m + (!type || isOfType(t, k, type) ? mightOf(t, k).mp * a.d[k] : 0), 0) : 0), 0) : null; }); },
       num_battalions_in_states: v => { const ids = words(get(v, 'states', NONE)).map(who), only = words(get(v, 'types', NONE)).filter(Boolean), not = words(get(v, 'exclude', NONE)).filter(Boolean); return sized(v, 'count', c => (warKnown ? ids.reduce((n, id) => n + postedAt(id(c)).reduce((m, [t, a]) => m + (t === landlord(c) ? Object.keys(a.d).reduce((s, k) => { const r = unitsIn(t, k).r || NOTHING; return s + a.d[k] * Object.keys(r).reduce((q, u) => q + ((only.length && !only.includes(u)) || not.includes(u) ? 0 : r[u]), 0); }, 0) : 0), 0), 0) : null)); },
       collection_size: v => { const list = collection(v); return bounds(all(v, 'value'), c => { const x = list(c); return x ? x.length : null; }); },
       collection_contains: v => { const list = collection(get(v, 'collection', '')), want = [...words(get(v, 'countries', NONE)), ...words(get(v, 'country', NONE))].map(scoped); return c => { const x = list(c); return x ? want.every(t => x.includes(valueOf(t, c))) : null; }; },
@@ -4053,6 +4053,15 @@
       return out;
     }
     const divisions = (c = country(tag)) => { let n = 0; for (const k in c.div) n += c.div[k]; return n; };
+    // A division is of a type if at least half of its battalions are: the game goes by the battalion that counts most, which its files do not say.
+    function isOfType(t, k, type) {
+      const { r = NOTHING } = unitsIn(t, k);
+      let all = 0, n = 0;
+      for (const u in r) { all += r[u]; if (inKind(u, type)) n += r[u]; }
+      return n > 0 && n * 2 >= all;
+    }
+    const countOf = (t, list, only, not = NONE) => { let n = 0; for (const k in list) if ((!only.length || only.some(x => isOfType(t, k, x))) && !not.some(x => isOfType(t, k, x))) n += list[k]; return n; };
+    const armyOfType = (t, type) => (t === tag ? countOf(t, country(tag).div, [type]) : Object.values(country(t).arm || NOTHING).reduce((n, a) => n + countOf(t, a.d, [type]), 0));
     const armySize = (c) => { const t = landlord(c); return t === tag ? (armyKnown && !country(tag).lost ? divisions() : null) : sure(t) && warKnown ? divisionsOf(t) : null; };
     function deploy(name) {  // the units of a file in history/units
       const o = orders[name];

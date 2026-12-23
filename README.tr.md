@@ -44,6 +44,9 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
 - Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
+- **Sürekli odaklar** (`common/continuous_focus`): on odak bitince açılır, bırakana kadar sürer ve her gün Politik Güç harcar. Başka odak başlatınca biter. Modunda yoksa hazır dünyanınkiler gelir.
+- **Ortak odaklar**: `shared_focus` ve `joint_focus` hangi dosyada durursa dursun, onu alan ağacın içinde görünür. `joint_focus` bitince katılan her ülke kendi ödülünü alır. Bir dosyada birden çok ağaç olabilir; ülke, `country = { … }` ağırlığı en yüksek olanı alır.
+- **Ülke** ekranındaki **Bütün değiştiriciler** her sayının nereden geldiğini yazar: hangi milli ruh, yasa, teknoloji, danışman veya odak ne kadar ekliyor. Hesaplanmayan veya yaklaşık hesaplananlar işaretlidir.
 - **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
 - **Harita** (`M`): eyaletler ve sahipleri, modun veya oyunun `map/provinces.bmp` dosyasından çizilir. Eyalet el değiştirince harita da değişir; savaşı, ilişkileri, yönetimleri, çekirdekleri, sanayiyi, kaynakları ve nüfusu da gösterir. Yaklaştıkça şehirler görünür. `Ctrl+F` eyalet, ülke veya şehir bulur, `W` `A` `S` `D` haritayı kaydırır. Bir eyalete dokununca bilgileri açılır, oraya bina dikebilirsin. Odak da söz ettiği eyaletleri haritada gösterir. Sunucu haritanın resmini yalnızca bir kez paketler; tarayıcı onu saklar ve ekran kartıyla, ekran kartı yoksa arka planda çizer.
 - **Ekonomi**: tüketim malları, inşaat sırası, kaynaklar ve bonuslarıyla araştırma.
@@ -82,12 +85,13 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 - **Senaryolar**: "şu odağı bitir, 30 gün geçir, istikrar 0,5'ten büyük olmalı" gibi testler yazarsın. Yaptıklarından, bir odaktan veya bir karardan kendisi de yazar. Tıklayarak yaptıklarının çoğu da satır olarak yazılır: odağı bırakmak, danışman, kuruluş özelliği, özel proje, üretim, ticaret, doktrin. Yazılamayanlar açıklama satırı olarak kalır. Dosyalar değişince hepsi yeniden çalışır. Senaryolar `drafts/` klasöründe durur, modun değişmez.
 - **Araçlar**: koşullara bakma, bedelsiz yap, hemen araştır, hemen inşa et gibi kolaylıklar.
 
-- **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler, olmayan komut ve değiştirici adları, yanlış kapsamda kullanılan komutlar (eyalet komutunu ülkede çalıştırmak gibi), koşul yerine yazılmış komutlar, tek taraflı `mutually_exclusive`, kimsenin çağırmadığı eventler, hiçbir ağacın almadığı ortak odaklar. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Ne kadarı hesaplanıyor**: Rapor'daki gösterge modunun kullandığı komut, koşul, değiştirici ve `on_action`ların ne kadarının hesaplandığını, ne kadarının yaklaşık olduğunu söyler. Hesaplanmayanları dosya ve satırıyla listeler; oyunda denemen gerekenler bunlardır.
 - **Kurumlar** (`K`): modundaki askeri sanayi kuruluşlarını, özel projeleri, istihbarat teşkilatını ve ittifak hedeflerini çalıştırır. Kuruluşların özellik ağacını ve politikalarını, projelerin deneme ödüllerini, teşkilatın geliştirmelerini ve ittifak şablonlarını ekrandan seçersin. Her birinin yanında, koşula bakmadan denemek için ayrı bir düğme vardır.
 - **Ağaç değişimi**: `load_focus_tree` gerçekten yeni ağaca geçer, ekrandaki ağaç da değişir. `←` eskisini geri getirir.
 - **Her şeyi dene**: her odak ödülünü, kararı ve event seçeneğini oyunun bir kopyasında birer kez çalıştırır, yanlış yazılmış komutları bulur. Süren oyunun değişmez.
 - **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
-- **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
+- **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet. Stüdyo açık duruyorsa birkaç saniyede kendisi fark eder, oyun kaldığı yerden yeni dosyalarla sürer.
 
 Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Garnizon şablonları yoktur; direnişi eyaletteki birlikler bastırır. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
 
@@ -110,7 +114,7 @@ Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://
 - Odak, maliyet × 7 gün sürer ve günde 1 Politik Güç harcar. Temel kazanç günde 2'dir.
 - İstikrar, Politik Güç kazancını etkiler: %0'da −%50, %50'de etkisiz, %100'de +%20.
 - İktidar partisinin desteği istikrara en çok %15 ekler. Savaş %20 düşürür.
-- `bypass`, odağı ödülsüz tamamlar. `cancel_if_invalid`, `continue_if_invalid` ve `allow_branch` uygulanır.
+- `bypass`, odağı ödülsüz tamamlar. `cancel_if_invalid`, `continue_if_invalid`, `allow_branch`, `cancelable`, `available_if_capitulated` ve `bypass_if_unavailable` uygulanır. Son üçünün anlamı adından çıkarıldı. Sürekli odakların alan adları da hafızadan yazıldı.
 - AI her odağın `ai_will_do` değerini rastgele bir sayıyla çarpar ve en yükseğini alır; son biten odağın devamı 1,5 kat sayılır.
 - Oyunun `common/defines` klasöründe tuttuğu sayılar (odak günü, fabrika hızı, verim, araştırma...) oradan okunur; önce oyununki, sonra modunki. İkisinde de yoksa aşağıdaki değerler kullanılır.
 - Hafızadan veya internetteki rehberlerden yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:

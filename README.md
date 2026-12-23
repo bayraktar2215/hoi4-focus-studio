@@ -44,6 +44,9 @@ Two buttons at the top decide how the world behaves:
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
+- **Continuous focuses** (`common/continuous_focus`): open once ten focuses are done, go on until you give them up, and cost Political Power every day. Starting another focus ends them. If your mod has none, those of the ready-made world are used.
+- **Shared focuses**: a `shared_focus` or `joint_focus` shows up in every tree that takes it in, whatever file it is written in. When a `joint_focus` is done, each country that takes part gets its own reward. One file may hold several trees; a country gets the one with the highest weight in `country = { … }`.
+- **All modifiers** in the **Country** screen says where every number comes from: which spirit, law, technology, advisor or focus adds how much. Those that are not computed, or only roughly, are marked.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
 - **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show the war, relations, ideologies, cores, industry, resources and population. Towns appear as you zoom in. `Ctrl+F` finds a state, country or town, `W` `A` `S` `D` move about. Pick a state to see and build in it; a focus shows the states it speaks of. The server only packs the picture once; the browser keeps it and draws the map on the graphics card, or without one in the background.
 - **Economy**: consumer goods, the construction queue, resources and research with its bonuses.
@@ -82,12 +85,13 @@ The **Testing** button (`T`) opens a laboratory with three pages:
 - **Scenarios**: write tests such as "finish this focus, let 30 days pass, stability has to be above 0.5". The studio can also write one from what you did, from a focus or from a decision. Most of what you do with a click becomes a line as well: giving up a focus, advisors, traits of organizations, special projects, production, trade, doctrines. What cannot be written stays as a comment. All of them run again when a file changes. They are kept in `drafts/`; your mod stays as it is.
 - **Tools**: ignore conditions, make everything free, research at once, build at once.
 
-- **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
+- **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written, names of commands and modifiers that do not exist, commands in the wrong scope (a state command run on a country, say), commands written where a condition belongs, one-sided `mutually_exclusive`, events that nothing calls, shared focuses that no tree takes in. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
+- **How much is computed**: the gauge in the Report says how many of the commands, conditions, modifiers and `on_actions` that your mod uses are computed, and how many only roughly. The rest is listed with file and line; those are what you still have to try in the game.
 - **Institutions** (`K`): runs the military industrial organizations, special projects, intelligence agency and faction goals of your mod. You choose the traits and policies of organizations, the prototype rewards of projects, the upgrades of the agency and the faction templates on screen. Each has a second button that gives it at once, whatever its conditions are.
 - **Another tree**: `load_focus_tree` really changes to the new tree, on screen as well. `←` brings the old one back.
 - **Try everything**: runs every focus reward, decision and event option once on a copy of the game and finds misspelt commands. Your running game stays as it is.
 - **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
-- **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
+- **Live reload**: save a file in your own editor. If the studio is in view it notices within a few seconds, and the game goes on from where it was with the new files.
 
 Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. There are no garrison templates; the troops in a state hold resistance down. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
 
@@ -110,7 +114,7 @@ It contains none of the game's files. The map is drawn from the public-domain da
 - A focus takes cost × 7 days and costs 1 political power a day. The base gain is 2 a day.
 - Stability changes the political power gain: −50% at 0% stability, nothing at 50%, +20% at 100%.
 - The ruling party's support adds up to 15% stability. War takes 20%.
-- `bypass` completes a focus without its reward. `cancel_if_invalid`, `continue_if_invalid` and `allow_branch` are followed.
+- `bypass` completes a focus without its reward. `cancel_if_invalid`, `continue_if_invalid`, `allow_branch`, `cancelable`, `available_if_capitulated` and `bypass_if_unavailable` are followed. What the last three mean was taken from their names. The field names of continuous focuses were written from memory.
 - The AI multiplies each focus's `ai_will_do` by a random number and takes the highest; a focus right after the last one counts 1.5 times.
 - Numbers that the game keeps in `common/defines` (days of a focus, speed of factories, efficiency, research...) are read from there, first the game's and then the mod's. The usual values below are used where neither has them.
 - Taken from memory or from guides on the web, not checked against the current game version:

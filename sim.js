@@ -292,10 +292,13 @@
         if (!b) return null;
         s = W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl } };
       }
-      factories.clear();
-      riches.clear();
+      // Only who owns it and who holds it count it. When it changes hands, `moves` empties the rest.
+      factories.delete(s.owner); riches.delete(s.owner);
+      if (s.con) { factories.delete(s.con); riches.delete(s.con); }
       return s;
     }
+    let countedAt = -1;
+    const recount = () => { countedAt = moves; factories.clear(); riches.clear(); };
     function ownedBy(t) {
       if (!owned) {
         owned = new Map();
@@ -345,6 +348,7 @@
     }
 
     function factoriesOf(t) {
+      if (countedAt !== moves) recount();
       let f = factories.get(t);
       if (f) return f;
       f = { civ: 0, mil: 0, nav: 0 };
@@ -1802,7 +1806,7 @@
       ideas.set(i.id, i);
       people.set(i.id, i);
     }
-    const jobs = [...ideas.values()].filter(i => i.job);
+    const jobs = [...ideas.values()].filter(i => i.job), leaving = [...ideas.values()].some(i => i.leaves);  // whether any has an end of its own
     // Roles that a script gave somebody are part of the saved game, so they are found by their text.
     const given = new Map();
     function ideaOf(id) {
@@ -1883,9 +1887,11 @@
     function govern(t = tag) {
       const c = country(t), x = self(t);
       let best = null, top = 0;
+      const sits = new Map();  // who sits where, in one go for all seats
+      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.job) { const list = sits.get(i.cat); if (list) list.push(id); else sits.set(i.cat, [id]); } }
       for (const [cat, s] of seats) {
         if (s.hidden) continue;
-        const held = heldIn(c, cat), law = held.length && ideaOf(held[0]).law;
+        const held = sits.get(cat) || NONE, law = held.length && ideaOf(held[0]).law;
         if (!law && held.length >= s.n) continue;
         const now = law ? ideaOf(held[0]).ai(x) : 0;
         for (const i of candidates(cat, t)) {
@@ -1989,6 +1995,7 @@
 
     const resourceNames = [...new Set([...(play.resources || []), ...(play.states || []).flatMap(s => Object.keys(s.r || {}))])];
     function resourcesOf(t) {
+      if (countedAt !== moves) recount();
       const known = riches.get(t);
       if (known) return known;
       const sum = {}, c = country(t), m = 1 + mod(t, 'local_resources_factor');
@@ -2491,12 +2498,23 @@
     /* armies: stacks by state, and divisions on their way */
     const sizeOf = (a) => { let n = 0; for (const k in a.d) n += a.d[k]; return n; };
     let posted = null;  // state -> [[tag, stack], ...] of every country that has an army out
+    const stirred = new Set();  // the states where that has changed since the day began
+    let settled = true;
     const postedAt = (id) => {
-      if (!posted) { posted = new Map(); for (const t in W.c) for (const s in W.c[t].arm) enlist(t, Number(s), W.c[t].arm[s]); }
+      if (!posted) { posted = new Map(); for (const t in W.c) for (const s in W.c[t].arm) enlist(t, Number(s), W.c[t].arm[s]); stirred.clear(); settled = true; }
+      else if (!settled) tidyPosted();
       return posted.get(id) || NONE;
     };
     const enlist = (t, id, a) => { const list = posted.get(id); if (list) list.push([t, a]); else posted.set(id, [[t, a]]); };
-    const putStack = (t, id, a) => { country(t).arm[id] = a; if (posted) enlist(t, Number(id), a); };
+    const putStack = (t, id, a) => { country(t).arm[id] = a; if (posted) { enlist(t, Number(id), a); stirred.add(Number(id)); } };
+    // The same order as after loading, so that a game that is wound back goes the same way again.
+    const ranks = new Map();
+    const rankOfTag = (t) => { let n = ranks.get(t); if (n === undefined) { ranks.clear(); for (const x in W.c) ranks.set(x, ranks.size); n = ranks.get(t); } return n; };
+    function tidyPosted() {
+      for (const id of stirred) { const list = posted.get(id); if (list && list.length > 1) list.sort((a, b) => rankOfTag(a[0]) - rankOfTag(b[0])); }
+      stirred.clear();
+      settled = true;
+    }
     function dropStack(t, id) {
       const { arm } = country(t);
       if (posted && arm[id]) { const at = Number(id), rest = (posted.get(at) || NONE).filter(x => x[1] !== arm[id]); if (rest.length) posted.set(at, rest); else posted.delete(at); }
@@ -3838,7 +3856,7 @@
       for (const t of on) if (t !== tag && !W.c[t].on) raise(t);
       crowd = null;
       if (W.day % 3 === 1 && ground) seaWar();
-      posted = null;  // the same order as after loading: a game that is wound back goes the same way again
+      settled = false;
       if (checked !== W.day) muster();
       still = true; arrivals(); still = false;
       for (const id of Object.keys(W.bat)) if (W.bat[id]) fight(Number(id), W.bat[id]);
@@ -3987,16 +4005,25 @@
       const ask = (id, w) => { if (!w || !(ours.has(root[id]) || (sails && side.ports.has(root[id])))) return; want.set(id, (want.get(id) || 0) + w); sum += w; };
       for (const f of side.front) {
         let foes = 0, worth = 0;
-        for (const x of f.foes) { for (const [y, a] of postedAt(x)) if (side.foes.has(y)) foes += sizeOf(a) * (0.3 + 0.7 * a.h) / Math.max(1, (sideOfFoe(y, x))); worth = Math.max(worth, worthOf(stateOf(x))); }
+        for (const x of f.foes) {
+          const there = postedAt(x);
+          for (let i = 0; i < there.length; i++) { const y = there[i][0], a = there[i][1]; if (side.foes.has(y)) foes += sizeOf(a) * (0.3 + 0.7 * a.h) / Math.max(1, sideOfFoe(y, x)); }
+          worth = Math.max(worth, worthOf(stateOf(x)));
+        }
         ask(f.id, (1 + foes + worth / 12) * (holder(f.id) === t ? 1 : side.with.size > 1 && country(t).lord !== holder(f.id) ? 0.6 : 1));
       }
       const landFront = sum > 0;
-      for (const id of side.coast) if (holder(id) === t && !side.hot.has(id)) ask(id, landFront ? 0.25 + worthOf(stateOf(id)) / 60 : 1 + worthOf(stateOf(id)) / 20);
+      for (const id of shoresOf(side).by.get(t) || NONE) if (!side.hot.has(id)) ask(id, landFront ? 0.25 + worthOf(stateOf(id)) / 60 : 1 + worthOf(stateOf(id)) / 20);
       const home = chief(t);
       if (home) ask(home, landFront ? 0.5 : 1);
       if (!sum) return;
       const way = onTheWay();
-      const fits = (id) => { let n = carries(id, t) * 1.2 - (way.get(id) || 0) + (coming[id] || 0); for (const [x, a] of postedAt(id)) if (x !== t && side.with.has(x)) n -= sizeOf(a); return Math.max(0, n); };
+      const fits = (id) => {
+        const there = postedAt(id);
+        let n = carries(id, t) * 1.2 - (way.get(id) || 0) + (coming[id] || 0);
+        for (let i = 0; i < there.length; i++) { const x = there[i][0]; if (x !== t && side.with.has(x)) n -= sizeOf(there[i][1]); }
+        return Math.max(0, n);
+      };
       const have = new Map();
       for (const f of free) have.set(f.id, f.n);
       const gaps = [];
@@ -4925,7 +4952,7 @@
       c.pp = clamp(c.pp + politicalPower(t).daily * 7, -1000, 2000);
       for (const [i, key] of drifts) if (drift[key]) shiftSupport(c, i, drift[key] * 7);
       c.st = clamp(c.st + (drift.stability_weekly || 0), 0, 1); c.ws = clamp(c.ws + (drift.war_support_weekly || 0), 0, 1);
-      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.leaves && i.leaves(x) === true) dropIdea(t, id); }
+      if (leaving || Object.keys(c.roles).length) for (const id in c.ideas) { const i = ideaOf(id); if (i && i.leaves && i.leaves(x) === true) dropIdea(t, id); }
       if (n % 4 === 1 && g.branches.length) findHidden(t);
       if (m.focus) { const f = g.byId.get(m.focus.id); if (!f || (f.cancels && !f.goesOn && f.ready !== yes && f.ready(x) === false)) m.focus = null; }
       if (g.skippable) for (const f of reachable(t)) if (f.bypass && f.autoBypass && !toCome(t, f) && f.bypass(x) === true) finish(f, 'bypassed', t);
@@ -5074,7 +5101,7 @@
       return api;
     }
     // What was worked out from the world before this one.
-    function forget() { heldLists = posted = warring = everyone = null; borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
+    function forget() { heldLists = posted = warring = everyone = null; ranks.clear(); stirred.clear(); borderStamp = checked = holdersAt = warMoves = warPacts = -1; still = false; bound = null; camps.clear(); mights.clear(); pacts++; counted = crowd = null; harbourMoves = plantMoves = leadsDay = landedDay = -1; nextCommander = 0; }
     // Of the other countries only what is not as at the start: there may be a hundred of them, and 400 saved days.
     const plainNow = new Map();
     function thin(t) {

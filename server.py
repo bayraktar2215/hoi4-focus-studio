@@ -1622,6 +1622,7 @@ def parse_equipment(text: str, rel: str) -> dict[str, dict]:
                     "on": int(top.get("active") == "yes"), "no": int(top.get("is_buildable") == "no"), "if": squeeze(top.get("can_be_produced", "")),
                     "kind": top.get("interface_category") or top.get("type", "").split(" ")[0], "parts": top.get("module_slots") and 1}
             item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
+            item["w"] = {short: number(top[key]) for key, short in FIGHT_VALUES.items() if key in top} if not item["sea"] else None
         # A price of its own may be 0; everything else is left out when it is empty.
         found[name] = {k: v for k, v in item.items() if v or (v is not None and k in ("cost", "res") and not is_module)}
     for name, _body in copies:
@@ -1639,37 +1640,116 @@ def add_copies(equipment: dict[str, dict]) -> dict[str, dict]:
     return equipment
 
 
+# Names of values in the game's files -> the short ones that sim.js reads.
+FIGHT_VALUES = {"soft_attack": "sa", "hard_attack": "ha", "defense": "de", "breakthrough": "br", "ap_attack": "ap", "armor_value": "ar", "hardness": "hd", "maximum_speed": "sp"}
+UNIT_VALUES = {**FIGHT_VALUES, "max_strength": "hp", "max_organisation": "og", "default_morale": "mo", "combat_width": "wd"}
+TERRAINS = {"plains", "forest", "hills", "mountain", "marsh", "jungle", "desert", "urban", "amphibious", "river"}
+SHIPS = {"battleship": 8, "battlecruiser": 7, "battle_cruiser": 7, "carrier": 9, "heavy_cruiser": 4, "light_cruiser": 3, "destroyer": 1, "submarine": 1}
+
+
 def parse_units(text: str, _rel: str) -> dict[str, dict]:
-    """Men, equipment and days of training of each battalion."""
+    """Men, equipment and days of training of each battalion, and what it is worth in a battle."""
     units = {}
     for name, body in blocks_in(text, "sub_units"):
         top = {k: v for k, _op, v, _sub in iter_entries(body)}
+        ground = {k: [script_number(dict((a, b) for a, _o, b, _s in iter_entries(v)).get(key, ""), 0) for key in ("attack", "defence")]
+                  for k, _op, v, sub in iter_entries(body) if sub and k in TERRAINS}
+        fight = {short: script_number(top[key], 0) for key, short in UNIT_VALUES.items() if key in top}
+        if top.get("group", "").strip('"') == "support":
+            fight["aid"] = 1
         units[name] = {"mp": script_number(top.get("manpower", ""), 0), "days": script_number(top.get("training_time", ""), 0),
                        "need": {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top.get("need", "")) if not sub}}
+        if fight:
+            units[name]["w"] = fight
+        if any(any(pair) for pair in ground.values()):
+            units[name]["on"] = {k: pair for k, pair in ground.items() if any(pair)}
     return units
+
+
+_DIVISION_RE = re.compile(r"\bdivision\s*=\s*\{")
+_DIVISION_NAME_RE = re.compile(r'\bdivision_template\s*=\s*"([^"]+)"')
+_DIVISION_PLACE_RE = re.compile(r"\blocation\s*=\s*(\d+)")
 
 
 def parse_orders(text: str, _rel: str) -> dict:
     """The armies of a file in history/units: templates, how many divisions use each, and what it runs at once."""
-    orders: dict = {"templates": [], "divisions": {}, "run": ""}
-    for key, body in blocks_in(text):
+    orders: dict = {"templates": [], "divisions": {}, "run": "", "at": {}}
+    blocks = blocks_in(text)
+    fleet = sum(SHIPS.get(kind, 2) for kind in re.findall(r"\bship\s*=\s*\{[^{}]*?\bdefinition\s*=\s*\"?(\w+)", text))
+    planes = sum(int(n) for key, body in blocks if key == "air_wings" for n in re.findall(r"\bamount\s*=\s*(\d+)", body))
+    orders.update({k: n for k, n in (("ships", fleet), ("planes", planes)) if n})
+    for key, body in blocks:
         if key == "division_template":
             orders["templates"].append(squeeze(body))
         elif key == "units":
-            for kind, _op, division, sub in iter_entries(body):
-                name = next((v.strip('"') for k, _o, v, _s in iter_entries(division) if k == "division_template"), "") if sub and kind == "division" else ""
+            for division in _DIVISION_RE.split(body)[1:]:  # thousands of them: no block is taken apart
+                name, place = _DIVISION_NAME_RE.search(division), _DIVISION_PLACE_RE.search(division)
                 if name:
-                    orders["divisions"][name] = orders["divisions"].get(name, 0) + 1
+                    orders["divisions"][name[1]] = orders["divisions"].get(name[1], 0) + 1
+                    here = orders["at"].setdefault(place[1] if place else "", {})
+                    here[name[1]] = here.get(name[1], 0) + 1
         elif key == "instant_effect":
             orders["run"] += " " + squeeze(body)
     return orders
+
+
+def parse_nation(text: str, _rel: str) -> list[list]:
+    """How a country stands when the game begins: [["", {...}], ["1939.1.1", {...}]]. The other countries are
+    played from this alone; their own spirits, events and trees are not sent."""
+    plain = lambda v: v.strip().strip('"')
+    found: dict[str, dict] = {}
+
+    def read(body: str, date: str) -> None:
+        into, last = found.setdefault(date, {}), True
+        for key, _op, value, sub in iter_entries(body):
+            if sub and key == "if" or key in ("else", "else_if"):
+                limit = next((v for k, _o, v, s in iter_entries(value) if k == "limit" and s), "")
+                go = (key == "if" or not last) and (key == "else" or ("has_dlc" in limit and not re.search(r"\bNOT\b", limit, re.I)))
+                last = go or (key != "if" and last)
+                if go:
+                    read(value, date)
+                elif key == "if":  # an else inside the block, as older files write it
+                    for k, _o, v, s in iter_entries(value):
+                        if k == "else" and s:
+                            read(v, date)
+                            last = True
+            elif sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", key):
+                read(value, key)
+            elif key == "capital":
+                into["cap"] = script_number(value, 0)
+            elif key in ("oob", "set_oob"):
+                into["oob"] = plain(value)
+            elif key in ("set_naval_oob", "set_air_oob"):
+                into["sea" if "naval" in key else "air"] = plain(value)
+            elif key == "set_politics" and sub:
+                into["gov"] = plain(next((v for k, _o, v, _s in iter_entries(value) if k == "ruling_party"), ""))
+            elif key == "set_popularities" and sub:
+                into["pop"] = {k: script_number(v, 0) for k, _o, v, s in iter_entries(value) if not s}
+            elif key in ("set_stability", "set_war_support"):
+                into["st" if key == "set_stability" else "ws"] = script_number(value, 0.5)
+            elif key == "add_ideas":
+                into.setdefault("ideas", []).extend(value.split())
+            elif key == "create_faction":
+                into["faction"] = plain(next((v for k, _o, v, _s in iter_entries(value) if k in ("name", "template")), "") if sub else value)
+            elif key in ("add_to_faction", "give_guarantee") and not sub:
+                into.setdefault("members" if key == "add_to_faction" else "guards", []).append(value)
+            elif key in ("puppet", "set_autonomy", "declare_war_on"):
+                block = {k: plain(v) for k, _o, v, s in iter_entries(value) if not s} if sub else {"target": value}
+                if key == "declare_war_on":
+                    into.setdefault("wars", []).append(block.get("target", ""))
+                else:
+                    into.setdefault("subjects", []).append([block.get("target", ""), block.get("autonomy_state") or block.get("autonomous_state") or "autonomy_puppet"])
+
+    read(text, "")
+    return [[date, facts] for date, facts in sorted(found.items(), key=lambda x: [int(n) for n in x[0].split(".") if n]) if facts]
 
 
 # The rules that the play tab reads from common/defines, where the game or the mod has them.
 DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREASE", "BASE_TECH_COST", "BASE_YEAR_AHEAD_PENALTY_FACTOR", "BASE_RESEARCH_POINTS_SAVED",
            "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
            "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
-           "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT"}
+           "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT", "LAND_COMBAT_ORG_DAMAGE_MODIFIER", "LAND_COMBAT_STR_DAMAGE_MODIFIER",
+           "LAND_COMBAT_ORG_DICE_SIZE", "LAND_COMBAT_STR_DICE_SIZE", "BASE_CHANCE_TO_AVOID_HIT", "CHANCE_TO_AVOID_HIT_AT_NO_DEF"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -1749,6 +1829,9 @@ def meant_for(tag: str, *bodies: str) -> bool:
     return not named or tag in named
 
 
+PROVINCE_BUILDINGS = {"naval_base", "bunker", "coastal_bunker"}
+
+
 def parse_states(text: str, _rel: str) -> list[dict]:
     states = []
     for key, body in blocks_in(text):
@@ -1773,6 +1856,18 @@ def parse_states(text: str, _rel: str) -> list[dict]:
         # For the map alone: the provinces, and the towns among them with their worth.
         towns = [v.split() for k, _op, v, sub in entries if k == "victory_points" and sub]
         state["map"] = (" ".join(top.get("provinces", "").split()), [[t[0], script_number(t[1], 0)] for t in towns if len(t) == 2])
+        worth = sum(max(0, t[1]) for t in state["map"][1])
+        if worth:
+            state["vp"] = worth
+        # Ports count together; of the fortresses the usual level counts, since a front meets most of them.
+        built: dict[str, list] = {}
+        for name, _op, blk, is_block in entries:
+            for _province, _o, inner, sub in iter_entries(blk) if name == "buildings" and is_block else ():
+                for k, _o2, v, deeper in iter_entries(inner) if sub else ():
+                    if k in PROVINCE_BUILDINGS and not deeper:
+                        built.setdefault(k, []).append(script_number(v, 0))
+        for k, levels in built.items():
+            state["b"][k] = sum(levels) if k == "naval_base" else round(sum(levels) / len(levels))
         states.append(state)
     return states
 
@@ -1909,6 +2004,38 @@ def game_events(wanted: set[str]) -> list[dict]:
     return found
 
 
+def by_state(places: dict[str, dict], ground: dict[str, int]) -> dict[int, dict]:
+    """Divisions by the province they stand in -> by its state; 0 where the province is in none."""
+    found: dict[int, dict] = {}
+    for province, divisions in places.items():
+        here = found.setdefault(ground.get(province, 0), {})
+        for name, n in divisions.items():
+            here[name] = here.get(name, 0) + n
+    return found
+
+
+def other_countries(ref: str, library: dict, tags: set[str], laws: set[str], ground: dict[str, int]) -> tuple[dict, dict]:
+    """The start of every other country, and the armies that these name, with their templates in short."""
+    files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
+    nations = {rel.rsplit("/", 1)[1][:3]: value for rel, value in
+               parse_files(ref, "nation", files, lambda text, rel: parse_nation(strip_comments(text), rel))}
+    nations = {t: [[date, {k: [i for i in v if i in laws] if k == "ideas" else v for k, v in facts.items()}] for date, facts in value]
+               for t, value in nations.items() if value}
+    wanted = {facts[k] for value in nations.values() for _date, facts in value for k in ("oob", "sea", "air") if facts.get(k) in library["orders"]}
+    armies = {}
+    for rel, o in parse_files(ref, "orders", [library["orders"][w] for w in sorted(wanted)], parse_orders):
+        army = {k: o[k] for k in ("ships", "planes") if k in o}
+        if o["divisions"]:
+            army["at"] = by_state(o["at"], ground)
+            army["t"] = {}
+            for body in o["templates"]:
+                top = {k: v for k, _op, v, _sub in iter_entries(body)}
+                army["t"][top.get("name", "").strip('"')] = [[k for k, *_rest in iter_entries(top.get(part, ""))] for part in ("regiments", "support")]
+        if army:
+            armies[rel.rsplit("/", 1)[1][:-4]] = army
+    return nations, armies
+
+
 def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     library = play_library(ref, bundle)
     own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
@@ -1916,7 +2043,8 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     decisions = [d for d in library["decisions"]
                  if meant_for(tag, d[2]) and meant_for(tag, library["categories"].get(d[0], ""))]
     repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
-                           r"(daily|weekly|monthly)(_" + tag + r")?)")
+                           r"(daily|weekly|monthly)(_" + tag + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
+                           r"peaceconference_ended|state_control_changed|create_faction|join_faction|guarantee)")
     on_actions = [a for a in library["onActions"] if repeating.fullmatch(a[0])]
     all_events = library["events"]
     # Events that fire by themselves in this country; the others follow once something calls them.
@@ -1961,9 +2089,12 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
 
     # The armies a script loads by name, and the texts of the equipment.
     orders = dict(parse_files(ref, "orders", [library["orders"][w] for w in words & library["orders"].keys()], parse_orders))
-    orders = {rel.rsplit("/", 1)[1][:-4]: value for rel, value in orders.items()}
+    ground = {p: sid for sid, provinces, _towns in library["ground"] for p in provinces.split()}
+    placed = lambda o: {**o, "at": by_state(o["at"], ground)}
+    orders = {rel.rsplit("/", 1)[1][:-4]: placed(value) for rel, value in orders.items()}
     equipment = library["equipment"]
     tags = {s["owner"] for s in library["states"]} | (words & library["tags"].keys()) | {tag}
+    nations, armies = other_countries(ref, library, tags - {tag}, {name for name, idea in hired.items() if idea["law"]}, ground)
     names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
     names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
     names |= {d[0] for d in decisions} | {name for name, _date in library["bookmarks"]}
@@ -2019,6 +2150,8 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         "equipment": equipment,
         "units": library["units"],
         "orders": orders,
+        "nations": nations,
+        "armies": armies,
         "defines": library["defines"],
         "guis": guis,
         "windows": windows,

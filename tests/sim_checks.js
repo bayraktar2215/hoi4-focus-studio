@@ -604,7 +604,7 @@ check('the computer plans anew when it is switched on, with one line for each ki
 check('divisions are dismissed by template, and disbanded ones give back what they had', () => {
   const g = armed({ history: `${TEMPLATE} create_unit = { division = "name = \\"A\\" division_template = \\"Guard\\"" owner = AAA count = 3 }` }), men = g.army().manpower;
   g.run('delete_unit = { state = 2 disband = yes }');
-  eq([g.army().divisions, g.missing.has('delete_unit')], [3, true]);
+  eq([g.army().divisions, g.missing.has('delete_unit')], [3, false]);  // none stands there
   g.run('delete_unit = { division_template = "Guard" disband = yes }');
   eq([g.army().divisions, g.army().manpower - men, g.production().stock.map(s => s.n)], [0, 6000, [600]]);
 });

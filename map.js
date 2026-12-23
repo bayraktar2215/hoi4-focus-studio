@@ -8,7 +8,7 @@
    it is another one. */
 (function (root) {
   'use strict';
-  const MIXED = 0x8000, STATE = 0x7fff, ROW = 256, SHORE = 4;
+  const MIXED = 0x8000, STATE = 0x7fff, ROW = 256, SHORE = 4, KINDS = 24;
 
   /* ------------------------------------------------------------------ the graphics card */
 
@@ -200,27 +200,35 @@ void main() {
     if (n >= STATE) throw new Error('states');
     const place = new Map(), town = new Map(towns.map(([p], i) => [String(p), i]));
     states.forEach(([, provinces], i) => { for (const p of provinces.split(' ')) if (p) place.set(p, i + 1); });
-    // The colour of a province -> its state, and its town if it has one.
-    const known = new Map();
+    // The colour of a province -> its state, its town if it has one, its terrain, and whether it is the sea.
+    const known = new Map(), terrains = [], coast = new Uint8Array(n + 2);
     for (const line of new TextDecoder('latin1').decode(file.subarray(12, 12 + listed)).split('\n')) {
       const c = line.split(';'), r = parseInt(c[1], 10), g = parseInt(c[2], 10), b = parseInt(c[3], 10);
       if (c.length < 5 || !(r >= 0 && g >= 0 && b >= 0)) continue;
       const state = place.get(c[0]) || (c[4].trim() === 'land' && c[0] !== '0' ? WASTE : 0), t = town.get(c[0]);
-      known.set(r << 16 | g << 8 | b, { state, town: t === undefined ? -1 : t });
+      const land = (c[6] || '').trim();
+      let kind = terrains.indexOf(land);
+      if (kind < 0 && terrains.length < KINDS) kind = terrains.push(land) - 1;
+      if (state && (c[5] || '').trim() === 'true') coast[state] = 1;
+      known.set(r << 16 | g << 8 | b, { state, town: t === undefined ? -1 : t, kind: Math.max(0, kind), sea: c[4].trim() === 'sea' });
     }
     const rows = file.subarray(12 + listed), wide = w * 3;
     for (let i = wide; i < rows.length; i++) rows[i] ^= rows[i - wide];
     const cells = new Uint16Array(w * h), size = n + 2;
     const x0 = new Uint16Array(size).fill(w), y0 = new Uint16Array(size).fill(h), x1 = new Uint16Array(size), y1 = new Uint16Array(size), area = new Float64Array(size), sx = new Float64Array(size), sy = new Float64Array(size);
-    const tn = new Float64Array(towns.length), tx = new Float64Array(towns.length), ty = new Float64Array(towns.length), nothing = { state: 0, town: -1 };
+    const tn = new Float64Array(towns.length), tx = new Float64Array(towns.length), ty = new Float64Array(towns.length), nothing = { state: 0, town: -1, kind: 0, sea: false }, spread = new Float64Array(size * KINDS);
     for (let y = 0; y < h; y++) {
       const blue = y * wide, green = blue + w, red = green + w, line = y * w;
+      let beside = 0, wet = false;  // what lies to the left
       for (let x = 0; x < w;) {  // from one change of colour to the next
         const from = x, b = rows[blue + x], g = rows[green + x], r = rows[red + x];
         do x++; while (x < w && rows[green + x] === g && rows[blue + x] === b && rows[red + x] === r);
-        const { state, town: t } = known.get(r << 16 | g << 8 | b) || nothing, long = x - from, middle = (from + x - 1) / 2 * long;
+        const { state, town: t, kind, sea } = known.get(r << 16 | g << 8 | b) || nothing, long = x - from, middle = (from + x - 1) / 2 * long;
         if (t >= 0) { tn[t] += long; tx[t] += middle; ty[t] += y * long; }
+        if (state ? wet : sea && beside) coast[state || beside] = 1;
+        beside = state; wet = sea;
         if (!state) continue;
+        spread[state * KINDS + kind] += long;
         cells.fill(state, line + from, line + x);
         area[state] += long; sx[state] += middle; sy[state] += y * long;
         if (from < x0[state]) x0[state] = from;
@@ -265,8 +273,11 @@ void main() {
     paint = fine = null;  // they belong to the map before
     newest = 0;
     map = { w, h, n, cells, x0, y0, x1, y1, area, cx, cy, near: [...near].map(p => [Math.floor(p / 65536), p % 65536]) };
+    // For the war: which states touch, the terrain of most of a state, and whether it has a coast.
+    const terrain = [];
+    for (let s = 1; s <= n; s++) { let best = 0; for (let k = 1; k < terrains.length; k++) if (spread[s * KINDS + k] > spread[s * KINDS + best]) best = k; terrain.push(terrains[best] || ''); }
     const copy = cells.slice(), found = towns.map((_, i) => (tn[i] ? [tx[i] / tn[i] + 0.5, ty[i] / tn[i] + 0.5] : null));
-    return [{ w, h, n, cells: copy, shore, x0, y0, x1, y1, area, cx, cy, towns: found }, [copy.buffer, shore.buffer]];
+    return [{ w, h, n, cells: copy, shore, x0, y0, x1, y1, area, cx, cy, towns: found, near: Uint16Array.from(map.near.flat()), coast, terrain }, [copy.buffer, shore.buffer]];
   }
 
   // How near the coast is, for the colour of the water: land at a quarter of the size, washed out.

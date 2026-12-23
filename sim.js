@@ -2254,7 +2254,7 @@
       return fits;
     }
     // In the laboratory everything in the queue stands the next day, and nothing is ever short.
-    function finishWorks(c) { for (const q of c.que.splice(0)) { if (!stateOf(q.s) || !yards.has(q.b)) continue; if (q.was) buildUp(q.s, q.was, -q.n); buildUp(q.s, q.b, q.n, q.at); note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s)))); } }
+    function finishWorks(c, only = null) { const list = c.que; c.que = only ? list.filter(q => String(q.s) !== String(only)) : []; for (const q of list) { if (only && String(q.s) !== String(only)) continue; if (!stateOf(q.s) || !yards.has(q.b)) continue; if (q.was) buildUp(q.s, q.was, -q.n); buildUp(q.s, q.b, q.n, q.at); note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s)))); } }
     function plenty(c) { c.pp = Math.max(c.pp, 1000); c.cp = Math.max(c.cp, 150); c.xp = c.xp.map(n => Math.max(n, 500)); }
     function construct(c, t = tag, days = 1) {
       let left = spareFactories(t);
@@ -6042,8 +6042,38 @@
       return out;
     }
 
+    // What has changed since `old`, as the questions of a scenario that would notice if it were otherwise.
+    function expect(old) {
+      const out = [], a = old.c[tag] || blank(tag), b = country(tag), added = (x, y, line, gone) => { for (const k in y || NOTHING) if (!(x && k in x)) out.push(`? ${line(k)}`); if (gone) for (const k in x || NOTHING) if (!(y && k in y)) out.push(`?! ${line(k)}`); };
+      added(a.ideas, b.ideas, k => `has_idea = ${k}`, true);
+      added(a.fl, b.fl, k => `has_country_flag = ${k}`, true);
+      added(old.gf, W.gf, k => `has_global_flag = ${k}`, true);
+      added(a.tech, b.tech, k => `has_tech = ${k}`);
+      added(a.dyn, b.dyn, k => `has_dynamic_modifier = { modifier = ${k} }`, true);
+      for (const id in b.men) if (b.men[id] === 1 && a.men[id] !== 1) out.push(`? has_character = ${id}`);
+      for (const k in b.v) if (!k.includes('@') && typeof b.v[k] === 'number' && b.v[k] !== (a.v || NOTHING)[k]) out.push(`? check_variable = { ${k} = ${round2(b.v[k])} }`);
+      for (const t of b.wars) if (!a.wars.includes(t)) out.push(`? has_war_with = ${t}`);
+      if (a.gov !== b.gov) out.push(`? has_government = ${b.gov}`);
+      if (a.fac !== b.fac) out.push(b.fac ? '? is_in_faction = yes' : '? is_in_faction = no');
+      if (Math.abs(b.pp - a.pp) >= 1) out.push(`? has_political_power > ${Math.floor(b.pp) - 1}`);
+      b.xp.forEach((n, i) => { if (n - a.xp[i] >= 1) out.push(`? has_${['army', 'navy', 'air'][i]}_experience > ${Math.floor(n) - 1}`); });
+      if (b.st > a.st + 0.001 || b.st < a.st - 0.001) out.push(`? has_stability > ${round2(stability(tag) - 0.01)}`);
+      if (b.ws > a.ws + 0.001 || b.ws < a.ws - 0.001) out.push(`? has_war_support > ${round2(warSupport(tag) - 0.01)}`);
+      for (const id in W.s) {
+        const x = old.s[id] || baseStates.get(Number(id)), y = W.s[id], say = (q) => out.push(`? ${id} = { ${q} }`);
+        if (!x || y.made) continue;
+        if (x.owner !== y.owner) say(`is_owned_by = ${y.owner}`);
+        for (const t of y.cores) if (!x.cores.includes(t)) say(`is_core_of = ${t}`);
+        for (const k of new Set([...Object.keys(x.b), ...Object.keys(y.b)])) if (storeys(x, k) !== storeys(y, k)) say(storeys(y, k) > storeys(x, k) ? `${k} > ${storeys(y, k) - 1}` : `${k} < ${storeys(y, k) + 1}`);
+        for (const k in y.fl) if (!(k in x.fl)) say(`has_state_flag = ${k}`);
+        for (const k in y.dyn || NOTHING) if (!(k in (x.dyn || NOTHING))) say(`has_dynamic_modifier = { modifier = ${k} }`);
+        if (x.cat !== y.cat) say(`has_state_category = ${y.cat}`);
+      }
+      return out;
+    }
+
     const api = {
-      look, changes, strangeNames, everyDeed, tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
+      look, changes, expect, strangeNames, everyDeed, tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
       reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
       takeStops() { const s = stops; stops = []; return s; },
@@ -6163,6 +6193,11 @@
       // War: the ground from the map, who stands where, orders, the peace table and the other countries.
       setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, armySize: (id) => { const a = country(tag).arm[id]; return a ? sizeOf(a) : 0; }, frontStates: () => sideOf(tag).front.flatMap(f => (country(tag).arm[f.id] || holder(f.id) === tag ? [f.id] : NONE)), holderOf: holder, seaTo, muster,
       setEasy(key, on) { if (on) W.easy[key] = 1; else delete W.easy[key]; if (key === 'free' && on) plenty(country(tag)); if (key === 'checks') { usables.clear(); findHidden(); } },
+      setCalm(on) { W.calm = on ? 1 : 0; W.live = on ? 0 : 1; W.woke = country(tag).wars.length ? 1 : 0; usables.clear(); findHidden(); },
+      hasState: (id) => baseStates.has(Number(id)),
+      dynamicNames: () => Object.keys(play.dynamic || {}).map(id => [id, plain(text(id) || id)]),
+      finishAt(id) { const { owner } = stateOf(id); if (country(owner)) finishWorks(country(owner), id); },
+      repair(id, key = '') { const s = writeState(id); if (!s || !s.dm) return; for (const k of Object.keys(s.dm)) if (!key || k === key || k.startsWith(`${key}@`)) { mend(s, k, 0); if ((yards.get(k.split('@')[0]) || NOTHING).prov) tallyUp(s, k.split('@')[0]); } works++; },
       setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
@@ -6194,7 +6229,7 @@
       },
       // The map: who owns a state, and a number that grows when one changes hands.
       get moves() { return moves; }, get pacts() { return pacts; },
-      ownerOf: (id) => (stateOf(id) || {}).owner || '', stateOf, nameOfState: stateName,
+      ownerOf: (id) => (stateOf(id) || {}).owner || '', stateOf, nameOfState: stateName, buildingName: (b) => plain(buildingName(b)),
       stateView(id) {
         const s = stateOf(id);
         if (!s) return null;
@@ -6246,7 +6281,14 @@
           line: que.map((q, i) => ({ i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), n: q.n, at: q.at || '', here: q.s === id, share: clamp(q.p / buildCost(q.b, q.s, q, t), 0, 1) })).filter(q => q.here),
         };
       },
+      decisionNeeds: (id) => { const d = decisions.get(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d)); },
       focusNeeds: (id) => { const f = byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
+      // States by name or number, those of the played country first.
+      findStates(find = '', most = 14) {
+        const own = [], other = [], q = find.trim().toLocaleLowerCase();
+        for (const id of baseStates.keys()) { const mine = stateOf(id).owner === tag; if (!q && !mine) continue; const name = plain(stateName(id)); if (q && !(String(id) === q || name.toLocaleLowerCase().includes(q))) continue; (mine ? own : other).push({ id, name, owner: stateOf(id).owner }); }
+        return [...own.sort((a, b) => usedSlots(stateOf(b.id)) - usedSlots(stateOf(a.id))), ...other].slice(0, most);
+      },
       statesOf: (id, t = tag) => { const f = groveOf(t).byId.get(id); return f ? statesOf(f) : NONE; },
       hasResearch: techs.size > 0,
       research() {
@@ -6355,9 +6397,10 @@
   // What can be typed besides script: name, how it is written. The page explains them, see SHORT_LINES in app.html.
   const LINES = [
     ['not', /^\?\s*!\s*(.+)$/s], ['ask', /^(?:\?|ko.ul|test)\s*(.+)$/is], ['event', /^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['focus', /^(?:odak|focus)\s+(\S+)$/i], ['begin', /^(?:ba.la|begin)\s+(\S+)$/i],
-    ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
+    ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['take', /^(?:al|take)\s+(\S+)$/i], ['hire', /^(?:ata|hire)\s+(\S+)$/i], ['learn', /^(?:ara.t.r|research)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
     ['until', /^(?:bekle|wait)\s+(\d+)\s*\??\s*(.+)$/is], ['date', /^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i], ['war', /^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i], ['peace', /^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i],
     ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+(\S+)$/i],
+    ['finish', /^(?:bitir|finish)\s+(\d+)$/i], ['mend', /^(?:onar|repair)\s+(\d+)(?:\s+(\S+))?$/i], ['turn', /^(?:d.n..t.r|convert)\s+(\d+)\s+(\S+)$/i],
   ];
   const readLine = (line) => { for (const [k, test] of LINES) { const m = test.exec(line); if (m) return { k, a: m[1], b: m[2] }; } return { k: 'code', a: line }; };
   // The steps of a scenario: one a line, script may go over several; what follows # is said, not done.
@@ -6378,6 +6421,41 @@
     return steps;
   }
   const EASY = { insaat: 'build', build: 'build', odak: 'focus', focus: 'focus', teknoloji: 'tech', tech: 'tech', kosul: 'checks', checks: 'checks', bedava: 'free', free: 'free' };
+
+  // Does what a line says, wherever it was written. Returns what is wrong with it, if anything.
+  function carryOut(game, { k, a, b }, as, T) {
+    const { world } = game, up = (s) => String(s || '').toUpperCase(), no = (what) => ({ t: T('Böyle bir {0} yok: {1}.', what, a) }), refused = (t, needs) => ({ t, needs });
+    if (k === 'easy') { const key = EASY[a.toLowerCase().replace(/\u015f/g, 's').replace(/\u0131/g, 'i')]; if (!key) return no(T('kolaylık')); game.setEasy(key, true); return null; }
+    if (k === 'answer') {
+      if (!game.pending) return refused(T('Cevap bekleyen event yok.'));
+      const n = Number(a), of = game.pending.options.length;
+      if (n < 1 || n > of) return refused(T('Bu eventin {0} seçeneği var.', of));
+      game.answer(n - 1);
+      return null;
+    }
+    if (k === 'event') { if (!game.eventIds().includes(a)) return no('event'); if (b) game.run(`${up(b)} = { country_event = ${a} }`); else game.fireEvent(a); return null; }
+    if (k === 'focus' || k === 'begin') {
+      if (!game.byId.has(a)) return no(T('odak'));
+      if (k === 'begin') return game.begin(a) ? null : refused(world.focus ? T('Başka bir odak sürüyor.') : T('Odak şu an başlatılamıyor.'), game.focusNeeds(a));
+      if (world.focus && world.focus.id === a) world.focus = null;
+      game.complete(a);
+      return null;
+    }
+    if (k === 'decision' || k === 'take') {
+      if (!game.decisions.has(a)) return no(T('karar'));
+      if (k === 'decision') game.run(`activate_decision = ${a}`); else if (game.takeDecision(a) === false) return refused(T('Karar şu an alınamıyor.'), game.decisionNeeds(a));
+      return null;
+    }
+    if (k === 'hire') return game.appoint(a) === false ? refused(T('{0} şu an atanamıyor.', a)) : null;
+    if (k === 'learn') return game.startResearch(a) === false ? refused(T('{0} şu an araştırılamıyor.', a)) : null;
+    if (k === 'war' || k === 'peace') { if (!game.exists(up(a)) || up(a) === game.tag) return no(T('ülke')); game.setWar(up(a), k === 'war'); return null; }
+    if (['state', 'finish', 'mend', 'turn'].includes(k) && !game.hasState(a)) return no(T('eyalet'));
+    if (k === 'finish') { game.finishAt(Number(a)); return null; }
+    if (k === 'mend') { game.repair(Number(a), b); return null; }
+    if (k === 'turn') return game.convert(b, Number(a)) ? null : refused(T('Bu bina burada dönüştürülemiyor.'));
+    game.run({ idea: `add_ideas = ${a}`, tech: `set_technology = { ${a} = 1 }`, state: `${up(b) || game.tag} = { transfer_state = ${a} }`, split: `start_civil_war = { ideology = ${a} size = ${b || 0.5} }` }[k] || a, as);
+    return null;
+  }
 
   // Runs one scenario in a fresh world. Every step tells what it did; a question that is answered with no, and a
   // command that the language does not know, make it fail.
@@ -6417,14 +6495,7 @@
         } else if (s.k === 'days') travel(world.day + Number(s.a), i, step);
         else if (s.k === 'date') travel(dayOf(s.a), i, step);
         else if (s.k === 'as') { if (known(game.exists(s.a.toUpperCase()), T('ülke'))) as = s.a.toUpperCase(); }
-        else if (s.k === 'easy') { const key = EASY[s.a.toLowerCase().replace(/ş/g, 's').replace(/ı/g, 'i')]; if (known(key, T('kolaylık'))) game.setEasy(key, true); }
-        else if (s.k === 'answer') { if (game.pending) { const n = Number(s.a); if (n >= 1 && n <= game.pending.options.length) game.answer(n - 1); else say(T('Bu eventin {0} seçeneği var.', game.pending.options.length), false); } else say(T('Cevap bekleyen event yok.'), false); }
-        else if (s.k === 'event') { if (known(game.eventIds().includes(s.a), 'event')) { if (s.b) game.run(`${s.b.toUpperCase()} = { country_event = ${s.a} }`); else game.fireEvent(s.a); } }
-        else if (s.k === 'focus') { if (known(game.byId.has(s.a), T('odak'))) { if (world.focus && world.focus.id === s.a) world.focus = null; game.complete(s.a); } }
-        else if (s.k === 'begin') { if (known(game.byId.has(s.a), T('odak')) && !game.begin(s.a)) { say(world.focus ? T('Başka bir odak sürüyor.') : T('Odak şu an başlatılamıyor.'), false); step.needs = game.focusNeeds(s.a); } }
-        else if (s.k === 'decision') { if (known(game.decisions.has(s.a), T('karar'))) game.run(`activate_decision = ${s.a}`); }
-        else if (s.k === 'war' || s.k === 'peace') game.setWar(s.a.toUpperCase(), s.k === 'war');
-        else game.run({ idea: `add_ideas = ${s.a}`, tech: `set_technology = { ${s.a} = 1 }`, state: `${(s.b || game.tag).toUpperCase()} = { transfer_state = ${s.a} }`, split: `start_civil_war = { ideology = ${s.a} size = ${s.b || 0.5} }` }[s.k] || s.a, as);
+        else { const odd = carryOut(game, s, as, T); if (odd) { say(odd.t, false); step.needs = odd.needs; } }
       } catch (e) { say(T('Çalışırken durdu: {0}', String((e && e.message) || e)), false); }
       if (s.open) say(T('Kapanmayan parantez'), false);
       if (!['ask', 'not', 'until', 'as', 'easy'].includes(s.k)) {
@@ -6441,6 +6512,33 @@
     }
     return { ok, asked, day: game.world.day, steps: out };
   }
+  // Writes the scenario of a focus, a decision or an event: it is done once, and what it has changed becomes the questions.
+  // For one thing its text, for a list one after the other in the same world.
+  function writeScenario(data, { kind, id, list = null, calm = true, words = null, progress = null }) {
+    const T = speaker(words), game = createGame(data, { T, calm, live: true });
+    if (list) return list.map((x, i) => { if (progress) progress(i + 1, list.length); return { id: x, name: game.plain(kind === 'focus' ? game.focusName(x) : kind === 'event' ? game.eventName(x) : x), text: writeOne(game, kind, x, T) }; });
+    return writeOne(game, kind, id, T);
+  }
+  function writeOne(game, kind, id, T) {
+    game.reset({ seed: 1 });
+    const word = (t) => t.split(' ')[0], lines = [`# ${kind === 'focus' ? game.plain(game.focusName(id)) : kind === 'event' ? game.plain(game.eventName(id)) : id}`];
+    let asked = 0;
+    // One thing is done; whatever is different after it is asked for.
+    const stage = (line, run, more = []) => { const before = game.look(); lines.push(line); run(); const seen = [...more, ...game.expect(before)].slice(0, 40); asked += seen.length; lines.push(...seen); };
+    if (kind === 'focus') stage(`${word(T('odak ID'))} ${id}`, () => game.complete(id), [`? has_completed_focus = ${id}`]);
+    else if (kind === 'event') stage(`event ${id}`, () => game.fireEvent(id));
+    else stage(`${word(T('karar ID'))} ${id}`, () => game.run(`activate_decision = ${id}`));
+    // The events that follow from it within weeks belong to it.
+    for (let i = 0; i < 8; i++) {
+      const from = game.world.day;
+      while (!game.pending && game.world.day < from + 45 && game.world.q.some(j => j.to === game.tag)) game.day();
+      if (!game.pending) break;
+      if (game.world.day > from) lines.push(`${word(T('gün 30'))} ${game.world.day - from}`);
+      stage(`${T('seç 1')}  # ${game.plain(game.eventName(game.pending.id))}`, () => game.answer(0));
+    }
+    if (!asked) lines.push(`# ${T('Bu ilk günde bir şey değiştirmiyor.')}`);
+    return lines.join('\n');
+  }
   function runScenarios(data, { list = [], calm = true, words = null, progress = null } = {}) {
     const T = speaker(words), game = createGame(data, { T, date: undefined, calm, live: true });
     return list.map((x, i) => { const done = runScenario(game, x, T); if (progress) progress(i + 1, list.length); return { id: x.id, name: x.name, ...done }; });
@@ -6449,7 +6547,7 @@
   // What a war needs of the map, from what the worker in map.js has read. ids: the states in its order.
   const groundOf = (ids, m, seas) => ({ ids, seas, near: Array.from(m.near, i => i - 1), coast: Array.from(m.coast.subarray(1, ids.length + 1)), x: Array.from(m.cx.subarray(1, ids.length + 1)), y: Array.from(m.cy.subarray(1, ids.length + 1)), w: m.w, terrain: m.terrain });
 
-  const lib = { createGame, study, tryAll, runScenarios, readLine, readSteps, parse, dayOf, dateOf, groundOf };
+  const lib = { createGame, study, tryAll, runScenarios, writeScenario, carryOut, readLine, readSteps, parse, dayOf, dateOf, groundOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.FocusSim = lib;
 
@@ -6457,7 +6555,7 @@
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
     root.onmessage = ({ data: job }) => {
       try {
-        const result = (job.all ? tryAll : job.tests ? runScenarios : study)(job.data, { ...job.options, progress: (n, of) => { if (n % 5 === 0) root.postMessage({ progress: n / of }); } });
+        const result = (job.all ? tryAll : job.tests ? runScenarios : job.write ? writeScenario : study)(job.data, { ...job.options, progress: (n, of) => { if (n % 5 === 0) root.postMessage({ progress: n / of }); } });
         root.postMessage({ result });
       } catch (e) { root.postMessage({ error: String((e && e.message) || e) }); }
     };

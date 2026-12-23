@@ -7,6 +7,7 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
 - **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
 - **Ready-made world**: play any country from 1936 or 1939 without the game installed, even without a mod
+- **Observer mode**: the AI plays every country and you watch on the map; the great turning points come on screen as **super events**
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -51,6 +52,20 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
 - **Civil war**: `start_civil_war` breaks a country in two; land, army, planes and ships are shared out. The winner gets the whole country.
 
+### Observer mode and super events
+
+The **Observer mode** card where you choose a country, or the **Observer** button at the top, gives you no country at all. Every country runs its focuses, events, decisions, laws, advisors, production and wars with the AI.
+
+- **Camera** (`C`) follows the events and the fronts. If you move the map yourself, it waits a while and then goes on.
+- The **World** page has a chart of the powers over the years, both sides of every war, and the alliances. Touch a country to see its focus, advisors and decisions; **Open its tree** shows how far it is in its focus tree. The **Alliances** view of the map colours the blocs.
+- **Super events**: a world war, the fall of a great country or a capital, a civil war, a new alliance, a great encirclement, an atomic bomb, peace and the like come on screen with a picture and music of their own. `Space` goes on to the next one, `Esc` closes them all. The **Super** page keeps them; there you choose whether all of them or only the greatest come on screen, and turn the sound off. Pictures and sounds are made in the browser, none is taken from the game.
+- **The super events of your mod** open in the same window: events with `super_event` or `superevent` in their id, picture or title key count as such.
+- **Skip** runs to the next super event and the calendar to a day you choose, as fast as the computer can. `←` goes back.
+- To have the others play their trees while you play a country yourself, turn on **Full AI** when you choose it. With **Play my drafts too** the AI plays the countries that have a draft with your draft.
+
+Even with the historical course every game ends differently: Germany is sometimes beaten in 1944 and sometimes never. With the game installed, only countries that have a tree in your mod play one.
+
+### Try your mod
 ### Try your mod
 
 - **Mod check**: the **Report** reads the files of your mod and lists mistakes with file and line: brackets or quotes that never close, names of focuses, events or spirits that do not exist, ids defined twice, a missing `add_namespace`, texts that were never written. If a similar name exists, it is suggested. Entries marked "maybe" are not in your mod; they are fine if the game has them.
@@ -58,7 +73,7 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **Command line**: under **World**, page **Testing**, type the game's script (`add_stability = 0.05`) and press `Enter`. What it changed is listed below. There are short commands too, such as `day 30`.
 - **Live reload**: save a file in your own editor and return to the studio; the game goes on from where it was with the new files.
 
-Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Compliance and resistance are kept and can be asked for in conditions, but they do not change by themselves or affect an occupation. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Compliance and resistance are kept and can be asked for in conditions, but they do not change by themselves or affect an occupation. Other countries play their focus trees only with **Full AI** on or in observer mode. The AI trial does not fight wars.
 
 Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 

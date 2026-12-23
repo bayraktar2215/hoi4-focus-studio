@@ -1080,6 +1080,47 @@ check('elsewhere the winner of a civil war goes on as the country itself', () =>
   g.play(5);
 });
 
+// Two countries that both have a tree; nobody is played.
+const world = (trees, { play = {}, events = [], options = {} } = {}) => Sim.createGame({
+  play: {
+    tag: Sim.OBSERVER || 'Z0Z', hasGame: true, start: '', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, statics: {}, bops: {}, scriptedTexts: {}, ideologies: {}, categories: {}, decisions: [],
+    states: [['AAA', 1], ['BBB', 2]].map(([owner, id]) => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner, cores: [owner], b: { industrial_complex: 4 } })), nations: { AAA: [['', { cap: 1, gov: 'neutrality' }]], BBB: [['', { cap: 2, gov: 'neutrality' }]] },
+    tags: ['AAA', 'BBB'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [], ...play,
+  },
+  head: '', focuses: [], events, trees, start: '1936.1.1',
+}, { seed: 1, live: true, ...options }).reset();
+const flags = (g, t) => Object.keys(g.world.c[t].fl).sort();
+
+check('nobody is played: every country takes its own focuses, events and decisions', () => {
+  const g = world([
+    { tag: 'AAA', head: '', focuses: [focus('A1', { reward: 'set_country_flag = first country_event = two.1' }), focus('A2', { groups: [['A1']], reward: 'set_country_flag = second BBB = { country_event = two.2 }' })] },
+    { tag: 'BBB', head: '', focuses: [focus('B1', { reward: 'set_country_flag = other' })] },
+  ], { events: [
+    event('two.1', { options: [{ label: 'never', effect: 'set_country_flag = never', extra: ['ai_chance = { factor = 0 }'] }, { label: 'always', effect: 'set_country_flag = always', extra: ['ai_chance = { factor = 1 }'] }] }),
+    event('two.2', { options: [{ label: 'ok', effect: 'set_country_flag = asked' }] }),
+  ] });
+  for (let i = 0; i < 40; i++) g.day();
+  eq([flags(g, 'AAA'), flags(g, 'BBB')], [['always', 'first', 'second'], ['asked', 'other']]);
+  eq([g.watched, g.pending, g.world.c.Z0Z === undefined || !g.exists('Z0Z')], [true, null, true]);
+  eq([g.treeOf('AAA').focuses.length, g.statuses('AAA'), g.statuses('BBB')], [2, ['done', 'done'], ['done']]);
+});
+
+check('a super event of a mod is one for who watches, with its own words and picture', () => {
+  const g = world([{ tag: 'AAA', head: '', focuses: [focus('A1', { reward: 'country_event = superevent.1' })] }], { events: [event('superevent.1', { title: 'The Great Day', desc: 'It has come.', picture: 'GFX_great' })] });
+  for (let i = 0; i < 40; i++) g.day();
+  const [s] = g.takeStops().filter(x => x.kind === 'super' && x.k === 'mod');
+  eq([s && s.title, s && s.text, s && s.pic, s && s.a], ['The Great Day', 'It has come.', 'GFX_great', 'AAA']);
+  eq(g.log.filter(x => x.s && x.s.k === 'mod').length, 1, 'in the diary');
+});
+
+check('the life of the other countries can be stopped and started', () => {
+  const g = start([]);
+  g.setLive(true); g.play(5);
+  eq(g.world.live, 1);
+  g.setLive(false); g.play(5);
+  eq(g.world.live, 0);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

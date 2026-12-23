@@ -35,10 +35,13 @@ class SimTest(unittest.TestCase):
             server.configure({"gamePath": False}, mod, data, data / ".studio_token")
             bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
             countries = {}
-            for tag in ("TUR", "GER", "SWE", "ENG"):
-                play = server.build_play_data("WORKTREE", bundle, tag, "tr")
-                focuses = [{**f, "groups": f["prereqs"]} for f in play["tree"]["focuses"]]
-                countries[tag] = {"play": play, "head": play["tree"]["head"], "focuses": focuses, "events": play["events"], "start": "1936.1.1"}
+            for name in ("TUR", "GER", "SWE", "ENG", "full TUR", server.OBSERVER):
+                full = name.startswith("full")
+                play = server.build_play_data("WORKTREE", bundle, name.split()[-1], "tr", full)
+                own = play["tree"] or {"head": "", "focuses": []}
+                countries[name] = {"play": play, "head": own["head"], "focuses": [{**f, "groups": f["prereqs"]} for f in own["focuses"]], "events": play["events"], "start": "1936.1.1"}
+                if full or name == server.OBSERVER:
+                    countries[name]["trees"] = [{"tag": tag, "head": "", "ready": True, "common": tag == "world", "focuses": [{**f, "groups": f["prereqs"]} for f in tree]} for tag, tree in play["trees"].items()]
             countries["tags"] = [c["tag"] for c in server.ready_countries("WORKTREE", bundle, "tr")["countries"]]
             countries["map"] = server.map_info("WORKTREE", bundle, "tr")
             (Path(tmp) / "world.json").write_text(json.dumps(countries), encoding="utf-8")

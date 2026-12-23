@@ -8,6 +8,7 @@ focus_tree = {
 		x = 36
 		y = 0
 		cost = 10
+		ai_will_do = { base = 3 }
 		completion_reward = { remove_ideas = FRA_divided_republic add_stability = 0.1 }
 	}
 	focus = {
@@ -26,6 +27,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = FRA_heal_the_rift }
+		ai_will_do = { base = 3 }
 		completion_reward = { 16 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 3 instant_build = yes } } }
 	}
 	focus = {
@@ -44,6 +46,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = FRA_new_arms }
+		ai_will_do = { base = 3 }
 		completion_reward = { army_experience = 25 add_tech_bonus = { name = FRA_armoured_reserve bonus = 1 uses = 2 category = armor } }
 	}
 	focus = {

@@ -1,0 +1,35 @@
+# What the computer prefers in the focus trees. A focus that is not listed weighs 1.
+#   focus (or several) | weight | when it changes: factor < condition ; factor < condition
+# "history" stands for the switch of that name: with it on nobody leaves the road that history took.
+
+WORLD_open_society | 1 | 0 < history NOT = { has_government = democratic } ; 3 < has_government = democratic
+WORLD_firm_hand | 1 | 0 < history has_government = democratic ; 0.4 < has_government = democratic ; 2 < NOT = { has_government = democratic }
+WORLD_free_elections | 1 | 0 < history NOT = { has_government = democratic }
+WORLD_crown_and_country | 1 | 0 < history NOT = { has_government = neutrality } ; 3 < has_government = neutrality
+WORLD_workers_state | 1 | 0 < history NOT = { has_government = communism } ; 4 < has_government = communism
+WORLD_new_order | 1 | 0 < history NOT = { has_government = fascism } ; 4 < has_government = fascism
+WORLD_own_alliance | 1 | 0 < history ; 0 < is_major = no
+WORLD_first_arsenal WORLD_great_arsenal | 1 | 2 < threat > 0.2 ; 2 < has_war = yes
+WORLD_new_workshops WORLD_heavy_industry WORLD_roads_and_rails | 1 | 1.5 < threat < 0.2
+WORLD_call_to_arms WORLD_modern_rifles WORLD_guns_and_shells WORLD_reserves WORLD_manoeuvres WORLD_army_of_tomorrow | 1 | 2 < has_war = yes
+WORLD_naval_programme WORLD_new_shipyard WORLD_masters_of_the_sea | 0.6 | 3 < is_major = yes ; 0 < NOT = { any_owned_state = { is_coastal = yes } }
+
+GER_axis | 3 | 0 < history
+GER_four_year_plan GER_corridor_ultimatum | 4 |
+GER_around_the_line GER_northern_flank GER_turn_east | 3 |
+ITA_steel_pact | 2 | 0 < history date < 1940.6.12
+ITA_road_to_athens ITA_adriatic_claims | 2 |
+JAP_continental_industry JAP_great_fleet JAP_southern_road JAP_sudden_blow | 3 |
+JAP_northern_road | 1 | 0 < history
+SOV_second_plan SOV_factories_of_the_urals SOV_international SOV_deep_defence | 3 |
+ENG_shadow_factories ENG_home_defence ENG_ruler_of_the_waves ENG_end_of_appeasement ENG_word_to_warsaw | 3 |
+FRA_heal_the_rift FRA_new_arms FRA_armoured_reserve | 3 |
+USA_second_new_deal USA_end_of_the_depression USA_war_department USA_two_oceans USA_arsenal_of_freedom | 3 |
+USA_out_of_isolation | 2 |
+USA_grand_alliance | 3 | 0 < history has_war = no
+TUR_straits TUR_state_factories TUR_peace_at_home TUR_iron_nets | 3 |
+TUR_balkan_pact | 1 | 0 < history
+POL_central_district POL_western_plan POL_horses_to_engines POL_ready_to_the_last | 3 |
+POL_between_the_seas | 1 | 0 < history
+CHI_new_life CHI_army_reform CHI_move_inland CHI_scorched_land | 3 |
+CHI_one_china | 1 | 0 < history

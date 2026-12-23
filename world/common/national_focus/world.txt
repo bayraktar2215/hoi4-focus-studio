@@ -26,6 +26,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_new_course }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { add_war_support = 0.05 }
 	}
 	focus = {
@@ -36,6 +37,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = WORLD_national_unity }
 		mutually_exclusive = { focus = WORLD_firm_hand }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes NOT = { has_government = democratic } } modifier = { factor = 3 has_government = democratic } }
 		completion_reward = { add_popularity = { ideology = democratic popularity = 0.1 } add_ideas = WORLD_free_press }
 	}
 	focus = {
@@ -46,6 +48,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = WORLD_national_unity }
 		mutually_exclusive = { focus = WORLD_open_society }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes has_government = democratic } modifier = { factor = 0.4 has_government = democratic } modifier = { factor = 2 NOT = { has_government = democratic } } }
 		completion_reward = { add_political_power = 80 add_ideas = WORLD_strong_state }
 	}
 	focus = {
@@ -57,6 +60,7 @@ focus_tree = {
 		prerequisite = { focus = WORLD_open_society }
 		available = { has_stability > 0.4 }
 		bypass = { has_government = democratic }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes NOT = { has_government = democratic } } }
 		completion_reward = { add_popularity = { ideology = democratic popularity = 0.2 } if = { limit = { democratic > 0.45 } set_politics = { ruling_party = democratic elections_allowed = yes } } }
 	}
 	focus = {
@@ -68,6 +72,7 @@ focus_tree = {
 		prerequisite = { focus = WORLD_firm_hand }
 		mutually_exclusive = { focus = WORLD_workers_state focus = WORLD_new_order }
 		bypass = { has_government = neutrality }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes NOT = { has_government = neutrality } } modifier = { factor = 3 has_government = neutrality } }
 		completion_reward = { add_popularity = { ideology = neutrality popularity = 0.25 } if = { limit = { neutrality > 0.45 } set_politics = { ruling_party = neutrality elections_allowed = no } } }
 	}
 	focus = {
@@ -79,6 +84,7 @@ focus_tree = {
 		prerequisite = { focus = WORLD_firm_hand }
 		mutually_exclusive = { focus = WORLD_crown_and_country focus = WORLD_new_order }
 		bypass = { has_government = communism }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes NOT = { has_government = communism } } modifier = { factor = 4 has_government = communism } }
 		completion_reward = { add_popularity = { ideology = communism popularity = 0.25 } if = { limit = { communism > 0.45 } set_politics = { ruling_party = communism elections_allowed = no } } }
 	}
 	focus = {
@@ -90,6 +96,7 @@ focus_tree = {
 		prerequisite = { focus = WORLD_firm_hand }
 		mutually_exclusive = { focus = WORLD_crown_and_country focus = WORLD_workers_state }
 		bypass = { has_government = fascism }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes NOT = { has_government = fascism } } modifier = { factor = 4 has_government = fascism } }
 		completion_reward = { add_popularity = { ideology = fascism popularity = 0.25 } if = { limit = { fascism > 0.45 } set_politics = { ruling_party = fascism elections_allowed = no } } }
 	}
 	focus = {
@@ -109,6 +116,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = WORLD_nation_of_one_mind }
 		available = { is_subject = no is_in_faction = no }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes } modifier = { factor = 0 is_major = no } }
 		completion_reward = { create_faction = WORLD_own_alliance_name }
 	}
 	focus = {
@@ -135,6 +143,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_industrial_plan }
+		ai_will_do = { base = 1 modifier = { factor = 1.5 threat < 0.2 } }
 		completion_reward = { random_owned_state = { limit = { is_core_of = ROOT infrastructure < 5 } add_building_construction = { type = infrastructure level = 1 instant_build = yes } } random_owned_state = { limit = { is_core_of = ROOT infrastructure < 5 } add_building_construction = { type = infrastructure level = 1 instant_build = yes } } }
 	}
 	focus = {
@@ -144,6 +153,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_industrial_plan }
+		ai_will_do = { base = 1 modifier = { factor = 1.5 threat < 0.2 } }
 		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
 	}
 	focus = {
@@ -153,6 +163,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_industrial_plan }
+		ai_will_do = { base = 1 modifier = { factor = 2 threat > 0.2 } modifier = { factor = 2 has_war = yes } }
 		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 1 add_building_construction = { type = arms_factory level = 1 instant_build = yes } } }
 	}
 	focus = {
@@ -171,6 +182,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = WORLD_new_workshops }
+		ai_will_do = { base = 1 modifier = { factor = 1.5 threat < 0.2 } }
 		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = industrial_complex level = 2 instant_build = yes } } }
 	}
 	focus = {
@@ -180,6 +192,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = WORLD_first_arsenal }
+		ai_will_do = { base = 1 modifier = { factor = 2 threat > 0.2 } modifier = { factor = 2 has_war = yes } }
 		completion_reward = { capital_scope = { add_extra_state_shared_building_slots = 2 add_building_construction = { type = arms_factory level = 2 instant_build = yes } } }
 	}
 	focus = {
@@ -235,6 +248,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_general_staff }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { add_tech_bonus = { name = WORLD_modern_rifles bonus = 0.5 uses = 2 category = infantry_weapons } }
 	}
 	focus = {
@@ -244,6 +258,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = WORLD_general_staff }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { add_tech_bonus = { name = WORLD_guns_and_shells bonus = 0.5 uses = 2 category = artillery } }
 	}
 	focus = {
@@ -262,6 +277,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = WORLD_modern_rifles }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { add_ideas = WORLD_trained_reserves }
 	}
 	focus = {
@@ -271,6 +287,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = WORLD_guns_and_shells }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { army_experience = 25 add_ideas = WORLD_great_manoeuvres }
 	}
 	focus = {
@@ -290,6 +307,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = WORLD_reserves focus = WORLD_manoeuvres focus = WORLD_armoured_spearhead }
 		available = { date > 1938.1.1 }
+		ai_will_do = { base = 1 modifier = { factor = 2 has_war = yes } }
 		completion_reward = { add_ideas = WORLD_modern_army }
 	}
 	focus = {
@@ -336,6 +354,7 @@ focus_tree = {
 		y = 0
 		cost = 5
 		available = { any_owned_state = { is_coastal = yes } }
+		ai_will_do = { base = 0.6 modifier = { factor = 3 is_major = yes } modifier = { factor = 0 NOT = { any_owned_state = { is_coastal = yes } } } }
 		completion_reward = { navy_experience = 15 }
 	}
 	focus = {
@@ -346,6 +365,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = WORLD_naval_programme }
 		available = { any_owned_state = { is_coastal = yes } }
+		ai_will_do = { base = 0.6 modifier = { factor = 3 is_major = yes } modifier = { factor = 0 NOT = { any_owned_state = { is_coastal = yes } } } }
 		completion_reward = { random_owned_state = { limit = { is_coastal = yes is_core_of = ROOT } add_extra_state_shared_building_slots = 2 add_building_construction = { type = dockyard level = 2 instant_build = yes } } }
 	}
 	focus = {
@@ -355,6 +375,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = WORLD_new_shipyard }
+		ai_will_do = { base = 0.6 modifier = { factor = 3 is_major = yes } modifier = { factor = 0 NOT = { any_owned_state = { is_coastal = yes } } } }
 		completion_reward = { navy_experience = 25 add_tech_bonus = { name = WORLD_masters_of_the_sea bonus = 0.5 uses = 2 category = naval_equipment } }
 	}
 }

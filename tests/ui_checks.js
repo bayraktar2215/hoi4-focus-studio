@@ -974,6 +974,113 @@ check('without a mod: a civil war is on the map and in the headlines', async (p)
   await p.evaluate(() => { for (let i = 0; i < 30; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
 });
 
+// Observer mode: nobody is played.
+const watchAll = async (p) => {
+  await p.waitForSelector('.pick-card');
+  await p.click('.pick-watch');
+  await p.waitForFunction(() => play.game && play.src === 'watch' && !play.loading && !play.waiting && atlas.data, null, { timeout: 15000 });
+};
+// Goes on to a day as fast as the computer can.
+const rushTo = async (p, date) => { await p.evaluate((date) => rush(FocusSim.dayOf(date)), date); await p.waitForFunction(() => !play.clock, null, { timeout: 40000 }); };
+
+check('without a mod: in observer mode the world plays itself on the map', async (p) => {
+  await watchAll(p);
+  eq(await p.evaluate(() => [play.game.watched, atlas.open, /\d+ countries/.test($('hud').innerText), $('play-gov') ? $('play-gov').checkVisibility() : false]), [true, true, true, false]);
+  await rushTo(p, '1937.6.1');
+  eq(await p.evaluate(() => [FocusSim.dateOf(play.game.world.day).join('.'), play.game.pending, play.game.nationView('GER').done.length > 3, play.game.nationView('SWE').done.length > 3]), ['1937.6.1', null, true, true]);
+  // Nothing can be ordered, not even from a page that was open before.
+  await p.evaluate(() => PLAY_ACTIONS.go('tools'));
+  eq(await p.evaluate(() => [play.panel, $('drawer').querySelector('[data-p="adjust"]')]), ['powers', null]);
+  await p.evaluate(() => hidePanel());
+  // The powers, a country and its tree.
+  await p.evaluate(() => PLAY_ACTIONS.go('powers'));
+  eq(await p.evaluate(() => [document.querySelectorAll('#drawer svg path').length > 4, document.querySelectorAll('#drawer [data-p="look"]').length > 20]), [true, true], 'the chart and the list');
+  await p.click('#drawer [data-p="look"][data-v="GER"]');
+  eq((await p.innerText('#drawer')).includes('Germany'), true, 'the country');
+  await p.click('#drawer [data-p="tree"]');
+  eq(await p.evaluate(() => [atlas.open, play.eye, play.nodes.length > 30, document.querySelectorAll('.focus-card').length > 0]), [false, 'GER', true, true], 'the tree');
+  // Nothing can be ordered: a focus of another country only shows itself.
+  const day = await p.evaluate(() => JSON.stringify(play.game.focusOf('GER')));
+  await p.waitForTimeout(800);  // the tree glides to the focus under way
+  await p.evaluate(() => { const r = $('viewport').getBoundingClientRect(); const card = [...document.querySelectorAll('.focus-card')].find(c => { const b = c.getBoundingClientRect(); return b.left > r.left && b.right < r.right && b.top > r.top && b.bottom < r.bottom; }); card.dataset.pick = '1'; });
+  await p.click('.focus-card[data-pick]', { timeout: 3000 });
+  eq(await p.evaluate(() => [Boolean($('drawer').querySelector('[data-p="begin"]')), JSON.stringify(play.game.focusOf('GER'))]), [false, day]);
+});
+
+check('without a mod: an observed world is found again after the page is closed', async (p) => {
+  await watchAll(p);
+  await rushTo(p, '1936.9.1');
+  await p.evaluate(() => { play.eye = 'TUR'; return saveGame(); });
+  const was = await p.evaluate(() => [play.game.world.day, JSON.stringify(play.game.world.c.GER.done || {}).length]);
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  eq(await p.evaluate(() => [play.src, play.game.watched, play.game.world.day, JSON.stringify(play.game.world.c.GER.done || {}).length]), ['watch', true, ...was]);
+  // And one can go back in time.
+  await p.click('#play-back');
+  eq(await p.evaluate((day) => play.game.world.day < day, was[0]), true, 'earlier');
+});
+
+check('without a mod: a great moment stops the clock, shows its window and goes on', async (p) => {
+  await watchAll(p);
+  await p.evaluate(() => { play.show.level = 'all'; play.speed = 4; startClock(); });
+  await p.waitForSelector('#play-super:not(.hidden) canvas', { timeout: 20000 });
+  await p.waitForFunction(() => window.FocusSuper);
+  const day = await p.evaluate(() => play.game.world.day);
+  eq(await p.evaluate(() => [play.clock, Boolean(play.moment.title && play.moment.text), $('play-super').innerText.includes(play.moment.title)]), [0, true, true]);
+  // The picture is drawn: more than one colour.
+  await p.waitForFunction(() => { const c = $('play-super').querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 4000) seen.add(`${d[i]} ${d[i + 1]} ${d[i + 2]}`); return seen.size > 12; });
+  await p.click('#play-super [data-p="sound"]');
+  eq(await p.evaluate(() => play.show.sound), false, 'without sound');
+  await p.keyboard.press('Space');
+  await p.waitForFunction((day) => $('play-super').classList.contains('hidden') || play.game.world.day > day, day);
+  await p.waitForFunction((day) => play.game.world.day > day, day, { timeout: 20000 });
+  // All of them are kept on their own page and can be opened again.
+  await p.evaluate(() => { play.show.level = 'off'; closeMoments(); pauseClock(); PLAY_ACTIONS.go('supers'); });
+  await p.locator('#drawer .moment, #drawer [data-p="moment"]').first().click();
+  eq(await p.evaluate(() => Boolean(play.moment && play.moment.title)), true, 'opened again');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [play.moment, $('play-super').classList.contains('hidden')]), [null, true]);
+});
+
+check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await p.check('#pick-full');
+  await chosen(p, 'TUR');
+  await p.evaluate(() => { for (let i = 0; i < 200; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
+  eq(await p.evaluate(() => [play.src, play.full, play.game.watched, Object.keys(play.game.world.c.TUR.done).length, play.game.nationView('GER').done.length > 1, play.nodes.length > 30]), ['world', true, false, 0, true, true]);
+});
+
+check('the countries of a mod can be observed, with its drafts and its own super events', async (p) => {
+  await changed(p, '/api/play', (json) => { const e = json.events.find(x => x.id === 'DMO_events.1'); e.title = 'SUPEREVENT: The Republic Stands'; e.picture = 'GFX_super_event_republic'; });
+  await p.click('#tab-play');
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  await p.click('#play-src-watch');
+  await p.waitForFunction(() => play.src === 'watch' && play.game && play.game.watched && !play.loading && !play.waiting);
+  await rushTo(p, '1937.1.1');
+  eq(await p.evaluate(() => [play.game.nationView('DMO').done.length >= 2, play.game.log.filter(x => x.s && x.s.k === 'mod').map(x => x.s.title)[0]]), [true, 'SUPEREVENT: The Republic Stands']);
+  await p.click('#play-report');
+  await p.waitForFunction(() => play.check && !$('drawer-body').textContent.includes('Reading'));
+  // Back to playing: the mod's country is asked again.
+  await p.click('#play-src-mod');
+  await p.waitForFunction(() => play.src === 'mod' && play.game && !play.game.watched && !play.loading && !play.waiting);
+  eq(await p.evaluate(() => [play.tag, play.game.tag]), ['DMO', 'DMO']);
+});
+
+check('a phone fits every page of the observer and the window of a great moment', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { choosePlay('watch', OBSERVER); switchTab('play'); });
+  await p.waitForFunction(() => play.game && play.game.watched && !play.loading && !play.waiting);
+  await rushTo(p, '1937.1.1');
+  for (const page of ['powers', 'wars', 'blocs', 'log', 'supers', 'nation:DMO']) {
+    await p.evaluate((v) => PLAY_ACTIONS.go(v), page);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 20]; }), [true, true], page);
+  }
+  await p.evaluate(() => { play.show = { level: 'all', sound: false }; play.moments = [{ day: play.game.world.day, k: 'war', title: 'War: Demo Republic - Northern Kingdom', text: 'x '.repeat(90), a: 'DMO', b: 'DMN' }]; openMoment(false); });
+  eq(await p.evaluate(() => { const r = $('play-super').firstElementChild.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight + 1]; }), [true, true, true, true], 'the window');
+  await p.tap('#play-super [data-p="moment-next"]');
+  eq(await p.evaluate(() => play.moment), null);
+});
+
 check('a phone fits every page of the war and the economy', async (p) => {
   await playMod(p);
   await p.evaluate(() => play.game.setWar('DMN', true));
@@ -1005,6 +1112,7 @@ check('a phone fits every page of the war and the economy', async (p) => {
       await page.goto(bare ? bareUrl : url);
       await page.waitForFunction((bare) => !state.loading && (bare || Object.keys(state.refData.trees).length > 0), bare);
       if (!bare) await page.keyboard.press('Escape');
+      if (!name.includes('great moment')) await page.evaluate(() => { play.show.level = 'off'; });  // their windows would cover the others' buttons
       await fn(page);
       if (errors.length) problem = `page error: ${errors.join('; ')}`;
     } catch (e) { problem = e.message.split('\n')[0]; }

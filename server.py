@@ -45,7 +45,7 @@ except Exception:
 STUDIO_DIR = Path(__file__).resolve().parent
 APP_HTML = STUDIO_DIR / "app.html"
 SW_JS = STUDIO_DIR / "sw.js"
-SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js"}
+SCRIPTS = {"/sim.js": STUDIO_DIR / "sim.js", "/map.js": STUDIO_DIR / "map.js", "/super.js": STUDIO_DIR / "super.js"}
 
 # One draft can hold a whole tree plus the snapshot it is compared with.
 MAX_DRAFT_BYTES = 16 * 1024 * 1024
@@ -1785,6 +1785,8 @@ def parse_nation(text: str, _rel: str) -> list[list]:
                 into["st" if key == "set_stability" else "ws"] = script_number(value, 0.5)
             elif key == "add_ideas":
                 into.setdefault("ideas", []).extend(value.split())
+            elif key == "recruit_character":
+                into.setdefault("men", []).append(plain(value))
             elif key == "create_faction":
                 into["faction"] = plain(next((v for k, _o, v, _s in iter_entries(value) if k in ("name", "template")), "") if sub else value)
             elif key in ("add_to_faction", "give_guarantee") and not sub:
@@ -1871,13 +1873,20 @@ def parse_decisions(text: str, _rel: str) -> list[tuple[str, str, str]]:
             for key, _op, blk, is_block in iter_entries(body) if is_block]
 
 
-def parse_bookmarks(text: str, _rel: str) -> list[tuple[str, str]]:
+def parse_bookmarks(text: str, _rel: str) -> list[tuple]:
+    """(name, date) of the days a game can begin; those of the ready-made world add the world tension of that day."""
     marks = [{k: v.strip('"') for k, _op, v, sub in iter_entries(body) if not sub} for _name, body in blocks_in(text, "bookmarks")]
-    return [(m.get("name", ""), m["date"]) for m in marks if "date" in m]
+    return [(m.get("name", ""), m["date"], *([float(m["threat"])] if "threat" in m else [])) for m in marks if "date" in m]
+
+
+# Nobody is played and the whole world is watched: then the answer holds what any country needs.
+OBSERVER = "Z0Z"
 
 
 def meant_for(tag: str, *bodies: str) -> bool:
     """False when `allowed` or `trigger` names other countries only: that can never happen to `tag`."""
+    if tag == OBSERVER:
+        return True
     allowed = next((v for body in bodies for k, _op, v, sub in iter_entries(body) if sub and k in ("allowed", "trigger")), "")
     if re.search(r"\bNOT\b", allowed):
         return True
@@ -2030,6 +2039,14 @@ def ready_text(rel: str, numbers: dict[str, str]) -> str:
     return renumber(strip_comments(raw.decode("utf-8")), numbers) if raw else ""
 
 
+def ready_trees(library: dict, lang: str) -> dict[str, list[dict]]:
+    """The branches of the ready-made trees apart, for a world in which every country plays: `world` is common to all."""
+    names, trees = game_localisation(lang), {}
+    for rel in sorted(game_files("common/national_focus")):
+        trees[rel.rsplit("/", 1)[1][:-4]] = parse_focus_tree_text(ready_text(rel, library["numbers"]), names, {})[0]
+    return trees
+
+
 def ready_tree(library: dict, tag: str, lang: str) -> dict | None:
     """The focus tree that every country can be played with, behind the branch that some have of their own."""
     names = game_localisation(lang)
@@ -2042,7 +2059,7 @@ def ready_tree(library: dict, tag: str, lang: str) -> dict | None:
     return {"tag": tag, "label": tag, "head": head, "focuses": focuses} if focuses else None
 
 
-def ready_history(library: dict, tag: str, lang: str) -> list[dict]:
+def ready_history(library: dict, tag: str, lang: str, full: bool = False) -> list[dict]:
     """What the other countries did, day by day: [{"d": date, "t": tag, "name", "when": conditions, "do": effects}]."""
     if not (READY_MADE and any(s["id"] >= OWN_IDS for s in library["states"])):
         return []
@@ -2051,7 +2068,7 @@ def ready_history(library: dict, tag: str, lang: str) -> list[dict]:
     for _key, body in blocks_in(ready_text("history/timeline.txt", library["numbers"]), "timeline"):
         day = {k: v for k, _op, v, _sub in iter_entries(body)}
         who = day["tag"]
-        if who == tag:
+        if who == tag or ("full" in day and not full):  # some days count only while every country plays its own tree
             continue
         item = {"d": day["date"], "t": who, "name": day.get("name", ""), "when": squeeze(day.get("available", "")), "do": squeeze(day.get("effect", ""))}
         if "focus" in day:
@@ -2120,12 +2137,18 @@ def _play_library(ref: str, bundle: dict) -> dict:
         told = {rel.rsplit("/", 1)[1][:3] for rel, v in countries if v != FROM_GAME}
         countries = [(rel, v) for rel, v in countries if v != FROM_GAME or rel.rsplit("/", 1)[1][:3] not in told]
         bookmarks = [b for b in bookmarks if b[1] != FROM_GAME] or bookmarks
+    ideas = {k: v for part in read("ideas", "common/ideas", parse_ideas) for k, v in part.items()}
+    if READY_MADE:  # the ready-made focuses give spirits; a mod with ideas of its own only does not lose those
+        for rel in game_files("common/ideas"):
+            for name, idea in parse_ideas(ready_text(rel, numbers), rel).items():
+                if idea["cat"] == "country":
+                    ideas.setdefault(name, idea)
     defined = re.compile(r'\bname\s*=\s*"?([\w.\-]+)')
     tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
     return {
         "countries": countries,
         "numbers": numbers,
-        "ideas": {k: v for part in read("ideas", "common/ideas", parse_ideas) for k, v in part.items()},
+        "ideas": ideas,
         "effects": blocks("common/scripted_effects"),
         "triggers": blocks("common/scripted_triggers"),
         "characters": blocks("common/characters", "characters"),
@@ -2229,13 +2252,14 @@ def by_state(places: dict[str, dict], ground: dict[str, int]) -> dict[int, dict]
     return found
 
 
-def other_countries(ref: str, library: dict, tags: set[str], known: set[str], ground: dict[str, int]) -> tuple[dict, dict]:
-    """The start of every other country, and the armies that these name, with their templates in short."""
+def other_countries(ref: str, library: dict, tags: set[str], known: set[str], ground: dict[str, int], people: bool = False) -> tuple[dict, dict]:
+    """The start of every other country, and the armies that these name, with their templates in short.
+    people: with the characters that each of them begins with."""
     files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
     nations = {rel.rsplit("/", 1)[1][:3]: value for rel, value in
                parse_files(ref, "nation", files, lambda text, rel: parse_nation(strip_comments(text), rel))}
     nations = {t: [[date, {k: [i for i in v if i in known] if k == "ideas" else int(library["numbers"].get(str(v), v)) if k == "cap" and library["numbers"] else v
-                          for k, v in facts.items()}] for date, facts in value]
+                          for k, v in facts.items() if people or k != "men"}] for date, facts in value]
                for t, value in nations.items() if value}
     wanted = {facts[k] for value in nations.values() for _date, facts in value for k in ("oob", "sea", "air") if facts.get(k) in library["orders"]}
     armies = {}
@@ -2252,10 +2276,21 @@ def other_countries(ref: str, library: dict, tags: set[str], known: set[str], gr
     return nations, armies
 
 
-def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
+def drafts_of(tag: str, full: bool = False) -> list[Path]:
+    """The drafts that the game of a country looks into; with full those of every country."""
+    folders = (DRAFTS_DIR, EVENT_DRAFTS_DIR)
+    return sorted(p for folder in folders for p in folder.glob("*.json")) if full else [folder / f"{tag}.json" for folder in folders]
+
+
+def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False) -> dict:
+    """full: the other countries play their own trees, events and decisions too, as they do for who only watches."""
     library = play_library(ref, bundle)
-    ready = ready_tree(library, tag, lang) if READY_MADE else None
-    history = ready_history(library, tag, lang)
+    watching = tag == OBSERVER
+    full = full or watching
+    anyone = OBSERVER if full else tag
+    ready = ready_tree(library, tag, lang) if READY_MADE and not watching else None
+    trees = ready_trees(library, lang) if READY_MADE and full else {}
+    history = ready_history(library, tag, lang, full)
     own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
     start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
     if all(v == FROM_GAME for _rel, v in own):
@@ -2263,33 +2298,38 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
     if READY_MADE and not any(re.search(r"\b(corps_commander|field_marshal|navy_leader)\b", library["characters"].get(w, "")) for w in set(_WORD_RE.findall(start))):
         start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
     decisions = [d for d in library["decisions"]
-                 if meant_for(tag, d[2]) and meant_for(tag, library["categories"].get(d[0], ""))]
+                 if meant_for(anyone, d[2]) and meant_for(anyone, library["categories"].get(d[0], ""))]
     repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
-                           r"(daily|weekly|monthly)(_" + tag + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
+                           r"(daily|weekly|monthly)(_" + (TAG_PATTERN if full else tag) + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
                            r"peaceconference_ended|state_control_changed|create_faction|join_faction|guarantee)")
     on_actions = [a for a in library["onActions"] if repeating.fullmatch(a[0])]
     all_events = library["events"]
     # Events that fire by themselves in this country; the others follow once something calls them.
-    events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(tag, *ev["extra"])}
+    events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(anyone, *ev["extra"])}
 
     # The texts that can run for this country. Names found in them decide which spirits, characters
     # and scripts are sent, and what those contain can name more.
     texts = [start, *(body for _name, body in on_actions), *(" ".join(d) for d in decisions)]
-    texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if t["tag"] == tag]
-    texts += [(_read_raw(folder / f"{tag}.json") or b"").decode("utf-8", errors="replace") for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
+    texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if full or t["tag"] == tag]
+    texts += [(_read_raw(p) or b"").decode("utf-8", errors="replace") for p in drafts_of(tag, full)]
     texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
-    texts += [json.dumps([ready, history], ensure_ascii=False)] if READY_MADE else []
+    texts += [json.dumps([ready, trees, history], ensure_ascii=False)] if READY_MADE else []
     # Laws, designers and advisors can be hired without any script naming them.
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
     hired = {name: idea for name, idea in library["ideas"].items()
-             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(tag, idea["body"])}
+             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(anyone, idea["body"])}
     guis = {}
     for name, body in library["guis"].items():
         parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
-        if parts.get("context_type", "") in OWN_WINDOWS and meant_for(tag, f"allowed = {{ {parts.get('visible', '')} }}"):
+        if not watching and parts.get("context_type", "") in OWN_WINDOWS and meant_for(tag, f"allowed = {{ {parts.get('visible', '')} }}"):
             guis[name] = body
     windows = pick_windows(ref, bundle, guis)
     texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
+    tags = {s["owner"] for s in library["states"]}
+    if full:  # whoever leads or advises any of them
+        files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
+        texts += [" ".join(n for _date, facts in value for n in facts.get("men", ())) for _rel, value in
+                  parse_files(ref, "nation", files, lambda text, rel: parse_nation(strip_comments(text), rel))]
     kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts")
     picked: dict[str, dict] = {kind: {} for kind in kinds}
     picked["ideas"].update(hired)
@@ -2316,16 +2356,17 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
     placed = lambda o: {**o, "at": by_state(o["at"], ground)}
     orders = {rel.rsplit("/", 1)[1][:-4]: placed(value) for rel, value in orders.items()}
     equipment = library["equipment"]
-    tags = {s["owner"] for s in library["states"]} | (words & library["tags"].keys()) | {tag}
-    kept = {name for name, idea in library["ideas"].items() if idea["law"] and name in hired or READY_MADE and idea["cat"] == "country"}
-    nations, armies = other_countries(ref, library, tags - {tag}, kept, ground)
-    if READY_MADE:  # the spirits that the others begin with
+    tags = tags | (words & library["tags"].keys()) | {tag}
+    kept = {name for name, idea in library["ideas"].items() if idea["law"] and name in hired or (READY_MADE or full) and idea["cat"] == "country"}
+    nations, armies = other_countries(ref, library, tags - {tag}, kept, ground, people=full)
+    if READY_MADE or full:  # the spirits that the others begin with
         spirits = {i for value in nations.values() for _date, facts in value for i in facts.get("ideas", ())}
         picked["ideas"].update((i, library["ideas"][i]) for i in spirits - picked["ideas"].keys())
         words |= spirits
     names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
+    names |= {facts["faction"] for value in nations.values() for _date, facts in value if facts.get("faction")}
     names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
-    names |= {d[0] for d in decisions} | {name for name, _date in library["bookmarks"]}
+    names |= {d[0] for d in decisions} | {name for name, *_rest in library["bookmarks"]}
     names |= {*slots, *library["ideaTags"], *library["buildings"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
     names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
     techs = library["techs"]
@@ -2360,12 +2401,13 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
             if text := game_loc.get("WORLD_" + name.replace(" ", "_")):
                 loc.setdefault(name, text)
     flags = [rel for rel in game_files("gfx/flags") + [rel for rel in bundle["files"] if rel.startswith("gfx/flags/")]
-             if rel.count("/") == 2 and rel.rsplit("/", 1)[1].startswith(tag)]
+             if rel.count("/") == 2 and (rel.rsplit("/", 1)[1][:3] in tags if full else rel.rsplit("/", 1)[1].startswith(tag))]
     return {
         "tag": tag,
         "hasGame": GAME_ROOT is not None and not READY_MADE,
         "words": game_words(),
         **({"readyMade": True, "tree": ready, "history": history} if READY_MADE else {}),
+        **({"trees": trees} if full else {}),
         "map": map_info(ref, bundle, lang)["v"],
         "start": start,
         **picked,
@@ -2373,7 +2415,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
         "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
         "decisions": decisions,
         "states": library["states"],
-        "tags": sorted(tags),
+        "tags": sorted(tags - {OBSERVER}),
         "bookmarks": library["bookmarks"],
         "onActions": on_actions,
         "events": list(events.values()),
@@ -3078,11 +3120,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": f"Invalid tag: {tag}"})
                 return
             bundle = build_ref_bundle(ref, commit_key)
-            drafts = [folder / f"{tag}.json" for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
-            saved = tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in drafts)
+            full = qs.get("full", [""])[0] == "1" or tag == OBSERVER
+            saved = tuple((p.name, p.stat().st_mtime_ns if p.is_file() else 0) for p in drafts_of(tag, full))
             lang = self.language()
-            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, saved, asset_version(bundle)),
-                                  lambda: build_play_data(ref, bundle, tag, lang), cache="no-cache")
+            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, full, saved, asset_version(bundle)),
+                                  lambda: build_play_data(ref, bundle, tag, lang, full), cache="no-cache")
             return
 
         if path == "/api/countries":

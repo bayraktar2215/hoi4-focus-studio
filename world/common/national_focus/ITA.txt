@@ -49,6 +49,7 @@ focus_tree = {
 		prerequisite = { focus = ITA_new_colony }
 		available = { GER = { is_in_faction = yes has_government = fascism } is_in_faction = no }
 		bypass = { is_in_faction = yes }
+		ai_will_do = { base = 2 modifier = { factor = 0 is_historical_focus_on = yes date < 1940.6.12 } }
 		completion_reward = { GER = { add_to_faction = ITA } }
 	}
 	focus = {
@@ -59,6 +60,7 @@ focus_tree = {
 		cost = 5
 		prerequisite = { focus = ITA_albania }
 		available = { date > 1939.6.1 country_exists = GRE }
+		ai_will_do = { base = 2 }
 		completion_reward = { create_wargoal = { type = annex_everything target = GRE } }
 	}
 	focus = {
@@ -69,6 +71,7 @@ focus_tree = {
 		cost = 5
 		prerequisite = { focus = ITA_albania }
 		available = { date > 1939.6.1 country_exists = YUG }
+		ai_will_do = { base = 2 }
 		completion_reward = { create_wargoal = { type = annex_everything target = YUG } }
 	}
 	focus = {

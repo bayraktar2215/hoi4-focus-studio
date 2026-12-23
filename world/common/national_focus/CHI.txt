@@ -8,6 +8,7 @@ focus_tree = {
 		x = 36
 		y = 0
 		cost = 10
+		ai_will_do = { base = 3 }
 		completion_reward = { add_stability = 0.1 add_political_power = 60 }
 	}
 	focus = {
@@ -17,6 +18,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = CHI_new_life }
+		ai_will_do = { base = 3 }
 		completion_reward = { swap_ideas = { remove_idea = CHI_army_of_warlords add_idea = CHI_reformed_army } }
 	}
 	focus = {
@@ -28,6 +30,7 @@ focus_tree = {
 		prerequisite = { focus = CHI_new_life }
 		mutually_exclusive = { focus = CHI_united_front }
 		available = { has_war = no }
+		ai_will_do = { base = 1 modifier = { factor = 0 is_historical_focus_on = yes } }
 		completion_reward = { create_wargoal = { type = annex_everything target = PRC } create_wargoal = { type = annex_everything target = SHX } create_wargoal = { type = annex_everything target = GXC } create_wargoal = { type = annex_everything target = YUN } }
 	}
 	focus = {
@@ -48,6 +51,7 @@ focus_tree = {
 		y = 2
 		cost = 10
 		prerequisite = { focus = CHI_army_reform }
+		ai_will_do = { base = 3 }
 		completion_reward = { 5339 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 2 instant_build = yes } add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
 	}
 	focus = {
@@ -58,6 +62,7 @@ focus_tree = {
 		cost = 10
 		prerequisite = { focus = CHI_united_front }
 		available = { has_war = yes }
+		ai_will_do = { base = 3 }
 		completion_reward = { add_ideas = CHI_scorched_land_idea }
 	}
 }

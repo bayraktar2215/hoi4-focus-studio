@@ -566,6 +566,37 @@
     .pick-card:hover { border-color: var(--gold); } .pick-card b { font-size: 14px; } .pick-card small { color: var(--muted); font-size: 12px; } .pick-card span { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; } .pick-card span .ic { width: 13px; height: 13px; vertical-align: -2px; } .pick-card em { font-style: normal; color: var(--gold-2); }
     .play-news { align-self: center; max-width: min(560px, 100%); padding: 7px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--gold); border-radius: 8px; background: #181d24f2; font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .25s; pointer-events: none; } .play-news.on { opacity: 1; } .play-news:not(.on) { visibility: hidden; transition: opacity .25s, visibility 0s .25s; } .play-news:empty { display: none; } .play-news small { color: var(--muted); margin-right: 8px; }
 
+    /* Watching: the world in one bar, and great moments. */
+    .play-dock #play-cam, .play-dock #play-supers { display: none; }
+    [data-watch] .play-dock :is(#play-cam, #play-supers) { display: inline-flex; }
+    [data-watch] .play-dock :is(#play-ai, #play-decisions, #play-gov, #play-economy, #play-screens) { display: none; }
+    .hud-power { border-color: #54472a80; padding: 2px 10px 2px 8px; } .hud-power .hud-flag { width: 34px; height: 23px; font-size: 10.5px; border-color: rgba(8,11,15,.55); text-shadow: 0 1px 1px rgba(0,0,0,.6); }
+    .hud-power.on { background: var(--gold-bg); border-color: var(--gold); } .hud-power.gone { opacity: .55; } .hud-sep { flex: none; width: 1px; margin: 5px 5px; background: #54472a; }
+    .hud-power b { display: block; max-width: 116px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hud-power small .ic { width: 11px; height: 11px; vertical-align: -1.5px; }
+    .side { display: grid; grid-template-columns: 1fr auto 1fr; gap: 3px 10px; align-items: start; font-size: 12.5px; } .side > :nth-child(3n) { text-align: right; } .side > :nth-child(3n+2) { color: var(--muted); text-align: center; font-size: 11.5px; } .side b { font-size: 13.5px; } .side small { color: var(--muted); display: block; } .side > :nth-child(3n) .owner { flex-direction: row-reverse; }
+    .chart { position: relative; } .chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; } .chart text { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; } .chart .end { fill: var(--soft); font-weight: 600; }
+    .chart-tip { position: absolute; top: 4px; padding: 6px 9px; border: 1px solid var(--line-2); border-radius: 7px; background: #14191ff5; font-size: 11.5px; line-height: 1.5; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; } .chart-tip div { display: flex; align-items: center; gap: 6px; } .chart-tip b { margin-left: auto; padding-left: 10px; }
+    .chart-tip i, .legend .key { width: 12px; height: 3px; border-radius: 2px; display: inline-block; flex: none; } .legend .key { margin: 0 6px 3px 0; }
+    .rank { display: grid; grid-template-columns: minmax(0, 1fr) 46px 46px 56px; gap: 2px 6px; align-items: center; font-size: 12.5px; font-variant-numeric: tabular-nums; } .rank > .head { color: var(--muted); font-size: 11px; } .rank > :not(:first-child, button) { text-align: right; }
+    .rank > button { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 6px 7px; border: 1px solid transparent; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rank > button:hover { background: var(--raised); } .rank > button > span:not(:first-child) { text-align: right; } .rank > button.gone { opacity: .5; } .rank .owner { min-width: 0; } .rank small { color: var(--muted); }
+
+    .play-super { position: absolute; inset: 0; z-index: 46; display: flex; align-items: safe center; justify-content: center; padding: 14px; overflow-y: auto; background: radial-gradient(ellipse at center, rgba(6,8,11,.42), rgba(6,8,11,.86)); animation: super-in .3s ease-out; }
+    .play-super.hidden { display: none; }
+    .super-card { position: relative; width: min(860px, 100%); flex: none; overflow: hidden; border: 1px solid #7d6737; border-radius: 12px; background: #12100c; box-shadow: 0 0 0 1px rgba(8,11,15,.9), 0 30px 90px rgba(0,0,0,.75), 0 0 80px color-mix(in srgb, var(--c) 34%, transparent); animation: super-card .55s cubic-bezier(.2,.9,.25,1); outline: none; }
+    .super-pic { position: relative; aspect-ratio: 16 / 7; overflow: hidden; background: #0b0d10; } .super-pic canvas, .super-pic img { width: 100%; height: 100%; object-fit: cover; display: block; animation: super-zoom 14s linear both; }
+    .super-pic::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(180deg, transparent, #12100c); }
+    .super-text { position: relative; margin-top: -58px; padding: 0 26px 4px; text-align: center; } .super-date { display: inline-flex; align-items: center; gap: 9px; color: var(--gold-2); font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+    .super-date .hud-flag { width: 36px; height: 24px; font-size: 11px; letter-spacing: 0; text-shadow: 0 1px 1px rgba(0,0,0,.6); }
+    .super-text h2 { margin: 7px 0 9px; font: 700 clamp(25px, 4.6vw, 42px)/1.12 Georgia, 'Times New Roman', serif; color: #f6ecd2; text-shadow: 0 2px 14px rgba(0,0,0,.9); text-wrap: balance; } .super-text p { margin: 0 auto; max-width: 60ch; font-size: 14.5px; line-height: 1.55; color: #d9cfb8; white-space: pre-line; max-height: 30vh; overflow-y: auto; }
+    .super-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 15px 20px 18px; } .super-foot .btn-primary { min-width: 132px; }
+    .super-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform-origin: 0 0; animation: super-bar linear both; } .super-card:is(:hover, :focus-within:not(:focus)) .super-bar { animation-play-state: paused; }
+    @keyframes super-in { from { opacity: 0; } } @keyframes super-card { from { opacity: 0; transform: translateY(18px) scale(.965); } } @keyframes super-zoom { from { transform: scale(1); } to { transform: scale(1.09); } } @keyframes super-bar { from { transform: scaleX(0); } }
+    @media (prefers-reduced-motion: reduce) { .play-super, .super-card, .super-pic canvas, .super-pic img { animation: none; } }
+    .moment { display: grid; grid-template-columns: 96px 1fr; gap: 2px 11px; align-items: center; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; } .moment:hover { border-color: var(--gold); }
+    .moment img, .moment .blank { grid-row: 1 / 3; width: 96px; height: 42px; object-fit: cover; border-radius: 5px; background: #0f1318; } .moment b { align-self: end; line-height: 1.25; } .moment small { align-self: start; color: var(--muted); }
+    .pick-watch { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; width: 100%; margin-top: 14px; padding: 13px 16px; border: 1px solid #7d6737; border-radius: 11px; background: linear-gradient(100deg, #3a2f18, #1d1f22 62%); color: inherit; font: inherit; text-align: left; cursor: pointer; } .pick-watch:hover { border-color: var(--gold); }
+    .pick-watch > .ic { width: 30px; height: 30px; color: var(--gold-2); grid-row: 1 / 3; } .pick-watch b { font-size: 15px; } .pick-watch small { color: var(--soft); font-size: 12.5px; line-height: 1.4; } .pick-watch .btn { grid-row: 1 / 3; grid-column: 3; pointer-events: none; }
+
     /* The map of states. */
     .map-view { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #121a23; }
     .map-view.hidden { display: none; } [data-tab="play"] .map-view:not(.hidden) ~ .bottom-bar .map-tools { display: none; }
@@ -643,6 +674,7 @@
       .play-dock #play-toggle { min-width: 0; } .play-dock #play-date { flex: 1.6 1 0; min-width: 0; padding: 6px 0 4px; } #play-date b { font-size: 12px; }
       .play-dock .break { display: block; flex-basis: 100%; height: 0; } .dock .speed button { width: 13px; }
       .map-view .screen-head { padding: 7px 8px; } .map-key { padding: 0 8px; } #map-in, #map-out { display: none; }
+      .super-text { padding: 0 16px 2px; margin-top: -40px; } .super-foot { padding: 12px 14px 16px; } .pick-watch { grid-template-columns: auto 1fr; } .pick-watch .btn { display: none; }
       .play-now { width: 100%; } [data-tab="play"] .toast { bottom: 188px; }
       .tool-banner { width: calc(100% - 16px); top: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; } .tool-banner span { flex: 1 1 60%; }
     }
@@ -656,6 +688,11 @@
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.8v.1"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><circle cx="6.5" cy="16" r="4"/><circle cx="17.5" cy="16" r="4"/><path d="M10.5 15.5c.9-.8 2.1-.8 3 0M3 14l2.2-8.2A2 2 0 0 1 7.1 4.3h1.2a1.7 1.7 0 0 1 1.7 1.7V14M21 14l-2.2-8.2a2 2 0 0 0-1.9-1.5h-1.2A1.7 1.7 0 0 0 14 6v8"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="M15.5 10.5l6-3.2v9.4l-6-3.2"/></symbol>
+  <symbol id="i-burst" viewBox="0 0 24 24"><path d="M12 2.5l2 5.3 5-2.7-2.3 5.2 5 2-5.2 1.9 2.3 5.2-5.2-2.3L12 21.5l-1.6-4.4-5.2 2.3 2.3-5.2-5.2-1.9 5-2L5 5.1l5 2.7z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12.5 19V5L7.5 9.5zM16 9a4.2 4.2 0 0 1 0 6M18.7 6.3a8 8 0 0 1 0 11.4"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12.5 19V5L7.5 9.5zM16.5 9.5l5 5M21.5 9.5l-5 5"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.4 3 3.4 15 0 18M12 3c-3.4 3-3.4 15 0 18"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></symbol>
   <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5M3.5 4.5v5h5M4 13a8 8 0 0 0 14.3 4l2.2-2.5M20.5 19.5v-5h-5"/></symbol>
@@ -750,6 +787,7 @@
         <button id="play-src-draft" class="btn" type="button" title="Taslağındaki odakları ve eventleri oyna"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span class="lbl">Taslak</span></button>
         <button id="play-src-mod" class="btn" type="button" title="Moddaki ağacı oyna"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="lbl">Mod</span></button>
         <button id="play-src-world" class="btn" type="button" title="Bu ülkeyi stüdyonun hazır odak ağacıyla oyna" hidden><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Hazır</span></button>
+        <button id="play-src-watch" class="btn" type="button" title="Gözlemci: bütün ülkeleri yapay zekâ oynar, sen izlersin" hidden><svg class="ic" aria-hidden="true"><use href="#i-watch"/></svg><span class="lbl">Gözlemci</span></button>
       </div>
       <button id="play-new" class="btn btn-icon" type="button" data-on="play" title="Baştan başla veya başlangıç tarihini değiştir"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg><span class="lbl">Yeni Oyun</span></button>
       <div id="src-group" class="group" data-on="ref icons events play">
@@ -873,7 +911,9 @@
           <button id="play-gov" class="btn" type="button" title="Danışmanlar, yasalar ve tasarımcılar"><svg class="ic" aria-hidden="true"><use href="#i-council"/></svg><span class="lbl">Hükümet</span></button>
           <button id="play-economy" class="btn" type="button" title="İnşaat, üretim, ordu ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
           <button id="play-screens" class="btn" type="button" title="Modun kendi açılır ekranları" hidden><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg><span class="lbl">Ekranlar</span><span class="badge"></span></button>
+          <button id="play-cam" class="btn" type="button" aria-pressed="true" title="Kamera olayların ve cephelerin peşinden gitsin (C)"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span class="lbl">Kamera</span></button>
           <button id="play-world" class="btn" type="button" title="Savaşlar, ülkeler, diplomasi ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
+          <button id="play-supers" class="btn" type="button" title="Dönüm noktaları ve ayarları"><svg class="ic" aria-hidden="true"><use href="#i-burst"/></svg><span class="lbl">Süper</span></button>
           <button id="play-log" class="btn" type="button" title="Olan biten ve zaman çizelgesi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Günlük</span></button>
           <button id="play-report" class="btn" type="button" title="Eksikler, varsayımlar ve toplu deneme"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span class="lbl">Rapor</span><span class="badge warn"></span></button>
         </div>
@@ -894,6 +934,8 @@
     <!-- AN EVENT OF THE RUNNING GAME -->
     <div id="play-pick" class="play-pick hidden" data-on="play" role="dialog" aria-label="Ülke seç"></div>
     <div id="play-event" class="play-event hidden" data-on="play"></div>
+    <!-- A GREAT MOMENT -->
+    <div id="play-super" class="play-super hidden" data-on="play"></div>
 
     <!-- EVENTS DRAFT & VIEWER -->
     <div id="events-view" class="gallery-view hidden">
@@ -993,11 +1035,13 @@
       <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Stüdyonun hesaplayamadığı koşulların cevabını sen seçersin; eksikler Rapor düğmesinde listelenir.</p>
       <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı, üretimi, orduyu ve araştırmayı açar. Haritada (M) eyaletlere dokunup sahibini, yapılarını ve kaynaklarını görür, oraya bina dikersin. Modun kendi pencereleri Ekranlar düğmesindedir. Bütün bu işleri bilgisayara da bırakabilirsin.</p>
       <p>Savaşlar eyalet eyalet hesaplanır: tümenler haritada durur, ikmal alır, saldırır ve geri çekilir. Teslim olan ülkenin topraklarını barış masasında paylaşırsın. Haritanın Savaş görünümünde önce tümenine, sonra Emir ver düğmesine ve hedefe dokunursun ya da işi generallere bırakırsın. Cepheler ve diplomasi Dünya düğmesindedir.</p>
-      <p>Öteki ülkeler de ittifak kurar ve savaşır, ama kendi odak ağaçlarını oynamaz. Uçaklar ve gemiler tek tek değil, bölge bölge hesaplanır.</p>
+      <p>Ülke seçme ekranındaki <strong>Gözlemci modu</strong> hiçbir ülkeyi sana vermez: herkesi yapay zekâ oynar, sen haritadan izlersin. <strong>Kamera</strong> (<kbd>C</kbd>) olayların peşinden gider. Büyük dönüm noktaları <strong>süper event</strong> penceresiyle gelir. Pencereyi <kbd>Boşluk</kbd> geçer, <kbd>Esc</kbd> hepsini kapatır.</p>
+      <p>Bir ülke seçtiğinde ötekiler yalnızca ittifak kurar, üretir ve savaşır. <strong>Tam yapay zekâ</strong> açıkken kendi odaklarını, eventlerini ve kararlarını da oynarlar. Uçaklar ve gemiler tek tek değil, bölge bölge hesaplanır.</p>
       <p>Dünya düğmesinde Hava, Deniz ve Komutanlar sayfaları da vardır: uçakları ve filoyu bölgelere kendin dağıtabilir, komutan atayabilirsin. Doktrinler Ekonomi düğmesindedir; savaşta ve tatbikatta kazandığın tecrübeyle alınır. Tanklar, gemiler ve uçaklar yakıt harcar, yakıt petrolden üretilir.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Gözlemci modunda kamerayı aç, kapat</td></tr>
         <tr><td>Çift tıkla</td><td>Alınabilir odağı hemen başlat</td></tr>
         <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Açık eventin seçeneğini seç</td></tr>
         <tr><td><kbd>W A S D</kbd></td><td>Haritada gez</td></tr>
@@ -1836,7 +1880,7 @@
     const c = f.cost;
     return c === undefined || c === null || c === '' || !Number.isFinite(Number(c)) ? 5 : Number(c);
   };
-  const daysOf = (f) => { const own = state.tab === 'play' && play.game && play.game.byId.get(f.id); return own ? own.days : Math.round(costOf(f) * 7); };  // a mod can change how long a focus takes
+  const daysOf = (f) => { const own = state.tab === 'play' && playedFocus(f.id); return own ? own.days : Math.round(costOf(f) * 7); };  // a mod can change how long a focus takes
   const deepCopy = (o) => JSON.parse(JSON.stringify(o));
 
   // A focus as the server parses it from the mod -> a draft node, keeping everything it contains.
@@ -1876,7 +1920,7 @@
   })();
   place.views = Object(place.views);
   place.sections = Object(place.sections);  // which parts of the side panel are open
-  const viewKey = () => (state.tab === 'play' ? `play:${playKey()}` : state.tab === 'edit' ? `draft:${state.draftTag}` : `mod:${state.refTag}`);
+  const viewKey = () => (state.tab === 'play' ? `play:${playKey()}${watching() ? `:${play.eye}` : ''}` : state.tab === 'edit' ? `draft:${state.draftTag}` : `mod:${state.refTag}`);
   let shownView = '';   // the tree the camera belongs to; differs from viewKey() while switching
   let placeTimer = 0;
 
@@ -1890,7 +1934,8 @@
     clearTimeout(placeTimer);
     placeTimer = setTimeout(() => {
       for (const k of ['tab', 'source', 'sourceRef', 'sourceCountry', 'draftTag', 'evTag']) place[k] = state[k];
-      place.play = [play.src, play.tag, play.speed];
+      place.play = [play.src, play.tag, play.speed, play.eye];
+      place.moments = play.show;
       try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (_) { /* storage full */ }
     }, 300);
   }
@@ -1905,9 +1950,10 @@
     state.refTag = state.sourceCountry[state.source];
     if (isTag(place.draftTag)) state.draftTag = place.draftTag;
     if (isTag(place.evTag)) state.evTag = place.evTag;
+    Object.assign(play.show, place.moments);
     if (Array.isArray(place.play)) {
-      const [src, tag, speed] = place.play;
-      Object.assign(play, { src: ['draft', 'world'].includes(src) ? src : 'mod', tag: String(tag || ''), speed: SPEEDS[speed] ? speed : 2 });
+      const [src, tag, speed, eye] = place.play;
+      Object.assign(play, { src: ['draft', 'world', 'watch'].includes(src) ? src : 'mod', tag: String(tag || ''), speed: SPEEDS[speed] ? speed : 2, eye: isTag(eye) ? eye : '' });
       drawSpeed();
     }
   }
@@ -2014,7 +2060,7 @@
   }
 
   // Branches the player cannot see yet take no part in the view.
-  const visibleNodes = () => (state.tab === 'play' && play.game ? play.nodes.filter(n => { const f = play.game.byId.get(n.id); return !f || play.shown[f.i] !== 'hidden'; }) : getActiveNodes());
+  const visibleNodes = () => (state.tab === 'play' && play.game ? play.nodes.filter(n => { const f = playedFocus(n.id); return !f || play.shown[f.i] !== 'hidden'; }) : getActiveNodes());
 
   function treeBounds(nodes = visibleNodes()) {
     if (!nodes.length) return null;
@@ -2055,7 +2101,7 @@
     mm = { k, x: w / 2 - (box.x0 + box.x1) / 2 * k, y: h / 2 - (box.y0 + box.y1) / 2 * k };
     for (const f of nodes) {
       const p = toPx(f.x, f.y), on = f.id === state.selectedId || state.multiIds.has(f.id);
-      const played = state.tab === 'play' && play.game && play.game.byId.get(f.id);
+      const played = state.tab === 'play' && playedFocus(f.id);
       c.fillStyle = on ? '#fff' : played ? PLAY_COLORS[play.shown[played.i]] || '#5b6777' : state.tab === 'edit' ? catObj(f.cat).color : '#8d9bb0';
       c.globalAlpha = on ? 1 : 0.8;
       c.fillRect(p.x * k + mm.x, p.y * k + mm.y, Math.max(2, CARD_W * k), Math.max(2, CARD_H * k));
@@ -2583,7 +2629,7 @@
     $('clone-tree-btn').disabled = isEdit || !nodes.length;
 
     const box = $('empty-state');
-    if (state.tab === 'play' && (nodes.length || (play.src === 'world' && play.tag)) && !play.game) {
+    if (state.tab === 'play' && (nodes.length || (treeless() && play.tag)) && !play.game) {
       box.style.display = 'flex';
       box.innerHTML = play.error ? `${ic('close')}<div>${T('Oyun hazırlanamadı: {0}', escapeHtml(play.error))}</div><button id="empty-btn" class="btn btn-primary" type="button">${T('Tekrar dene')}</button>` : `${ic('sync')}<div>${T('Ülke, eventler ve kararlar okunuyor...')}</div>`;
       if (play.error) $('empty-btn').addEventListener('click', openPlay);
@@ -3618,7 +3664,8 @@
 
   // === TABS AND COUNTRIES ===
   function setCountry(tab, tag) {
-    if (tab === 'play') choosePlay(sourceFor(tag), tag);
+    if (tab === 'play' && watching()) lookAt(tag);
+    else if (tab === 'play') choosePlay(sourceFor(tag), tag);
     else if (tab === 'edit') {
       if (tag === state.draftTag) return;
       state.draftTag = tag;
@@ -3650,10 +3697,11 @@
     if (state.tab === 'play') {
       const all = [...new Set([...tags, ...Object.keys(state.drafts).filter(t => isPlayable(state.drafts[t]))])].sort();
       const names = new Map(play.lands.countries.map(c => [c.tag, c.name])), rest = play.lands.countries.filter(c => !all.includes(c.tag)).map(c => c.tag);
-      if (play.tag && !all.includes(play.tag) && !rest.includes(play.tag)) rest.push(play.tag);
+      const chosen = watching() ? play.eye : play.tag;
+      if (chosen && !all.includes(chosen) && !rest.includes(chosen)) rest.push(chosen);
       const option = (t) => { const name = COUNTRY_NAMES[t] || names.get(t) || t; return `<option value="${escapeHtml(t)}">${escapeHtml(t)}${name !== t ? ` — ${escapeHtml(name)}` : ''}</option>`; };
-      countrySelect.innerHTML = rest.length ? `${play.tag ? '' : '<option value=""></option>'}${all.length ? `<optgroup label="${T('Kendi ağaçların')}">${all.map(option).join('')}</optgroup>` : ''}<optgroup label="${T('Hazır dünya')}">${rest.map(option).join('')}</optgroup>` : all.map(option).join('');
-      countrySelect.value = play.tag;
+      countrySelect.innerHTML = rest.length ? `${chosen ? '' : '<option value=""></option>'}${all.length ? `<optgroup label="${T('Kendi ağaçların')}">${all.map(option).join('')}</optgroup>` : ''}<optgroup label="${T('Hazır dünya')}">${rest.map(option).join('')}</optgroup>` : all.map(option).join('');
+      countrySelect.value = chosen;
       return;
     }
     if (!trees[state.refTag] && tags.length) state.refTag = tags[0];
@@ -3668,9 +3716,9 @@
 
   function switchTab(nextTab, opts = {}) {
     // The play tab opens with the tree that was being looked at.
-    if (nextTab === 'play' && state.tab === 'edit') choosePlay('draft', state.draftTag);
-    else if (nextTab === 'play' && state.tab === 'ref' && state.refTag) choosePlay('mod', state.refTag);
-    if (state.tab === 'play' && nextTab !== 'play') { pauseClock(); saveGame(); }
+    // Who watches goes on watching.
+    if (nextTab === 'play' && !watching()) { if (state.tab === 'edit') choosePlay('draft', state.draftTag); else if (state.tab === 'ref' && state.refTag) choosePlay('mod', state.refTag); }
+    if (state.tab === 'play' && nextTab !== 'play') { closeMoments(); pauseClock(); saveGame(); }
     state.tab = nextTab;
     document.body.dataset.tab = nextTab;
     rememberPlace();
@@ -4158,12 +4206,21 @@
     tree: null, begin: null, told: 0,                    // the ready-made tree; how a new game starts; the news shown so far
     screens: null, screen: '',                           // the mod's windows that are open now, and the one shown
     seed: 1, study: null, workers: [], progress: 0,
+    trees: [], full: false, mine: true,                  // the trees of all countries; whether the others play them, and with the drafts in them
+    eye: '', rush: 0, cam: true, camAt: 0, camOn: null, chart: [], metric: 0, probe: -1, sight: null,      // watching: the country looked at, the camera, the figures of every month
+    moments: [], moment: null, onwards: false, momentAt: 0, show: { level: 'all', sound: true },              // great moments that wait for their window
   };
+  const OBSERVER = 'Z0Z';                                // as in sim.js and server.py: nobody is played
+  const watching = () => play.src === 'watch';
+  const treeless = () => play.src === 'world' || watching();                    // the server gives the tree, or everybody has one
+  const seen = () => (watching() ? play.eye : play.game.tag);                   // whose tree is shown
+  const grove = () => (watching() ? play.game.treeOf(play.eye) : play.game);
+  function playedFocus(id) { return play.game ? grove().byId.get(id) : undefined; }
   const SPEEDS = [3, 8, 20, 60, 250];                    // days per second
-  const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event'), playScreen = $('play-screen');
+  const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event'), playScreen = $('play-screen'), playSuper = $('play-super');
   const playKey = () => `${play.src}:${play.tag}`;
   const treeIn = (src, tag) => (src === 'draft' ? state.drafts[tag] : src === 'mod' ? state.refData.trees[tag] : null);
-  const playTree = () => (play.src === 'world' ? play.tree : treeIn(play.src, play.tag));
+  const playTree = () => (play.src === 'world' ? play.tree : watching() ? null : treeIn(play.src, play.tag));
   const isPlayable = (tree) => Boolean(tree && (tree.nodes || tree.focuses || []).length);
   // What a country is played with: as now, else with the tree of the mod or of a draft, else with the ready-made one.
   const sourceFor = (tag) => [play.src, 'mod', 'draft'].find(src => isPlayable(treeIn(src, tag))) || (CFG.readyWorld ? 'world' : play.src);
@@ -4192,15 +4249,17 @@
   // What the game is built from. When it changes, the running game goes on with the new version.
   const playSign = () => {
     const stamp = (d) => (d ? d.updatedAt || 0 : 0);
-    return [playKey(), state.ref, ...(play.src === 'draft' ? [stamp(playTree()), ...Object.values(state.evDrafts).map(stamp)] : [])].join('|');
+    return [playKey(), state.ref, ...(play.src === 'draft' ? [stamp(playTree())] : []), ...(play.full && play.mine ? Object.values(state.drafts).map(stamp) : []), ...(play.src === 'draft' || (play.full && play.mine) ? Object.values(state.evDrafts).map(stamp) : [])].join('|');
   };
 
-  function choosePlay(src, tag) {
-    if (play.src === src && play.tag === tag) return;
+  function choosePlay(src, tag, anew = false) {
+    if (play.src === src && play.tag === tag && !anew) return;
+    closeMoments();
     pauseClock();
     saveGame();
     stopStudy();
-    Object.assign(play, { src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
+    if (src === 'watch') { play.eye = isTag(play.tag) && play.tag !== OBSERVER ? play.tag : ''; Object.assign(atlas, { mode: 'owner', chosen: false }); }
+    Object.assign(play, { trees: [], full: src === 'watch', mine: true, chart: [], sight: null, camOn: null, src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
     play.plan.clear();
   }
 
@@ -4222,7 +4281,7 @@
 
   /* ----- choosing a country */
 
-  const pick = { date: '', history: true, find: '' };
+  const pick = { date: '', history: true, full: false, mine: true, find: '' };
   const IDEAS_OF_STATE = { democratic: T('Demokrasi'), communism: T('Komünizm'), fascism: T('Faşizm'), neutrality: T('Tarafsızlık') };
   const threeOf = (date) => date.split('.').slice(0, 3).map(Number);
   function openPick() {
@@ -4232,6 +4291,8 @@
     pick.find = '';
     $('play-pick').innerHTML = `<div class="pick-head"><h2>${T('Ülke seç')}</h2><div class="seg" role="group" aria-label="${T('Başlangıç tarihi')}" id="pick-dates"></div>
       <label class="switch" title="${T('Öteki ülkeler 1936-1942 arasında tarihte yaptıklarını yapar. Kapalıyken kendi yollarını çizerler.')}"><input type="checkbox" id="pick-history" ${pick.history ? 'checked' : ''} />${T('Tarihî gidişat')}</label>
+      <label class="switch" title="${T('Öteki ülkeler de kendi odaklarını, eventlerini ve kararlarını oynar. Kapalıyken yalnızca savaşır, üretir ve ittifak kurarlar.')}"><input type="checkbox" id="pick-full" ${pick.full ? 'checked' : ''} />${T('Tam yapay zekâ')}</label>
+      ${Object.keys(state.drafts).some(t => isPlayable(treeIn('draft', t))) ? `<label class="switch" title="${T('Yapay zekâ taslağı olan ülkeleri taslağındaki ağaçla oynar.')}"><input type="checkbox" id="pick-mine" ${pick.mine ? 'checked' : ''} />${T('Taslaklarım da oynasın')}</label>` : ''}
       <input class="input" type="search" id="pick-find" placeholder="${T('Ülke ara')}" aria-label="${T('Ülke ara')}" autocomplete="off" />
       <button id="pick-close" class="btn btn-icon" type="button" title="${T('Kapat')}" aria-label="${T('Kapat')}">${ic('close')}</button></div><div class="pick-list"></div>`;
     $('play-pick').classList.remove('hidden');
@@ -4256,31 +4317,32 @@
     const here = countries.filter(c => c.at[pick.date]), size = (c) => c.at[pick.date][2] + c.at[pick.date][3] + c.at[pick.date][4], sorted = [...here].sort((a, b) => size(b) - size(a));
     const great = sorted.slice(0, 7), rest = sorted.slice(7), part = (label, list) => { const cards = list.map(([src, tag]) => card(src, tag)).join(''); return cards ? `<h3>${label}</h3><div class="pick-grid">${cards}</div>` : ''; };
     const world = (list) => list.map(c => ['world', c.tag]);
-    box.lastElementChild.innerHTML = part(T('Kendi ağaçların'), own) + part(T('Büyük devletler'), world(great)) + part(T('Kendi odak dalı olanlar'), world(rest.filter(c => c.own))) + part(T('Öteki ülkeler'), world(rest.filter(c => !c.own)))
+    const watch = find ? '' : `<button class="pick-watch" type="button" data-src="watch" data-tag="${OBSERVER}">${ic('watch')}<b>${T('Gözlemci modu')}</b><span class="btn btn-primary">${ic('play')}${T('İzle')}</span><small>${T('Hiçbir ülkeyi oynamazsın. Bütün ülkelerin odaklarını, kararlarını, ordularını ve savaşlarını yapay zekâ yönetir; sen haritadan izlersin.')}</small></button>`;
+    box.lastElementChild.innerHTML = watch + part(T('Kendi ağaçların'), own) + part(T('Büyük devletler'), world(great)) + part(T('Kendi odak dalı olanlar'), world(rest.filter(c => c.own))) + part(T('Öteki ülkeler'), world(rest.filter(c => !c.own)))
       || `<div class="note-box" style="margin-top:16px;">${play.landsOf && !countries.length && CFG.readyWorld ? T('Ülkeler okunuyor...') : T('Bulunamadı')}</div>`;
   }
   $('play-pick').addEventListener('input', (e) => {
     if (e.target.id === 'pick-find') { pick.find = e.target.value; drawPick(); }
-    if (e.target.id === 'pick-history') pick.history = e.target.checked;
+    if (['pick-history', 'pick-full', 'pick-mine'].includes(e.target.id)) pick[e.target.id.slice(5)] = e.target.checked;
   });
   $('play-pick').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'pick-close') { closePick(); return; }
     if (b.dataset.date) { pick.date = b.dataset.date; drawPick(); return; }
-    const { src, tag } = b.dataset, key = `${PLAY_STORE}${src}:${tag}`;
+    const { src, tag } = b.dataset, key = `${PLAY_STORE}${src}:${tag}`, watch = src === 'watch';
     let old = null;
     try { old = JSON.parse(localStorage.getItem(key)); } catch (_) { /* storage blocked */ }
     if (old) {
-      const answer = await ask(b.querySelector('b').textContent, old.now ? T('Bu ülkenin {0} tarihinde kalan bir oyunu var.', dateText(...threeOf(old.now))) : T('Bu ülkenin süren bir oyunu var.'),
+      const answer = await ask(b.querySelector('b').textContent, watch && old.now ? T('{0} tarihinde kalan bir dünyan var.', dateText(...threeOf(old.now))) : old.now ? T('Bu ülkenin {0} tarihinde kalan bir oyunu var.', dateText(...threeOf(old.now))) : T('Bu ülkenin süren bir oyunu var.'),
         [{ label: T('Vazgeç'), value: null }, { label: T('Baştan başla'), value: 'new' }, { label: T('Sürdür'), value: 'old', cls: 'btn-primary' }]);
       if (!answer) return;
       if (answer === 'old') { closePick(); choosePlay(src, tag); switchTab('play'); return; }
     }
-    const begin = { start: threeOf(pick.date || '1936.1.1').join('.'), history: pick.history };
+    const begin = { start: threeOf(pick.date || '1936.1.1').join('.'), history: pick.history, full: pick.full || watch, mine: pick.mine };
     closePick();
-    if (play.src === src && play.tag === tag && play.game) { restart(begin); return; }
-    choosePlay(src, tag);
+    if (play.src === src && play.tag === tag && play.game && play.full === begin.full && (!play.full || play.mine === begin.mine)) { restart(begin); return; }
+    choosePlay(src, tag, true);
     try { localStorage.removeItem(key); } catch (_) { /* storage blocked */ }
     play.begin = begin;
     switchTab('play');
@@ -4288,7 +4350,8 @@
 
   async function openPlay() {
     readLands();
-    if (play.src !== 'world' && !isPlayable(playTree())) {
+    if (watching() && !CFG.readyWorld && !Object.keys(state.refData.trees).length && !state.loading) choosePlay('mod', '');
+    if (!treeless() && !isPlayable(playTree())) {
       const other = play.src === 'draft' ? 'mod' : 'draft', tree = other === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag];
       if (isPlayable(tree)) choosePlay(other, play.tag);
       else if (!state.loading && !play.tag) {
@@ -4300,23 +4363,30 @@
     press($('play-src-draft'), play.src === 'draft');
     press($('play-src-mod'), play.src === 'mod');
     press($('play-src-world'), play.src === 'world');
+    press($('play-src-watch'), watching());
+    if (watching()) document.body.dataset.watch = ''; else delete document.body.dataset.watch;
+    const here = watching() ? play.eye : play.tag;
     $('play-src-world').hidden = !CFG.readyWorld;
-    $('play-src-world').disabled = !isTag(play.tag);
-    $('play-src-draft').disabled = !isPlayable(state.drafts[play.tag]);
-    $('play-src-mod').disabled = !isPlayable(state.refData.trees[play.tag]);
+    $('play-src-watch').hidden = false;
+    $('play-src-world').disabled = !isTag(here);
+    $('play-src-draft').disabled = !isPlayable(state.drafts[here]);
+    $('play-src-mod').disabled = !isPlayable(state.refData.trees[here]);
+    countrySelect.title = watching() ? T('Bakılan ülke') : '';
+    const from = play.before || (play.game ? null : savedGame()), how = from || play.begin;
+    if (how) Object.assign(play, { full: watching() || Boolean(how.full), mine: how.mine !== false });
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
     const request = ++play.request;
     if (play.game) play.before = packGame();  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
-    Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || play.src === 'world' || state.loading, nodes: playNodes(), shown: [], study: null });
+    Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || treeless() || state.loading, nodes: watching() ? [] : playNodes(), shown: [], study: null });
     renderTree();
-    if (state.loading || (!play.nodes.length && play.src !== 'world')) return;     // showMod() calls again
+    if (state.loading || (!play.nodes.length && !treeless())) return;     // showMod() calls again
     try {
       // The server looks at the drafts to find out which spirits and texts the country needs.
       await Promise.all([draftStore.saveNow(), eventStore.saveNow()]);
-      const [res] = await Promise.all([fetch(`/api/play?ref=${encodeURIComponent(state.ref)}&tag=${encodeURIComponent(playCountry())}`), loadSim()]);
+      const [res] = await Promise.all([fetch(`/api/play?ref=${encodeURIComponent(state.ref)}&tag=${encodeURIComponent(playCountry())}${play.full ? '&full=1' : ''}`), loadSim()]);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (request !== play.request) return;
@@ -4326,31 +4396,33 @@
       const past = kept ? points.filter(p => p.day <= play.game.world.day) : [];
       if (past.length > 1) Object.assign(play, { points: past, cut: past.length });
       Object.assign(play, { sign, mod: state.refData, before: null });
+      if (watching()) startWatching();
     } catch (e) {
       if (request !== play.request) return;
       play.error = e.message;
     }
     play.loading = false;
     if (state.tab !== 'play') return;
-    if (play.src === 'world') { renderTree(); showView(); return; }
+    if (treeless()) { if (watching()) populateCountrySelect(); renderTree(); showView(); return; }
     renderStatus(play.nodes);  // the cards are there already
     dressTree();
     renderCardsHighlight();
   }
 
   function playNodes() {
+    if (watching()) return nodesOf(play.eye);
     const tree = playTree();
     if (!tree) return [];
-    return play.src !== 'draft' ? tree.focuses : tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
+    return play.src !== 'draft' ? tree.focuses : draftNodes(tree);
   }
 
   function buildGame(data, before) {
-    const events = new Map(data.events.map(e => [e.id, e])), tree = playTree();
-    if (play.src === 'draft') for (const d of Object.values(state.evDrafts)) for (const e of d.events || []) events.set(e.id, e);
+    const events = new Map(data.events.map(e => [e.id, e])), tree = playTree() || {};
+    if (play.src === 'draft' || (play.full && play.mine)) for (const d of Object.values(state.evDrafts)) for (const e of d.events || []) events.set(e.id, e);
     play.sprites = new Set(data.sprites);
     play.data = {
       play: data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
-      focuses: play.nodes.map(f => ({ ...f, cost: costOf(f), groups: f.prereqs })),
+      focuses: watching() ? [] : play.nodes.map(costed), ...(data.trees ? { trees: play.trees = treesOfAll(data.trees) } : {}),
     };
     const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format, live: true });
     play.seed = (before && before.seed) || newSeed();
@@ -4367,7 +4439,7 @@
         game.load(before.s);
         game.log.length = 0;
         game.log.push(...before.log);
-        play.cut = 1;
+        Object.assign(play, { cut: 1, chart: before.chart || play.chart, eye: before.eye || play.eye });
       } catch (_) {
         game.load(play.points[0].s);
         toast(T('Kayıtlı oyun açılamadı, yeni oyun başladı'));
@@ -4381,7 +4453,7 @@
       if (state.tab === 'play') drawPlay(true);
     }) : null;
     // The mistakes are looked for once the game stands, when nothing else is waiting.
-    if (play.src !== 'world') setTimeout(() => { if (play.game === game) lookOver(); }, 1200);
+    if (play.src !== 'world' && !(watching() && CFG.noMod)) setTimeout(() => { if (play.game === game) lookOver(); }, 1200);
   }
   // Time does not run before the map is read. False: `go` is called when it is.
   const whenReady = (go) => { if (play.waiting) play.waiting.then(() => { if (play.game) go(); }); return !play.waiting; };
@@ -4391,7 +4463,7 @@
 
   const packGame = () => {
     const { world, log } = play.game, s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
-    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now() };
+    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), full: play.full, mine: play.mine, ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
   };
   const PLAY_STORE = `${STORAGE_KEY}:play:`;
   function savedGame() {
@@ -4417,13 +4489,17 @@
     play.points.length = play.cut + 1;
     play.cut++;
     play.book = null;
+    play.chart = play.chart.filter(x => x[0] <= play.game.world.day);
   }
   function mark(label) {
     settle();
     const s = play.game.save(), last = play.points[play.points.length - 1], { day } = play.game.world;
     if (last && last.day === day && last.s === s) { last.label = label || last.label; return; }
     play.points.push({ day, label, s });
-    if (play.points.length > 400) play.points.splice(play.points.findIndex((p, i) => i && !p.label) || 1, 1);
+    // The world of an observer is large: fewer of them are kept. The older half is thinned out.
+    const most = watching() ? 130 : 400;
+    if (play.points.length > most) play.points = play.points.filter((p, i) => !i || p.label || i > most / 2 || i % 2);
+    if (play.points.length > most) play.points.splice(1, 1);
     play.cut = play.points.length;
   }
   function goTo(i) {
@@ -4461,7 +4537,7 @@
   /* ----- time */
 
   function startClock() {
-    if (!play.game || play.clock || !whenReady(startClock)) return;
+    if (!play.game || play.clock || play.moment || !whenReady(startClock)) return;
     if (heldUp()) { if (play.game.world.deal && !play.game.pending) PLAY_ACTIONS.table(); drawPlay(true); return; }
     play.last = performance.now();
     play.debt = 0;
@@ -4472,13 +4548,32 @@
     if (!play.clock) return;
     cancelAnimationFrame(play.clock);
     play.clock = 0;
+    play.rush = 0;
     play.resume = false;
+  }
+  // As fast as the computer can, while the screen goes on moving: to a day, or without one to the next great moment.
+  function rush(until = Infinity) {
+    if (!play.game || !whenReady(() => rush(until))) return;
+    const ran = play.clock > 0;
+    pauseClock();
+    Object.assign(play, { passed: 0, ran });
+    startClock();
+    if (play.clock) play.rush = until;
   }
   function tick(now) {
     const end = performance.now() + 10;
     play.debt = Math.min(play.debt + (now - play.last) / 1000 * SPEEDS[play.speed], SPEEDS[play.speed] / 4 + 1);
     play.last = now;
     play.clock = requestAnimationFrame(tick);
+    while (play.rush && performance.now() < end) {
+      if (play.game.world.day >= play.rush) {
+        stopHere();
+        if (play.passed) toast(T('{0} süper event geçti. Hepsi Süper sayfasında.', play.passed));
+        return;
+      }
+      if (!step()) { stopHere(true); return; }
+    }
+    if (play.rush) play.debt = 0;
     while (play.debt >= 1) {
       play.debt--;
       if (!step()) { stopHere(true); return; }
@@ -4487,10 +4582,12 @@
     drawPlay();
   }
   function stopHere(resume = false) {
+    const go = resume && play.onwards && (!play.rush || play.ran);
     pauseClock();
     play.resume = resume && heldUp();
     saveGame();
     drawPlay(true);
+    if (play.moments.length && !play.moment) openMoment(go);
   }
 
   // One day. False when the player has to do something, or with `every` also when a focus ended.
@@ -4499,7 +4596,7 @@
     settle();
     if (play.plan.size && !world.focus) followPlan();
     game.day();
-    if (FocusSim.dateOf(world.day)[2] === 1) mark('');
+    if (FocusSim.dateOf(world.day)[2] === 1) { mark(''); if (watching()) keepFigures(); }
     return handleStops(every);
   }
   function handleStops(every) {
@@ -4519,11 +4616,14 @@
         toast(s.text, true);
         if (!game.world.ai) go = false;
       } else if (s.kind === 'peace') { play.terms = fairTerms(); PLAY_ACTIONS.table(); }
+      else if (s.kind === 'super') meetMoment(s);
     }
-    return go;
+    play.onwards = go;
+    return go && !play.moments.length;
   }
   // Runs without drawing until something happens, or until the given day.
   function advance(until, every = true) {
+    if (watching()) { rush(until); return; }
     pauseClock();
     if (!whenReady(() => advance(until, every))) return;
     const { game } = play, { world } = game;
@@ -4578,6 +4678,7 @@
     mark('');  // going back to a later day starts from here, with what was done
     saveGame();
     drawPlay(true);
+    if (play.moments.length && !play.moment) openMoment(false);
   }
 
   /* ----- drawing */
@@ -4603,30 +4704,31 @@
   }
   // A card that has just been made.
   function dressCard(id, card) {
-    const f = play.game && play.game.byId.get(id), s = f && play.shown[f.i];
+    const f = playedFocus(id), s = f && play.shown[f.i];
     if (!s) return;
     wearState(card, s);
     if (play.plan.has(id)) card.classList.add('planned');
     if (s === 'active') card.appendChild(play.bar);
   }
   function drawCards() {
-    const { game, shown } = play, now = game.statuses();
+    const { game, shown } = play, tree = grove(), now = game.statuses(seen());
     let changed = false;
-    now.forEach((s, i) => {
+    now.forEach((s, n) => {
+      const { id, i } = tree.focuses[n];
       if (shown[i] === s) return;
       changed = true;
       shown[i] = s;
-      const { id } = game.focuses[i], card = cardEls.get(id);
+      const card = cardEls.get(id);
       if (card) wearState(card, s);
       for (const e of play.lines.get(id) || []) {
         if (e.a === id && e.type === 'prereq') e.path.classList.toggle('lit', s === 'done' || s === 'bypassed');
-        const other = game.byId.get(e.a === id ? e.b : e.a), gone = s === 'hidden' || (other && shown[other.i] === 'hidden');
+        const other = tree.byId.get(e.a === id ? e.b : e.a), gone = s === 'hidden' || (other && shown[other.i] === 'hidden');
         e.path.classList.toggle('gone', gone);
         if (e.mark) e.mark.classList.toggle('gone', gone);
       }
     });
     for (const [id, card] of cardEls) if (card.classList.contains('planned') !== play.plan.has(id)) card.classList.toggle('planned', play.plan.has(id));
-    const { focus } = game.world;
+    const focus = watching() ? game.focusOf(play.eye) : game.world.focus;
     if (focus) {
       const card = cardEls.get(focus.id);
       if (!card) play.bar.remove(); else if (play.bar.parentNode !== card) card.appendChild(play.bar);
@@ -4641,10 +4743,10 @@
     if (cls !== undefined && el.className !== cls) el.className = cls;
   };
   const gfxUrl = (path) => `/api/gfx?ref=${encodeURIComponent(state.ref)}&amp;v=${encodeURIComponent(state.refData.assetVersion || '')}&amp;p=${encodeURIComponent(path)}`;
-  function flagHtml(gov) {
-    const flags = play.data.play.flags, tag = playCountry();
+  function flagHtml(gov, tag = playCountry(), look = '') {
+    const flags = play.data.play.flags;
     const file = [`${tag}_${gov}.`, `${tag}.`].map(start => flags.find(f => f.slice(f.lastIndexOf('/') + 1).startsWith(start))).find(Boolean);
-    return file ? `<img class="hud-flag" src="${gfxUrl(file)}" alt="" />` : `<span class="hud-flag">${escapeHtml(tag)}</span>`;
+    return file ? `<img class="hud-flag" src="${gfxUrl(file)}" alt="" />` : `<span class="hud-flag"${look}>${escapeHtml(tag)}</span>`;
   }
   const spriteOf = (...names) => names.find(n => n && play.sprites.has(n));
   function ideaHtml(name, ...names) {
@@ -4773,9 +4875,10 @@
     playEvent.firstElementChild.focus({ preventScroll: true });  // not a button: space must not answer by accident
   }
 
+  const checked = () => play.src === 'mod' || (watching() && !CFG.noMod), tried = () => play.src === 'mod' || play.src === 'draft';  // the files of the mod, and all in the tree
   // On the button of the report: what went wrong in the game, and the mistakes found in the files.
-  const issueCount = () => play.game.missing.size + play.game.problems.size + (play.src === 'mod' && play.check ? play.check.issues.filter(i => i[0] === 'bad').length : 0)
-    + (play.src !== 'world' && play.trial && !play.trial.failed ? play.trial.wrong.length + play.trial.strange.filter(isWrong).length : 0);
+  const issueCount = () => play.game.missing.size + play.game.problems.size + (checked() && play.check ? play.check.issues.filter(i => i[0] === 'bad').length : 0)
+    + (tried() && play.trial && !play.trial.failed ? play.trial.wrong.length + play.trial.strange.filter(isWrong).length : 0);
   // Without the files of the game a name that nobody knows may still be a script of the game itself.
   const isWrong = (x) => !x.real && Boolean(x.near || x.misplaced || play.data.play.hasGame);
   // `now`: also what is otherwise drawn only a few times a second.
@@ -4785,26 +4888,28 @@
     $('play-new').disabled = !game && !CFG.readyWorld;
     if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; closeMap(); } return; }
     play.missed = false;
-    const changed = drawCards(), v = game.view(), running = play.clock > 0;
-    if (now || performance.now() - play.drawn > 240) play.forces = forcesNow();
-    drawHud(v);
-    drawNow(play.shown);
-    put($('play-date').firstChild, dateText(...v.date));
+    const watch = watching(), late = now || performance.now() - play.drawn > 240, changed = watch && atlas.open ? false : drawCards(), running = play.clock > 0;
+    if (watch) { if (late) { drawWorldBar(); drawLook(); } } else {
+      if (late) play.forces = forcesNow();
+      drawHud(game.view());
+      drawNow(play.shown);
+    }
+    put($('play-date').firstChild, dayText(game.world.day));
     put($('play-date').lastChild, T('{0}. gün', game.world.day - game.world.start + 1));
     const main = $('play-toggle');
     if (main.running !== running) {
       main.running = running;
       main.querySelector('use').setAttribute('href', running ? '#i-pause' : '#i-play');
-      setLabel(main, running ? T('Duraklat') : T('Oynat'));
+      setLabel(main, running ? T('Duraklat') : watch ? T('İzle') : T('Oynat'));
     }
     press($('play-ai'), Boolean(game.world.ai));
-    if (now || performance.now() - play.drawn > 240) {
+    if (late) {
       play.drawn = performance.now();
-      put($('play-decisions').lastChild, String(game.decisionList().filter(d => isOpen(d.state)).length || ''));
+      if (!watch) put($('play-decisions').lastChild, String(game.decisionList().filter(d => isOpen(d.state)).length || ''));
       put($('play-report').lastChild, String(issueCount() || ''));
       drawPanel(now);
       drawScreens();
-      if (atlas.open) { if (atlas.key && atlas.key !== mapKey()) loadMap(mapKey(), true); tintMap(); } else if (changed || minimapStale) drawMinimap();
+      if (atlas.open) { if (atlas.key && atlas.key !== mapKey()) loadMap(mapKey(), true); tintMap(); if (watch) followEvents(); } else if (changed || minimapStale) drawMinimap();
     }
     tellNews(game.log);
     drawEvent();
@@ -4813,7 +4918,7 @@
   let newsTimer = 0;
   function tellNews(log) {
     let x = null;
-    for (let i = Math.min(play.told, log.length); i < log.length; i++) if (log[i].kind === 'news') x = log[i];
+    for (let i = Math.min(play.told, log.length); i < log.length; i++) if (log[i].kind === 'news' || (watching() && (log[i].kind === 'world' || log[i].kind === 'war'))) x = log[i];
     play.told = log.length;
     if (!x) return;
     const box = $('play-news');
@@ -4837,10 +4942,10 @@
   };
 
   function focusPanel(id) {
-    const { game } = play, f = play.nodes.find(n => n.id === id), sim = game.byId.get(id);
+    const { game } = play, f = play.nodes.find(n => n.id === id), sim = playedFocus(id), t = seen(), watch = watching();
     if (!f || !sim) return null;
-    const s = game.status(sim), { focus } = game.world, over = s === 'done' || s === 'bypassed', done = game.country(game.tag).done[id], places = game.statesOf(id);
-    const needs = game.judge(f.available || ''), bypass = f.bypass ? game.judge(f.bypass) : [], effects = game.describe(f.reward || '');
+    const s = game.statusIn(sim, t), focus = game.focusOf(t), over = s === 'done' || s === 'bypassed', done = game.country(t).done[id], places = game.statesOf(id, t);
+    const needs = game.judge(f.available || '', t), bypass = f.bypass ? game.judge(f.bypass, t) : [], effects = game.describe(f.reward || '', t);
     const note = s === 'active' ? T('{0} gün kaldı', focus.need - focus.p) : over ? dayText(done) : '';
     const body = `
       <div class="col" style="align-items:center;text-align:center;font-size:44px;line-height:1.1;">
@@ -4856,7 +4961,7 @@
       ${bypass.length ? block(T('Atlama koşulu'), needsHtml(bypass)) : ''}
       ${focusLinks(f, play.nodes)}
       <div class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(f.id)}</div>`;
-    const foot = [
+    const foot = watch ? `${button('look', t, escapeHtml(game.countryName(t)), { icon: 'flag' })}${places.length && play.data.play.map ? button('places', id, T('Haritada göster'), { icon: 'map' }) : ''}` : [
       s === 'active' ? button('abandon', id, T('Odağı bırak'), { icon: 'close' }) : '',
       isOpen(s) ? button('begin', id, focus ? T('Bırak ve bunu başlat') : T('Odağı Başlat'), { icon: 'play', cls: 'btn-primary' }) : '',
       s === 'locked' || s === 'blocked' ? button('plan', id, T('Buraya kadar oyna'), { icon: 'skip', cls: 'btn-primary', title: T('Yoldaki odakları sırayla alır') }) : '',
@@ -4901,7 +5006,7 @@
   const tabsHtml = (now, list) => `<div class="seg tabs2 ${list.filter(Boolean).length === 6 ? 'six' : ''}">${list.filter(Boolean).map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
   const economyTabs = (now) => tabsHtml(now, [['economy', T('İnşaat')], ['production', T('Üretim')], ['army', T('Ordu')], ['research', T('Araştırma')], play.game.hasDoctrines && ['doctrines', T('Doktrinler')]]);
   const WAR_TABS = ['war', 'air', 'sea', 'commanders', 'world', 'tools'];
-  const worldTabs = (now) => { const { game } = play, forces = game.warKnown && game.hasArmy; return tabsHtml(now, [['war', T('Savaş')], forces && ['air', T('Hava')], forces && ['sea', T('Deniz')], forces && ['commanders', T('Komutanlar')], ['world', T('Ülkeler')], ['tools', T('Deneme')]]); };
+  const worldTabs = (now) => { if (watching()) return tabsHtml(now, [['powers', T('Güçler')], ['wars', T('Savaşlar')], ['blocs', T('İttifaklar')]]); const { game } = play, forces = game.warKnown && game.hasArmy; return tabsHtml(now, [['war', T('Savaş')], forces && ['air', T('Hava')], forces && ['sea', T('Deniz')], forces && ['commanders', T('Komutanlar')], ['world', T('Ülkeler')], ['tools', T('Deneme')]]); };
   const nationHtml = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
   const TERRAIN_TEXT = { plains: T('Ova'), forest: T('Orman'), hills: T('Tepelik'), mountain: T('Dağ'), urban: T('Şehir'), jungle: T('Cengel'), marsh: T('Bataklık'), desert: T('Çöl') };
   // How an attack stands, from what both sides can bring up.
@@ -5194,6 +5299,7 @@
 
     // One country: how it stands to the player, and what can be proposed to it.
     nation(t) {
+      if (watching()) return watchedNation(t);
       const { game } = play, c = game.countryView(t), open = play.open;
       if (!c.states && !c.factories.all && !game.exists(t)) return null;
       const deal = (d) => {
@@ -5203,7 +5309,7 @@
       const facts = [
         [T('Yönetim'), escapeHtml(c.ideology)], [T('İttifak'), c.faction ? `${escapeHtml(game.plain(c.faction))}${c.lead ? ` (${T('lider')})` : ''}` : ''], [T('Bağlı olduğu ülke'), escapeHtml(c.lord)], [T('Savaşta oldukları'), escapeHtml(c.wars.join(', '))],
         [T('Savaş gerekçesi hazırladığı'), escapeHtml(c.just)], [T('Bağımsızlığını garanti edenler'), escapeHtml(c.guards.join(', '))], [T('Eyalet'), c.held !== c.states ? T('{0} ({1} elinde)', c.states, c.held) : c.states], [T('Fabrika'), c.factories.all],
-        [T('Tümen'), c.divisions], [T('Ordusunun gücü'), c.power === null ? '' : T('Seninkinin {0} katı', fine.format(Math.round(c.power * 10) / 10))], [T('Sana bakışı'), signed(Math.round(c.opinion))],
+        [T('Şu anki odağı'), game.full && game.focusOf(t) ? escapeHtml(game.plain(game.focusName(game.focusOf(t).id, t))) : ''], [T('Tümen'), c.divisions], [T('Ordusunun gücü'), c.power === null ? '' : T('Seninkinin {0} katı', fine.format(Math.round(c.power * 10) / 10))], [T('Sana bakışı'), signed(Math.round(c.opinion))],
       ].filter(x => x[1] !== '' && x[1] !== null);
       const list = game.dealings(t);
       return [c.name, `${worldTabs('world')}
@@ -5250,9 +5356,9 @@
         ${s.resources.length ? block(T('Kaynaklar'), `<div class="stock">${s.resources.map(r => `<span>${escapeHtml(r.name)}</span><b>${number.format(r.n)}</b>`).join('')}</div>`) : ''}
         ${block(T('Çekirdekler'), s.cores.length ? `<div class="legend">${s.cores.map(c => owner(c.tag, c.name)).join('')}</div>` : none())}
         ${s.focuses.length ? block(T('Bu eyaletten söz eden odaklar'), `<div class="col">${s.focuses.map(goal).join('')}</div>`) : ''}
-        ${s.sites.length ? block(T('Buraya yap'), `<div class="col">${s.sites.map(site).join('')}</div>`) : ''}
-        ${s.owner && !s.mine && game.exists(s.owner) ? button('go', `nation:${s.owner}`, T('Diplomasi'), { icon: 'scale' }) : ''}
-        ${s.mine ? '' : block(T('Dene'), `<div class="col">${button('take', s.id, T('Bu eyaleti ülkene kat'), { icon: 'flag' })}<small class="muted">${T('Odağın bunu yapmasını beklemeden sonrasını denemek içindir.')}</small></div>`)}
+        ${s.sites.length && !watching() ? block(T('Buraya yap'), `<div class="col">${s.sites.map(site).join('')}</div>`) : ''}
+        ${s.owner && !s.mine && game.exists(s.owner) ? watching() ? button('look', s.owner, T('Ülkeye bak'), { icon: 'flag' }) : button('go', `nation:${s.owner}`, T('Diplomasi'), { icon: 'scale' }) : ''}
+        ${s.mine || watching() ? '' : block(T('Dene'), `<div class="col">${button('take', s.id, T('Bu eyaleti ülkene kat'), { icon: 'flag' })}<small class="muted">${T('Odağın bunu yapmasını beklemeden sonrasını denemek içindir.')}</small></div>`)}
         <div class="mono muted" style="font-size:11px;">${s.id}</div>`, ''];
     },
 
@@ -5326,22 +5432,24 @@
 
     log() {
       const { game, points } = play, at = Math.min(play.cut, points.length - 1), [y, m, d] = FocusSim.dateOf(game.world.day), two = (n) => String(n).padStart(2, '0');
-      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', battle: 'swords', world: 'globe', news: 'news', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale' };
-      const book = play.book || game.log, rows = [], only = play.inputs.log || 'all', sets = { war: ['war', 'battle', 'map'], world: ['world', 'news'] };
-      const shown = only === 'all' ? () => true : only === 'own' ? (x) => x.kind !== 'world' && x.kind !== 'news' && x.kind !== 'battle' : (x) => sets[only].includes(x.kind);
+      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', battle: 'swords', world: 'globe', news: 'news', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale', super: 'burst', other: 'globe' };
+      const book = play.book || game.log, rows = [], only = play.inputs.log || 'all', sets = { war: ['war', 'battle', 'map'], world: ['world', 'news', 'other'], super: ['super'] }, watch = watching();
+      const shown = only === 'all' ? () => true : only === 'own' ? (x) => !['world', 'news', 'battle', 'other', 'super'].includes(x.kind) : (x) => sets[only].includes(x.kind);
       let last = 0;
       for (let i = book.length - 1; i >= 0 && rows.length < 400; i--) {
         const x = book[i];
         if (!shown(x)) continue;
         if (x.day !== last) { last = x.day; rows.push(`<div class="log-day"><span>${dayText(x.day)}</span>${button('day', x.day - 1, T('Buraya dön'), { cls: 'btn-xs btn-ghost', title: T('Bu günün başına döner') })}</div>`); }
-        const id = x.id && game.byId.has(x.id);
+        const id = x.id && (x.t && x.t !== game.tag ? '' : game.byId.has(x.id));
+        if (x.s) { rows.push(`<div class="log-line super">${ic('burst')}<span><button type="button" data-p="moment" data-v="${i}"><b>${escapeHtml(x.text)}</b></button></span></div>`); continue; }
+        if (watch && x.t && game.exists(x.t)) { rows.push(`<div class="log-line ${x.kind} ${x.bad ? 'bad' : x.good ? 'good' : ''}">${ic(icons[x.kind] || 'right')}<span><button type="button" data-p="look" data-v="${escapeHtml(x.t)}">${paint(x.text)}</button></span></div>`); continue; }
         rows.push(`<div class="log-line ${x.kind} ${x.bad ? 'bad' : x.good ? 'good' : ''}" ${x.day > game.world.day ? 'style="opacity:.45"' : ''}>${ic(icons[x.kind] || 'right')}<span>${id ? `<button type="button" data-p="focus" data-v="${escapeHtml(x.id)}">${paint(x.text)}</button>` : paint(x.text)}</span></div>`);
       }
-      return [T('Takvim ve günlük'), `
+      return [T('Takvim ve günlük'), `${tabsHtml('log', [['log', T('Günlük')], ['supers', T('Süper eventler')]])}
         ${block(`<span>${T('Zaman çizelgesi')}</span><span id="play-when">${dayText(game.world.day)}</span>`, `<input id="play-range" class="range" type="range" min="0" max="${points.length - (play.cut < points.length ? 1 : 0)}" value="${play.cut < points.length ? at : points.length}" aria-label="${T('Zaman çizelgesi')}" />`)}
         <div class="row" style="flex-wrap:nowrap;"><input class="input" type="date" id="play-jump" value="${y}-${two(m)}-${two(d)}" min="1936-01-01" max="1960-12-31" style="flex:1;min-width:0;" aria-label="${T('Tarihe git')}" />${button('jump', '', T('Tarihe git'), { icon: 'skip' })}</div>
         <div class="row">${[[30, T('+1 ay')], [182, T('+6 ay')], [365, T('+1 yıl')]].map(([n, label]) => button('later', n, label)).join('')}</div>
-        <div class="seg" role="group" aria-label="${T('Günlükte gösterilen')}">${[['all', T('Hepsi')], ['own', T('Ülkem')], ['war', T('Savaş')], ['world', T('Dünya')]].map(([v, name]) => `<button class="btn btn-sm ${only === v ? 'on' : ''}" type="button" aria-pressed="${only === v}" data-p="log-only" data-v="${v}">${name}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="${T('Günlükte gösterilen')}">${[['all', T('Hepsi')], !watch && ['own', T('Ülkem')], ['super', T('Süper')], ['war', T('Savaş')], ['world', T('Dünya')]].filter(Boolean).map(([v, name]) => `<button class="btn btn-sm ${only === v ? 'on' : ''}" type="button" aria-pressed="${only === v}" data-p="log-only" data-v="${v}">${name}</button>`).join('')}</div>
         <div class="col" style="gap:4px;">${rows.join('') || `<span class="muted">${T('Henüz bir şey olmadı.')}</span>`}</div>`, ''];
     },
 
@@ -5350,14 +5458,14 @@
       const asked = [...new Set([...game.unknown.keys(), ...set])].slice(0, 60);
       const rows = asked.map(id => { const x = game.explainAssumption(id), v = game.assumptions[id]; return { t: x.scope && x.scope !== game.countryName(game.tag) ? `${x.scope}: ${x.t}` : x.t, ok: v === undefined ? null : v, id }; });
       const issue = (cls, text) => `<div class="issue ${cls}">${text}</div>`;
-      if (play.src !== 'world') lookOver();
+      if (checked() || tried()) lookOver();
       const misspelt = missing.length ? new Set(game.strangeNames().filter(x => !x.real).map(x => x.key)) : null;
       return [T('Rapor'), `
-        ${play.src === 'world' ? '' : checkHtml() + trialHtml()}
+        ${checkHtml()}${tried() ? trialHtml() : ''}
         ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
         ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
         ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Bu oyunda sıra bunlara geldi, stüdyo hesaplamadan geçti.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span>${misspelt.has(x.key) ? ` <span style="color:var(--red)">${T('Tanınmıyor, yazımını kontrol et')}</span>` : ''}<div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
-        ${studyHtml()}`, ''];
+        ${watching() ? '' : studyHtml()}`, ''];
     },
   };
 
@@ -5488,7 +5596,8 @@
   const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), [mapGl, mapCanvas] = mapStage.children, mapCtx = mapCanvas.getContext('2d'), mapTip = mapView.querySelector('.map-tip'), mapNote = mapView.querySelector('.map-note'), mapFind = $('map-find');
   const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, colours: {}, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
   const CELL = 0x7fff, VOID = '#121a23';  // the lower bits of a point are its state
-  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), sky: T('Hava'), sea: T('Deniz'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), sky: T('Hava'), sea: T('Deniz'), relation: T('İlişkiler'), bloc: T('İttifaklar'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const WATCH_MODES = ['owner', 'war', 'bloc', 'ideology', 'industry', 'resources', 'people'];  // what does not need a player
   const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
   const LEAD_COLOURS = [[190, 70, 62], [150, 132, 92], [70, 140, 190]], EMPTY_COLOUR = [58, 65, 75];  // the enemy ahead, even, we ahead; nobody
   const leadColour = (v) => (v === null ? EMPTY_COLOUR : v < 0 ? blend(LEAD_COLOURS[1], LEAD_COLOURS[0], Math.min(1, -v * 1.4)) : blend(LEAD_COLOURS[1], LEAD_COLOURS[2], Math.min(1, v * 1.4)));
@@ -5535,7 +5644,8 @@
     if (!game) return;
     atlas.open = true;
     atlas.focus = focus;
-    if (!atlas.chosen) atlas.mode = game.country(game.tag).wars.length && game.warKnown ? 'war' : 'owner';
+    if (!atlas.chosen) atlas.mode = !watching() && game.country(game.tag).wars.length && game.warKnown ? 'war' : 'owner';
+    if (watching() && !WATCH_MODES.includes(atlas.mode)) atlas.mode = 'owner';
     mapView.classList.remove('hidden');
     mapView.parentNode.classList.add('mapped');
     press($('play-map'), true);
@@ -5604,6 +5714,7 @@
     mapView.parentNode.classList.remove('mapped');
     press($('play-map'), false);
     if (atlas.pick) hidePanel();
+    if (watching() && play.game) drawPlay(true);  // the tree has not been drawn while the map covered it
     drawMinimap();
   }
 
@@ -5617,9 +5728,9 @@
   function tintMap() {
     const m = atlas.data, { game } = play;
     if (!m || !game || !atlas.open) return;
-    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, war = mode === 'war', table = game.world.deal && play.panel === 'peace' ? game.world.deal.l : null, wanted = table ? new Set(Object.values(play.terms).flatMap(t => t.take)) : null, value = stateValue[mode], { tag } = game, lead = LEAD_MODES[mode] ? game.whose(LEAD_MODES[mode]) : null, { numbers, fill, own } = m, colours = new Map();
+    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus, seen())) : null, war = mode === 'war', table = game.world.deal && play.panel === 'peace' ? game.world.deal.l : null, wanted = table ? new Set(Object.values(play.terms).flatMap(t => t.take)) : null, value = stateValue[mode], { tag } = game, lead = LEAD_MODES[mode] ? game.whose(LEAD_MODES[mode]) : null, { numbers, fill, own } = m, colours = new Map();
     const all = m.ids.map(id => game.stateOf(id)), top = value ? Math.max(1, ...all.map(s => (s ? value(s) : 0))) : 1;
-    const ofOwner = (owner) => { let c = colours.get(owner); if (!c) colours.set(owner, c = !owner ? NOBODY : mode === 'relation' || war ? RELATIONS[game.relationTo(owner)][0] : mode === 'ideology' ? game.ideologyColour(game.rulerOf(owner)) : countryColour(owner)); return c; };
+    const ofOwner = (owner) => { let c = colours.get(owner); if (!c) colours.set(owner, c = !owner ? NOBODY : mode === 'bloc' || (war && watching()) ? blocColour(owner, war) : mode === 'relation' || war ? RELATIONS[game.relationTo(owner)][0] : mode === 'ideology' ? game.ideologyColour(game.rulerOf(owner)) : countryColour(owner)); return c; };
     let changed = !m.dressed;
     const set = (i, colour, owner) => { if (fill[i] !== colour || own[i] !== owner) { fill[i] = colour; own[i] = owner; changed = true; } };
     atlas.top = top;
@@ -5824,13 +5935,15 @@
 
   /* The armies: one counter for the troops of each side, arrows for who moves, and where is fought. */
   function seeArmies() {
-    const { game } = play, sign = atlas.mode === 'war' && game.warKnown && !game.world.deal ? `${game.world.day} ${game.pacts} ${game.moves} ${game.tag}` : '';
+    const { game } = play, sign = (atlas.mode === 'war' || (watching() && atlas.mode === 'owner')) && game.warKnown && !game.world.deal ? `${game.world.day} ${game.pacts} ${game.moves} ${game.tag}` : '';
     if (atlas.armySign === sign && atlas.armyOf === game) return;
     Object.assign(atlas, { armySign: sign, armyOf: game, army: sign ? game.armiesOnMap() : null, groups: null });
     atlas.manned = new Set(atlas.army ? atlas.army.stacks.map(s => s.id) : []);
     askMap();
   }
   const COUNTERS = { mine: '#3f7d4c', ally: '#3a659c', subject: '#66893f', lord: '#765693', enemy: '#a2362d', other: '#4b545f' };
+  // For who watches: the colour of who leads the side, dark enough for white figures.
+  const counterColour = (rel) => COUNTERS[rel] || `rgb(${blend(countryColour(play.game.headOf(rel.slice(1))), [14, 18, 24], 0.3).join(',')})`;
   // Counters that would cover each other are counted together: per step of the zoom, so that they do not jump while the map moves.
   function groupArmies(m) {
     const zoom = Math.round(Math.log2(atlas.k) * 2) / 2;
@@ -5852,14 +5965,14 @@
     return list;
   }
   function counter(rel, n, o, h, dpr) {
-    const key = `#${rel}${n}|${o}|${h}|${dpr}`;
+    const colour = counterColour(rel), key = `#${colour}${n}|${o}|${h}|${dpr}`;
     let c = atlas.sprites.get(key);
     if (c) return c;
     c = document.createElement('canvas');
     const w = (n > 99 ? 34 : 28) * dpr, high = 21 * dpr, ctx = c.getContext('2d');
     c.width = Math.round(w); c.height = Math.round(high);
     ctx.fillStyle = '#0c1015'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = COUNTERS[rel]; ctx.fillRect(dpr, dpr, c.width - 2 * dpr, 14 * dpr);
+    ctx.fillStyle = colour; ctx.fillRect(dpr, dpr, c.width - 2 * dpr, 14 * dpr);
     ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(11.5 * dpr)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(n, c.width / 2, 8.4 * dpr);
     ctx.fillStyle = '#58c07c'; ctx.fillRect(dpr, 16 * dpr, (c.width - 2 * dpr) * o / 8, 1.6 * dpr);
@@ -5868,7 +5981,7 @@
     return c;
   }
   function drawArmies(m, ctx, W, H) {
-    const { army, k, x, y, dpr } = atlas, scale = k * dpr, { game } = play;
+    const { army, k, x, y, dpr } = atlas, scale = k * dpr, watch = watching();
     if (!army) return;
     const at = (id) => { const i = m.at.get(id); return i && m.area[i] ? [(m.cx[i] - x) * scale, (m.cy[i] - y) * scale] : null; };
     const out = (a, b) => Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) > W || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > H;
@@ -5887,13 +6000,13 @@
       if (v.rel === 'other' || ways.has(key) || (v.rel !== 'mine' && !v.take)) continue;
       ways.add(key);
       const a = at(v.from), b = at(v.to);
-      if (a && b) arrow(a, b, COUNTERS[v.rel], v.take ? 2.4 : 1.6, !v.take);
+      if (a && b) arrow(a, b, counterColour(v.rel), v.take ? 2.4 : 1.6, !v.take);
     }
-    const near = k > 0.8, fights = [];
+    const near = k > 0.8 || watch, fights = [];
     for (const b of army.battles) {
-      const to = at(b.id), from = b.from.map(at).filter(Boolean), rel = game.relationTo(b.by);
+      const to = at(b.id), from = b.from.map(at).filter(Boolean), { rel } = b;
       if (!to || !from.length || (!b.mine && !near)) continue;
-      for (const a of from) arrow(a, to, b.mine ? (rel === 'enemy' ? '#ff6a5c' : '#8fe0a4') : COUNTERS[rel], b.mine ? 3.4 : 1.8);
+      for (const a of from) arrow(a, to, b.mine ? (rel === 'enemy' ? '#ff6a5c' : '#8fe0a4') : watch ? '#ffcf6b' : COUNTERS[rel], b.mine ? 3.4 : 1.8);
       const mid = [from.reduce((n, a) => n + a[0], 0) / from.length, from.reduce((n, a) => n + a[1], 0) / from.length];
       fights.push([(mid[0] + to[0] * 1.4) / 2.4, (mid[1] + to[1] * 1.4) / 2.4, b]);
     }
@@ -5912,7 +6025,7 @@
     }
     for (const [px, py, b] of fights) {
       if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
-      const good = b.mine === 'd' ? 1 - b.p : b.p, r = (b.mine ? 12 : 7) * dpr, colour = !b.mine ? '#c9c2ae' : good >= 0.45 ? '#58c07c' : '#ff6a5c';
+      const good = b.mine === 'd' ? 1 - b.p : b.p, r = (b.mine ? 12 : watch && k < 1.4 ? 5 : 7) * dpr, colour = watch ? '#ffcf6b' : !b.mine ? '#c9c2ae' : good >= 0.45 ? '#58c07c' : '#ff6a5c';
       ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = '#10151bee'; ctx.fill();
       ctx.beginPath(); ctx.arc(px, py, r - dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.03, good)); ctx.strokeStyle = colour; ctx.lineWidth = 2.4 * dpr; ctx.stroke();
       if (!b.mine) continue;
@@ -5962,6 +6075,7 @@
   // The keys: a part of what is in view, further while the key is held.
   function slideMap(dx, dy) {
     if (!atlas.data) return;
+    atlas.touched = performance.now();
     const from = atlas.fly && !atlas.fly.hold ? atlas.fly.to : atlas;
     flyTo({ k: atlas.k, x: from.x + dx * mapStage.clientWidth / atlas.k * 0.22, y: from.y + dy * mapStage.clientHeight / atlas.k * 0.22 }, 180);
   }
@@ -5972,21 +6086,21 @@
     askMap();
   }
   // Shows some states, with room around them.
-  function showStates(list, smooth, room = 1.5) {
+  function showStates(list, smooth, room = 1.5, ms = 420, close = 0.4) {
     const m = atlas.data, some = list.map(id => m.at.get(id)).filter(i => i && m.area[i]);
     if (!some.length) return false;
     const box = [Math.min(...some.map(i => m.x0[i])), Math.min(...some.map(i => m.y0[i])), Math.max(...some.map(i => m.x1[i])), Math.max(...some.map(i => m.y1[i]))];
-    const W = mapStage.clientWidth, all = mapStage.clientHeight, H = sheetOver() ? all * 0.44 : all, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * 0.4, W / (box[2] - box[0] + 1) / room, (H < all ? H - 90 : H - 150) / (box[3] - box[1] + 1) / room));
+    const W = mapStage.clientWidth, all = mapStage.clientHeight, H = sheetOver() ? all * 0.44 : all, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * close, W / (box[2] - box[0] + 1) / room, (H < all ? H - 90 : H - 150) / (box[3] - box[1] + 1) / room));
     // Not more of the outside than there has to be; the bars above and below may cover it.
     const within = (at, all, seen, before, after) => (all + before + after <= seen ? (all - seen + after - before) / 2 : Math.max(-before, Math.min(all + after - seen, at)));
     const to = { k, x: within((box[0] + box[2]) / 2 - W / 2 / k, m.w, W / k, 0, 0), y: within((box[1] + box[3]) / 2 - (H - 40) / 2 / k, m.h, H / k, 50 / k, (H < all ? all - H + 40 : 130) / k) };
-    if (smooth) flyTo(to, 420); else { Object.assign(atlas, to, { fly: null }); askMap(); }
+    if (smooth) flyTo(to, ms); else { Object.assign(atlas, to, { fly: null }); askMap(); }
     return true;
   }
   const statesOfCountry = (tag) => atlas.data.ids.filter(id => play.game.ownerOf(id) === tag);
   function goHome(smooth = true) {
     if (!atlas.data) return;
-    const { game } = play, mine = statesOfCountry(game.tag), marked = atlas.focus ? game.statesOf(atlas.focus) : [];
+    const { game } = play, mine = statesOfCountry(game.tag), marked = atlas.focus ? game.statesOf(atlas.focus, seen()) : [];
     if (!(marked.length && showStates(marked, smooth, 3)) && !showStates(mine, smooth, 1.7)) showStates(atlas.data.ids, smooth, 1.02);
   }
   function sizeMap() {
@@ -6092,6 +6206,7 @@
   mapStage.addEventListener('pointerdown', (e) => {
     if (!atlas.data || (e.pointerType === 'mouse' && e.button > 1)) return;
     mapStage.setPointerCapture(e.pointerId);
+    atlas.touched = performance.now();
     fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
     atlas.fly = null;
     hand = { x: e.offsetX, y: e.offsetY, moved: fingers.size > 1 || Boolean(hand && hand.moved) };
@@ -6131,26 +6246,26 @@
   mapStage.addEventListener('pointerleave', () => tellState(null));
   mapStage.addEventListener('wheel', (e) => {
     e.preventDefault();
+    atlas.touched = performance.now();
     const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
     tellState(null);
     zoomMap(Math.exp(-Math.max(-300, Math.min(300, step)) * 0.0022), e.offsetX, e.offsetY, 130);
   }, { passive: false });
-  $('map-in').addEventListener('click', () => zoomMap(1.6));
-  $('map-out').addEventListener('click', () => zoomMap(1 / 1.6));
-  $('map-home').addEventListener('click', () => goHome());
+  for (const [id, go] of [['map-in', () => zoomMap(1.6)], ['map-out', () => zoomMap(1 / 1.6)], ['map-home', () => goHome()]]) $(id).addEventListener('click', () => { atlas.touched = performance.now(); go(); });
   $('map-close').addEventListener('click', closeMap);
 
   function drawMapKey() {
     const { game } = play, row = mapView.querySelector('.screen-tabs'), key = mapView.querySelector('.map-key'), swatch = (c, text) => `<span><i style="background:rgb(${c.join(',')})"></i>${text}</span>`;
-    const tabs = Object.entries(MAP_MODES).map(([id, name]) => `<button class="btn btn-sm ${id === atlas.mode ? 'on' : ''}" type="button" aria-pressed="${id === atlas.mode}" data-p="map-mode" data-v="${id}">${name}</button>`).join('');
+    const tabs = Object.entries(MAP_MODES).filter(([id]) => !watching() || WATCH_MODES.includes(id)).map(([id, name]) => `<button class="btn btn-sm ${id === atlas.mode ? 'on' : ''}" type="button" aria-pressed="${id === atlas.mode}" data-p="map-mode" data-v="${id}">${name}</button>`).join('');
     if (row.shown !== tabs) row.innerHTML = row.shown = tabs;
     const legend = !atlas.data ? '' : game && game.world.deal && play.panel === 'peace' ? swatch([226, 184, 92], T('Alacakların')) + game.world.deal.l.map(t => swatch(countryColour(t), escapeHtml(game.countryName(t)))).join('')
       : atlas.mode === 'core' ? [['both', T('Senin, çekirdeğin')], ['lost', T('Çekirdeğin, başkasında')], ['held', T('Senin, çekirdeğin değil')]].map(([k, text]) => swatch(CORE_COLOURS[k], text)).join('')
+      : atlas.mode === 'bloc' || (atlas.mode === 'war' && watching()) ? blocKey(swatch)
       : atlas.mode === 'relation' || atlas.mode === 'war' ? Object.values(RELATIONS).map(r => swatch(...r)).join('')
       : LEAD_MODES[atlas.mode] ? (game && game.country(game.tag).wars.length ? [[1, leadText(1)], [0, leadText(0)], [-1, leadText(-1)], [null, leadText(null)]].map(([v, text]) => swatch(leadColour(v), text)).join('') : `<span>${T('Savaş başlayınca dolar')}</span>`)
       : atlas.mode === 'ideology' ? game.ideologies.map(g => swatch(game.ideologyColour(g), escapeHtml(game.ideologyName(g)))).join('')
       : atlas.mode === 'owner' ? '' : `<span>0<i class="ramp" style="background:linear-gradient(90deg,rgb(${RAMP[0].join(',')}),rgb(${blend(...RAMP, 0.5).join(',')}) 25%,rgb(${RAMP[1].join(',')}))"></i>${short(atlas.top || 0)}</span>`;
-    const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus)))}${ic('close')}</button>` : ''}${legend}`;
+    const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus, seen())))}${ic('close')}</button>` : ''}${legend}`;
     if (key.shown !== html) key.innerHTML = key.shown = html;
   }
 
@@ -6158,7 +6273,7 @@
     if (!play.game) return;
     if (play.panel === name && !drawer.classList.contains('hidden')) { closeDrawer(); return; }
     if (atlas.pick) pickState(0);
-    play.panel = name;
+    play.panel = watching() && PLAY_PANELS[name] && !WATCHED_TOO.includes(name) ? 'powers' : name;  // who only watches has nothing to order
     play.html = '';
     drawPanel(true);
     renderCardsHighlight();
@@ -6178,7 +6293,7 @@
   function drawPanel(now) {
     if (!play.panel || underFinger()) return;
     if (!now && drawer.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) return;
-    const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind](id);
+    const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : (PLAY_PANELS[kind] || WATCH_PANELS[kind])(id);
     if (!content) { hidePanel(); return; }
     const html = content.join('\u0000');
     if (html === play.html && !drawer.classList.contains('hidden')) return;
@@ -6188,7 +6303,7 @@
   // Between press and release a button must stay the same element, or the browser reports no click. What was left out
   // meanwhile is drawn on release: while time stands still nothing else would do it.
   function underFinger() { if (play.held) play.missed = true; return play.held; }
-  for (const el of [drawer, playNow, playScreen]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
+  for (const el of [drawer, playNow, playScreen, hud]) el.addEventListener('pointerdown', () => { if (state.tab === 'play') play.held = true; });
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (play.held) setTimeout(() => { play.held = false; if (play.missed) drawPlay(true); }, 0); });
 
   /* ----- what is wrong in the mod: its files, and everything in it tried once */
@@ -6232,7 +6347,7 @@
   // Asks once for every state of the files: the server answers from what it knows, and only for what has changed.
   async function lookOver() {
     const { data } = play, key = `${state.ref}|${state.refData.version || ''}`;
-    if (play.src === 'mod' && play.checkOf !== key) {
+    if (checked() && play.checkOf !== key) {
       play.checkOf = key;
       try {
         const res = await fetch(`/api/check?ref=${encodeURIComponent(state.ref)}`), found = await res.json();
@@ -6241,7 +6356,7 @@
       } catch (e) { play.check = { failed: e.message, issues: [] }; }
       foundMore();
     }
-    if (play.trialOf === data) return;
+    if (!tried() || play.trialOf === data) return;
     play.trialOf = data;
     play.trial = null;
     const worker = new Worker('/sim.js'), done = (trial) => { worker.terminate(); if (play.trialOf !== data) return; play.trial = trial; foundMore(); };
@@ -6260,7 +6375,7 @@
   const fileLine = (file, line) => `<span class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(file)}:${line}</span>`;
   function checkHtml() {
     const { check } = play;
-    if (play.src !== 'mod') return '';
+    if (!checked()) return '';
     if (!check) return block(T('Mod dosyaları'), `<span class="muted">${T('Dosyalar okunuyor...')}</span>`);
     if (check.failed) return block(T('Mod dosyaları'), `<div class="issue bad">${escapeHtml(check.failed)}</div>`);
     const count = (level) => check.issues.filter(i => i[0] === level).length, only = play.inputs.issues || 'all', list = check.issues.filter(i => only === 'all' || i[0] === only);
@@ -6417,6 +6532,321 @@
   // How often each focus was finished, on its card.
   function showShares() { if (state.tab === 'play') play.nodes.forEach(refreshCard); }
 
+  /* ----- watching: nobody is played, the computer plays them all */
+
+  const draftNodes = (tree) => tree.nodes.map(f => ({ ...f, desc: f.note, prereqs: getPrereqGroups(f), mutually: f.mutually || [] }));
+  const costed = (f) => ({ ...f, cost: costOf(f), groups: f.prereqs });
+  // The trees that the others play: those of the mod, over them the drafts, and the ready-made ones for everybody else.
+  function treesOfAll(ready) {
+    const own = new Map();
+    for (const [tag, t] of Object.entries(state.refData.trees)) if (isPlayable(t)) own.set(tag, { tag, head: t.head || '', focuses: t.focuses.map(costed) });
+    if (play.mine) for (const [tag, t] of Object.entries(state.drafts)) if (isPlayable(t)) own.set(tag, { tag, head: t.head || '', focuses: draftNodes(t).map(costed) });
+    return [...own.values(), ...Object.entries(ready).map(([tag, list]) => ({ tag, head: '', ready: true, common: tag === 'world', focuses: list.map(costed) }))];
+  }
+  // The tree of a country as it is drawn. A ready-made one has two parts: that of the country, and to the right of it the one that all share.
+  function nodesOf(tag) {
+    if (!play.game || !tag) return [];
+    const { focuses, ready } = play.game.treeOf(tag), shared = (f) => ready && f.i >= 1000, own = focuses.filter(f => !shared(f)).map(f => f.source), rest = focuses.filter(shared).map(f => f.source);
+    if (!own.length || !rest.length) return [...own, ...rest];
+    const by = Math.max(...own.map(f => f.x)) + 3 - Math.min(...rest.map(f => f.x));
+    return [...own, ...rest.map(f => ({ ...f, x: f.x + by }))];
+  }
+  function startWatching() {
+    const { game } = play, all = game.worldView().countries;
+    if (!all.some(c => c.tag === play.eye)) play.eye = ([...all].sort((a, b) => b.all - a.all)[0] || { tag: '' }).tag;
+    Object.assign(play, { nodes: nodesOf(play.eye), shown: [], camAt: 0 });
+    atlas.touched = 0;
+    if (!play.chart.length) keepFigures();
+    if (play.data.play.map && !atlas.open && state.tab === 'play') openMap();
+  }
+  // The world in figures, worked out once for each day.
+  function worldNow() {
+    const { game } = play, { sight } = play, sign = `${game.world.day} ${game.pacts} ${game.moves}`;
+    if (sight && sight.game === game && sight.sign === sign) return sight.v;
+    const v = game.worldView(), all = new Map();
+    for (const c of v.countries) (all.get(c.bloc) || all.set(c.bloc, []).get(c.bloc)).push(c);
+    v.blocs = new Map([...all].filter(([, list]) => list.length > 1).map(([bloc, list]) => {
+      const sum = (k) => list.reduce((n, c) => n + c[k], 0), head = game.headOf(bloc);
+      return [bloc, { bloc, head, name: head === bloc ? game.countryName(bloc) : game.plain(bloc), in: list.sort((a, b) => (b.tag === head) - (a.tag === head) || b.all - a.all), all: sum('all'), divisions: sum('divisions'), dead: sum('dead'), wars: list.some(c => c.wars) }];
+    }));
+    play.sight = { game, sign, v };
+    return v;
+  }
+  // Once a month, for the chart: factories, divisions and losses of the great powers, and of who was one.
+  function keepFigures() {
+    const { chart } = play, { day } = play.game.world, last = chart[chart.length - 1], row = {};
+    for (const c of [...worldNow().countries].sort((a, b) => b.all - a.all)) if (c.great || (last && last[1][c.tag])) row[c.tag] = [c.all, c.divisions, c.dead];
+    if (last && last[0] === day) last[1] = row; else chart.push([day, row]);
+  }
+
+  const swatchLook = (tag) => ` style="background:${cssColour(tag)}"`;
+  function drawWorldBar() {
+    if (underFinger()) return;
+    hudParts = null;
+    const { game } = play, v = worldNow(), item = (panel, icon, title, value, note, cls = '') => `<button class="hud-item" type="button" data-p="panel" data-v="${panel}" title="${title}" aria-label="${title}">${ic(icon)}<span><b>${value}</b><small class="${cls}">${note}</small></span></button>`;
+    const chip = (c) => `<button class="hud-item hud-power ${play.panel === `nation:${c.tag}` ? 'on' : ''} ${c.out ? 'gone' : ''}" type="button" data-p="look" data-v="${escapeHtml(c.tag)}" title="${escapeHtml(c.name)}">${flagHtml(c.gov, c.tag, swatchLook(c.tag))}<span><b>${escapeHtml(c.name)}</b><small class="${c.wars && !c.out ? 'down' : ''}">${ic('factory')} ${c.all} · ${c.out ? T('Teslim oldu') : c.wars ? T('Savaşta') : T('{0} tümen', number.format(c.divisions))}</small></span></button>`;
+    const html = item('powers', 'watch', T('Güçler'), T('Gözlemci'), T('{0} ülke', v.countries.length)) + item('powers', 'globe', T('Dünya gerginliği'), T('%{0}', number.format(v.threat)), T('gerginlik'))
+      + (game.warKnown ? item('wars', 'swords', T('Savaşlar'), T('{0} savaş', v.wars.length), T('{0} muharebe', v.battles), v.wars.length ? 'down' : '') + item('wars', 'people', T('Savaşlarda ölen askerler'), short(v.dead), T('asker kaybı')) : '')
+      + '<i class="hud-sep"></i>' + v.countries.filter(c => c.great).sort((a, b) => b.all - a.all).map(chip).join('');
+    if (hud.shown !== html || !hud.firstChild) { hud.shown = html; hud.innerHTML = html; }
+  }
+  // What the country that is looked at is busy with.
+  function drawLook() {
+    const { game, eye } = play, focus = eye && game.focusOf(eye), name = eye ? escapeHtml(game.countryName(eye)) : '';
+    const html = play.waiting ? `<span>${T('Harita hazırlanıyor...')}</span>` : play.rush ? `<span><b>${T('Zaman hızla akıyor')}</b> · ${play.rush < Infinity ? T('{0} tarihine dek', dayText(play.rush)) : T('sıradaki süper evente dek')}</span>`
+      : !eye ? '' : `<span><b>${name}</b> · ${focus ? `${escapeHtml(game.plain(game.focusName(focus.id, eye)))} · ${T('{0} gün kaldı', focus.need - focus.p)}` : T('şu an odağı yok')}</span>${atlas.open ? button('tree', eye, T('Ağacı'), { icon: 'tree' }) : focus ? button('focus', focus.id, T('Göster')) : ''}${focus ? `<i style="transform:scaleX(${focus.p / focus.need})"></i>` : ''}`;
+    if (playNow.shown !== html && !underFinger()) { playNow.shown = html; playNow.innerHTML = html; }
+    playNow.classList.remove('wait');
+  }
+  // Turns to a country: its tree lies under the map from now on. open: with its panel, and the map goes there.
+  function lookAt(tag, open = false) {
+    if (!tag || !play.game) return;
+    if (play.eye !== tag) {
+      Object.assign(play, { eye: tag, nodes: nodesOf(tag), shown: [] });
+      if (/^focus:/.test(play.panel)) hidePanel();
+      populateCountrySelect();
+      renderTree();
+      showView();
+      rememberPlace();
+    }
+    if (!open) return;
+    play.panel = '';
+    openPanel(`nation:${tag}`);
+    if (atlas.open && atlas.data) { atlas.touched = performance.now(); showStates(statesOfCountry(tag), true, isSheet() ? 1.3 : 1.9, 700); }
+  }
+
+  /* on the map */
+
+  // The colour of who leads the side of a country; grey for who stands alone, or in a war for who stays out of it.
+  function blocColour(tag, war) {
+    const { game } = play, bloc = game.sideOf(tag);
+    return (war ? game.country(tag).wars.length : worldNow().blocs.has(bloc)) ? countryColour(game.headOf(bloc)) : RELATIONS.other[0];
+  }
+  function blocKey(swatch) {
+    const { blocs, wars } = worldNow(), { game } = play, sides = atlas.mode === 'war' ? new Map(wars.flatMap(w => [w.a, w.b]).map(s => [s.bloc, (blocs.get(s.bloc) || s).name])) : new Map([...blocs.values()].sort((a, b) => b.all - a.all).slice(0, 9).map(b => [b.bloc, b.name]));
+    return [...sides].map(([bloc, name]) => swatch(countryColour(game.headOf(bloc)), escapeHtml(name))).join('') + (sides.size ? swatch(RELATIONS.other[0], atlas.mode === 'war' ? T('Savaşmıyor') : T('Tek başına')) : `<span>${atlas.mode === 'war' ? T('Savaş başlayınca dolar') : T('Henüz ittifak yok')}</span>`);
+  }
+  const HANDS_OFF = 15000, STAY = 8000;  // how long the camera waits after a touch, and at one place
+  // The camera goes where most is fought, and not twice in a row to the same front when another one is nearly as hot.
+  function followEvents() {
+    const now = performance.now(), m = atlas.data, { army } = atlas;
+    if (!play.cam || !play.clock || play.moment || !m || !army || atlas.fly || fingers.size || (atlas.touched && now - atlas.touched < HANDS_OFF) || now - play.camAt < STAY) return;
+    const near = m.w * 0.035, list = army.battles.map(b => ({ b, i: m.at.get(b.id) })).filter(x => x.i), far = (a, b) => Math.hypot(m.cx[a] - m.cx[b], m.cy[a] - m.cy[b]);
+    if (!list.length) return;
+    for (const x of list) x.heat = list.reduce((n, y) => n + (far(x.i, y.i) < near ? y.b.n : 0), 0);
+    list.sort((a, b) => b.heat - a.heat || a.b.id - b.b.id);
+    const [top] = list, other = play.camOn && list.find(x => far(x.i, play.camOn) > near * 3 && x.heat > top.heat * 0.4), to = other || top;
+    if (play.camOn && !other && far(top.i, play.camOn) < near) { play.camAt = now; return; }
+    Object.assign(play, { camAt: now, camOn: to.i });
+    showStates(list.filter(x => far(x.i, to.i) < near).flatMap(x => [x.b.id, ...x.b.from]), true, 2.1, 1300, 0.2);
+  }
+  function showOnMap(ids, room, mode = '') {
+    const go = () => { if (atlas.data) { atlas.touched = performance.now(); showStates(ids, true, room, 900); } };
+    if (mode) Object.assign(atlas, { mode, chosen: true });
+    if (isSheet()) hidePanel();
+    if (!atlas.open) { openMap(); loadedMap().then(go); } else { tintMap(); go(); }
+  }
+  function showWar(key) {
+    const { game } = play, w = worldNow().wars.find(x => `${x.a.bloc}|${x.b.bloc}` === key);
+    if (!w) return;
+    const between = (b) => { const h = game.holderOf(b.id); return (w.a.in.includes(b.by) && w.b.in.includes(h)) || (w.b.in.includes(b.by) && w.a.in.includes(h)); };
+    const fights = game.armiesOnMap().battles.filter(between).flatMap(b => [b.id, ...b.from]), small = [w.a, w.b].sort((a, b) => a.divisions - b.divisions)[0];
+    showOnMap(fights.length ? fights : atlas.data ? small.in.flatMap(statesOfCountry) : [], 1.7, 'war');
+  }
+  function showMomentPlace(x, ms = 1100) {
+    if (!atlas.open || !atlas.data) return;
+    const ids = x.id ? [x.id] : [x.b, x.a].filter(Boolean).flatMap(statesOfCountry).slice(0, 400);
+    Object.assign(play, { camAt: performance.now(), camOn: x.id ? atlas.data.at.get(x.id) : null });
+    if (!x.id && ['world', 'dawn', 'tense', 'dead', 'empire'].includes(x.k)) goHome(); else if (!showStates(ids, true, x.id ? 9 : 1.5, ms, 0.2)) goHome();
+  }
+
+  /* the chart of the powers. A country keeps its colour, whatever its place. */
+
+  const HUES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'], METRICS = [T('Fabrika'), T('Tümen'), T('Kayıp')];
+  const inShort = (n) => new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  function chartHtml() {
+    const { game, metric } = play, { day } = game.world, rows = play.chart.filter(x => x[0] <= day), who = [...new Set(play.chart.flatMap(x => Object.keys(x[1])))].slice(0, HUES.length);
+    const picks = `<div class="seg tabs2" role="group" aria-label="${T('Grafikte gösterilen')}">${METRICS.map((name, i) => `<button class="btn btn-sm ${i === metric ? 'on' : ''}" type="button" aria-pressed="${i === metric}" data-p="metric" data-v="${i}">${name}</button>`).join('')}</div>`;
+    if (rows.length < 2) return `${picks}<p class="muted" style="margin:8px 0 0;">${T('Grafik ilk aydan sonra çizilir.')}</p>`;
+    const W = 344, H = 196, L = 34, R = 40, U = 10, D = 22, from = rows[0][0], to = rows[rows.length - 1][0], value = (r, t) => (r[1][t] ? r[1][t][metric] : null);
+    const most = Math.max(1, ...rows.flatMap(r => who.map(t => value(r, t) || 0))), rough = most / 4, ten = 10 ** Math.floor(Math.log10(rough)), step = Math.max(metric === 2 ? 1 : 1, [1, 2, 2.5, 5, 10].map(n => n * ten).find(n => n >= rough)), top = Math.ceil(most / step) * step;
+    const x = (d) => L + (d - from) / (to - from) * (W - L - R), y = (v) => H - D - v / top * (H - U - D), r1 = (n) => Math.round(n * 10) / 10;
+    const lines = [], years = [], y0 = FocusSim.dateOf(from)[0], y1 = FocusSim.dateOf(to)[0], every = Math.ceil((y1 - y0 + 1) / 6);
+    for (let v = 0; v <= top + 1e-9; v += step) lines.push(`<line x1="${L}" x2="${W - R}" y1="${r1(y(v))}" y2="${r1(y(v))}" stroke="#2f3843" stroke-width="1"/><text x="${L - 6}" y="${r1(y(v)) + 3.5}" text-anchor="end">${inShort(v)}</text>`);
+    for (let n = y0; n <= y1; n++) { const d = FocusSim.dayOf(`${n}.1.1`); if (d >= from && d <= to && (n - y0) % every === 0) years.push(`<text x="${r1(x(d))}" y="${H - 6}" text-anchor="${d === from ? 'start' : 'middle'}">${n}</text>`); }
+    const ends = who.map((t, i) => { const list = rows.filter(r => value(r, t) !== null), last = list[list.length - 1]; return last && { t, i, list, x: x(last[0]), y: y(value(last, t)), at: y(value(last, t)) }; }).filter(Boolean).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) ends[i].at = Math.max(ends[i].at, ends[i - 1].at + 12);
+    for (let i = ends.length - 1, low = H - D + 2; i >= 0; i--) { ends[i].at = Math.min(ends[i].at, low); low = ends[i].at - 12; }
+    const drawn = [...ends].sort((a, b) => a.i - b.i);
+    const paths = drawn.map(e => `<path d="${e.list.map((r, n) => `${n ? 'L' : 'M'}${r1(x(r[0]))} ${r1(y(value(r, e.t)))}`).join('')}" fill="none" stroke="${HUES[e.i]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+    const dots = drawn.map(e => `${Math.abs(e.at - e.y) > 4 ? `<path d="M${r1(e.x + 5)} ${r1(e.y)}L${r1(e.x + 11)} ${r1(e.at)}" fill="none" stroke="#5b6777" stroke-width="1"/>` : ''}<circle cx="${r1(e.x)}" cy="${r1(e.y)}" r="4" fill="${HUES[e.i]}" stroke="var(--panel)" stroke-width="2"/><text class="end" x="${r1(e.x + 13)}" y="${r1(e.at + 3.5)}">${escapeHtml(e.t)}</text>`).join('');
+    let probe = '', tip = '';
+    const at = play.probe >= 0 ? rows.reduce((a, r) => (Math.abs(x(r[0]) - play.probe) < Math.abs(x(a[0]) - play.probe) ? r : a)) : null;
+    if (at) {
+      const px = x(at[0]), list = drawn.filter(e => value(at, e.t) !== null).sort((a, b) => value(at, b.t) - value(at, a.t));
+      probe = `<line x1="${r1(px)}" x2="${r1(px)}" y1="${U}" y2="${H - D}" stroke="#8d9bb0" stroke-width="1"/>${list.map(e => `<circle cx="${r1(px)}" cy="${r1(y(value(at, e.t)))}" r="4" fill="${HUES[e.i]}" stroke="var(--panel)" stroke-width="2"/>`).join('')}`;
+      tip = `<div class="chart-tip" style="${px > W / 2 ? `right:${r1((W - px) / W * 100 + 3)}%` : `left:${r1(px / W * 100 + 3)}%`}"><small class="muted">${dayText(at[0])}</small>${list.map(e => `<div><i style="background:${HUES[e.i]}"></i>${escapeHtml(game.countryName(e.t))}<b>${number.format(value(at, e.t))}</b></div>`).join('')}</div>`;
+    }
+    return `${picks}<div class="chart" style="margin-top:8px;"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('Büyük güçler, aydan aya: {0}', METRICS[metric])}">${lines.join('')}${years.join('')}${paths}${probe}${dots}</svg>${tip}</div>
+      <div class="legend" style="margin-top:6px;">${who.map((t, i) => `<span><i class="key" style="background:${HUES[i]}"></i>${escapeHtml(game.countryName(t))}</span>`).join('')}</div>`;
+  }
+  for (const type of ['pointermove', 'pointerdown', 'pointerleave']) drawer.addEventListener(type, (e) => {
+    const svg = type !== 'pointerleave' && e.target.closest && e.target.closest('.chart svg'), r = svg && svg.getBoundingClientRect(), at = r ? (e.clientX - r.left) / r.width * 344 : -1;
+    if (at < 0 && play.probe < 0) return;
+    play.probe = at;
+    if (play.panel === 'powers') drawPanel(true);
+  });
+
+  /* panels of who watches */
+
+  const WORLD_TABS = ['powers', 'wars', 'blocs'];
+  const lossBar = (v) => `<span class="meter red" style="margin-top:4px;"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></span>`;
+  function watchedNation(t) {
+    const { game } = play, v = game.nationView(t);
+    if (!v) return null;
+    const f = v.factories, named = (list, icon) => list.map(x => `<details class="muted"><summary><b style="color:var(--text);font-weight:600;">${escapeHtml(x.name)}</b>${x.seat ? ` · ${escapeHtml(x.seat)}` : ''}</summary>${x.lines.length ? effectsHtml(x.lines) : none()}</details>`).join(''), laws = v.jobs.filter(j => j.law), people = v.jobs.filter(j => !j.law);
+    const facts = [
+      [T('Lider'), escapeHtml(v.leader)], [T('Yönetim'), escapeHtml(v.ideology)], [T('İttifak'), v.faction ? `${escapeHtml(game.plain(v.faction))}${v.lead ? ` (${T('lider')})` : ''}` : ''], [T('Bağlı olduğu ülke'), escapeHtml(v.lord)], [T('Savaşta oldukları'), escapeHtml(v.wars.join(', '))],
+      [T('Savaş gerekçesi hazırladığı'), escapeHtml(v.just)], [T('Bağımsızlığını garanti edenler'), escapeHtml(v.guards.join(', '))], [T('Eyalet'), v.held !== v.states ? T('{0} ({1} elinde)', v.states, v.held) : v.states], [T('Fabrika'), `${f.all} <small class="muted">(${T('{0} sivil, {1} askerî, {2} tersane', f.civ, f.mil, f.nav)})</small>`],
+      [T('Tümen'), number.format(v.divisions)], [T('İnsan Gücü'), short(v.manpower)], [T('Kayıp'), v.dead ? short(v.dead) : ''], [T('İstikrar'), percent(v.stability)], [T('Savaş Desteği'), percent(v.warSupport)], [T('Politik Güç'), number.format(Math.floor(v.pp))],
+    ].filter(x => x[1] !== '' && x[1] !== null);
+    const pop = Object.entries(v.pop).filter(x => x[1] > 0.5).sort((a, b) => b[1] - a[1]), colour = (g) => `rgb(${game.ideologyColour(g).join(',')})`;
+    return [v.name, `
+      <div class="row" style="justify-content:space-between;"><span class="row">${flagHtml(v.gov, t, swatchLook(t))}<b style="font-size:15px;">${escapeHtml(v.name)}</b></span><span class="pill">${!v.exists ? T('Haritada yok') : v.out ? T('Teslim oldu') : game.isGreat(t) ? T('Büyük güç') : v.wars.length ? T('Savaşta') : T('Barışta')}</span></div>
+      <div class="play-card ${v.focus ? 'can' : ''}"><div class="top"><span><b>${v.focus ? escapeHtml(v.focus.title) : T('Şu an odağı yok')}</b><small>${v.focus ? T('{0} gün kaldı', v.focus.need - v.focus.p) : ''}${v.size ? `${v.focus ? ' · ' : ''}${T('{0} / {1} odak bitti', v.done.length, v.size)}` : ''}</small></span>${v.size ? button('tree', t, T('Ağacını aç'), { icon: 'tree' }) : ''}</div>${v.focus ? `<span class="meter"><i style="width:${Math.round(v.focus.p / v.focus.need * 100)}%"></i></span>` : ''}</div>
+      <div class="stock facts">${facts.map(([name, x]) => `<span>${name}</span><b>${x}</b>`).join('')}</div>
+      ${pop.length ? block(T('Partiler'), `<div class="bars">${pop.map(([g, n]) => `<i style="width:${n}%;background:${colour(g)}"></i>`).join('')}</div><div class="legend" style="margin-top:6px;">${pop.map(([g, n]) => `<span><i style="background:${colour(g)}"></i>${escapeHtml(game.ideologyName(g))} ${T('%{0}', Math.round(n))}</span>`).join('')}</div>`) : ''}
+      ${v.done.length ? block(T('Son bitirdiği odaklar'), `<div class="stock">${v.done.slice(0, 6).map(d => `<span>${escapeHtml(d.title)}</span><b class="muted" style="font-weight:500;">${dayText(d.day)}</b>`).join('')}</div>`) : ''}
+      ${v.building.length ? block(T('Yapılıyor'), effectsHtml(v.building.slice(0, 6).map(b => ({ t: `${b.name}${b.n > 1 ? ` ×${b.n}` : ''} · ${b.state}`, tone: '' })))) : ''}
+      ${v.decisions.length ? block(T('Yürüyen kararlar'), `<div class="chip-wrap">${v.decisions.slice(0, 12).map(d => `<span class="chip" style="padding:3px 8px;">${escapeHtml(d)}</span>`).join('')}</div>`) : ''}
+      ${v.spirits.length ? section('watch-spirits', 'star', T('Milli ruhlar'), String(v.spirits.length), true, named(v.spirits)) : ''}
+      ${laws.length ? section('watch-laws', 'stamp', T('Yasalar'), String(laws.length), false, named(laws)) : ''}
+      ${people.length ? section('watch-people', 'council', T('Danışmanlar ve şirketler'), String(people.length), false, named(people)) : ''}`,
+    play.data.play.map ? button('land', t, T('Haritada göster'), { icon: 'map' }) : ''];
+  }
+  const WATCHED_TOO = ['log', 'report'];  // pages of a player that who only watches has too
+  const WATCH_PANELS = {
+    powers() {
+      const { game } = play, v = worldNow(), find = plainText(play.inputs.power || ''), list = v.countries.filter(c => !find || plainText(c.name).includes(find) || c.tag.toLowerCase().includes(find)).sort((a, b) => b.all - a.all || b.divisions - a.divisions);
+      const row = (c) => `<button type="button" class="${c.out ? 'gone' : ''}" data-p="look" data-v="${escapeHtml(c.tag)}"><span>${nationHtml(c.tag, c.name)} ${c.out ? `<small>${T('Teslim oldu')}</small>` : c.wars ? `<small class="down">${T('Savaşta')}</small>` : ''}</span><span>${number.format(c.all)}</span><span>${number.format(c.divisions)}</span><span>${c.dead ? inShort(c.dead) : '–'}</span></button>`;
+      return [T('Dünya'), `${worldTabs('powers')}
+        ${figuresHtml([[T('Ülke'), number.format(v.countries.length)], [T('Dünya gerginliği'), T('%{0}', number.format(v.threat))], [T('Tümen'), inShort(v.divisions)], [T('Asker kaybı'), inShort(v.dead)]])}
+        ${block(T('Büyük güçler'), chartHtml())}
+        <input class="input" type="search" placeholder="${T('Ülke ara')}" ${keep('power')} data-redraw aria-label="${T('Ülke ara')}" />
+        <div class="rank"><span class="head">${T('Ülke')}</span><span class="head">${T('Fabrika')}</span><span class="head">${T('Tümen')}</span><span class="head">${T('Kayıp')}</span>${list.slice(0, find ? 60 : 40).map(row).join('') || `<span class="muted">${T('Bulunamadı')}</span>`}</div>
+        ${game.hasHistory ? autoHtml('history', game.world.hist, T('Tarihî gidişat')) : ''}`, ''];
+    },
+    wars() {
+      const { game } = play, v = worldNow(), names = (s) => { const list = s.in.slice(0, 7).map(t => escapeHtml(game.countryName(t))).join(', '); return s.in.length > 7 ? T('{0} ve {1} ülke daha', list, s.in.length - 7) : list; };
+      const card = (w) => `<div class="play-card ${w.battles ? 'hot' : ''}"><div class="side">
+          <b>${nationHtml(game.headOf(w.a.bloc), w.a.name)}</b><span>${T('{0} gün', number.format(game.world.day - w.since))}</span><b>${nationHtml(game.headOf(w.b.bloc), w.b.name)}</b>
+          <span>${number.format(w.a.divisions)}</span><span>${T('tümen')}</span><span>${number.format(w.b.divisions)}</span>
+          <span>${short(w.a.dead)}</span><span>${T('kayıp')}</span><span>${short(w.b.dead)}</span>
+          <span>${percent(w.a.lost)}${lossBar(w.a.lost)}</span><span>${T('yitirilen toprak')}</span><span>${percent(w.b.lost)}${lossBar(w.b.lost)}</span>
+          <small>${names(w.a)}</small><span></span><small>${names(w.b)}</small></div>
+          ${play.data.play.map ? `<div class="row row-between"><small>${w.battles ? T('{0} muharebe', w.battles) : T('Şu an muharebe yok')}</small>${button('war-at', `${w.a.bloc}|${w.b.bloc}`, T('Haritada göster'), { icon: 'map' })}</div>` : ''}</div>`;
+      return [T('Dünya'), `${worldTabs('wars')}${v.wars.map(card).join('') || `<div class="note-box">${T('Dünyada savaş yok. Zaman ilerledikçe burası dolar.')}</div>`}`, ''];
+    },
+    blocs() {
+      const { game } = play, v = worldNow(), all = Math.max(1, v.countries.reduce((n, c) => n + c.all, 0));
+      const card = (b) => `<div class="play-card"><div class="top"><span><b>${nationHtml(b.head, b.name)}</b><small>${[T('{0} ülke', b.in.length), T('{0} tümen', number.format(b.divisions)), T('dünya sanayisinin %{0} kadarı', Math.round(b.all / all * 100)), b.wars ? T('Savaşta') : ''].filter(Boolean).join(' · ')}</small></span></div>
+        <span class="meter"><i style="width:${Math.round(b.all / all * 100)}%;background:${cssColour(b.head)}"></i></span>
+        <div class="chip-wrap">${b.in.map(c => `<span class="chip"><button type="button" data-p="look" data-v="${escapeHtml(c.tag)}">${escapeHtml(c.name)}</button></span>`).join('')}</div></div>`;
+      return [T('Dünya'), `${worldTabs('blocs')}${[...v.blocs.values()].sort((a, b) => b.all - a.all).map(card).join('') || `<div class="note-box">${T('Henüz ittifak yok.')}</div>`}${v.blocs.size ? `<small class="muted">${T('Kuklalar bağlı oldukları ülkenin yanında sayılır.')}</small>` : ''}`, ''];
+    },
+    supers() {
+      const { game } = play, book = play.book || game.log, list = [], { level, sound } = play.show;
+      for (let i = book.length - 1; i >= 0 && list.length < 60; i--) if (book[i].s && book[i].day <= game.world.day) list.push([book[i], i]);
+      if (list.length && !window.FocusSuper) loadSuper().then(() => { if (play.panel === 'supers') { play.html = ''; drawPanel(true); } });
+      const card = ([x, i]) => { const pic = momentPic(x); return `<button class="moment" type="button" data-p="moment" data-v="${i}">${pic ? `<img src="${pic}" alt="" />` : '<span class="blank"></span>'}<b>${escapeHtml(x.text)}</b><small>${dayText(x.day)}</small></button>`; };
+      return [T('Takvim ve günlük'), `${tabsHtml('supers', [['log', T('Günlük')], ['supers', T('Süper eventler')]])}
+        <div><div class="label">${T('Ekrana gelenler')}</div><div class="seg tabs2" role="group" aria-label="${T('Ekrana gelenler')}">${[['all', T('Hepsi')], ['top', T('En büyükler')], ['off', T('Hiçbiri')]].map(([v, name]) => `<button class="btn btn-sm ${v === level ? 'on' : ''}" type="button" aria-pressed="${v === level}" data-p="level" data-v="${v}">${name}</button>`).join('')}</div></div>
+        <label class="switch"><input type="checkbox" data-sound ${sound ? 'checked' : ''} />${T('Müzik ve ses')}</label>
+        ${list.length ? `<div class="col">${list.map(card).join('')}</div>` : `<div class="note-box">${T('Henüz dönüm noktası yok. Büyük savaşlar, teslim olan ülkeler, yeni ittifaklar ve modunun süper eventleri burada birikir.')}</div>`}`, ''];
+    },
+  };
+
+  /* ----- great moments: a window of their own, with a picture and a piece of music from super.js */
+
+  let superReady = null;
+  const loadSuper = () => superReady || (superReady = loadScript('/super.js', 'super.js').catch(() => { superReady = null; }));
+  const GREATEST = new Set(['world', 'dawn', 'fall', 'civil', 'atom', 'empire', 'mod']);
+  function meetMoment(s) {
+    const { level } = play.show;
+    if (play.rush && play.rush < Infinity) { play.passed++; return; }  // on the way to a day nothing is shown
+    if (play.rush || level === 'all' || (level === 'top' && GREATEST.has(s.k))) play.moments.push(s);
+  }
+  // In the picture the first flag is that of the winner.
+  function momentLook(x) {
+    const colour = (t) => (t ? countryColour(t) : undefined), [a, b] = ['pocket', 'peace'].includes(x.k) ? [x.b, x.a] : [x.a, x.b];
+    return { k: x.k, a: colour(a), b: colour(b), g: x.g ? play.game.ideologyColour(x.g) : undefined, seed: x.day };
+  }
+  const smallPics = new Map();
+  function momentPic(x) {
+    if (!window.FocusSuper) return '';
+    const look = momentLook({ ...x.s, day: x.day }), key = JSON.stringify(look);
+    let pic = smallPics.get(key);
+    if (!pic) {
+      const large = document.createElement('canvas'), c = document.createElement('canvas');
+      window.FocusSuper.paint(large, look);
+      c.width = 192; c.height = 84;
+      c.getContext('2d').drawImage(large, 0, 0, 192, 84);
+      if (smallPics.size > 200) smallPics.clear();
+      smallPics.set(key, pic = c.toDataURL('image/jpeg', 0.82));
+    }
+    return pic;
+  }
+  // go: time runs on when the last of them is closed.
+  function openMoment(go) {
+    if (!play.moments.length) return;
+    Object.assign(play, { onwards: go, momentAt: 0, momentsAll: play.moments.length });
+    nextMoment(true);
+  }
+  function nextMoment(first = false) {
+    if (!first && !play.moment) return;
+    const x = play.moments.shift(), { game } = play;
+    if (!x) {
+      const go = play.onwards;
+      closeMoments();
+      if (go) startClock();
+      drawPlay(true);
+      return;
+    }
+    play.moment = x;
+    play.momentAt++;
+    const auto = play.onwards && watching(), pic = x.k === 'mod' && spriteOf(x.pic), flag = (t) => (t ? flagHtml(game.rulerOf(t), t, swatchLook(t)) : ''), { sound } = play.show, more = play.momentsAll > 1 ? ` (${play.momentAt}/${play.momentsAll})` : '';
+    playSuper.innerHTML = `<div class="super-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(x.title)}" tabindex="-1" style="--c:${cssColour(x.b || x.a || '')}">
+      <div class="super-pic">${pic ? `<img src="${assetUrl('event_pic', pic, true)}" alt="" />` : '<canvas></canvas>'}</div>
+      <div class="super-text"><div class="super-date">${flag(x.a)}<span>${dayText(x.day)}</span>${flag(x.b)}</div><h2>${escapeHtml(x.title)}</h2><p>${paint(x.text || '')}</p></div>
+      <div class="super-foot">${button('sound', '', '', { icon: sound ? 'sound' : 'mute', cls: 'btn-icon', title: sound ? T('Sesi kapat') : T('Sesi aç') })}${play.data.play.map && (x.id || x.a) ? button('moment-map', '', T('Haritada göster'), { icon: 'map' }) : ''}${button('moment-next', '', `${play.moments.length ? T('Sıradaki') : T('Devam')}${more}`, { cls: 'btn-primary' })}</div>
+      ${auto ? `<i class="super-bar" style="animation-duration:${[10, 9, 8, 6.5, 5.5][play.speed]}s"></i>` : ''}</div>`;
+    playSuper.classList.remove('hidden');
+    if (isSheet()) hidePanel();
+    playSuper.firstElementChild.focus({ preventScroll: true });
+    loadSuper().then(() => {
+      if (play.moment !== x || !window.FocusSuper) return;
+      const canvas = playSuper.querySelector('canvas');
+      if (canvas) window.FocusSuper.paint(canvas, momentLook(x));
+      if (play.show.sound) window.FocusSuper.play(x.k);
+    });
+    if (watching() && play.cam && !x.old) showMomentPlace(x);
+  }
+  function closeMoments() {
+    play.moments = [];
+    if (!play.moment) return;
+    play.moment = null;
+    playSuper.classList.add('hidden');
+    playSuper.innerHTML = '';
+    if (window.FocusSuper) window.FocusSuper.hush();
+  }
+  playSuper.addEventListener('animationend', (e) => { if (e.animationName === 'super-bar') nextMoment(); });
+  function setSound(on) {
+    play.show.sound = on;
+    rememberPlace();
+    if (!window.FocusSuper) return;
+    if (!on) window.FocusSuper.hush(); else if (play.moment) window.FocusSuper.play(play.moment.k);
+  }
+
   /* ----- what the buttons do */
 
   // The map, once it is there to be shown.
@@ -6429,6 +6859,15 @@
   }
 
   const PLAY_ACTIONS = {
+    look: (v) => { if (watching()) lookAt(v, true); else PLAY_ACTIONS.go(`nation:${v}`); },
+    tree: (v) => { lookAt(v); if (atlas.open) closeMap(); if (isSheet()) hidePanel(); const f = play.game.focusOf(v), own = play.nodes.find(n => !f || n.id === f.id); if (own) panToNode(own); },
+    'war-at': (v) => showWar(v),
+    metric(v) { play.metric = Number(v); drawPanel(true); },
+    moment(v) { const x = (play.book || play.game.log)[Number(v)]; if (x && x.s) { pauseClock(); play.moments = [{ ...x.s, day: x.day, old: true }]; openMoment(false); } },
+    'moment-next': () => nextMoment(),
+    'moment-map'() { const x = play.moment; closeMoments(); drawPlay(true); const go = () => showMomentPlace(x); if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else go(); atlas.touched = performance.now(); },
+    sound(v, el) { setSound(!play.show.sound); el.innerHTML = ic(play.show.sound ? 'sound' : 'mute'); el.title = play.show.sound ? T('Sesi kapat') : T('Sesi aç'); },
+    level(v) { play.show.level = v; rememberPlace(); drawPanel(true); },
     panel: (v) => (v === 'front' ? PLAY_ACTIONS.front() : openPanel(v)),
     idea(v) { play.open = v; if (play.panel !== 'country') openPanel('country'); else drawPlay(true); const el = [...drawerBody.querySelectorAll('[data-idea]')].find(x => x.dataset.idea === v); if (el) el.scrollIntoView({ block: 'center' }); },
     focus(v) { closeMap(); openPlayFocus(v); const f = play.nodes.find(n => n.id === v); if (f) panToNode(f); },
@@ -6590,7 +7029,7 @@
     study: startStudy,
     unstudy() { stopStudy(); drawPlay(true); },
   };
-  for (const el of [hud, playNow, playEvent, playScreen, mapView, $('play-dock'), drawer]) {
+  for (const el of [hud, playNow, playEvent, playScreen, mapView, $('play-dock'), drawer, playSuper]) {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-p], [data-jump]');
       if (!b || !play.game || state.tab !== 'play') return;
@@ -6622,6 +7061,7 @@
       act('', g => { if (auto === 'live') g.setLive(on); else if (auto === 'history') g.setHistory(on); else if (auto === 'generals') g.setHand(!on); else if (auto.startsWith('drill:')) g.setDrill(Number(auto.slice(6)), on); else if (auto.startsWith('share:')) { if (on) g.leaveTo(auto.slice(6)); else g.takeOver(auto.slice(6)); } else g.setAuto(auto, on); });
       return;
     }
+    if (e.target.hasAttribute('data-sound')) { setSound(e.target.checked); return; }
     if (e.target.dataset.assign) { const { assign } = e.target.dataset, { value } = e.target; act('', g => g.assign(assign, value)); return; }
     if (e.target.hasAttribute('data-redraw')) {
       const { keep: name } = e.target.dataset;
@@ -6662,9 +7102,11 @@
     const lost = play.game.lostWindows;
     toast(lost.length ? T('Bu pencerelerin .gui dosyası bulunamadı: {0}', lost.slice(0, 4).join(', ')) : T('Şu an açık bir mod ekranı yok. Odaklar, kararlar veya eventler açar.'));
   });
-  $('play-world').addEventListener('click', () => { const { game } = play; openPanel(WAR_TABS.includes(play.panel) || play.panel.startsWith('nation:') ? play.panel : game.country(game.tag).wars.length ? 'war' : 'world'); });
-  for (const name of ['decisions', 'gov', 'economy', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
-  for (const src of ['draft', 'mod', 'world']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
+  $('play-cam').addEventListener('click', () => { play.cam = !play.cam; atlas.touched = 0; press($('play-cam'), play.cam); toast(play.cam ? T('Kamera olayları izliyor') : T('Kamera sende')); });
+  $('play-world').addEventListener('click', () => { const { game } = play; if (watching()) { openPanel(WORLD_TABS.includes(play.panel) ? play.panel : 'powers'); return; } openPanel(WAR_TABS.includes(play.panel) || play.panel.startsWith('nation:') ? play.panel : game.country(game.tag).wars.length ? 'war' : 'world'); });
+  for (const name of ['decisions', 'gov', 'economy', 'log', 'report', 'supers']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
+  for (const src of ['draft', 'mod', 'world']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, watching() ? play.eye : play.tag); switchTab('play'); });
+  $('play-src-watch').addEventListener('click', () => { if (watching()) return; pauseClock(); if (CFG.readyWorld) { openPick(); $('play-pick').querySelector('.pick-watch').click(); } else { choosePlay('watch', OBSERVER); switchTab('play'); } });
   function restart({ start, history = true }) {
     const assume = { ...play.game.assumptions };
     pauseClock();
@@ -6672,8 +7114,9 @@
     play.seed = newSeed();
     play.game.reset({ start, seed: play.seed, assume });
     if (!history) play.game.setHistory(false);
-    Object.assign(play, { points: [], cut: 0, book: null, told: 0 });
+    Object.assign(play, { points: [], cut: 0, book: null, told: 0, chart: [], sight: null, camOn: null });
     mark(T('Oyunun başı'));
+    if (watching()) startWatching();
     saveGame();
     renderTree();
   }
@@ -6688,7 +7131,7 @@
   window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
   window.addEventListener('pointerdown', () => { tabbed = false; }, true);
   viewport.addEventListener('dblclick', (e) => {
-    if (state.tab !== 'play' || !play.game) return;
+    if (state.tab !== 'play' || !play.game || watching()) return;
     const under = document.elementFromPoint(e.clientX, e.clientY), card = under && under.closest('.focus-card');  // the canvas holds the pointer, so it is the target
     if (card && isOpen(play.game.status(play.game.byId.get(card.dataset.id))) && !play.game.world.focus) PLAY_ACTIONS.begin(card.dataset.id);
   });
@@ -7193,8 +7636,9 @@
     }
     const inField = e.target.closest && e.target.closest('input, textarea, select');
     if (inField) return;
+    if (state.tab === 'play' && play.moment && plain && [' ', 'Enter', 'ArrowRight'].includes(key) && !(tabbed && e.target.closest('button'))) { e.preventDefault(); if (!e.repeat) nextMoment(); return; }
     if (state.tab === 'play' && plain && play.game) {
-      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
+      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(watching() ? { c: 'play-cam' } : {}), ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
       const way = atlas.open && { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }[key];
       if (way) { e.preventDefault(); slideMap(...way); return; }
       if (play.game.pending && answers[key - 1]) { e.preventDefault(); answers[key - 1].click(); return; }
@@ -7239,6 +7683,7 @@
   function goBack() {
     if (gesture && gesture.mode === 'drag') { renderTree(); return; }
     if (closeModals()) return;
+    if (state.tab === 'play' && play.moment) { nextMoment(); return; }
     if (state.pickingIconFor) { leavePicking(); return; }
     if (state.tab === 'play' && !$('play-pick').classList.contains('hidden')) { if (play.tag) closePick(); return; }
     if (state.tab === 'play' && play.screen) { closeScreen(); return; }

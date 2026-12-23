@@ -46,6 +46,8 @@ check('every country has a government, a capital and people at both start dates'
   }
 });
 
+check('the world is tense in 1939 and calm in 1936', () => eq([game('SWE').world.threat, game('SWE', '1939.8.14').world.threat], [0, 22]));
+
 check('history takes its course, and only while it is on', () => {
   const on = until(game('SWE'), '1939.12.1');
   yes(news(on) > 15, `only ${news(on)} headlines`);
@@ -299,9 +301,61 @@ check('bad modifiers never give less than nothing', () => {
   for (let i = 0; i < 40; i++) { pass(g, 1); const c = g.world.c.ENG; yes(c.xp.every(n => n >= 0) && c.sunk >= 0 && c.sunk <= 1 && g.world.c.GER.hurt >= 0, `${c.xp}, ${c.sunk}, ${g.world.c.GER.hurt}`); }
 });
 
+// Nobody is played: the computer plays them all.
+const watch = (seed = 3, start = '1936.1.1') => { const g = Sim.createGame(data.Z0Z, { live: true }); g.reset({ seed, start }); return g; };
+
+check('a watched world goes its own way: trees, governments, wars and great moments', () => {
+  const g = until(watch(), '1940.6.1'), all = g.worldView();
+  eq([[...g.missing.keys()], [...g.problems.keys()], [...g.unknown.keys()]], [[], [], []]);
+  eq([g.watched, g.pending, all.countries.some(c => c.tag === 'Z0Z')], [true, null, false]);
+  for (const t of ['GER', 'ENG', 'FRA', 'SOV', 'ITA', 'JAP', 'USA', 'TUR', 'SWE', 'BRA']) {
+    const v = g.nationView(t);
+    yes(v.done.length >= 8, `${t} finished only ${v.done.length} focuses`);
+    yes(v.jobs.filter(j => !j.law).length >= 3 && v.jobs.filter(j => j.law).length === 3, `${t} has ${v.jobs.map(j => j.id)}`);
+  }
+  const told = g.log.filter(x => x.s), kinds = new Set(told.map(x => x.s.k));
+  for (const k of ['world', 'war', 'bloc', 'annex']) yes(kinds.has(k), `no ${k} in ${[...kinds]}`);
+  yes(told.every(x => x.s.title && x.s.text && !/undefined|null|NaN|\{\d\}/.test(x.s.title + x.s.text)), told.map(x => x.s.title).join(', '));
+  yes(told.length < 60, `${told.length} great moments`);
+  yes(all.wars.length && all.wars.every(w => w.a.in.length && w.b.in.length && w.a.lost >= 0 && w.a.lost <= 1), 'the sides of the wars');
+  const sides = new Set(g.armiesOnMap().stacks.map(s => s.rel));
+  yes(sides.has(`@${g.sideOf('GER')}`) && sides.has(`@${g.sideOf('ENG')}`), [...sides].join(' '));
+});
+
+check('a watched world is the same after loading, and looking at it changes nothing', () => {
+  const a = until(watch(5), '1939.9.20'), b = watch(5), plain = (g) => { const o = JSON.parse(g.save()); delete o.logged; return JSON.stringify(o); }, was = plain(a);
+  a.worldView(); a.armiesOnMap();
+  for (const c of a.worldView().countries) { a.nationView(c.tag); a.statuses(c.tag); }
+  yes(plain(a) === was, 'the views change the world');
+  b.load(a.save());
+  for (let i = 0; i < 120; i++) { a.day(); b.day(); }
+  yes(plain(a) === plain(b), 'the loaded world went another way');
+});
+
+check('with all others played by the computer the own country stays yours', () => {
+  const g = Sim.createGame(data['full TUR'], { live: true });
+  g.reset({ seed: 3, start: '1936.1.1' });
+  pass(g, 400);
+  eq([g.world.focus, Object.keys(g.world.c.TUR.done).length, g.focuses.length], [null, 0, data.TUR.focuses.length], 'Turkey');
+  yes(g.nationView('GER').done.length >= 3 && g.nationView('SWE').done.length >= 3, 'the others stand still');
+});
+
+check('what a subject takes is held by its overlord, and nobody fights on from the last corner', () => {
+  const g = game('GER', '1939.8.14', 3, { ai: false, live: false }), all = data.GER.play.states.map(s => s.id);
+  g.setHistory(false);
+  g.setWar('SOV', true);
+  g.run('SOV = { set_war_support = 1 }');
+  const home = all.filter(id => g.ownerOf(id) === 'SOV');
+  g.world.c.SOV.arm = {};
+  for (const id of home.slice(0, -4)) g.run(`${id} = { set_state_controller_to = GER }`);
+  yes(!g.world.c.SOV.out, 'gave up before anything was taken in battle');
+  pass(g, 60);
+  yes(g.world.c.SOV.out || g.nationView('SOV').wars.length === 0, `${g.nationView('SOV').held} states left`);
+});
+
 (async () => {
   const ground = await readGround();
-  for (const tag of ['TUR', 'GER', 'SWE', 'ENG']) data[tag].ground = ground;
+  for (const tag of ['TUR', 'GER', 'SWE', 'ENG', 'full TUR', 'Z0Z']) data[tag].ground = ground;
   let failed = 0;
   for (const [name, fn] of checks) {
     let problem = '';

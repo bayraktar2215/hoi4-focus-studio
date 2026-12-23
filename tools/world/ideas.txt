@@ -165,6 +165,11 @@ SPR_empty_depots | | army_defence_factor = -0.45 army_org_factor = -0.25 surrend
 WORLD_broken_line | | army_attack_factor = -0.5 army_defence_factor = -0.6 army_org_factor = -0.4 army_morale_factor = -0.5 surrender_limit = -0.1 | Yarılan Cephe | A Broken Front
 WORLD_taken_by_surprise | | army_attack_factor = -0.25 army_defence_factor = -0.15 army_org_factor = -0.15 | Gafil Avlanmış Ordu | An Army Taken by Surprise
 SOV_war_of_the_fatherland | | army_attack_factor = 0.1 army_defence_factor = 0.4 conscription_factor = 0.25 surrender_limit = 0.4 | Vatan Savunması | Defence of the Fatherland
+SOV_fresh_divisions | | army_attack_factor = 0.15 army_defence_factor = 0.2 army_org_factor = 0.1 industrial_capacity_factory = 0.2 | Doğudan Gelen Tümenler | Divisions from the East
 WORLD_frozen_army | | army_attack_factor = -0.35 army_defence_factor = -0.1 army_org_factor = -0.1 army_speed_factor = -0.4 | Donmuş Ordu | A Frozen Army
 WORLD_stretched_too_far | | army_attack_factor = -0.15 army_defence_factor = -0.1 army_org_factor = -0.1 | Fazla Uzamış Cephe | A Front Stretched Too Far
+WORLD_out_of_reserves | | army_attack_factor = -0.25 army_defence_factor = -0.25 army_org_factor = -0.15 conscription_factor = -0.15 | Tükenen Yedekler | The Last Reserves
+WORLD_tired_of_war | | army_attack_factor = -0.3 army_defence_factor = -0.3 army_org_factor = -0.15 surrender_limit = -0.25 | Savaş Yorgunluğu | Tired of War
+WORLD_marching_west | | army_attack_factor = 0.3 breakthrough_factor = 0.3 army_org_factor = 0.1 | Batıya Yürüyüş | The March West
+WORLD_second_front | | army_attack_factor = 0.35 breakthrough_factor = 0.35 army_org_factor = 0.1 | İkinci Cephe | The Second Front
 CHI_scorched_land_idea | | surrender_limit = 0.25 supply_consumption_factor = -0.1 army_core_defence_factor = 0.1 | Kavrulmuş Toprak | Scorched Land

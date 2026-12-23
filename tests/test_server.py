@@ -93,6 +93,20 @@ class ServerTest(unittest.TestCase):
         self.assertEqual({k: play["units"]["DMO_guards"]["w"][k] for k in ("hp", "og", "wd")}, {"hp": 25, "og": 60, "wd": 2})
         self.assertEqual(play["equipment"]["DMO_rifle_equipment"]["w"]["de"], 20)
 
+    def test_who_only_watches_gets_every_country(self):
+        code, play, hdr = self.call("GET", "/api/play?ref=WORKTREE&tag=Z0Z")
+        self.assertEqual((code, play["tag"], play["tree"], {"DMO", "DMN"} <= set(play["nations"])), (200, "Z0Z", None, True))
+        self.assertIn("DMO_events.1", {ev["id"] for ev in play["events"]})
+        self.assertTrue(play["decisions"])
+        self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=Z0Z", headers={"If-None-Match": hdr["ETag"]})[0], 304)
+        # A played country gets the same when the others play their trees too: another answer than without them.
+        full, plain = (self.call("GET", f"/api/play?ref=WORKTREE&tag=DMN{more}") for more in ("&full=1", ""))
+        self.assertIn("DMO_events.1", {ev["id"] for ev in full[1]["events"]})
+        self.assertGreater(len(full[1]["decisions"]), len(plain[1]["decisions"]))
+        self.assertNotEqual(full[2]["ETag"], plain[2]["ETag"])
+        self.assertEqual(self.call("GET", "/super.js")[0], 200)
+        self.assertEqual(self.call("GET", "/super.js", token=False)[0], 401)
+
     def test_the_map_is_packed_once_and_kept_by_the_browser(self):
         version = self.call("GET", "/api/play?ref=WORKTREE&tag=DMO")[1]["map"]
         for path in ("/api/map?ref=WORKTREE", "/api/map/picture?ref=WORKTREE", "/map.js"):
@@ -531,6 +545,8 @@ class ReadyWorldTest(unittest.TestCase):
         ids = {f["id"] for f in play["tree"]["focuses"]}
         self.assertTrue(ids and all(p in ids for f in play["tree"]["focuses"] for group in f["prereqs"] for p in group))
         self.assertTrue(play["history"] and all(day["t"] != "TUR" for day in play["history"]))
+        full = server.build_play_data("WORKTREE", self.bundle(), "TUR", "tr", True)["history"]
+        self.assertGreater(len(full), len(play["history"]) + 5)  # some days are only for a world where all play their trees
         self.assertEqual(len({(f["x"], f["y"]) for f in play["tree"]["focuses"]}), len(ids))
         for section in ("techs", "equipment", "units", "ideas", "nations", "armies"):
             self.assertTrue(play[section], section)

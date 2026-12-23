@@ -37,10 +37,10 @@ ideas = {
 		WORLD_thrifty_treasurer = { cost = 150 modifier = { consumer_goods_factor = -0.1 } ai_will_do = { factor = 1 } }
 		WORLD_patron_of_science = { cost = 150 modifier = { research_speed_factor = 0.05 } ai_will_do = { factor = 1 } }
 		WORLD_quiet_diplomat = { cost = 150 modifier = { justify_war_goal_time = -0.2 } ai_will_do = { factor = 1 } }
-		WORLD_old_democrat = { available = { NOT = { has_government = democratic } } cost = 150 modifier = { democratic_drift = 0.08 } ai_will_do = { factor = 1 } }
-		WORLD_red_organiser = { available = { NOT = { has_government = communism } } cost = 150 modifier = { communism_drift = 0.08 } ai_will_do = { factor = 1 } }
-		WORLD_blackshirt = { available = { NOT = { has_government = fascism } } cost = 150 modifier = { fascism_drift = 0.08 } ai_will_do = { factor = 1 } }
-		WORLD_keeper_of_tradition = { available = { NOT = { has_government = neutrality } } cost = 150 modifier = { neutrality_drift = 0.08 } ai_will_do = { factor = 1 } }
+		WORLD_old_democrat = { available = { NOT = { has_government = democratic } } cost = 150 modifier = { democratic_drift = 0.08 } ai_will_do = { factor = 0.1 modifier = { factor = 0 is_historical_focus_on = yes } } }
+		WORLD_red_organiser = { available = { NOT = { has_government = communism } } cost = 150 modifier = { communism_drift = 0.08 } ai_will_do = { factor = 0.1 modifier = { factor = 0 is_historical_focus_on = yes } } }
+		WORLD_blackshirt = { available = { NOT = { has_government = fascism } } cost = 150 modifier = { fascism_drift = 0.08 } ai_will_do = { factor = 0.1 modifier = { factor = 0 is_historical_focus_on = yes } } }
+		WORLD_keeper_of_tradition = { available = { NOT = { has_government = neutrality } } cost = 150 modifier = { neutrality_drift = 0.08 } ai_will_do = { factor = 0.1 modifier = { factor = 0 is_historical_focus_on = yes } } }
 	}
 	theorist = {
 		WORLD_theorist_of_movement = { cost = 150 modifier = { army_speed_factor = 0.05 } research_bonus = { armor = 0.1 } ai_will_do = { factor = 1 } }
@@ -171,8 +171,13 @@ ideas = {
 		WORLD_broken_line = { modifier = { army_attack_factor = -0.5 army_defence_factor = -0.6 army_org_factor = -0.4 army_morale_factor = -0.5 surrender_limit = -0.1 } }
 		WORLD_taken_by_surprise = { modifier = { army_attack_factor = -0.25 army_defence_factor = -0.15 army_org_factor = -0.15 } }
 		SOV_war_of_the_fatherland = { modifier = { army_attack_factor = 0.1 army_defence_factor = 0.4 conscription_factor = 0.25 surrender_limit = 0.4 } }
+		SOV_fresh_divisions = { modifier = { army_attack_factor = 0.15 army_defence_factor = 0.2 army_org_factor = 0.1 industrial_capacity_factory = 0.2 } }
 		WORLD_frozen_army = { modifier = { army_attack_factor = -0.35 army_defence_factor = -0.1 army_org_factor = -0.1 army_speed_factor = -0.4 } }
 		WORLD_stretched_too_far = { modifier = { army_attack_factor = -0.15 army_defence_factor = -0.1 army_org_factor = -0.1 } }
+		WORLD_out_of_reserves = { modifier = { army_attack_factor = -0.25 army_defence_factor = -0.25 army_org_factor = -0.15 conscription_factor = -0.15 } }
+		WORLD_tired_of_war = { modifier = { army_attack_factor = -0.3 army_defence_factor = -0.3 army_org_factor = -0.15 surrender_limit = -0.25 } }
+		WORLD_marching_west = { modifier = { army_attack_factor = 0.3 breakthrough_factor = 0.3 army_org_factor = 0.1 } }
+		WORLD_second_front = { modifier = { army_attack_factor = 0.35 breakthrough_factor = 0.35 army_org_factor = 0.1 } }
 		CHI_scorched_land_idea = { modifier = { surrender_limit = 0.25 supply_consumption_factor = -0.1 army_core_defence_factor = 0.1 } }
 	}
 }

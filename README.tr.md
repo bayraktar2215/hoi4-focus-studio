@@ -7,6 +7,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
 - **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini, savaşlarını, diplomasisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
 - **Hazır dünya**: oyun kurulu olmasa da, hatta modun olmasa da 1936 veya 1939'dan başlayıp istediğin ülkeyi oynayabilirsin
+- **Gözlemci modu**: bütün ülkeleri yapay zekâ oynar, sen haritadan izlersin; büyük dönüm noktaları **süper event** olarak ekrana gelir
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -51,6 +52,20 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
 - **İç savaş**: `start_civil_war` ülkeyi ikiye böler; topraklar, ordu, uçaklar ve gemiler paylaşılır. Kazanan taraf ülkenin tamamını alır.
 
+### Gözlemci modu ve süper eventler
+
+Ülke seçme ekranındaki **Gözlemci modu** kartı veya üstteki **Gözlemci** düğmesi hiçbir ülkeyi sana vermez. Bütün ülkeler odaklarını, eventlerini, kararlarını, yasalarını, danışmanlarını, üretimini ve savaşlarını yapay zekâyla yürütür.
+
+- **Kamera** (`C`) olayların ve cephelerin peşinden gider. Haritayı kendin oynatırsan bir süre bekler, sonra devam eder.
+- **Dünya** sayfasında güçlerin yıllara göre grafiği, savaşların iki tarafı ve ittifaklar vardır. Bir ülkeye dokununca odağı, danışmanları ve kararları açılır; **Ağacını aç** odak ağacının neresinde olduğunu gösterir. Haritanın **İttifaklar** görünümü blokları boyar.
+- **Süper eventler**: dünya savaşı, teslim olan büyük ülke, düşen başkent, iç savaş, yeni ittifak, büyük kuşatma, atom bombası, barış ve benzerleri kendi resmi ve müziğiyle ekrana gelir. `Boşluk` sıradakine geçer, `Esc` hepsini kapatır. **Süper** sayfasında hepsi birikir; hepsini mi, yalnızca en büyükleri mi göreceğini ve sesi oradan seçersin. Resimler ve sesler tarayıcıda çizilip çalınır, hiçbiri oyundan alınmadı.
+- **Modunun süper eventleri** de aynı pencerede açılır: ID'sinde, resminde veya başlık anahtarında `super_event` ya da `superevent` geçen eventler böyle sayılır.
+- **Atla** sıradaki süper evente, takvim ise seçtiğin güne kadar olabildiğince hızlı ilerler. `←` geri sarar.
+- Bir ülkeyi kendin oynarken ötekilerin de ağaçlarını oynamasını istersen ülke seçerken **Tam yapay zekâ**yı aç. **Taslaklarım da oynasın** açıkken yapay zekâ, taslağı olan ülkeleri senin taslağınla oynar.
+
+Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, bazen hiç yenilmez. Oyun kuruluysa odak ağacını yalnızca modunda ağacı olan ülkeler oynar.
+
+### Modunu dene
 ### Modunu dene
 
 - **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
@@ -58,7 +73,7 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
 - **Canlı yenileme**: dosyayı kendi düzenleyicinde kaydet, stüdyoya dön; oyun kaldığı yerden yeni dosyalarla sürer.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Uyum (compliance) ve direniş (resistance) değerleri tutulur ve koşullarda sorulabilir, ama kendiliğinden değişmez ve işgali etkilemez. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Uyum (compliance) ve direniş (resistance) değerleri tutulur ve koşullarda sorulabilir, ama kendiliğinden değişmez ve işgali etkilemez. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
 
 Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 

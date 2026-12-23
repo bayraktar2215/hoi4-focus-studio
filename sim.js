@@ -3341,7 +3341,7 @@
       const heir = strongest(beside.filter(x => allied(t, x))) || strongest(beside), victor = strongest(c.wars.filter(w => !country(w).out && (w === by || allied(w, by)))) || by;
       // Where an ally's troops stand, the ally holds on; nobody else's stay behind.
       for (const id of mine) {
-        const next = taken.get(id) || (taken.size && heir) || victor, guests = postedAt(id).filter(([x]) => x !== next && atWar(x, next)).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
+        const next = taken.get(id) || heir || victor, guests = postedAt(id).filter(([x]) => x !== next && atWar(x, next)).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
         setHolder(id, guests.length ? guests[0][0] : next);
       }
       country(by).sc += 10;

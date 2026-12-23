@@ -199,6 +199,11 @@ check('far lands of a country that gives up go to whoever fights on, not to the 
   for (let i = 0; i < 200 && !g.world.c.HOL.out; i++) pass(g, 1);
   yes(g.world.c.HOL.out, 'Holland still stands');
   yes(!far.some(id => g.holderOf(id) === 'GER'), `Germany holds ${far.filter(id => g.holderOf(id) === 'GER')}`);
+  // Also when the whole homeland has fallen before.
+  for (const seed of [4, 5, 6, 9]) {
+    const h = until(game('SWE', '1939.8.14', seed), '1940.6.10');
+    yes(!far.some(id => h.holderOf(id) === 'GER'), `Germany holds ${far.filter(id => h.holderOf(id) === 'GER')} with seed ${seed}`);
+  }
 });
 
 // The same game twice: one goes on, the other is loaded from it just before every order.

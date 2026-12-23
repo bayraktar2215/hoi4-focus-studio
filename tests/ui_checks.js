@@ -521,6 +521,84 @@ check('a phone can play: the sheet makes room for time and events', async (p) =>
   eq(await game(p, g => g.pending), null);
 });
 
+// The point of the page over the middle of a state.
+const onMap = (p, id) => p.evaluate((id) => {
+  const m = atlas.data, i = m.at.get(id), r = document.querySelector('.map-stage').getBoundingClientRect();
+  return [r.x + (m.cx[i] - atlas.x) * atlas.k, r.y + (m.cy[i] - atlas.y) * atlas.k];
+}, id);
+const openMapOf = async (p) => {
+  await playMod(p);
+  await p.keyboard.press('m');
+  await p.waitForFunction(() => atlas.data && !atlas.fly);
+};
+const tint = (p, id) => p.evaluate((id) => atlas.data.fill[atlas.data.at.get(id)], id);
+
+check('the map shows who owns a state, and follows the game', async (p) => {
+  await openMapOf(p);
+  const [home, foreign] = [await tint(p, 901), await tint(p, 903)];
+  await p.mouse.click(...await onMap(p, 901));
+  eq(await p.evaluate(() => [document.getElementById('drawer-title').textContent, atlas.pick]), ['Capital Region', 901]);
+  eq(home === foreign, false, 'two countries have one colour');
+  await p.evaluate(() => { play.game.run('transfer_state = 903'); drawPlay(true); });
+  await p.waitForTimeout(50);
+  eq(await tint(p, 903), home, 'after the state changed hands');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => atlas.open), false);
+});
+
+check('a building can be ordered on the map', async (p) => {
+  await openMapOf(p);
+  await p.mouse.click(...await onMap(p, 901));
+  await p.click('[data-p="build-at"][data-v="industrial_complex:901"]');
+  eq(await game(p, g => g.economy().queue.map(q => [q.id || q.b, q.state])), [['industrial_complex', 'Capital Region']]);
+});
+
+check('a focus leads to its states on the map', async (p) => {
+  await playMod(p);
+  await p.click('.focus-card[data-id="DMO_border_forts"]');
+  await p.click('[data-p="places"]');
+  await p.waitForFunction(() => atlas.data && !atlas.fly);
+  eq(await p.evaluate(() => [atlas.focus, document.querySelector('.map-key').innerText.includes('Border Forts')]), ['DMO_border_forts', true]);
+});
+
+check('production, trade and training work by hand', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('production'));
+  await p.click('[data-p="unfold"][data-v="gear"]');
+  await p.click('[data-p="make"][data-v="DMO_mountain_gun_equipment"]');
+  const lack = () => game(p, g => Object.keys(g.production().lines.find(l => l.id === 'DMO_mountain_gun_equipment').lack).length);
+  eq(await lack(), 1, 'tungsten is missing');
+  await p.click('[data-p="trade"][data-v="tungsten:1"]');
+  eq(await lack(), 0, 'tungsten is bought');
+  await p.click('[data-p="go"][data-v="army"]');
+  await p.click('[data-p="train"]');
+  eq(await game(p, g => g.army().training.map(t => t.name || t.t)), ['Republican Guard']);
+});
+
+check('cards of a large tree are made when they come into view', async (p) => {
+  await useDraft(p, Array.from({ length: 400 }, (_, i) => node(i, (i % 40) * 2, Math.floor(i / 40))));
+  await p.evaluate(() => { state.scale = 1; state.tx = state.ty = 0; applyTransform(); });
+  const cards = () => p.evaluate(() => document.querySelectorAll('.focus-card').length);
+  eq(await cards() < 200, true, 'at first');
+  await p.evaluate(() => { showFocus(getActiveNodes()[399]); });
+  await p.waitForSelector('.focus-card[data-id="TST_399"]');
+  // A card outside the view follows when its group is moved.
+  await p.evaluate(() => { state.multiIds = new Set(getActiveNodes().map(n => n.id)); document.getElementById('mb-down').click(); state.scale = 0.1; state.tx = state.ty = 0; applyTransform(); });
+  eq([await cards(), await at(p, 'TST_0'), await p.evaluate(() => { const [a, b] = ['TST_0', 'TST_39'].map(id => document.querySelector(`[data-id="${id}"]`).style.top); return a === b; })], [400, [0, 1], true]);
+});
+
+check('a phone shows the map and the state that was tapped', async (p) => {
+  await playMod(p);
+  await p.tap('#play-map');
+  await p.waitForFunction(() => atlas.data && !atlas.fly);
+  await p.touchscreen.tap(...await onMap(p, 902));
+  await p.waitForFunction(() => !atlas.fly);
+  eq(await p.evaluate(() => atlas.pick), 902);
+  const [, y] = await onMap(p, 902);
+  eq(await p.evaluate((y) => y < document.getElementById('drawer').getBoundingClientRect().top, y), true, 'the state is above the sheet');
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.

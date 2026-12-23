@@ -11,6 +11,7 @@ Pillow is optional: it adds WebP output and PNG/JPG -> DDS conversion.
 
 import argparse
 import base64
+import colorsys
 import gzip
 import hashlib
 import http.cookies
@@ -29,6 +30,7 @@ import time
 import urllib.parse
 import webbrowser
 import zlib
+from array import array
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -1291,7 +1293,7 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
                   "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "descriptor.mod"]
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "descriptor.mod"]
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1483,11 +1485,16 @@ def from_game(what: str, build):
         return _GAME_CACHE[key]
 
 
-def read_game_bytes(rel: str) -> bytes | None:
+def read_game_path(rel: str) -> Path | None:
     if GAME_ROOT is None:
         return None
     target = (GAME_ROOT / rel).resolve()
-    return target.read_bytes() if GAME_ROOT in target.parents and target.is_file() else None
+    return target if GAME_ROOT in target.parents and target.is_file() else None
+
+
+def read_game_bytes(rel: str) -> bytes | None:
+    target = read_game_path(rel)
+    return target.read_bytes() if target else None
 
 
 def game_files(folder: str) -> list[str]:
@@ -1590,6 +1597,70 @@ def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
         if not doctrine:
             techs[name] = {k: v for k, v in tech.items() if v}
     return techs
+
+
+NAVAL = re.compile(r"ship|submarine|carrier|convoy|naval|harbou?r")
+
+
+def parse_equipment(text: str, rel: str) -> dict[str, dict]:
+    """What one piece costs. `mod`: a module of a design, `arch`: only stands for its models, `sea`: built in dockyards."""
+    constants = dict(re.findall(r"^\s*(@\w+)\s*=\s*([-\d.]+)", text, re.M))
+    number = lambda v: script_number(constants.get(v, v), 0)
+    numbers = lambda body: {k: number(v) for k, _op, v, sub in iter_entries(body) if not sub}
+    is_module, found = "/modules/" in rel, {}
+    for name, body in blocks_in(text, "equipment_modules" if is_module else "equipments"):
+        top = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(body)}
+        if is_module:
+            item = {"mod": 1, "cost": numbers(top.get("add_stats", "")).get("build_cost_ic"),
+                    "times": numbers(top.get("multiply_stats", "")).get("build_cost_ic"), "res": numbers(top.get("build_cost_resources", ""))}
+        else:
+            item = {"arch": int(top.get("is_archetype") == "yes"), "of": top.get("archetype"), "from": top.get("parent"), "year": number(top.get("year", "")),
+                    "cost": number(top["build_cost_ic"]) if "build_cost_ic" in top else None,
+                    "res": numbers(top["resources"]) if "resources" in top else None,
+                    "on": int(top.get("active") == "yes"), "no": int(top.get("is_buildable") == "no"), "if": squeeze(top.get("can_be_produced", "")),
+                    "kind": top.get("interface_category") or top.get("type", "").split(" ")[0], "parts": top.get("module_slots") and 1}
+            item["sea"] = int(bool(NAVAL.search(item["kind"]) and "air" not in item["kind"]))
+        # A price of its own may be 0; everything else is left out when it is empty.
+        found[name] = {k: v for k, v in item.items() if v or (v is not None and k in ("cost", "res") and not is_module)}
+    return found
+
+
+def parse_units(text: str, _rel: str) -> dict[str, dict]:
+    """Men, equipment and days of training of each battalion."""
+    units = {}
+    for name, body in blocks_in(text, "sub_units"):
+        top = {k: v for k, _op, v, _sub in iter_entries(body)}
+        units[name] = {"mp": script_number(top.get("manpower", ""), 0), "days": script_number(top.get("training_time", ""), 0),
+                       "need": {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top.get("need", "")) if not sub}}
+    return units
+
+
+def parse_orders(text: str, _rel: str) -> dict:
+    """The armies of a file in history/units: templates, how many divisions use each, and what it runs at once."""
+    orders: dict = {"templates": [], "divisions": {}, "run": ""}
+    for key, body in blocks_in(text):
+        if key == "division_template":
+            orders["templates"].append(squeeze(body))
+        elif key == "units":
+            for kind, _op, division, sub in iter_entries(body):
+                name = next((v.strip('"') for k, _o, v, _s in iter_entries(division) if k == "division_template"), "") if sub and kind == "division" else ""
+                if name:
+                    orders["divisions"][name] = orders["divisions"].get(name, 0) + 1
+        elif key == "instant_effect":
+            orders["run"] += " " + squeeze(body)
+    return orders
+
+
+# The rules that the play tab reads from common/defines, where the game or the mod has them.
+DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREASE", "BASE_TECH_COST", "BASE_YEAR_AHEAD_PENALTY_FACTOR", "BASE_RESEARCH_POINTS_SAVED",
+           "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
+           "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
+           "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT"}
+
+
+def parse_defines(text: str, _rel: str) -> dict[str, float]:
+    text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", "", text, flags=re.S)
+    return {name: script_number(value, 0) for name, value in re.findall(r"\b([A-Z][A-Z_]+)\s*=\s*(-?[\d.]+)", text) if name in DEFINES}
 
 
 _SPRITE_TYPE_RE = re.compile(r"\b(spriteType|corneredTileSpriteType|frameAnimatedSpriteType|progressbartype|maskedShieldType|textSpriteType)\s*=\s*\{", re.I)
@@ -1701,14 +1772,17 @@ def play_library(ref: str, bundle: dict) -> dict:
         return bundle["play"]
 
 
-def _play_library(ref: str, bundle: dict) -> dict:
+def source_files(ref: str, versions: dict[str, str], folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
+    """The files of a folder in the order in which the game reads them, from the mod or else the game."""
     replaced = replaced_folders(ref)
+    found = {rel.lower(): (rel, FROM_GAME) for rel in game_files(folder) if rel.rsplit("/", 1)[0].lower() not in replaced}
+    found.update((rel.lower(), (rel, v)) for rel, v in versions.items() if rel.startswith(folder + "/"))
+    return [found[k] for k in sorted(found) if k.endswith(ext)]
 
-    def files(folder: str) -> list[tuple[str, str]]:
-        """The .txt files of a folder in the order in which the game reads them, from the mod or the game."""
-        found = {rel.lower(): (rel, FROM_GAME) for rel in game_files(folder) if rel.rsplit("/", 1)[0].lower() not in replaced}
-        found.update((rel.lower(), (rel, v)) for rel, v in bundle["files"].items() if rel.startswith(folder + "/"))
-        return [found[k] for k in sorted(found) if k.endswith(".txt")]
+
+def _play_library(ref: str, bundle: dict) -> dict:
+    def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
+        return source_files(ref, bundle["files"], folder, ext)
 
     def read(kind: str, folder: str, parse) -> list:
         return [value for _rel, value in parse_files(ref, kind, files(folder), parse)]
@@ -1745,6 +1819,10 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "resources": list(blocks("common/resources", "resources")),
         "statics": blocks("common/modifiers"),
         "bops": blocks("common/bop"),
+        "equipment": {k: v for part in read("equipment", "common/units/equipment", parse_equipment) for k, v in part.items()},
+        "units": {k: v for _rel, part in parse_files(ref, "units", [f for f in files("common/units") if f[0].count("/") == 2], parse_units) for k, v in part.items()},
+        "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
+        "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
         "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
                                                         lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
@@ -1863,6 +1941,10 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         events.update(called)
         texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
 
+    # The armies a script loads by name, and the texts of the equipment.
+    orders = dict(parse_files(ref, "orders", [library["orders"][w] for w in words & library["orders"].keys()], parse_orders))
+    orders = {rel.rsplit("/", 1)[1][:-4]: value for rel, value in orders.items()}
+    equipment = library["equipment"]
     tags = {s["owner"] for s in library["states"]} | (words & library["tags"].keys()) | {tag}
     names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
     names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
@@ -1870,7 +1952,8 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     names |= {*slots, *library["ideaTags"], *library["buildings"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
     names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
     techs = library["techs"]
-    plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ()))}
+    plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
+             *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
     loc, game_loc = {}, game_localisation()
     todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")] + list(plain)
     while todo:
@@ -1900,6 +1983,7 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     return {
         "tag": tag,
         "hasGame": GAME_ROOT is not None,
+        "hasMap": any(rel.lower() == "map/provinces.bmp" for rel in file_versions(ref, ["map"])) or bool(read_game_path("map/provinces.bmp")),
         "start": start,
         **picked,
         "ideologies": library["ideologies"],
@@ -1914,6 +1998,10 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         "buildings": library["buildings"],
         "techs": techs,
         "resources": library["resources"],
+        "equipment": equipment,
+        "units": library["units"],
+        "orders": orders,
+        "defines": library["defines"],
         "guis": guis,
         "windows": windows,
         "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},
@@ -1921,6 +2009,107 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         "sprites": sorted(pictures & sprites),
         "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),
     }
+
+
+MAP_WIDTH = 2816  # half of the game's map: every second pixel is enough for the borders of states
+WASTELAND = 0xFFFF
+_MAPS: dict[tuple, tuple[bytes, str]] = {}  # what it was made from -> (packed map, etag)
+
+
+class _Known(dict):
+    def __missing__(self, _key):
+        return 0
+
+
+def parse_state_provinces(text: str, _rel: str) -> list[tuple[int, list[str]]]:
+    states = [{k: v for k, _op, v, _sub in iter_entries(body)} for key, body in blocks_in(text) if key == "state"]
+    return [(script_number(s.get("id", ""), 0), s.get("provinces", "").split()) for s in states]
+
+
+def parse_colour(text: str) -> list[int] | None:
+    m = re.search(r"\bcolor\s*=\s*(rgb|hsv360|hsv)?\s*\{([^}]*)\}", text, re.I)
+    parts = [float(x) for x in re.findall(r"[\d.]+", m[2])] if m else []
+    if len(parts) < 3:
+        return None
+    if (m[1] or "").lower().startswith("hsv"):
+        scale = (360, 100, 100) if m[1].lower() == "hsv360" else (1, 1, 1)
+        parts = [c * 255 for c in colorsys.hsv_to_rgb(*(p / s for p, s in zip(parts, scale)))]
+    return [min(255, round(p)) for p in parts[:3]]
+
+
+def country_colours(ref: str, tags: dict[str, str]) -> dict[str, list[int]]:
+    versions = file_versions(ref, ["common/countries"])
+    listed = [f for f in source_files(ref, versions, "common/countries") if f[0].lower().endswith("/colors.txt")]
+    by_file = {rel.lower(): (rel, FROM_GAME) for rel in game_files("common/countries")} | {rel.lower(): (rel, v) for rel, v in versions.items()}
+    wanted = {tag: by_file[path] for tag, name in tags.items() if (path := f"common/{name.strip()}".lower()) in by_file}
+    own = dict(parse_files(ref, "colour", set(wanted.values()), lambda text, _rel: parse_colour(strip_comments(text)) or 0))
+    colours = {tag: own[rel] for tag, (rel, _v) in wanted.items() if own[rel]}
+    for _rel, found in parse_files(ref, "colours", listed, lambda text, _rel: {k: c for k, b in blocks_in(text) if (c := parse_colour(b))}):
+        colours.update(found)
+    return colours
+
+
+def read_map(ref: str, bundle: dict) -> tuple[bytes, str] | None:
+    """The map of states, packed: length of the header, the header as JSON, then a number for each point.
+    0 is water, 65535 land without a state, everything else the place of its state in header["states"] plus 1."""
+    mine = {rel.lower(): (rel, v) for rel, v in file_versions(ref, ["map"]).items()}
+    find = lambda name: mine.get(f"map/{name}".lower()) or ((f"map/{name}", FROM_GAME) if read_game_path(f"map/{name}") else None)
+    settings = find("default.map")
+    text = strip_comments(read_many(ref, [settings])[0].decode("utf-8-sig", errors="replace")) if settings else ""
+    names = dict(re.findall(r'\b(definitions|provinces)\s*=\s*"([^"]+)"', text))
+    parts = [find(names.get("provinces", "provinces.bmp")), find(names.get("definitions", "definition.csv"))]
+    states = source_files(ref, bundle["files"], "history/states")
+    if None in parts or not states:
+        return None
+    tags = play_library(ref, bundle)["tags"]
+    colours = country_colours(ref, tags)
+    key = (ref, *parts, hash(tuple(states)), hash(repr(colours)))
+    with _LOCK:
+        ready = _MAPS.get(key)
+    if ready:
+        return ready
+    image, listed = read_many(ref, parts)
+    if image[:2] != b"BM" or len(image) < 54 or struct.unpack_from("<H", image, 28)[0] != 24:
+        return None
+    offset, = struct.unpack_from("<I", image, 10)
+    width, height = struct.unpack_from("<ii", image, 18)
+    upside_down, height = height > 0, abs(height)
+    stride = (width * 3 + 3) & ~3
+    if width < 1 or len(image) < offset + stride * height:
+        return None
+    ids, place = [], {}
+    for _rel, found in parse_files(ref, "provinces", states, parse_state_provinces):
+        for sid, provinces in found:
+            ids.append(sid)
+            place.update((p, len(ids)) for p in provinces)
+    numbers = _Known()
+    for line in listed.decode("latin-1").splitlines():
+        cells = line.split(";")
+        if len(cells) > 4 and cells[1].isdigit() and cells[2].isdigit() and cells[3].isdigit():
+            number = place.get(cells[0], 0) or (WASTELAND if cells[4] == "land" and cells[0] != "0" else 0)
+            numbers[int(cells[1]) << 16 | int(cells[2]) << 8 | int(cells[3])] = number
+    step = max(1, -(-width // MAP_WIDTH))
+    across, points = width // step, array("H")
+    line = bytearray(4 * across)
+    colours_of_line, number_of = memoryview(line).cast("I"), numbers.__getitem__
+    little = sys.byteorder == "little"
+    for y in range(0, height - step + 1, step):
+        start = offset + stride * (height - 1 - y if upside_down else y)
+        row = image[start : start + width * 3]
+        for channel in range(3):  # blue, green, red
+            line[(channel if little else 3 - channel) :: 4] = row[channel :: 3 * step][:across]
+        points.extend(map(number_of, colours_of_line))
+    if not little:
+        points.byteswap()
+    header = json.dumps({"width": across, "height": len(points) // across, "states": ids, "colours": colours}, separators=(",", ":")).encode()
+    header += b" " * (-len(header) % 4)
+    raw = struct.pack("<I", len(header)) + header + points.tobytes()
+    ready = (gzip.compress(raw, compresslevel=6), f'"{hashlib.blake2b(raw, digest_size=8).hexdigest()}"')
+    with _LOCK:
+        if len(_MAPS) > 3:
+            _MAPS.clear()
+        _MAPS[key] = ready
+    return ready
 
 
 def _ordered_fallback_refs(primary_ref: str, source: str, allow_any: bool = False) -> list[dict]:
@@ -2434,6 +2623,26 @@ class StudioHandler(BaseHTTPRequestHandler):
             saved = tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in drafts)
             self.send_cached_json(("play", ref, bundle["_builtAt"], tag, saved, asset_version(bundle)),
                                   lambda: build_play_data(ref, bundle, tag), cache="no-cache")
+            return
+
+        if path == "/api/map":
+            ready = read_map(ref, build_ref_bundle(ref, commit_key))
+            if not ready:
+                self.send_json(404, {"error": "No map"})
+                return
+            packed, etag = ready
+            known = self.headers.get("If-None-Match") == etag
+            zipped = known or "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+            body = b"" if known else packed if zipped else gzip.decompress(packed)
+            self.send_response(304 if known else 200)
+            for name, value in (("Content-Type", "application/octet-stream"), ("ETag", etag), ("Cache-Control", "private, no-cache"), ("Vary", "Accept-Encoding"),
+                                ("Content-Length", str(len(body))), *((("Content-Encoding", "gzip"),) if zipped and not known else ())):
+                self.send_header(name, value)
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+                pass
             return
 
         if path == "/api/gfx":

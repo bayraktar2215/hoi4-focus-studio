@@ -1,5 +1,6 @@
 """Run with: python -m unittest discover tests"""
 import base64
+import gzip
 import json
 import re
 import socket
@@ -74,6 +75,14 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([s["owner"] for s in play["states"] if s["id"] == 901], ["DMO"])
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=DMO", headers={"If-None-Match": hdr["ETag"]})[0], 304)
         self.assertEqual(self.call("GET", "/api/play?ref=WORKTREE&tag=..")[0], 400)
+
+    def test_the_map_is_packed_once(self):
+        self.assertEqual(self.call("GET", "/api/map?ref=WORKTREE", token=False)[0], 401)
+        code, body, hdr = self.call("GET", "/api/map?ref=WORKTREE")
+        self.assertEqual((code, hdr.get_content_type()), (200, "application/octet-stream"))
+        head, points = unpack_map(body)
+        self.assertEqual((sorted(head["states"]), len(points)), ([901, 902, 903, 904, 905], head["width"] * head["height"]))
+        self.assertEqual(self.call("GET", "/api/map?ref=WORKTREE", headers={"If-None-Match": hdr["ETag"]})[0], 304)
 
     def test_the_rules_and_flags_are_served_with_the_token_only(self):
         self.assertEqual(self.call("GET", "/sim.js", token=False)[0], 401)
@@ -215,6 +224,18 @@ def dds(pixels: bytes, size=(4, 4), fourcc=b"\0\0\0\0", flags=0x40, bits=32, mas
     return bytes(header) + pixels
 
 
+def bmp(rows):
+    """A picture of 24 bits a pixel, saved from the bottom row up as the game's maps are."""
+    width, stride = len(rows[0]), (len(rows[0]) * 3 + 3) & ~3
+    data = b"".join(b"".join(bytes(rgb[::-1]) for rgb in row).ljust(stride, b"\0") for row in reversed(rows))
+    return b"BM" + struct.pack("<IIIIiiHHIIiiII", 54 + len(data), 0, 54, 40, width, len(rows), 1, 24, 0, len(data), 0, 0, 0, 0) + data
+
+
+def unpack_map(raw):
+    size, = struct.unpack_from("<I", raw)
+    return json.loads(raw[4 : 4 + size]), [n for n, in struct.iter_unpack("<H", raw[4 + size :])]
+
+
 class GameFolderTest(unittest.TestCase):
     """A small mod on top of a small "game"."""
 
@@ -329,6 +350,53 @@ class GameFolderTest(unittest.TestCase):
         (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
         self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
         self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
+    def test_the_map_of_states_is_read_from_the_provinces(self):
+        self.assertIsNone(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE")))
+        sea, a, b, c, waste = (0, 0, 9), (10, 0, 0), (0, 20, 0), (0, 0, 30), (40, 40, 40)
+        self.write(self.game, {
+            "map/default.map": 'definitions = "definition.csv"\nprovinces = "provinces.bmp"\n',
+            "map/definition.csv": "0;0;0;0;land;false;unknown;0\n1;0;0;9;sea;true;ocean;0\n2;10;0;0;land;false;hills;1\n3;0;20;0;land;false;hills;1\n4;0;0;30;land;false;hills;1\n5;40;40;40;land;false;hills;1\n",
+            "history/states/7-A.txt": "state = { id = 7 provinces = { 2 3 } history = { owner = TST } }",
+            "history/states/9-B.txt": "state = { id = 9 provinces = { 4 } history = { owner = TST } }",
+            "common/countries/colors.txt": "TST = { color = rgb { 200 100 50 } }",
+        })
+        (self.game / "map/provinces.bmp").write_bytes(bmp([[sea, a, b], [c, c, waste]]))
+        read = lambda: unpack_map(gzip.decompress(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE"))[0]))
+        head, points = read()
+        self.assertEqual((head["width"], head["height"], head["states"], head["colours"]), (3, 2, [7, 9], {"TST": [200, 100, 50]}))
+        self.assertEqual(points, [0, 1, 1, 2, 2, 65535])
+        # The mod moves a province to another state, and draws a map of its own.
+        self.write(self.mod, {"history/states/7-A.txt": "state = { id = 7 provinces = { 2 } }", "history/states/9-B.txt": "state = { id = 9 provinces = { 3 4 } }"})
+        self.assertEqual(read()[1], [0, 1, 2, 2, 2, 65535])
+        (self.mod / "map").mkdir()
+        (self.mod / "map/provinces.bmp").write_bytes(bmp([[a, a, a, a]]))
+        self.assertEqual(read()[1], [1, 1, 1, 1])
+        (self.mod / "map/provinces.bmp").write_bytes(b"not a picture")
+        self.assertIsNone(server.read_map("WORKTREE", server.build_ref_bundle("WORKTREE", "WORKTREE")))
+
+    def test_equipment_units_and_armies_are_read(self):
+        self.write(self.mod, {
+            "common/units/equipment/guns.txt": "@price = 0.5\nequipments = { rifle = { is_archetype = yes is_buildable = no type = infantry build_cost_ic = @price resources = { steel = 2 } } "
+                                               "rifle_1 = { archetype = rifle year = 1936 active = yes } free_rifle = { archetype = rifle parent = rifle_1 build_cost_ic = 0 resources = { } } "
+                                               "boat = { is_archetype = yes interface_category = interface_category_screen_ships module_slots = { front = { } } } }",
+            "common/units/equipment/modules/m.txt": "equipment_modules = { cannon = { add_stats = { build_cost_ic = 40 } multiply_stats = { build_cost_ic = 0.1 } build_cost_resources = { steel = 1 } } }",
+            "common/units/foot.txt": "sub_units = { foot = { manpower = 1000 training_time = 90 need = { rifle = 100 } } }",
+            "history/units/TST_1936.txt": 'division_template = { name = "Guard" regiments = { foot = { x = 0 y = 0 } } } '
+                                          'units = { division = { division_template = "Guard" location = 1 } division = { division_template = "Guard" } } instant_effect = { add_stability = 0.1 }',
+            "history/countries/TST - Test.txt": 'capital = 1\nset_oob = "TST_1936"\n',
+            "common/defines/mod.lua": "NDefines.NProduction.BASE_FACTORY_SPEED_MIL = 6 -- was 4.5\n-- NDefines.NProduction.BASE_FACTORY_SPEED_NAV = 9\n--[[ BASE_FACTORY_SPEED = 1\n]]\nNDefines.NOther.UNKNOWN = 3\n",
+        })
+        self.write(self.game, {"common/defines/00_defines.lua": "NDefines = { NProduction = { BASE_FACTORY_SPEED_MIL = 4.5, BASE_FACTORY_SPEED = 5, }, }"})
+        play = self.play()
+        kit = play["equipment"]
+        self.assertEqual((kit["rifle"]["cost"], kit["rifle"]["res"], kit["rifle"]["arch"], kit["rifle_1"]["of"], kit["rifle_1"]["on"]), (0.5, {"steel": 2}, 1, "rifle", 1))
+        self.assertNotIn("cost", kit["rifle_1"])  # it has the price of its archetype...
+        self.assertEqual((kit["free_rifle"]["cost"], kit["free_rifle"]["res"], kit["free_rifle"]["from"]), (0, {}, "rifle_1"))  # ...this one a price of its own
+        self.assertEqual((kit["boat"]["sea"], kit["boat"]["parts"], kit["cannon"]), (1, 1, {"mod": 1, "cost": 40, "times": 0.1, "res": {"steel": 1}}))
+        self.assertEqual(play["units"], {"foot": {"mp": 1000, "days": 90, "need": {"rifle": 100}}})
+        self.assertEqual((play["orders"]["TST_1936"]["divisions"], play["orders"]["TST_1936"]["run"].strip()), ({"Guard": 2}, "add_stability = 0.1"))
+        self.assertEqual(play["defines"], {"BASE_FACTORY_SPEED_MIL": 6, "BASE_FACTORY_SPEED": 5})
 
     def test_a_changed_file_is_seen(self):
         self.assertIn("0.5", self.play()["ideas"]["shared_spirit"]["body"])

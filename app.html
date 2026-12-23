@@ -550,6 +550,23 @@
     .w-back { width: 100%; height: 100%; background: #22282a; border: 2px solid #756241; border-radius: 4px; }
     .screen-tip { position: absolute; z-index: 2; max-width: min(320px, calc(100% - 16px)); padding: 7px 10px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-line; pointer-events: none; } .screen-tip:empty { display: none; }
 
+    /* The map of states. */
+    .map-view { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #1b2530; }
+    .map-view.hidden { display: none; } .map-view:not(.hidden) ~ .bottom-bar .map-tools { display: none; }
+    [data-tab="play"] .main-area.mapped #viewport { visibility: hidden; }
+    .map-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; } .map-stage.held { cursor: grabbing; } .map-stage.over { cursor: pointer; }
+    .map-stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    .map-view .screen-head, .map-view .map-key { position: relative; z-index: 1; pointer-events: none; } .map-view .screen-head > *, .map-key > * { pointer-events: auto; }
+    .map-view .btn { background: #1d242ddd; } .map-view .btn.on { background: #4a3d1ff0; }
+    .map-key { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; font-size: 12px; } .map-key > * { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 7px; background: #11161cd9; color: var(--soft); }
+    .map-key i { width: 11px; height: 11px; border-radius: 3px; } .map-key .ramp { width: 74px; } .map-key button { border: 1px solid var(--gold); color: var(--gold-2); font: inherit; cursor: pointer; } .map-key .ic { width: 13px; height: 13px; }
+    .map-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; line-height: 1.5; color: var(--soft); pointer-events: none; } .map-note:empty { display: none; } .map-note > * { max-width: 430px; }
+    .map-tip { position: absolute; left: 0; top: 0; z-index: 2; max-width: 260px; padding: 6px 9px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; font-size: 12.5px; line-height: 1.4; pointer-events: none; will-change: transform; } .map-tip:empty { display: none; } .map-tip small { display: block; color: var(--soft); }
+    .owner { display: inline-flex; align-items: center; gap: 7px; } .owner i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); flex: none; }
+    .count { display: flex; align-items: center; gap: 4px; flex: none; } .count .btn { width: 25px; height: 25px; min-height: 0; padding: 0; } .top > .count { margin-left: auto; } .count b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+    .stock { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 12.5px; } .stock b { font-variant-numeric: tabular-nums; text-align: right; } .stock .short { color: var(--red); }
+    .goods { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; font-size: 12.5px; } .goods small { color: var(--muted); }
+
     @media (max-width: 1240px) {
       .brand span, #palette-btn kbd { display: none; }
       .bar-tools .btn .lbl { display: none; }
@@ -597,10 +614,11 @@
       [data-tab="play"] #src-group, [data-tab="play"] .search, [data-tab="play"] #save-status, [data-tab="play"] #help-btn, [data-tab="play"] #lang-select, [data-tab="play"] .bar-break.second { display: none !important; }
       #play-src { order: 11; } #play-src .lbl { display: inline; } #play-new { order: 11; } #play-new .lbl { display: none; }
       .hud { padding: 3px 6px; } .hud-item { padding: 2px 7px; gap: 5px; min-height: 38px; }
-      .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; font-size: 9.5px; letter-spacing: -.01em; } #play-log { display: none; }  /* the date opens the same panel */
+      .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; font-size: 9.5px; letter-spacing: -.02em; } .play-dock #play-ai { flex-grow: 1.3; } #play-log { display: none; }  /* the date opens the same panel */
       .screen-stage { margin-bottom: 124px; } .play-dock .badge { right: 2px; }
       .play-dock #play-toggle { min-width: 0; } .play-dock #play-date { flex: 1.6 1 0; min-width: 0; padding: 6px 0 4px; } #play-date b { font-size: 12px; }
       .play-dock .break { display: block; flex-basis: 100%; height: 0; } .dock .speed button { width: 13px; }
+      .map-view .screen-head { padding: 7px 8px; } .map-key { padding: 0 8px; } #map-in, #map-out { display: none; }
       .play-now { width: 100%; } [data-tab="play"] .toast { bottom: 188px; }
       .tool-banner { width: calc(100% - 16px); top: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; } .tool-banner span { flex: 1 1 60%; }
     }
@@ -755,6 +773,21 @@
       <button id="tool-cancel-btn" class="btn btn-sm" type="button">Vazgeç</button>
     </div>
 
+    <!-- THE MAP OF STATES -->
+    <div id="map-view" class="map-view hidden" data-on="play" role="region" aria-label="Harita">
+      <div class="map-stage"><canvas></canvas></div>
+      <div class="screen-head">
+        <div class="screen-tabs" role="group" aria-label="Haritada gösterilen"></div>
+        <button id="map-in" class="btn btn-icon" type="button" title="Yakınlaştır" aria-label="Yakınlaştır"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button id="map-out" class="btn btn-icon" type="button" title="Uzaklaştır" aria-label="Uzaklaştır"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+        <button id="map-home" class="btn btn-icon" type="button" title="Ülkeme git" aria-label="Ülkeme git"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        <button id="map-close" class="btn btn-icon" type="button" title="Haritayı kapat" aria-label="Haritayı kapat"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="map-key"></div>
+      <div class="map-note" role="status"></div>
+      <div class="map-tip" role="tooltip"></div>
+    </div>
+
     <!-- A WINDOW THAT THE MOD ADDS -->
     <div id="play-screen" class="play-screen hidden" data-on="play" role="dialog" aria-label="Modun ekranları">
       <div class="screen-head"><div class="screen-tabs"></div><button class="btn btn-icon" type="button" data-p="screen-close" title="Kapat" aria-label="Kapat"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -796,9 +829,10 @@
           <button id="play-date" class="btn" type="button" title="Takvim: geri dön veya bir tarihe atla"><b></b><span class="lbl"></span></button>
           <i class="sep"></i><i class="break"></i>
           <button id="play-ai" class="btn" type="button" aria-pressed="false" title="Odakları, kararları ve event seçeneklerini bilgisayar seçsin"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span class="lbl">Yapay Zeka</span></button>
+          <button id="play-map" class="btn" type="button" aria-pressed="false" title="Eyaletler, sahipleri ve yapıları (M)"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span class="lbl">Harita</span></button>
           <button id="play-decisions" class="btn" type="button" title="Kararlar ve görevler"><svg class="ic" aria-hidden="true"><use href="#i-stamp"/></svg><span class="lbl">Kararlar</span><span class="badge"></span></button>
           <button id="play-gov" class="btn" type="button" title="Danışmanlar, yasalar ve tasarımcılar"><svg class="ic" aria-hidden="true"><use href="#i-council"/></svg><span class="lbl">Hükümet</span></button>
-          <button id="play-economy" class="btn" type="button" title="Fabrikalar, inşaat, kaynaklar ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
+          <button id="play-economy" class="btn" type="button" title="İnşaat, üretim, ordu ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
           <button id="play-screens" class="btn" type="button" title="Modun kendi açılır ekranları" hidden><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg><span class="lbl">Ekranlar</span><span class="badge"></span></button>
           <button id="play-world" class="btn" type="button" title="Savaş, gerginlik ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
           <button id="play-log" class="btn" type="button" title="Olan biten ve zaman çizelgesi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Günlük</span></button>
@@ -915,8 +949,8 @@
         <tr><td>Dosya bırak</td><td>Görseli karta bırakınca ikon olur; .txt ve .json ağaç olarak alınır</td></tr>
       </tbody></table>
       <h3>Oyna sekmesi</h3>
-      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Harita, savaş ve teçhizat üretimi hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
-      <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı ve araştırmayı açar. Modun kendi pencereleri Ekranlar düğmesindedir. Atamaları, inşaatı ve araştırmayı bilgisayara bırakabilirsin.</p>
+      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Muharebe ve ikmal hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
+      <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı, üretimi, orduyu ve araştırmayı açar. Haritada (M) eyaletlere dokunup sahibini, yapılarını ve kaynaklarını görür, oraya bina dikersin. Modun kendi pencereleri Ekranlar düğmesindedir. Bütün bu işleri bilgisayara da bırakabilirsin.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
@@ -1861,6 +1895,7 @@
     const ry = Math.round(state.ty * 2) / 2;
     world.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${state.scale})`;
     $('zoom-label').textContent = `${Math.round(state.scale * 100)}%`;
+    fillView();
     drawMinimap();
     rememberPlace();
   }
@@ -2090,6 +2125,7 @@
 
   function closeDrawer() {
     state.selectedId = null;
+    if (atlas.pick) pickState(0);
     play.panel = '';
     drawer.classList.add('hidden');
     renderCardsHighlight();
@@ -2216,9 +2252,9 @@
     const activeMatchId = matches[state.searchIdx] ? matches[state.searchIdx].id : null;
     const base = state.showDiff && state.tab === 'edit' && getActiveDraftObj().baseSnapshot;
     const baseMap = Array.isArray(base) ? new Map(base.map(b => [b.id, b])) : null;
-    for (const [id, card] of cardEls) {
+    flagCard = (id, card) => {
       const f = nodes.get(id);
-      if (!f) continue;
+      if (!f) return;
       const b = baseMap && baseMap.get(id);
       const flags = {
         selected: id === state.selectedId,
@@ -2230,7 +2266,8 @@
         dimmed: !nodeMatchesTreeFilter(f, state.treeFilter) || Boolean(q && !fold(`${f.id} ${f.title} ${f.note || f.desc || ''}`).includes(q)),
       };
       for (const [cls, on] of Object.entries(flags)) card.classList.toggle(cls, on);
-    }
+    };
+    for (const [id, card] of cardEls) flagCard(id, card);
     for (const e of edges) {
       const hot = Boolean(state.selectedId) && (e.a === state.selectedId || e.b === state.selectedId);
       if (e.hot !== hot) { e.hot = hot; e.path.classList.toggle('hot', hot); }
@@ -2241,7 +2278,9 @@
   }
 
   // === TREE ===
-  const cardEls = new Map();   // id -> card element
+  const cardEls = new Map();   // id -> card element, for the cards that have been in view
+  const unseen = new Map();    // id -> what the card of a focus is made from once it comes into view
+  let flagCard = () => {};     // selected, found, dimmed...: see renderCardsHighlight()
   const cardPos = new Map();   // id -> { x, y } on the canvas, also while a card is dragged
   let edges = [];              // { type, a, b, or, path, hit, mark }
   let cardRows = [];           // { y, cards: [{ id, x }] }: what a line has to go around
@@ -2438,24 +2477,47 @@
     drawEdges(nodes);
 
     cardEls.clear();
+    unseen.clear();
     nodesLayer.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    for (const f of nodes) {
-      const p = cardPos.get(f.id), card = document.createElement('div');
-      card.className = 'focus-card';
-      card.dataset.id = f.id;
-      card.style.left = p.x + 'px';
-      card.style.top = p.y + 'px';
-      if (isEdit) card.style.setProperty('--cat', catObj(f.cat).color);
-      card.parts = cardParts(f, same.get(`${f.x},${f.y}`).length);
-      card.innerHTML = card.parts.map((html, i) => `<div class="${CARD_SLOTS[i]}">${html}</div>`).join('');
-      cardEls.set(f.id, card);
-      frag.appendChild(card);
-    }
-    nodesLayer.appendChild(frag);
+    for (const f of nodes) unseen.set(f.id, { f, total: same.get(`${f.x},${f.y}`).length });
+    fillView();
     renderStatus(nodes);
     if (state.tab === 'play') dressTree();
     renderCardsHighlight();
+  }
+
+  function makeCard(id) {
+    const { f, total } = unseen.get(id), p = cardPos.get(id), card = document.createElement('div');
+    unseen.delete(id);
+    card.className = 'focus-card';
+    card.dataset.id = id;
+    card.style.left = p.x + 'px';
+    card.style.top = p.y + 'px';
+    if (state.tab === 'edit') card.style.setProperty('--cat', catObj(f.cat).color);
+    card.parts = cardParts(f, total);
+    card.innerHTML = card.parts.map((html, i) => `<div class="${CARD_SLOTS[i]}">${html}</div>`).join('');
+    cardEls.set(id, card);
+    flagCard(id, card);
+    if (state.tab === 'play') dressCard(id, card);
+    return card;
+  }
+  // Large trees have hundreds of cards: each is made when the view first comes near it.
+  function fillView() {
+    if (!unseen.size) return;
+    const w = viewport.clientWidth, h = viewport.clientHeight, all = unseen.size < 60;
+    if (!w || !h) return;
+    const x0 = (-state.tx - 150) / state.scale - CARD_W, x1 = (w + 150 - state.tx) / state.scale, y0 = (-state.ty - 150) / state.scale - CARD_H, y1 = (h + 150 - state.ty) / state.scale;
+    const frag = document.createDocumentFragment();
+    for (const id of [...unseen.keys()]) {
+      const p = cardPos.get(id);
+      if (all || (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1)) frag.appendChild(makeCard(id));
+    }
+    if (frag.childNodes.length) nodesLayer.appendChild(frag);
+  }
+  // The card of a focus, also when it has not been in view yet.
+  function cardOf(id) {
+    if (unseen.has(id)) nodesLayer.appendChild(makeCard(id));
+    return cardEls.get(id);
   }
 
   function renderStatus(nodes) {
@@ -3232,7 +3294,7 @@
     g.mode = 'drag';
     g.focus = f;
     g.ids = state.multiIds.has(f.id) ? new Set(state.multiIds) : g.withBranch ? collectSubtreeIds(f.id, nodes) : new Set([f.id]);
-    g.cards = [...g.ids].map(id => ({ id, el: cardEls.get(id), ...cardPos.get(id) }));
+    g.cards = [...g.ids].map(id => ({ id, el: cardOf(id), ...cardPos.get(id) }));
     g.lines = edges.filter(x => g.ids.has(x.a) || g.ids.has(x.b));
     g.from = screenToWorld(g.startX, g.startY);
     const moving = nodes.filter(n => g.ids.has(n.id));
@@ -4356,6 +4418,19 @@
     drawPlay(true);
   }
 
+  function wearState(card, s) {
+    card.dataset.play = s;
+    const sign = PLAY_SIGNS[s] ? ic(PLAY_SIGNS[s]) : '';
+    if (card.parts[3] !== sign) { card.parts[3] = sign; card.children[3].innerHTML = sign; }
+  }
+  // A card that has just been made.
+  function dressCard(id, card) {
+    const f = play.game && play.game.byId.get(id), s = f && play.shown[f.i];
+    if (!s) return;
+    wearState(card, s);
+    if (play.plan.has(id)) card.classList.add('planned');
+    if (s === 'active') card.appendChild(play.bar);
+  }
   function drawCards() {
     const { game, shown } = play, now = game.statuses();
     let changed = false;
@@ -4364,10 +4439,7 @@
       changed = true;
       shown[i] = s;
       const { id } = game.focuses[i], card = cardEls.get(id);
-      if (!card) return;
-      card.dataset.play = s;
-      const sign = PLAY_SIGNS[s] ? ic(PLAY_SIGNS[s]) : '';
-      if (card.parts[3] !== sign) { card.parts[3] = sign; card.children[3].innerHTML = sign; }
+      if (card) wearState(card, s);
       for (const e of play.lines.get(id) || []) {
         if (e.a === id && e.type === 'prereq') e.path.classList.toggle('lit', s === 'done' || s === 'bypassed');
         const other = game.byId.get(e.a === id ? e.b : e.a), gone = s === 'hidden' || (other && shown[other.i] === 'hidden');
@@ -4494,8 +4566,8 @@
   // `now`: also what is otherwise drawn only a few times a second.
   function drawPlay(now = false) {
     const { game } = play, on = Boolean(game) && state.tab === 'play';
-    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
-    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; } return; }
+    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-map', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
+    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; closeMap(); } return; }
     const changed = drawCards(), v = game.view(), running = play.clock > 0;
     drawHud(v);
     drawNow(play.shown);
@@ -4514,7 +4586,7 @@
       put($('play-report').lastChild, String(issueCount() || ''));
       drawPanel(now);
       drawScreens();
-      if (changed || minimapStale) drawMinimap();
+      if (atlas.open) tintMap(); else if (changed || minimapStale) drawMinimap();
     }
     drawEvent();
   }
@@ -4535,7 +4607,7 @@
   function focusPanel(id) {
     const { game } = play, f = play.nodes.find(n => n.id === id), sim = game.byId.get(id);
     if (!f || !sim) return null;
-    const s = game.status(sim), { focus } = game.world, over = s === 'done' || s === 'bypassed', done = game.country(game.tag).done[id];
+    const s = game.status(sim), { focus } = game.world, over = s === 'done' || s === 'bypassed', done = game.country(game.tag).done[id], places = game.statesOf(id);
     const needs = game.judge(f.available || ''), bypass = f.bypass ? game.judge(f.bypass) : [], effects = game.describe(f.reward || '');
     const note = s === 'active' ? T('{0} gün kaldı', focus.need - focus.p) : over ? dayText(done) : '';
     const body = `
@@ -4556,6 +4628,7 @@
       s === 'active' ? button('abandon', id, T('Odağı bırak'), { icon: 'close' }) : '',
       isOpen(s) ? button('begin', id, focus ? T('Bırak ve bunu başlat') : T('Odağı Başlat'), { icon: 'play', cls: 'btn-primary' }) : '',
       s === 'locked' || s === 'blocked' ? button('plan', id, T('Buraya kadar oyna'), { icon: 'skip', cls: 'btn-primary', title: T('Yoldaki odakları sırayla alır') }) : '',
+      places.length && play.data.play.hasMap ? button('places', id, T('Haritada göster'), { icon: 'map' }) : '',
       over ? '' : button('finish', id, T('Hemen bitir'), { icon: 'check', title: T('Koşula ve süreye bakmadan bitmiş sayar') }),
       play.src === 'draft' ? button('edit', id, T('Düzenle'), { icon: 'edit' }) : '',
     ].join('');
@@ -4593,7 +4666,16 @@
   }
 
   // Two panels that belong together, with a row of tabs.
-  const economyTabs = (now) => `<div class="seg tabs2">${[['economy', T('Fabrikalar ve inşaat')], ['research', T('Araştırma')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+  const economyTabs = (now) => `<div class="seg tabs2">${[['economy', T('İnşaat')], ['production', T('Üretim')], ['army', T('Ordu')], ['research', T('Araştırma')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+
+  // What the country digs up, what is left of it, and what it buys for civilian factories.
+  function resourcesHtml(list) {
+    const { game } = play;
+    return `<div class="goods">${list.map(r => `<span>${escapeHtml(r.name)}</span><span>${T('{0} boşta', number.format(r.free))} <small>/ ${number.format(r.n + r.imports * game.perTrade)}</small></span>
+      <span class="count">${button('trade', `${r.id}:-1`, '', { icon: 'minus', cls: 'btn-icon btn-xs', title: T('Alımı azalt'), off: !r.imports })}<b>${r.imports ? `+${r.imports * game.perTrade}` : 0}</b>${button('trade', `${r.id}:1`, '', { icon: 'plus', cls: 'btn-icon btn-xs', title: T('Pazardan al'), off: !r.more })}</span>`).join('')}</div>
+      <small class="muted">${T('Pazardan alınan her {0} birim, bir sivil fabrikayı meşgul eder.', game.perTrade)}</small>`;
+  }
+  const noGear = (what) => `<div class="note-box">${what} ${T('Temel oyundakiler için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</div>`;
 
   const PLAY_PANELS = {
     country() {
@@ -4645,7 +4727,7 @@
     economy() {
       const { game } = play, e = game.economy(), kinds = game.buildings(), pick = kinds.some(k => k.id === play.inputs.building) ? play.inputs.building : 'industrial_complex';
       const sites = game.sites(pick), site = sites.some(s => String(s.id) === play.inputs.site) ? play.inputs.site : sites.length ? String(sites[0].id) : '';
-      const parts = [[T('Tüketim malları'), e.goods.factories, '#c98d4b'], [T('İnşaatta'), e.busy, '#62cb8d'], [T('Boşta'), e.spare - e.busy, '#5b6777']];
+      const parts = [[T('Tüketim malları'), e.goods.factories, '#c98d4b'], ...(e.trade ? [[T('Ticaret'), e.trade, '#74b3ff']] : []), [T('İnşaatta'), e.busy, '#62cb8d'], [T('Boşta'), e.spare - e.busy, '#5b6777']];
       const row = (q) => `<div class="play-card"><div class="top">${ic({ arms_factory: 'gear', dockyard: 'anchor', infrastructure: 'map' }[q.b] || 'factory')}<span><b>${escapeHtml(q.name)}${q.n > 1 ? ` ×${q.n}` : ''}</b><small>${escapeHtml(game.plain(q.state))} · ${q.factories ? T('{0} fabrika, {1} gün', q.factories, number.format(q.days)) : T('Sırada bekliyor')}</small></span>${q.i ? button('hurry', q.i, '', { icon: 'top', cls: 'btn-icon', title: T('Sıranın başına al') }) : ''}${button('unorder', q.i, '', { icon: 'close', cls: 'btn-icon', title: T('Sıradan çıkar') })}</div><span class="meter"><i style="width:${Math.round(q.share * 100)}%"></i></span></div>`;
       const choice = (name, value, list, label) => `<select class="select" data-keep="${name}" data-redraw style="flex:1 1 130px;min-width:0;" aria-label="${label}">${list.map(([v, t]) => `<option value="${escapeHtml(String(v))}" ${String(v) === value ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
       return [T('Ekonomi'), `${economyTabs('economy')}
@@ -4654,8 +4736,65 @@
         ${block(T('İnşaat sırası'), `<div class="col">${autoHtml('build', e.auto, T('Ne yapılacağını bilgisayar seçsin'))}${e.queue.map(row).join('') || `<span class="muted">${T('Sırada bir şey yok.')}</span>`}</div>`)}
         ${game.statesKnown ? block(T('Yeni yapı'), `<div class="col"><div class="row">${choice('building', pick, kinds.map(k => [k.id, k.name]), T('Yapı'))}${sites.length ? choice('site', site, sites.map(s => [s.id, `${game.plain(s.name)} · ${T('{0} yer, {1} gün', s.room, number.format(s.days))}`]), T('Eyalet')) : ''}</div>
           ${sites.length ? `<div class="row">${[1, 3].map(n => button('build', n, T('{0} tane yap', n), { icon: 'plus', cls: n === 1 ? 'btn-primary' : '' })).join('')}</div>` : `<span class="muted">${T('Bu yapı için boş yeri olan eyalet yok.')}</span>`}</div>`) : `<div class="note-box">${T('Modda bu ülkenin eyaletleri bulunamadı, inşaat yapılamaz.')}</div>`}
-        ${e.resources.length ? block(T('Kaynaklar'), `${figuresHtml(e.resources.map(r => [escapeHtml(r.name), number.format(r.n)]))}${e.exported ? `<small class="muted">${T('Ticaret yasası bunların {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}
-        <p class="muted" style="margin:0;">${T('Teçhizat üretimi, ticaret ve ikmal hesaplanmaz.')}</p>`, ''];
+        ${e.resources.length ? block(T('Kaynaklar'), `${resourcesHtml(e.resources)}${e.exported ? ` <small class="muted">${T('Ticaret yasası kendi kaynağının {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}
+        <p class="muted" style="margin:0;">${T('Yakıt ve ikmal hesaplanmaz.')}</p>`, ''];
+    },
+
+    production() {
+      const { game } = play;
+      if (!game.hasGear) return [T('Üretim'), `${economyTabs('production')}${noGear(T('Modda teçhizat dosyası yok.'))}`, ''];
+      const p = game.production(), on = play.open === 'gear', few = p.stock.slice(0, 40);
+      const line = (l) => `<div class="play-card"><div class="top">${ic(l.kind === 'nav' ? 'anchor' : 'gear')}<span><b>${escapeHtml(l.name)}</b><small>${l.n ? T('Haftada {0}', fine.format(l.weekly)) : T('Boş fabrika bekliyor')}${l.efficiency === null ? '' : ` · ${T('verim {0}', percent(l.efficiency))}`}</small></span>
+          <span class="count">${button('size', `${l.i}:-1`, '', { icon: 'minus', cls: 'btn-icon btn-xs', title: T('Fabrika azalt'), off: !l.want })}<b>${l.want}</b>${button('size', `${l.i}:1`, '', { icon: 'plus', cls: 'btn-icon btn-xs', title: T('Fabrika ekle'), off: p.busy[l.kind] >= p[l.kind] })}</span>${button('unmake', l.i, '', { icon: 'close', cls: 'btn-icon btn-xs', title: T('Üretim hattını kapat') })}</div>
+          <span class="meter"><i style="width:${Math.round(l.share * 100)}%"></i></span>${l.lack.length ? `<small class="c-R">${T('Eksik kaynak: {0}', l.lack.map(r => `${escapeHtml(r.name)} ${number.format(r.n)}`).join(', '))} (${share(-l.penalty)})</small>` : ''}</div>`;
+      const offers = () => {
+        const find = (play.inputs.gear || '').toLocaleLowerCase(), all = game.gearOffers(), some = find ? all.filter(g => `${g.name} ${g.of} ${g.id}`.toLocaleLowerCase().includes(find)) : all;
+        const card = (g) => `<button class="tech" type="button" data-p="make" data-v="${escapeHtml(g.id)}"><b>${escapeHtml(g.name)}</b><span>${T('{0} üretim', number.format(g.cost))}</span><small>${[g.year || '', escapeHtml(g.of)].filter(Boolean).join(' · ')}</small><small>${g.res.map(r => `${escapeHtml(r.name)} ${r.n}`).join(', ')}</small></button>`;
+        return `<div class="offers">${all.length > 12 ? `<input class="input" type="search" placeholder="${T('Teçhizat ara')}" ${keep('gear')} data-redraw aria-label="${T('Teçhizat ara')}" />` : ''}${some.slice(0, 60).map(card).join('') || `<span class="muted">${T('Üretilebilecek yeni bir şey yok.')}</span>`}</div>`;
+      };
+      return [T('Üretim'), `${economyTabs('production')}
+        ${figuresHtml([[T('Askeri fabrika'), `${p.busy.mil}/${p.mil}`], [T('Tersane'), `${p.busy.nav}/${p.nav}`]])}
+        ${autoHtml('arms', p.auto, T('Üretilecekleri bilgisayar seçsin'))}
+        ${block(T('Üretim hatları'), `<div class="col">${p.lines.map(line).join('')}<button class="tech" type="button" data-p="unfold" data-v="gear" aria-expanded="${on}" style="border-style:dashed;"><span>${T('Yeni üretim hattı')}</span>${ic(on ? 'up' : 'plus')}</button>${on ? offers() : ''}</div>`)}
+        ${p.resources.length ? block(T('Kaynaklar'), resourcesHtml(p.resources)) : ''}
+        ${block(T('Stok'), few.length ? `<div class="stock">${few.map(s => `<span>${escapeHtml(s.name)}</span><b>${number.format(Math.floor(s.n))}</b>`).join('')}</div>` : `<span class="muted">${T('Depo boş.')}</span>`)}`, ''];
+    },
+
+    army() {
+      const { game } = play;
+      if (!game.hasArmy) return [T('Ordu'), `${economyTabs('army')}${noGear(T('Modda birlik dosyası yok.'))}`, ''];
+      const a = game.army(), card = (t) => `<div class="play-card"><div class="top">${ic('shield')}<span><b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.made)}</small></span><span class="count"><b>×${t.n}</b></span></div>
+          ${t.needs.length ? `<div class="stock">${t.needs.map(x => `<span>${escapeHtml(x.name)}</span><b class="${x.have < x.n ? 'short' : ''}">${number.format(Math.floor(x.have))} / ${number.format(x.n)}</b>`).join('')}</div>` : ''}
+          <small class="muted">${T('{0} kişi, {1} gün eğitim', number.format(t.mp), number.format(t.days))}</small>
+          <div class="row">${[1, 5].map(n => button('train', `${n}:${t.name}`, T('{0} tümen eğit', n), { icon: 'plus', off: t.can < n, title: t.can < n ? T('İnsan gücü yetmiyor') : '' })).join('')}</div></div>`;
+      const row = (t) => `<div class="play-card"><div class="top">${ic('clock')}<span><b>${escapeHtml(t.name)}${t.n > 1 ? ` ×${t.n}` : ''}</b><small>${t.days ? T('{0} gün kaldı', number.format(t.days)) : T('Teçhizat bekliyor')} · ${T('teçhizat {0}', percent(t.armed))}</small></span>${button('untrain', t.i, '', { icon: 'close', cls: 'btn-icon', title: T('Eğitimi iptal et') })}</div><span class="meter"><i style="width:${Math.round(t.share * 100)}%"></i></span></div>`;
+      return [T('Ordu'), `${economyTabs('army')}
+        ${figuresHtml([[T('Tümen'), number.format(a.divisions)], [T('Eğitimde'), number.format(a.training.reduce((n, t) => n + t.n, 0))], [T('İnsan gücü'), short(a.manpower)]])}
+        ${autoHtml('army', a.auto, T('Eğitilecekleri bilgisayar seçsin'))}
+        ${a.training.length ? block(T('Eğitimdekiler'), `<div class="col">${a.training.map(row).join('')}</div>`) : ''}
+        ${block(T('Tümen şablonları'), a.templates.length ? `<div class="col">${a.templates.map(card).join('')}</div>` : `<span class="muted">${T('Bu ülkenin tümen şablonu yok.')}</span>`)}
+        ${a.others.length ? block(T('Diğer birlikler'), `<div class="stock">${a.others.map(o => `<span>${escapeHtml(o.name)}</span><b>${o.n}</b>`).join('')}</div>`) : ''}
+        <p class="muted" style="margin:0;">${T('Muharebe, komutanlar ve doktrinler hesaplanmaz.')}</p>`, ''];
+    },
+
+    // A state that was picked on the map.
+    state(id) {
+      const { game } = play, s = game.stateView(Number(id));
+      if (!s) return null;
+      const owner = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
+      const site = (b) => `<button class="tech" type="button" data-p="build-at" data-v="${escapeHtml(b.b)}:${s.id}"><b>${escapeHtml(b.name)}</b><span>${T('{0} gün', number.format(b.days))}</span><small>${T('{0} yer var', b.room)}</small></button>`;
+      const goal = (f) => `<button class="tech" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><b>${paint(f.title)}</b><small style="color:${PLAY_COLORS[f.status] || 'inherit'}">${STATE_TEXT[f.status] || ''}</small></button>`;
+      return [game.plain(s.name), `
+        <div class="row" style="justify-content:space-between;">${s.owner ? owner(s.owner, s.ownerName) : T('Sahipsiz')}<span class="pill">${escapeHtml(s.category)}</span></div>
+        ${figuresHtml([[T('Nüfus'), short(s.manpower)], [T('Yapı yeri'), `${s.used}/${s.slots}`]])}
+        ${s.queue.length ? block(T('Yapılıyor'), effectsHtml(s.queue.map(q => ({ t: `${q.name}${q.n > 1 ? ` ×${q.n}` : ''}`, tone: 'good' })))) : ''}
+        ${block(T('Yapılar'), s.buildings.length ? `<div class="stock">${s.buildings.map(b => `<span>${escapeHtml(b.name)}</span><b>${b.n}</b>`).join('')}</div>` : none())}
+        ${s.resources.length ? block(T('Kaynaklar'), `<div class="stock">${s.resources.map(r => `<span>${escapeHtml(r.name)}</span><b>${number.format(r.n)}</b>`).join('')}</div>`) : ''}
+        ${block(T('Çekirdekler'), s.cores.length ? `<div class="legend">${s.cores.map(c => owner(c.tag, c.name)).join('')}</div>` : none())}
+        ${s.focuses.length ? block(T('Bu eyaletten söz eden odaklar'), `<div class="col">${s.focuses.map(goal).join('')}</div>`) : ''}
+        ${s.sites.length ? block(T('Buraya yap'), `<div class="col">${s.sites.map(site).join('')}</div>`) : ''}
+        ${s.mine ? '' : block(T('Dene'), `<div class="col">${button('take', s.id, T('Bu eyaleti ülkene kat'), { icon: 'flag' })}<small class="muted">${T('Odağın bunu yapmasını beklemeden sonrasını denemek içindir.')}</small></div>`)}
+        <div class="mono muted" style="font-size:11px;">${s.id}</div>`, ''];
     },
 
     research() {
@@ -4873,9 +5012,505 @@
   playScreen.addEventListener('contextmenu', (e) => { const b = e.target.closest('button[data-w]'); if (!b) return; e.preventDefault(); if (noHover.matches && !b.dataset.right) tipFor(b.closest('[data-tip]')); else useScreen(b, 'right'); });  // a long press on a phone tells what a button does
   function closeScreen() { play.screen = ''; drawScreens(); }
 
+  /* ----- the map: the states of provinces.bmp, coloured by who owns them */
+
+  const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), mapCanvas = mapStage.firstElementChild, mapCtx = mapCanvas.getContext('2d', { alpha: false }), mapTip = mapView.querySelector('.map-tip');
+  const atlas = { open: false, key: '', data: null, mode: 'owner', focus: '', pick: 0, k: 1, x: 0, y: 0, fly: null, asked: 0 };
+  const WASTE = 65535, SEA = 0xff33271c, LAND = 0xff3a3631;  // the pixels are blue, green, red from the top
+  const MAP_MODES = { owner: T('Ülkeler'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
+  const RAMP = [[45, 54, 65], [240, 200, 104]];
+  const pack = ([r, g, b]) => (0xff000000 | b << 16 | g << 8 | r) >>> 0;
+  const blend = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+
+  function countryColour(tag) {
+    const own = atlas.data && atlas.data.colours[tag];
+    if (own) return own;
+    let h = 7;
+    for (const c of tag) h = (h * 31 + c.charCodeAt(0)) % 360;
+    const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (0.47 - 0.2 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return [f(0), f(8), f(4)];
+  }
+  const cssColour = (tag) => `rgb(${countryColour(tag).join(',')})`;
+
+  // The answer: length of the header, the header, then the number of its state for every point.
+  function readMap(buffer) {
+    const size = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
+    const { width: w, height: h, states } = head, cells = new Uint16Array(buffer, 4 + size, w * h), n = states.length + 1;
+    const x0 = new Int32Array(n).fill(w), y0 = new Int32Array(n).fill(h), x1 = new Int32Array(n), y1 = new Int32Array(n), area = new Float64Array(n), sx = new Float64Array(n), sy = new Float64Array(n), near = new Set();
+    const mixed = new Uint8Array(w * h);  // points with another state beside them
+    let last = 0;
+    const meet = (a, b) => { const pair = a < b ? a * 65536 + b : b * 65536 + a; if (pair !== last) near.add(last = pair); };
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        const c = cells[i], next = x + 1 < w ? cells[i + 1] : c, below = y + 1 < h ? cells[i + w] : c;
+        if (next !== c) { mixed[i] = mixed[i + 1] = 1; if (y) mixed[i - w] = mixed[i - w + 1] = 1; if (y + 1 < h) mixed[i + w] = mixed[i + w + 1] = 1; }
+        if (below !== c) { mixed[i] = mixed[i + w] = 1; if (x) mixed[i - 1] = mixed[i + w - 1] = 1; if (x + 1 < w) mixed[i + 1] = mixed[i + w + 1] = 1; }
+        if (!c || c === WASTE) continue;
+        area[c]++; sx[c] += x; sy[c] += y;
+        if (x < x0[c]) x0[c] = x;
+        if (x > x1[c]) x1[c] = x;
+        if (y < y0[c]) y0[c] = y;
+        y1[c] = y;
+        if (next !== c && next && next !== WASTE) meet(c, next);
+        if (below !== c && below && below !== WASTE) meet(c, below);
+      }
+    }
+    // Where a name goes: the middle, or the point of the state nearest to it.
+    const cx = new Float64Array(n), cy = new Float64Array(n);
+    for (let c = 1; c < n; c++) {
+      if (!area[c]) continue;
+      const mx = Math.round(sx[c] / area[c]), my = Math.round(sy[c] / area[c]);
+      let best = Infinity;
+      cx[c] = mx; cy[c] = my;
+      if (cells[my * w + mx] === c) continue;
+      for (let y = y0[c]; y <= y1[c]; y++) for (let x = x0[c]; x <= x1[c]; x++) {
+        const d = (x - mx) ** 2 + (y - my) ** 2;
+        if (d < best && cells[y * w + x] === c) { best = d; cx[c] = x; cy[c] = y; }
+      }
+    }
+    const base = document.createElement('canvas'), image = new ImageData(w, h);
+    base.width = w; base.height = h;
+    return {
+      w, h, ids: states, at: new Map(states.map((id, i) => [id, i + 1])), colours: head.colours, cells, mixed, n, x0, y0, x1, y1, area, cx, cy, near: [...near].map(p => [Math.floor(p / 65536), p % 65536]),
+      base, baseCtx: base.getContext('2d'), image, pixels: new Uint32Array(image.data.buffer), fill: new Uint32Array(65536), rim: new Uint32Array(65536), edge: new Uint32Array(65536), own: new Uint16Array(65536),
+      fine: document.createElement('canvas'), names: null, widths: new Map(),
+    };
+  }
+
+  function openMap(focus = '') {
+    const { game } = play;
+    if (!game) return;
+    atlas.open = true;
+    atlas.focus = focus;
+    mapView.classList.remove('hidden');
+    mapView.parentNode.classList.add('mapped');
+    press($('play-map'), true);
+    if (play.screen) closeScreen();
+    if (isSheet()) hidePanel();
+    const key = `${state.ref}|${state.refData.assetVersion}`;
+    if (atlas.key === key && atlas.data) { sizeMap(); tintMap(); goHome(false); return; }
+    loadMap(key);
+  }
+  async function loadMap(key) {
+    const note = mapView.querySelector('.map-note'), asked = ++atlas.asked, say = (text, icon) => { note.innerHTML = `${ic(icon)}<div>${text}</div>`; };
+    atlas.data = null;
+    mapCtx.setTransform(1, 0, 0, 1, 0, 0);
+    mapCtx.fillStyle = '#1c2733';
+    mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+    drawMapKey();
+    say(T('Harita hazırlanıyor...'), 'sync');
+    try {
+      const res = await fetch(`/api/map?ref=${encodeURIComponent(state.ref)}`);
+      if (res.status === 404) {
+        if (asked === atlas.asked) say(T('Modda harita dosyası (map/provinces.bmp) yok. Temel oyunun haritası için config.json dosyasına gamePath olarak oyun klasörünü yaz.'), 'map');
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buffer = await res.arrayBuffer();
+      if (asked !== atlas.asked) return;
+      Object.assign(atlas, { data: readMap(buffer), key });
+      note.innerHTML = '';
+      if (!play.game || !atlas.open) return;
+      sizeMap();
+      tintMap();
+      goHome(false);
+    } catch (e) {
+      if (asked === atlas.asked) say(T('Harita açılamadı: {0}', escapeHtml(e.message)), 'close');
+    }
+  }
+  function closeMap() {
+    if (!atlas.open) return;
+    atlas.open = false;
+    atlas.fly = null;
+    cancelAnimationFrame(atlas.frame);
+    atlas.frame = 0;
+    clearTimeout(atlas.still);
+    mapTip.innerHTML = '';
+    mapView.classList.add('hidden');
+    mapView.parentNode.classList.remove('mapped');
+    press($('play-map'), false);
+    if (atlas.pick) hidePanel();
+    drawMinimap();
+  }
+
+  /* What a state looks like. Only states whose colour has changed are painted again. */
+  const stateValue = {
+    industry: (s) => (s.b.industrial_complex || 0) + (s.b.arms_factory || 0) + (s.b.dockyard || 0),
+    resources: (s) => Object.values(s.r || {}).reduce((a, n) => a + n, 0),
+    people: (s) => s.mp || 0,
+  };
+  function tintMap() {
+    const m = atlas.data, { game } = play;
+    if (!m || !game || !atlas.open) return;
+    const marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, value = stateValue[atlas.mode], { tag } = game, numbers = m.numbers || (m.numbers = new Map([['', 0]])), changed = [];
+    const all = m.ids.map(id => game.stateOf(id));
+    const top = value ? Math.max(1, ...all.map(s => (s ? value(s) : 0))) : 1;
+    let moved = false;
+    atlas.top = top;
+    m.fill[0] = m.rim[0] = m.edge[0] = SEA;
+    m.fill[WASTE] = m.rim[WASTE] = LAND;
+    m.edge[WASTE] = 0xff24211e;
+    m.own[WASTE] = WASTE;
+    for (let i = 1; i < m.n; i++) {
+      const s = all[i - 1], owner = s ? s.owner || '' : '';
+      if (!numbers.has(owner)) numbers.set(owner, numbers.size);
+      let c;
+      if (atlas.mode === 'owner') c = owner ? countryColour(owner) : [62, 66, 71];
+      else if (atlas.mode === 'core') { const core = Boolean(s) && s.cores.includes(tag); c = CORE_COLOURS[core ? (owner === tag ? 'both' : 'lost') : owner === tag ? 'held' : 'other']; }
+      else c = blend(...RAMP, s ? Math.sqrt(value(s) / top) : 0);
+      if (marks) c = marks.has(m.ids[i - 1]) ? blend(c, [255, 214, 120], 0.6) : blend(c, [24, 30, 37], 0.6);
+      if (m.ids[i - 1] === atlas.pick) c = blend(c, [255, 255, 255], 0.42);
+      const fill = pack(c), own = numbers.get(owner) + 1;
+      if (m.fill[i] === fill && m.own[i] === own) continue;
+      if (m.own[i] !== own) moved = true;
+      m.fill[i] = fill;
+      m.rim[i] = pack(blend(c, [10, 12, 15], 0.24));
+      m.edge[i] = pack(blend(c, [8, 10, 13], 0.74));
+      m.own[i] = own;
+      changed.push(i);
+    }
+    drawMapKey();
+    if (!changed.length) return;
+    if (moved) m.names = null;
+    paintBase(m, changed);
+    if (m.finest) paintFine(m);
+    askMap();
+  }
+  function paintBase(m, changed) {
+    const { w, h, cells, pixels, fill, rim, edge, own } = m;
+    const paintRect = (a, b, c, d) => {
+      for (let y = b; y < d; y++) {
+        for (let x = a, i = y * w + a; x < c; x++, i++) {
+          const s = cells[i], right = x + 1 < w ? cells[i + 1] : s, under = y + 1 < h ? cells[i + w] : s;
+          pixels[i] = right === s && under === s ? fill[s] : own[right] !== own[s] || own[under] !== own[s] ? edge[s] : rim[s];
+        }
+      }
+      m.baseCtx.putImageData(m.image, 0, 0, a, b, c - a, d - b);
+    };
+    const size = (i) => (m.x1[i] - m.x0[i] + 3) * (m.y1[i] - m.y0[i] + 3);
+    if (changed.reduce((n, i) => n + (m.area[i] ? size(i) : 0), 0) > w * h * 0.6) { paintRect(0, 0, w, h); return; }
+    for (const i of changed) if (m.area[i]) paintRect(Math.max(0, m.x0[i] - 1), Math.max(0, m.y0[i] - 1), Math.min(w, m.x1[i] + 2), Math.min(h, m.y1[i] + 2));
+  }
+
+  /* The part in view once more at the sharpness of the screen, as soon as it stands still. Done in
+     short steps, so that time and clicks go on. */
+  function sharpen() {
+    const m = atlas.data, { width: W, height: H } = mapCanvas, scale = atlas.k * atlas.dpr;
+    if (!m || !atlas.open || scale <= 1.02) return;
+    const { cells, mixed, w, h } = m, step = 1 / scale, won = m.won && m.won.length === W * H ? m.won : new Uint16Array(W * H), at = { k: atlas.k, x: atlas.x, y: atlas.y }, column = new Int32Array(W), across = new Float32Array(W * 3);
+    m.won = won;
+    m.finest = null;
+    // How much the point itself and the ones beside it weigh, for a spot `t` from the middle of the point.
+    const weigh = (t, out, o) => { out[o] = 0.5 * (0.5 - t) ** 2; out[o + 1] = 0.75 - t * t; out[o + 2] = 0.5 * (0.5 + t) ** 2; };
+    for (let x = 0; x < W; x++) { const fx = (x + 0.5) * step + at.x; column[x] = Math.floor(fx); weigh(fx - column[x] - 0.5, across, x * 3); }
+    const down = new Float32Array(3), who = new Uint16Array(9), sum = new Float32Array(9);
+    let y = 0;
+    const job = atlas.job = {};
+    const go = () => {
+      if (atlas.job !== job || atlas.data !== m) return;
+      const end = performance.now() + 7;
+      for (; y < H && performance.now() < end; y++) {
+        const fy = (y + 0.5) * step + at.y, row = Math.floor(fy), o = y * W;
+        if (row < 0 || row >= h) { won.fill(0, o, o + W); continue; }
+        weigh(fy - row - 0.5, down, 0);
+        for (let x = 0; x < W; x++) {
+          const c = column[x], i = row * w + c;
+          if (c < 0 || c >= w) { won[o + x] = 0; continue; }
+          if (!mixed[i] || !row || row === h - 1 || !c || c === w - 1) { won[o + x] = cells[i]; continue; }
+          // Of the nine points around, the state that weighs most: this rounds the steps off.
+          let n = 0, best = 0;
+          for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+            const s = cells[i + (dy - 1) * w + dx - 1], v = down[dy] * across[x * 3 + dx];
+            let j = 0;
+            while (j < n && who[j] !== s) j++;
+            if (j === n) { who[n] = s; sum[n++] = v; } else sum[j] += v;
+            if (sum[j] > sum[best]) best = j;
+          }
+          won[o + x] = who[best];
+        }
+      }
+      if (y < H) { atlas.next = requestAnimationFrame(go); return; }
+      m.finest = { ...at, W, H };
+      paintFine(m);
+      askMap();
+    };
+    atlas.next = requestAnimationFrame(go);
+  }
+  function paintFine(m) {
+    const { W, H } = m.finest, { won, fill, rim, edge, own } = m, wide = Math.max(1, Math.round(atlas.dpr * 0.75));
+    if (!m.fineImage || m.fineImage.width !== W || m.fineImage.height !== H) { m.fineImage = new ImageData(W, H); m.finePixels = new Uint32Array(m.fineImage.data.buffer); m.fine.width = W; m.fine.height = H; }
+    const out = m.finePixels;
+    for (let y = 0, i = 0; y < H; y++) {
+      const down = y + wide < H ? W * wide : 0, up = y >= wide ? W * wide : 0;
+      for (let x = 0; x < W; x++, i++) {
+        const s = won[i], r = x + wide < W ? won[i + wide] : s, d = won[i + down];
+        if (r === s && d === s && (!s || (won[i - up] === s && (x < wide || won[i - wide] === s)))) { out[i] = fill[s]; continue; }
+        const o = own[s], l = x >= wide ? won[i - wide] : s, u = won[i - up];
+        out[i] = own[r] !== o || own[d] !== o || own[l] !== o || own[u] !== o ? edge[s] : r !== s || d !== s ? rim[s] : fill[s];
+      }
+    }
+    m.fine.getContext('2d').putImageData(m.fineImage, 0, 0);
+  }
+
+  /* A name goes on the largest connected part of its country, on the line where most of it fits. */
+  function mapNames(m) {
+    const { w, h, cells, own } = m, root = Int32Array.from({ length: m.n }, (_, i) => i), top = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, sizes = new Float64Array(m.n), best = new Map(), { game } = play, STEP = 3;
+    for (const [a, b] of m.near) if (own[a] === own[b]) root[top(a)] = top(b);
+    for (let i = 1; i < m.n; i++) if (own[i] > 1) sizes[root[i] = top(i)] += m.area[i];
+    for (let i = 1; i < m.n; i++) if (own[i] > 1 && root[i] === i && (!best.has(own[i]) || sizes[best.get(own[i])] < sizes[i])) best.set(own[i], i);
+    const rows = Math.floor(h / STEP), runs = new Map([...best.values()].map(r => [r, new Int32Array(rows * 2)]));
+    for (let q = 0; q < rows; q++) {  // the longest stretch of every part on every third line
+      for (let x = 0, i = q * STEP * w, end = i + w; i < end;) {
+        const c = cells[i], part = c && c !== WASTE ? root[c] : -1, from = x;
+        let gap = 0;
+        while (i < end) {  // a lake does not cut a name in two
+          const d = cells[i];
+          if (d === c || (d && d !== WASTE && root[d] === part)) gap = 0; else if (d || part < 0 || ++gap > 5) break;
+          i++; x++;
+        }
+        const run = runs.get(part);
+        if (gap) { i -= gap - 1; x -= gap - 1; if (gap > 5) gap = 0; }
+        if (run && x - from > run[q * 2 + 1] - run[q * 2]) { run[q * 2] = from; run[q * 2 + 1] = x - gap; }
+      }
+    }
+    const tags = new Map([...m.numbers].map(([tag, n]) => [n + 1, tag])), out = [];
+    for (const [no, part] of best) {
+      const text = game.countryName(tags.get(no)), long = Math.max(1.5, textWidth(m, text)), run = runs.get(part);
+      let room = 0, x = m.cx[part], y = m.cy[part];
+      for (let q = 0; q < rows; q++) {
+        let a = run[q * 2], b = run[q * 2 + 1];
+        if (b - a <= room) continue;
+        // Line by line further up and down: a taller name is wider too.
+        for (let d = 0; b - a > room; d++) {
+          const wide = Math.min(b - a, (2 * d + 1) * STEP * long);
+          if (wide > room) { room = wide; x = (a + b) / 2; y = q * STEP; }
+          if (q - d < 1 || q + d + 1 >= rows) break;
+          a = Math.max(a, run[(q - d - 1) * 2], run[(q + d + 1) * 2]);
+          b = Math.min(b, run[(q - d - 1) * 2 + 1], run[(q + d + 1) * 2 + 1]);
+        }
+      }
+      out.push({ x, y, room: room * 0.86, text });
+    }
+    return out.sort((a, b) => b.room - a.room);
+  }
+  const textWidth = (m, text) => { let n = m.widths.get(text); if (!n) { mapCtx.font = '600 100px system-ui, sans-serif'; m.widths.set(text, n = mapCtx.measureText(text).width / 100); } return n; };
+
+  const askMap = () => { if (!atlas.frame && atlas.open) atlas.frame = requestAnimationFrame(drawMap); };
+  function drawMap(now) {
+    atlas.frame = 0;
+    const m = atlas.data;
+    if (!m || !atlas.open) return;
+    const { fly } = atlas, ctx = mapCtx, { width: W, height: H } = mapCanvas;
+    if (fly) {
+      const t = Math.min(1, (now - fly.start) / fly.ms), s = 1 - (1 - t) ** 3;
+      atlas.k = fly.from.k * (fly.to.k / fly.from.k) ** s;
+      if (fly.hold) { atlas.x = fly.hold.x - fly.hold.px / atlas.k; atlas.y = fly.hold.y - fly.hold.py / atlas.k; }
+      else {  // the middle travels, whatever the size
+        const u = fly.from.k === fly.to.k ? s : (1 / atlas.k - 1 / fly.from.k) / (1 / fly.to.k - 1 / fly.from.k);
+        atlas.x = fly.from.x + (fly.to.x - fly.from.x) * u;
+        atlas.y = fly.from.y + (fly.to.y - fly.from.y) * u;
+      }
+      if (t >= 1) atlas.fly = null; else askMap();
+      keepOnMap();
+    }
+    const { k, x, y, dpr } = atlas, scale = k * dpr, f = m.finest, whole = f && f.k === k && f.x === x && f.y === y && f.W === W && f.H === H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // The sharp picture as far as it reaches, and the coarse one only where that ends: both are large.
+    let held = [0, 0, 0, 0];
+    if (f && k / f.k > 0.5) {
+      const r = k / f.k, left = Math.round((f.x - x) * scale), above = Math.round((f.y - y) * scale), wide = Math.round(f.W * r), high = Math.round(f.H * r);
+      ctx.imageSmoothingEnabled = r !== 1;
+      ctx.drawImage(m.fine, left, above, wide, high);
+      held = [Math.max(0, left), Math.max(0, above), Math.min(W, left + wide), Math.min(H, above + high)];
+      if (held[2] <= held[0] || held[3] <= held[1]) held = [0, 0, 0, 0];
+    }
+    if (!whole) {
+      const coarse = (l, t, r, b) => {
+        if (r <= l || b <= t) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(l, t, r - l, b - t);
+        ctx.clip();
+        ctx.fillStyle = '#1c2733';
+        ctx.fillRect(l, t, r - l, b - t);
+        const x0 = Math.max(0, Math.floor(x + l / scale) - 1), y0 = Math.max(0, Math.floor(y + t / scale) - 1), x1 = Math.min(m.w, Math.ceil(x + r / scale) + 1), y1 = Math.min(m.h, Math.ceil(y + b / scale) + 1);
+        if (x1 > x0 && y1 > y0) ctx.drawImage(m.base, x0, y0, x1 - x0, y1 - y0, (x0 - x) * scale, (y0 - y) * scale, (x1 - x0) * scale, (y1 - y0) * scale);
+        ctx.restore();
+      };
+      ctx.imageSmoothingEnabled = true;
+      coarse(0, 0, W, held[1]);
+      coarse(0, held[3], W, H);
+      coarse(0, held[1], held[0], held[3]);
+      coarse(held[2], held[1], W, held[3]);
+      clearTimeout(atlas.still);
+      cancelAnimationFrame(atlas.next);
+      atlas.job = null;
+      if (!atlas.fly) atlas.still = setTimeout(sharpen, 90);
+    }
+    // Names, as long as they can be read.
+    m.names = m.names || mapNames(m);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const write = (text, mx, my, size, colour, line) => {
+      const px = (mx - x) * scale, py = (my - y) * scale;
+      if (px < -200 || py < -40 || px > W + 200 || py > H + 40) return;
+      ctx.font = `600 ${size}px system-ui, sans-serif`;
+      ctx.lineWidth = size * 0.22;
+      ctx.strokeStyle = line;
+      ctx.strokeText(text, px, py);
+      ctx.fillStyle = colour;
+      ctx.fillText(text, px, py);
+    };
+    const near = k > 2.6;
+    if (near) {
+      for (let i = 1; i < m.n; i++) {
+        if (!m.area[i] || m.cx[i] < x - 60 || m.cy[i] < y - 20 || m.cx[i] > x + W / scale + 60 || m.cy[i] > y + H / scale + 20) continue;
+        const text = play.game.plain(play.game.nameOfState(m.ids[i - 1])), size = 11.5 * dpr;
+        if (textWidth(m, text) * size < Math.max(40 * dpr, (m.x1[i] - m.x0[i]) * scale * 1.05)) write(text, m.cx[i], m.cy[i], size, '#fff', 'rgba(10,13,17,.72)');
+      }
+    }
+    for (const n of m.names) {
+      const size = Math.min(40 * dpr, n.room * scale / Math.max(1.5, textWidth(m, n.text)));
+      if (size >= 8.5 * dpr) write(n.text, n.x, n.y - (near ? 16 * dpr / scale : 0), near ? Math.min(size, 24 * dpr) : size, 'rgba(255,247,224,.94)', 'rgba(10,13,17,.55)');
+    }
+  }
+
+  /* moving about */
+  function keepOnMap() {
+    const m = atlas.data, w = mapStage.clientWidth / atlas.k, h = mapStage.clientHeight / atlas.k;
+    atlas.x = Math.max(-w / 2, Math.min(m.w - w / 2, atlas.x));
+    atlas.y = Math.max(-h / 2, Math.min(m.h - h / 4, atlas.y));  // room for the sheet of a phone
+  }
+  const scaleLimits = () => { const m = atlas.data; return [Math.min(mapStage.clientWidth / m.w, mapStage.clientHeight / m.h) * 0.85, 26]; };
+  function zoomMap(factor, px = mapStage.clientWidth / 2, py = mapStage.clientHeight / 2, ms = 160) {
+    if (!atlas.data) return;
+    const [low, high] = scaleLimits(), goal = atlas.fly && atlas.fly.hold ? atlas.fly.to.k : atlas.k, k = Math.max(low, Math.min(high, goal * factor));
+    flyTo({ k }, ms, { x: atlas.x + px / atlas.k, y: atlas.y + py / atlas.k, px, py });
+  }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function flyTo(to, ms, hold) {
+    atlas.fly = { from: { k: atlas.k, x: atlas.x, y: atlas.y }, to, hold, ms: calm.matches ? 1 : ms, start: performance.now() };
+    askMap();
+  }
+  // Shows some states, with room around them.
+  function showStates(list, smooth, room = 1.5) {
+    const m = atlas.data, some = list.map(id => m.at.get(id)).filter(i => i && m.area[i]);
+    if (!some.length) return false;
+    const box = [Math.min(...some.map(i => m.x0[i])), Math.min(...some.map(i => m.y0[i])), Math.max(...some.map(i => m.x1[i])), Math.max(...some.map(i => m.y1[i]))];
+    const W = mapStage.clientWidth, H = mapStage.clientHeight, [low, high] = scaleLimits(), k = Math.max(low, Math.min(high * 0.4, W / (box[2] - box[0] + 1) / room, (H - 150) / (box[3] - box[1] + 1) / room));
+    const to = { k, x: (box[0] + box[2]) / 2 - W / 2 / k, y: (box[1] + box[3]) / 2 - (H - 40) / 2 / k };
+    if (smooth) flyTo(to, 420); else { Object.assign(atlas, to, { fly: null }); askMap(); }
+    return true;
+  }
+  function goHome(smooth = true) {
+    if (!atlas.data) return;
+    const { game } = play, mine = atlas.data.ids.filter(id => game.ownerOf(id) === game.tag), marked = atlas.focus ? game.statesOf(atlas.focus) : [];
+    if (!(marked.length && showStates(marked, smooth, 3)) && !showStates(mine, smooth, 1.7)) showStates(atlas.data.ids, smooth, 1.02);
+  }
+  function sizeMap() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(mapStage.clientWidth * dpr), H = Math.round(mapStage.clientHeight * dpr);
+    if (!W || !H || (mapCanvas.width === W && mapCanvas.height === H && atlas.dpr === dpr)) return;
+    atlas.dpr = dpr;
+    mapCanvas.width = W;
+    mapCanvas.height = H;
+    if (atlas.data) { atlas.data.finest = null; atlas.frame = cancelAnimationFrame(atlas.frame) || 0; drawMap(performance.now()); }
+  }
+  new ResizeObserver(() => { if (atlas.open) sizeMap(); }).observe(mapStage);
+
+  const stateAt = (px, py) => {
+    const m = atlas.data, x = Math.floor(atlas.x + px / atlas.k), y = Math.floor(atlas.y + py / atlas.k);
+    const c = m && x >= 0 && y >= 0 && x < m.w && y < m.h ? m.cells[y * m.w + x] : 0;
+    return c && c !== WASTE ? m.ids[c - 1] : 0;
+  };
+  function pickState(id) {
+    atlas.pick = id;
+    tintMap();
+    if (!id) return;
+    play.panel = `state:${id}`;
+    play.html = '';
+    drawPanel(true);
+    const m = atlas.data, i = m.at.get(id);
+    // On a phone the sheet covers the lower part: the state moves out from under it.
+    if (isSheet()) { const y = (m.cy[i] - atlas.y) * atlas.k, clear = mapStage.clientHeight * 0.36; if (y > clear) flyTo({ k: atlas.k, x: atlas.x, y: m.cy[i] - clear * 0.7 / atlas.k }, 260); }
+  }
+  function tellState(e) {
+    const id = e && stateAt(e.offsetX, e.offsetY), { game } = play;
+    mapStage.classList.toggle('over', Boolean(id));
+    if (!id || !game) { mapTip.innerHTML = ''; mapTip.shown = 0; return; }
+    if (mapTip.shown !== id) {
+      const s = game.stateOf(id), value = stateValue[atlas.mode];
+      mapTip.shown = id;
+      mapTip.innerHTML = `<b>${escapeHtml(game.plain(game.nameOfState(id)))}</b>${s && s.owner ? `<small>${escapeHtml(game.countryName(s.owner))}</small>` : ''}${value && s ? `<small>${MAP_MODES[atlas.mode]}: ${short(value(s))}</small>` : ''}`;
+    }
+    const x = e.offsetX + 16 + mapTip.offsetWidth > mapStage.clientWidth ? e.offsetX - mapTip.offsetWidth - 10 : e.offsetX + 16;
+    mapTip.style.transform = `translate(${x}px,${Math.min(mapStage.clientHeight - mapTip.offsetHeight - 8, e.offsetY + 14)}px)`;
+  }
+  const fingers = new Map();
+  let hand = null;
+  mapStage.addEventListener('pointerdown', (e) => {
+    if (!atlas.data || (e.pointerType === 'mouse' && e.button > 1)) return;
+    mapStage.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
+    atlas.fly = null;
+    hand = { x: e.offsetX, y: e.offsetY, moved: fingers.size > 1 || Boolean(hand && hand.moved) };
+    tellState(null);
+  });
+  mapStage.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) { if (e.pointerType === 'mouse') tellState(e); return; }
+    const now = [e.offsetX, e.offsetY];
+    if (fingers.size === 1) {
+      if (!hand.moved && Math.hypot(now[0] - hand.x, now[1] - hand.y) < 5) return;
+      hand.moved = true;
+      atlas.x -= (now[0] - was[0]) / atlas.k;
+      atlas.y -= (now[1] - was[1]) / atlas.k;
+      mapStage.classList.add('held');
+    } else if (fingers.size === 2) {
+      const other = [...fingers].find(([id]) => id !== e.pointerId)[1], middle = (a) => [(a[0] + other[0]) / 2, (a[1] + other[1]) / 2], a = middle(was), b = middle(now), [low, high] = scaleLimits();
+      const k = Math.max(low, Math.min(high, atlas.k * Math.hypot(now[0] - other[0], now[1] - other[1]) / Math.max(1, Math.hypot(was[0] - other[0], was[1] - other[1]))));
+      atlas.x += a[0] / atlas.k - b[0] / k;
+      atlas.y += a[1] / atlas.k - b[1] / k;
+      atlas.k = k;
+    }
+    fingers.set(e.pointerId, now);
+    keepOnMap();
+    askMap();
+  });
+  for (const type of ['pointerup', 'pointercancel']) mapStage.addEventListener(type, (e) => {
+    if (!fingers.delete(e.pointerId) || fingers.size) return;
+    mapStage.classList.remove('held');
+    const id = type === 'pointerup' && !hand.moved ? stateAt(e.offsetX, e.offsetY) : -1;
+    hand = null;
+    if (id > 0) pickState(id); else if (!id && atlas.pick) hidePanel();
+  });
+  mapStage.addEventListener('pointerleave', () => tellState(null));
+  mapStage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    tellState(null);
+    zoomMap(Math.exp(-Math.max(-300, Math.min(300, step)) * 0.0022), e.offsetX, e.offsetY, 130);
+  }, { passive: false });
+  $('map-in').addEventListener('click', () => zoomMap(1.6));
+  $('map-out').addEventListener('click', () => zoomMap(1 / 1.6));
+  $('map-home').addEventListener('click', () => goHome());
+  $('map-close').addEventListener('click', closeMap);
+
+  function drawMapKey() {
+    const { game } = play, row = mapView.querySelector('.screen-tabs'), key = mapView.querySelector('.map-key'), swatch = (c, text) => `<span><i style="background:rgb(${c.join(',')})"></i>${text}</span>`;
+    const tabs = Object.entries(MAP_MODES).map(([id, name]) => `<button class="btn btn-sm ${id === atlas.mode ? 'on' : ''}" type="button" aria-pressed="${id === atlas.mode}" data-p="map-mode" data-v="${id}">${name}</button>`).join('');
+    if (row.shown !== tabs) row.innerHTML = row.shown = tabs;
+    const legend = !atlas.data ? '' : atlas.mode === 'core' ? [['both', T('Senin, çekirdeğin')], ['lost', T('Çekirdeğin, başkasında')], ['held', T('Senin, çekirdeğin değil')]].map(([k, text]) => swatch(CORE_COLOURS[k], text)).join('')
+      : atlas.mode === 'owner' ? '' : `<span>0<i class="ramp" style="background:linear-gradient(90deg,rgb(${RAMP[0].join(',')}),rgb(${blend(...RAMP, 0.5).join(',')}) 25%,rgb(${RAMP[1].join(',')}))"></i>${short(atlas.top || 0)}</span>`;
+    const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus)))}${ic('close')}</button>` : ''}${legend}`;
+    if (key.shown !== html) key.innerHTML = key.shown = html;
+  }
+
   function openPanel(name) {
     if (!play.game) return;
     if (play.panel === name && !drawer.classList.contains('hidden')) { closeDrawer(); return; }
+    if (atlas.pick) pickState(0);
     play.panel = name;
     play.html = '';
     drawPanel(true);
@@ -4896,7 +5531,7 @@
   function drawPanel(now) {
     if (!play.panel || play.held) return;
     if (!now && drawer.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) return;
-    const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind]();
+    const [kind, id] = play.panel.split(/:(.*)/s), content = kind === 'focus' ? focusPanel(id) : PLAY_PANELS[kind](id);
     if (!content) { hidePanel(); return; }
     const html = content.join('\u0000');
     if (html === play.html && !drawer.classList.contains('hidden')) return;
@@ -4979,7 +5614,7 @@
   const PLAY_ACTIONS = {
     panel: (v) => openPanel(v),
     idea(v) { play.open = v; if (play.panel !== 'country') openPanel('country'); else drawPlay(true); const el = [...drawerBody.querySelectorAll('[data-idea]')].find(x => x.dataset.idea === v); if (el) el.scrollIntoView({ block: 'center' }); },
-    focus(v) { openPlayFocus(v); const f = play.nodes.find(n => n.id === v); if (f) panToNode(f); },
+    focus(v) { closeMap(); openPlayFocus(v); const f = play.nodes.find(n => n.id === v); if (f) panToNode(f); },
     speed(v) { play.speed = Number(v); drawSpeed(); rememberPlace(); },
     begin(v) {
       const { game } = play;
@@ -5034,6 +5669,17 @@
       act(T('İnşaat'), g => g.order(b, s, Number(v)));
     },
     hurry: (v) => act(T('İnşaat'), g => g.hurry(Number(v))),
+    'build-at'(v) { const [b, s] = v.split(':'); act(T('İnşaat'), g => g.order(b, Number(s), 1)); },
+    trade(v) { const [r, n] = v.split(':'); act(T('Ticaret'), g => g.trade(r, Number(n))); },
+    make(v) { play.open = ''; act(T('Üretim hattı'), g => g.makeLine(v)); },
+    size(v) { const [i, n] = v.split(':').map(Number); act(T('Üretim hattı'), g => g.sizeLine(i, n)); },
+    unmake: (v) => act(T('Üretim hattı'), g => g.dropLine(Number(v))),
+    train(v) { const [n, name] = v.split(/:(.*)/s); act(T('Tümen eğit'), g => g.train(name, Number(n))); },
+    untrain: (v) => act(T('Tümen eğit'), g => g.untrain(Number(v))),
+    take: (v) => act(T('Eyaleti kat'), g => g.run(`transfer_state = ${v}`)),
+    places(v) { if (isSheet()) hidePanel(); openMap(v); },
+    'map-mode'(v) { atlas.mode = v; tintMap(); },
+    'map-unmark'() { atlas.focus = ''; tintMap(); },
     unorder: (v) => act(T('İnşaat'), g => g.unorder(Number(v))),
     learn(v) { const at = Number((/^slot:(\d+)$/.exec(play.open) || [0, 0])[1]); play.open = ''; act(T('Araştırma: {0}', play.game.plain(play.game.text(v) || v)), g => g.startResearch(v, at)); },
     unresearch: (v) => act(T('Araştırmayı bırak'), g => g.stopResearch(Number(v))),
@@ -5042,7 +5688,7 @@
     study: startStudy,
     unstudy() { stopStudy(); drawPlay(true); },
   };
-  for (const el of [hud, playNow, playEvent, playScreen, $('play-dock'), drawer]) {
+  for (const el of [hud, playNow, playEvent, playScreen, mapView, $('play-dock'), drawer]) {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-p], [data-jump]');
       if (!b || !play.game || state.tab !== 'play') return;
@@ -5086,6 +5732,7 @@
     if (world.ai) startClock();
     drawPlay(true);
   });
+  $('play-map').addEventListener('click', () => { if (atlas.open) closeMap(); else openMap(); });
   $('play-screens').addEventListener('click', () => {
     if (play.screen) { closeScreen(); return; }
     const first = play.screens && [...play.screens.keys()][0];
@@ -5619,7 +6266,7 @@
     const inField = e.target.closest && e.target.closest('input, textarea, select');
     if (inField) return;
     if (state.tab === 'play' && plain && play.game) {
-      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back' }[key];
+      const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
       if (play.game.pending && answers[key - 1]) { e.preventDefault(); answers[key - 1].click(); return; }
       // A button reached with the keyboard keeps its space; one that was only clicked does not.
       if (id && !(key === ' ' && tabbed && e.target.closest('button, summary'))) {
@@ -5664,6 +6311,7 @@
     if (closeModals()) return;
     if (state.pickingIconFor) { leavePicking(); return; }
     if (state.tab === 'play' && play.screen) { closeScreen(); return; }
+    if (state.tab === 'play' && atlas.open && !state.selectedId) { closeMap(); return; }
     if (onTree()) {
       if (state.tool !== 'select') setTool('select');
       else if (state.multiIds.size) { state.multiIds = new Set(); renderCardsHighlight(); }

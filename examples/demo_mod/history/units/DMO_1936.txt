@@ -1,0 +1,27 @@
+division_template = {
+	name = "Republican Guard"
+	regiments = {
+		DMO_guards = { x = 0 y = 0 }
+		DMO_guards = { x = 0 y = 1 }
+		DMO_guards = { x = 0 y = 2 }
+		DMO_guards = { x = 1 y = 0 }
+		DMO_guards = { x = 1 y = 1 }
+		DMO_guards = { x = 1 y = 2 }
+	}
+	support = {
+		DMO_gunners = { x = 0 y = 0 }
+	}
+}
+units = {
+	division = { location = 1 division_template = "Republican Guard" }
+	division = { location = 2 division_template = "Republican Guard" }
+	division = { location = 5 division_template = "Republican Guard" }
+}
+instant_effect = {
+	add_equipment_to_stockpile = { type = DMO_old_rifle_equipment amount = 400 producer = DMO }
+	add_equipment_production = {
+		equipment = { type = DMO_old_rifle_equipment creator = "DMO" }
+		requested_factories = 1
+		efficiency = 40
+	}
+}

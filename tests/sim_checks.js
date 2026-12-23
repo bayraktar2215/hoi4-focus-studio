@@ -492,6 +492,111 @@ check('new traits of a sitting advisor act at once', () => {
   eq(g.view().power.gain - before, 3);
 });
 
+// A country with ten military factories, two dockyards and some steel.
+const GEAR = {
+  rifle: { arch: 1, cost: 0.5, res: { steel: 1 } }, rifle_1: { of: 'rifle', year: 1934, on: 1 }, rifle_2: { of: 'rifle', from: 'rifle_1', year: 1936, cost: 1, res: { steel: 2 } },
+  gun: { arch: 1, cost: 4, res: { tungsten: 1 } }, gun_1: { of: 'gun', on: 1 }, ship: { arch: 1, cost: 500, sea: 1 }, ship_1: { of: 'ship', on: 1 },
+};
+const armed = ({ play = {}, history = '', b = {}, r = { steel: 40 } } = {}) => start([], {
+  history: `set_politics = { ruling_party = neutrality } set_popularities = { democratic = 100 } add_manpower = 10000 ${history}`,
+  play: {
+    equipment: GEAR, techs: { better_rifle: { cost: 1, gives: ['rifle_2'] } }, units: { foot: { mp: 1000, days: 90, need: { rifle: 100 } } },
+    states: [{ id: 1, name: 'STATE_1', mp: 9000000, cat: 'city', owner: 'AAA', cores: ['AAA'], r, b: { industrial_complex: 20, arms_factory: 10, dockyard: 2, ...b } }, { id: 2, name: 'STATE_2', mp: 5, cat: 'city', owner: 'BBB', cores: ['BBB'], r: { tungsten: 40 }, b: {} }], ...play,
+  },
+});
+const TEMPLATE = 'division_template = { name = "Guard" regiments = { foot = { x = 0 y = 0 } foot = { x = 0 y = 1 } } }';
+
+check('a production line makes more as its efficiency grows', () => {
+  const g = armed();
+  eq(g.gearOffers().map(o => o.id), ['gun_1', 'rifle_1', 'ship_1']);
+  g.makeLine('rifle_1');
+  let [l] = g.production().lines;
+  eq([l.n, l.efficiency, l.weekly], [5, 0.1, 5 * 4.5 * 0.1 * 7 / 0.5]);
+  g.play(100);
+  [l] = g.production().lines;
+  eq(Math.abs(l.efficiency - Math.sqrt(0.01 + 2 * 0.001 * 100 * 0.25)) < 0.005, true, `after 100 days: ${l.efficiency}`);
+});
+
+check('a line without its resources is slower until they are bought', () => {
+  const g = armed();
+  g.makeLine('gun_1');
+  let [l] = g.production().lines;
+  eq([l.lack.map(x => x.n), l.penalty], [[5], 0.05]);
+  const spare = g.economy().spare;
+  eq(g.trade('tungsten', 1), true);
+  [l] = g.production().lines;
+  eq([l.lack, l.penalty, spare - g.economy().spare], [[], 0, 1], 'one civilian factory buys eight');
+  g.trade('tungsten', -1);
+  eq(g.production().lines[0].penalty, 0.05, 'given back');
+});
+
+check('a new model is made once its technology is known, and old lines can move to it', () => {
+  const g = armed();
+  g.setAuto('arms', true);
+  eq(g.production().lines.some(l => l.id === 'rifle_1'), true);
+  g.run('set_technology = { better_rifle = 1 }');
+  g.play(100);
+  eq([g.production().lines.some(l => l.id === 'rifle_2'), g.production().lines.some(l => l.id === 'rifle_1')], [true, false]);
+});
+
+check('scripts add to the stockpile and ask about it', () => {
+  const g = armed();
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 300 } add_equipment_to_stockpile = { type = rifle_1 amount = -50 }');
+  eq([g.production().stock.map(s => [s.id, s.n]), g.test('has_equipment = { rifle > 249 }'), g.test('has_equipment = { rifle > 250 }')], [[['rifle_1', 250]], true, false]);
+});
+
+check('a division trains with people and equipment, and joins when both are there', () => {
+  const g = armed({ history: TEMPLATE });
+  const free = g.army().manpower;
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 150 }');
+  g.train('Guard', 1);
+  eq(free - g.army().manpower, 2000, 'people');
+  g.play(120);
+  eq([g.army().divisions, g.army().training[0].armed], [0, 0.75], 'fifty rifles are missing');
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 50 }');
+  g.play(2);
+  eq([g.army().divisions, g.army().training.length, g.test('has_army_size = { size > 0 }')], [1, 0, true]);
+});
+
+check('a cancelled training gives people and equipment back', () => {
+  const g = armed({ history: TEMPLATE }), free = g.army().manpower;
+  g.run('add_equipment_to_stockpile = { type = rifle_1 amount = 150 }');
+  g.train('Guard', 1);
+  g.play(3);
+  eq([g.production().stock.length, g.army().manpower], [0, free - 2000], 'while it trains');
+  g.untrain(0);
+  eq([g.production().stock.map(s => s.n), g.army().training.length, g.army().manpower], [[150], 0, free]);
+});
+
+check('production and the army survive saving', () => {
+  const g = armed({ history: TEMPLATE });
+  g.makeLine('rifle_1'); g.trade('tungsten', 1); g.train('Guard', 2); g.play(30);
+  const s = g.save(), h = armed({ history: TEMPLATE });
+  h.load(s);
+  g.play(200); h.play(200);
+  eq(h.save() === g.save(), true);
+});
+
+check('numbers from the defines of the mod replace the usual ones', () => {
+  const g = armed({ play: { defines: { BASE_FACTORY_SPEED_MIL: 9, FOCUS_POINT_DAYS: 1 } } });
+  g.makeLine('rifle_1');
+  eq(g.production().lines[0].weekly, 5 * 9 * 0.1 * 7 / 0.5);
+  const h = start([focus('A', { cost: 5 })], { play: { defines: { FOCUS_POINT_DAYS: 1 } } });
+  h.begin('A');
+  h.play(5);
+  eq(status(h, 'A'), 'done');
+});
+
+check('the states a focus speaks of are found, chances are not taken for states', () => {
+  const g = start([focus('A', { reward: 'random_list = { 1 = { add_stability = 0.1 } } take = yes', available: 'controls_state = 3' }), focus('B', { reward: 'random_list = { 1 = { } }' })], {
+    play: { effects: { take: 'transfer_state = 2' }, states: [1, 2, 3].map(id => ({ id, name: `STATE_${id}`, mp: 1, cat: 'city', owner: id === 1 ? 'AAA' : 'BBB', cores: [], b: {} })) },
+  });
+  eq([g.statesOf('A').sort(), g.statesOf('B')], [[2, 3], []]);
+  const { moves } = g;
+  g.run('take = yes');
+  eq([g.ownerOf(2), g.moves > moves, g.stateView(2).mine], ['AAA', true, true]);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

@@ -1,0 +1,14 @@
+sub_units = {
+	DMO_guards = {
+		group = infantry
+		manpower = 1000
+		training_time = 90
+		need = { DMO_rifle_equipment = 100 }
+	}
+	DMO_gunners = {
+		group = support
+		manpower = 300
+		training_time = 120
+		need = { DMO_gun_equipment = 12 }
+	}
+}

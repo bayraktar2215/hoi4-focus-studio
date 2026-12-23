@@ -1,0 +1,51 @@
+# Weapons and a ship of their own, so that the factories have something to make
+equipments = {
+	DMO_rifle_equipment = {
+		is_archetype = yes
+		is_buildable = no
+		type = infantry
+		interface_category = interface_category_land
+		group_by = archetype
+		build_cost_ic = 0.4
+		resources = { steel = 1 }
+	}
+	DMO_old_rifle_equipment = {
+		year = 1918
+		archetype = DMO_rifle_equipment
+		active = yes
+		build_cost_ic = 0.4
+	}
+	DMO_guard_rifle_equipment = {
+		year = 1936
+		archetype = DMO_rifle_equipment
+		parent = DMO_old_rifle_equipment
+		build_cost_ic = 0.5
+		resources = { steel = 2 }
+	}
+	DMO_gun_equipment = {
+		is_archetype = yes
+		is_buildable = no
+		type = artillery
+		interface_category = interface_category_land
+		build_cost_ic = 3.5
+		resources = { steel = 2 tungsten = 1 }
+	}
+	DMO_mountain_gun_equipment = {
+		year = 1930
+		archetype = DMO_gun_equipment
+		active = yes
+	}
+	DMO_patrol_ship = {
+		is_archetype = yes
+		is_buildable = no
+		type = screen_ship
+		interface_category = interface_category_screen_ships
+		build_cost_ic = 600
+		resources = { steel = 2 }
+	}
+	DMO_coast_guard_ship = {
+		year = 1932
+		archetype = DMO_patrol_ship
+		active = yes
+	}
+}

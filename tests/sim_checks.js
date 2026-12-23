@@ -1192,6 +1192,26 @@ check('land that is left without troops while its country fights on rises up', (
   eq([seen.up > 0 && seen.up < 12, seen.calm], [true, 0]);
 });
 
+check('land that rises up for a friend goes to the strongest of them, and its own people are named', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = atWar({ mine: 4, theirs: 4, seed: seed * 123456789 });
+    // CCC has given up. AAA holds state 7; DDD was at war with AAA first, BBB is the stronger friend.
+    g.run('create_faction = "West" add_to_faction = CCC add_to_faction = DDD', 'BBB');
+    for (const t of ['DDD', 'BBB', 'CCC']) g.setWar(t, true);
+    g.setHand(true);
+    for (const t of ['AAA', 'BBB', 'CCC', 'DDD']) g.country(t).arm = {};
+    g.country('CCC').out = 1;
+    g.world.s[7] = { ...g.stateOf(7), con: 'AAA', cmp: 0, rst: 90 };
+    g.load(g.save());
+    g.play(28);
+    const up = g.log.find(x => x.s && x.s.k === 'rising');
+    if (!up) continue;
+    eq([g.country('AAA').wars[0], g.holderOf(7), up.s.a], ['DDD', 'BBB', 'CCC']);
+    return;
+  }
+  holds(false, 'nobody rose up');
+});
+
 check('a country that was weakened and then loses its land has no factories, not fewer than none', () => {
   const g = atWar({ mine: 8, theirs: 1 });
   g.load(g.save());

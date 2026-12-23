@@ -3498,10 +3498,14 @@
       };
     }
     function rise(id, h, by) {
-      const c = country(h);
+      const c = country(h), { owner, con } = stateOf(id);
+      if (by !== owner && !stateOf(id).cores.includes(by)) {  // to a friend: the strongest on this side of the world
+        const help = c.wars.filter(x => !country(x).out && friends(x, by));
+        by = strongest(help.filter(x => !abroad(chief(x), id))) || strongest(help) || by;
+      }
       if (!setHolder(id, by)) return;
       note(h === tag || by === tag ? 'war' : 'world', T('Ayaklanma: {0}. Eyalet artık {1} elinde.', plain(stateName(id)), countryName(by)), h === tag ? { bad: 1 } : by === tag ? { good: 1 } : {});
-      if (W.day - (c.riot || -999) > 200) { c.riot = W.day; tell({ k: 'rising', a: stateOf(id).cores.find(x => countryName(x) !== x) || by, b: h, id }); }
+      if (W.day - (c.riot || -999) > 200) { c.riot = W.day; tell({ k: 'rising', a: stateOf(id).cores.find(x => countryName(x) !== x) || (con ? owner : by), b: h, id }); }
     }
 
     // Goes for a state: marches in where nobody stands, or fights.
@@ -4531,7 +4535,7 @@
       joins: (s, a) => [T('{0} tarafını seçti', a), T('{0} artık bir büyük güç daha kalabalık. Denge değişti.', s.f)],
       turn: (s, a) => [T('{0}: yönetim değişti', a), T('Yeni yönetim: {0}. Komşular haritaya artık başka gözle bakıyor.', ideologyName(s.g))],
       annex: (s, a, b) => [T('{0} haritadan silindi', b), T('{0} yeni sınırlarını savaşmadan çizdi.', a)],
-      rising: (s, a, b, at) => [T('Ayaklanma: {0}', at), T('{0} halkı silaha sarıldı, {1} bayrağı indirildi. Dağlar ve sokaklar artık direnişin.', a, b)],
+      rising: (s, a, b, at) => [T('Ayaklanma: {0}', at), T('{0} halkı silaha sarıldı, {1} bayrağı indirildi. Dağlar ve sokaklar artık direnişin.', at, b)],
       pocket: (s, a, b, at) => [T('Büyük kuşatma: {0}', at), T('{0} tümen çemberde kaldı ve teslim oldu. Cephede koca bir boşluk var: {1}.', s.n, a)],
       tense: s => (s.n < 100 ? [T('Barut fıçısı'), T('Dünya gerginliği yarıyı geçti. Elçiler bavul topluyor, fabrikalar gece de çalışıyor.')] : [T('Geri dönüş yok'), T('Dünya gerginliği en üst noktada. Artık kimse barıştan söz etmiyor.')]),
       dead: s => [T('{0} milyon kayıp', s.n), T('Savaşlardaki asker kaybı {0} milyonu geçti. Sayılar büyüdükçe isimler kayboluyor.', s.n)],

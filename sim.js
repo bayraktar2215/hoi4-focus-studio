@@ -168,9 +168,10 @@
     // wing: fighters, close support and bombers, navy: big ships, escorts and submarines, both without those in stock; fly, sea: shares of
     // them by region and by sea, raid: the bombers go for factories, goal: the sea of the next landing, hurt: arms production lost to bombs,
     // sunk: share of the convoys that does not arrive, boats: convoys, fu: fuel [in store, made, used, room], toll: lost and shot planes,
-    // lost and sunk ships, lost convoys, wish: what the player wants flown and sailed, drill: exercises, gen: commanders, less: cheaper doctrines
+    // lost and sunk ships, lost convoys, wish: what the player wants flown and sailed, drill: exercises, taught: has the doctrines of the years before,
+    // gen: commanders, less: cheaper doctrines
     const newFields = () => ({ men: {}, roles: {}, que: [], lab: [], bon: [], res: {}, bop: {}, lines: [], stock: {}, imp: {}, own: {}, tpl: {}, div: {}, trn: [], arm: {}, mov: [], on: 0, pot: 0, agg: {}, out: 0, sc: 0, dead: 0, at0: 0, sail: 0, sin: 0, post: {},
-      wing: null, navy: null, fly: {}, sea: {}, raid: 0, goal: -1, hurt: 0, sunk: 0, boats: -1, fu: null, toll: [0, 0, 0, 0, 0], wish: {}, drill: [0, 0, 0], gen: {}, less: [] });
+      wing: null, navy: null, fly: {}, sea: {}, raid: 0, goal: -1, hurt: 0, sunk: 0, boats: -1, fu: null, toll: [0, 0, 0, 0, 0], wish: {}, drill: [0, 0, 0], taught: 0, gen: {}, less: [] });
     // A country as its own file starts it, or a blank one.
     function blank(t) {
       const n = nations.get(t) || {};
@@ -1026,7 +1027,13 @@
       add_doctrine_cost_reduction: v => (c) => { here(c).less.push({ name: get(v, 'name', ''), by: clamp(valueOf(number(get(v, 'cost_reduction', '0')), c) || 0, 0, 1), n: Number(get(v, 'uses', '1')) || 1, cats: [...all(v, 'category'), ...all(v, 'technology')].map(e => e.v) }); },
       army_leader_xp: amount((x, n) => { if (x === country(tag)) for (const id in x.gen) if (x.gen[id].k === 'land') x.gen[id].x += n; }),
       ...Object.fromEntries(Object.entries({ create_corps_commander: 'corps_commander', create_field_marshal: 'field_marshal', create_navy_leader: 'navy_leader' }).map(([k, role]) => [k, v => (c) => { if (here(c) === country(tag)) newCommander(ROLES[role], { ...commander(ROLES[role], v), n: get(v, 'name', '') || personName(get(v, 'id', '')) }); }])),
-      ...Object.fromEntries(Object.entries({ add_corps_commander_role: 'corps_commander', add_field_marshal_role: 'field_marshal', add_naval_commander_role: 'navy_leader' }).map(([k, role]) => [k, v => (c) => { const x = here(c); if (x === country(tag)) { x.gen[get(v, 'character', '')] = commander(ROLES[role], v); leads.clear(); } }])),
+      ...Object.fromEntries(Object.entries({ add_corps_commander_role: 'corps_commander', add_field_marshal_role: 'field_marshal', add_naval_commander_role: 'navy_leader' }).map(([k, role]) => [k, v => (c) => {
+        const x = here(c), id = get(v, 'character', ''), old = x.gen[id], next = commander(ROLES[role], v);
+        if (x !== country(tag) || !id) return;
+        if (!old) x.gen[id] = next;
+        else if (old.k === next.k) Object.assign(old, { m: old.m || next.m, s: Math.max(old.s, next.s), t: [...new Set([...old.t, ...next.t])] });  // who commands already only gains
+        leads.clear();
+      }])),
       add_research_slot: amount((x, n) => { x.slots += n; }), set_research_slots: amount((x, n) => { x.slots = n; }),
       add_threat: v => { const n = number(v); return (c) => { W.threat = clamp(W.threat + valueOf(n, c), 0, 100); }; },
       add_named_threat: v => EFFECTS.add_threat(get(v, 'threat', '0')),
@@ -1092,7 +1099,7 @@
       remove_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s) s.cores = s.cores.filter(x => x !== landlord(c)); }; },
       add_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), true); }, remove_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), false); }, add_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), true); }, remove_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), false); },
       owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') cede(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
-      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) s.vp = (s.vp || 0) + n; }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) s.vp = Math.max(0, (s.vp || 0) + n); }, buildings: v => (c) => { const s = writeState(c.s); if (s) for (const e of v) if (!isList(e.v)) s.b[e.k] = Number(e.v); },
+      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) { s.vp = (s.vp || 0) + n; moves++; } }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { const s = writeState(c.s); if (!s) return; for (const e of v) if (!isList(e.v)) s.b[e.k] = Number(e.v); works++; },
       transfer_state: v => { const id = who(v); return c => cede(id(c), landlord(c)); },
       transfer_state_to: v => { const t = toTag(v); return c => cede(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
       set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return c => setHolder(id(c), landlord(c)); },
@@ -2301,9 +2308,9 @@
       if (first !== null) for (const id in a.at) post(t, holder(Number(id)) === t ? Number(id) : home, a.at[id], 1, 1, 10);
       const rest = first === null ? divisionsOf(t) : more;
       c.on = Math.max(1, W.day);
-      if (docs.size && !c.drill[0]) {  // what its forces have learned in peace, once
+      if (docs.size && !c.taught) {  // what its forces have learned in peace, once
         const years = Math.max(0, W.day / 365 - 1.5);
-        c.drill[0] = 1;
+        c.taught = 1;
         for (let k = 0; k < 3; k++) { c.xp[k] = Math.min(500, round2(c.xp[k] + 25 + 45 * Math.min(6, years))); for (let n = 0; n < 5; n++) planDoctrines(t); }
       }
       if (rest) post(t, home, { [name]: rest }, 1, 1, 0);
@@ -2474,7 +2481,7 @@
     let counted = null, countedDay = -1;  // the planes and ships of the played country, once a day
     function ownForces() {
       if (counted && countedDay === W.day) return counted;
-      const c = country(tag), wing = [...(c.wing || EMPTY)], navy = [...(c.navy || EMPTY)];
+      const c = country(tag), wing = [...(c.wing || (lumped() ? madeWing(tag) : EMPTY))], navy = [...(c.navy || (lumped() ? madeNavy(tag) : EMPTY))];
       let year = 0, n = 0, boats = Math.max(0, c.boats);
       for (const id in c.stock) {
         const g = gearOf(id), k = c.stock[id];
@@ -2486,28 +2493,20 @@
       return (counted = { wing, navy, boats, year: n ? year / n : W.day / 365 - 2 });
     }
     const fewer = () => { counted = null; };
-    function wingOf(t) {
-      const c = country(t);
-      if (t === tag) return ownForces().wing;
-      if (c.wing) return c.wing;
-      const made = factoriesOf(t).mil * (W.day - W.start) * PLANES_MADE;
-      return firstOf(t).wing.map((n, i) => n + made * PLANE_SPLIT[i]);
-    }
-    function navyOf(t) {
-      const c = country(t);
-      if (t === tag) return ownForces().navy;
-      if (c.navy) return c.navy;
-      const made = factoriesOf(t).nav * (0.5 + (W.day - W.start) * SHIPS_MADE);
-      return firstOf(t).navy.map((n, i) => n + made * SHIP_SPLIT[i]);
-    }
+    // What the factories have made since the start, for whoever has no production lines.
+    const madeWing = (t) => { const made = factoriesOf(t).mil * (W.day - W.start) * PLANES_MADE; return firstOf(t).wing.map((n, i) => n + made * PLANE_SPLIT[i]); };
+    const madeNavy = (t) => { const made = factoriesOf(t).nav * (0.5 + (W.day - W.start) * SHIPS_MADE); return firstOf(t).navy.map((n, i) => n + made * SHIP_SPLIT[i]); };
+    const wingOf = (t) => (t === tag ? ownForces().wing : country(t).wing || madeWing(t));
+    const navyOf = (t) => (t === tag ? ownForces().navy : country(t).navy || madeNavy(t));
     const total = (list) => list[0] + list[1] + list[2];
-    const shipsOf = (t) => navyOf(t).map((n, k) => n / [6, 1.35, 1][k]);  // about how many ships: big ones are worth six on average
+    const SHIP_SIZE = [6, 1.35, 1];  // what a ship is worth on average: big ones six
+    const shipsOf = (t) => navyOf(t).map((n, k) => n / SHIP_SIZE[k]);
     // Takes planes or ships away: the oldest first. `n` in planes, or in what ships are worth.
     function losePlanes(t, k, n) {
       const c = country(t);
       if (!(n > 0)) return 0;
       c.toll[0] = round2(c.toll[0] + n);
-      if (t !== tag) { if (!c.wing) c.wing = wingOf(t).map(round2); c.wing[k] = Math.max(0, round2(c.wing[k] - n)); return n; }
+      if (t !== tag || lumped()) { if (!c.wing) c.wing = wingOf(t).map(round2); c.wing[k] = Math.max(0, round2(c.wing[k] - n)); if (t === tag) fewer(); return n; }
       const own = c.wing ? Math.min(c.wing[k], n) : 0;
       if (own) c.wing[k] = round2(c.wing[k] - own);
       let left = Math.floor(n - own + luck());
@@ -2521,8 +2520,7 @@
     function loseShips(t, k, n) {
       const c = country(t);
       if (!(n > 0)) return [];
-      c.toll[2] = round2(c.toll[2] + n);
-      if (t !== tag) { if (!c.navy) c.navy = navyOf(t).map(round2); c.navy[k] = Math.max(0, round2(c.navy[k] - n)); return []; }
+      if (t !== tag || lumped()) { if (!c.navy) c.navy = navyOf(t).map(round2); c.navy[k] = Math.max(0, round2(c.navy[k] - n)); c.toll[2] = round2(c.toll[2] + n / SHIP_SIZE[k]); if (t === tag) fewer(); return []; }
       const own = c.navy ? Math.min(c.navy[k], n) : 0, gone = [];
       if (own) c.navy[k] = round2(c.navy[k] - own);
       let left = n - own;
@@ -2532,6 +2530,7 @@
         while (left > 0 && c.stock[id] > 0) { if (left < worth && luck() > left / worth) { left = 0; break; } takeStock(c, id, 1); gone.push(id); left -= worth; }
         if (left <= 0) break;
       }
+      c.toll[2] = round2(c.toll[2] + own / SHIP_SIZE[k] + gone.length);
       fewer();
       return gone;
     }
@@ -2582,8 +2581,8 @@
         const c = country(x), w = wingOf(x);
         camp.air += total(w);
         if (!total(w)) continue;
-        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)), all = 1 + (m.air_attack_factor || 0);
-        const up = w[0] * fit * (all + (m.air_superiority_efficiency || 0)), help = fit * (all + (m.air_cas_efficiency || 0)), far = w[2] * fit * (1 + (m.air_strategic_bomber_bombing_factor || 0));
+        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)), all = m.air_attack_factor;
+        const up = w[0] * fit * plus(all, m.air_superiority_efficiency), help = fit * plus(all, m.air_cas_efficiency), far = w[2] * fit * plus(m.air_strategic_bomber_bombing_factor);
         for (const z in c.fly) {
           const p = c.fly[z], s = camp.sky.get(+z) || camp.sky.set(+z, [0, 0, 0]).get(+z);
           s[0] += up * p[0];
@@ -2601,8 +2600,8 @@
         const c = country(x), n = navyOf(x);
         camp.sea += total(n);
         if (!total(n)) continue;
-        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * (1 + (m.navy_capital_ship_attack_factor || 0)) + n[1] * 0.7 * (1 + (m.navy_screen_attack_factor || 0))) * wet * (1 + (m.naval_coordination || 0) * 0.5);
-        const escort = n[1] * wet * (1 + (m.convoy_escort_efficiency || 0)), under = n[2] * wet * (1 + (m.navy_submarine_attack_factor || 0) + (m.convoy_raiding_efficiency_factor || 0));
+        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * plus(m.navy_capital_ship_attack_factor) + n[1] * 0.7 * plus(m.navy_screen_attack_factor)) * wet * plus((m.naval_coordination || 0) * 0.5);
+        const escort = n[1] * wet * plus(m.convoy_escort_efficiency), under = n[2] * wet * plus(m.navy_submarine_attack_factor, m.convoy_raiding_efficiency_factor);
         for (const z in c.sea) {
           const p = c.sea[z], s = camp.wet.get(+z) || camp.wet.set(+z, [0, 0, 0]).get(+z);
           s[0] += line * p[0]; s[1] += escort * p[0]; s[2] += under * p[1];
@@ -2610,6 +2609,7 @@
       }
       return camp.wet;
     }
+    const plus = (...list) => Math.max(0, list.reduce((n, x) => n + (x || 0), 1));  // 1 and the modifiers, never below nothing
     const rate = (x, y, few) => (x - y) / (x + y + few);  // from -1, the others have it all, to 1
     const CLEAR = { up: 0, mine: 0, theirs: 0 };
     function airOver(a, b, id) {
@@ -2713,7 +2713,7 @@
         lost[2] += w[2] * p[2] * (0.07 * risk + 0.008) * heat;
         sum += foes * risk;
         if (!aim) continue;
-        const x = country(aim.t), shield = 1 - Math.min(0.6, plants(aim.t).guns * 0.02), power = w[2] * p[2] * (1 - 0.7 * risk) * (1 + mod(t, 'air_strategic_bomber_bombing_factor')) * shield;
+        const x = country(aim.t), shield = 1 - Math.min(0.6, plants(aim.t).guns * 0.02), power = w[2] * p[2] * (1 - 0.7 * risk) * plus(mod(t, 'air_strategic_bomber_bombing_factor')) * shield;
         x.hurt = Math.round(Math.min(0.5, x.hurt + 0.0048 * power / Math.max(20, factoriesOf(aim.t).all)) * 1e4) / 1e4;
       }
       for (let k = 0; k < 3; k++) losePlanes(t, k, lost[k] / guards);
@@ -2763,13 +2763,17 @@
           if (!f.under) continue;
           let small = 0;
           for (const g of all) if (against(f.side, g)) small += g.small;
-          if (small) for (const x of f.list) if (x.under) loseShips(x.t, 2, x.under * 0.015 * small / (small + x.under + 5) / Math.max(0.5, 1 + mod(x.t, 'navy_submarine_defence_factor')));
+          if (!small) continue;
+          const lost = (n, x) => n + country(x.t).toll[2], before = f.list.reduce(lost, 0);
+          for (const x of f.list) if (x.under) loseShips(x.t, 2, x.under * 0.015 * small / (small + x.under + 5) / Math.max(0.5, 1 + mod(x.t, 'navy_submarine_defence_factor')));
+          const sunk = f.list.reduce(lost, 0) - before;
+          for (const g of all) if (against(f.side, g)) for (const x of g.list) if (x.small) country(x.t).toll[3] = round2(country(x.t).toll[3] + sunk * x.small / small);
         }
       }
       // Convoys: everybody loses where they have ports.
       const seen = new Map();
       for (const t of on) {
-        const c = W.c[t], h = harbours(t), side = sideOf(t), escort = 1 + mod(t, 'convoy_escort_efficiency');
+        const c = W.c[t], h = harbours(t), side = sideOf(t), escort = plus(mod(t, 'convoy_escort_efficiency'));
         let now = 0, list = seen.get(side);
         if (!list) {
           seen.set(side, list = []);
@@ -2783,21 +2787,24 @@
           if (t === tag) loseBoats(under * hit * 0.2);
         }
         if (now || c.sunk) c.sunk = round2(c.sunk * 0.8 + now * 0.2);
-        if (now && c.navy) learnFrom(t, 1, 0.1);
+        if (now && total(navyOf(t)) > 1) learnFrom(t, 1, 0.1);
       }
     }
     function meet(z, lead, mates, foes, a, b) {
       const dice = 0.05 + 0.1 * luck(), hurtA = dice * b / (a + b), hurtB = dice * a / (a + b), ours = [...mates, ...foes].some(x => x.t === tag), gone = [];
+      let sunk = 0;  // in ships
       const suffer = (list, part) => list.reduce((n, x) => {
+        const before = country(x.t).toll[2];
         const m = modifiersOf(x.t), big = x.big * part / Math.max(0.5, 1 + (m.navy_capital_ship_defence_factor || 0)), small = x.small * part * 1.3 / Math.max(0.5, 1 + (m.navy_screen_defence_factor || 0));
         gone.push(...loseShips(x.t, 0, big), ...loseShips(x.t, 1, small));
+        sunk += country(x.t).toll[2] - before;
         learnFrom(x.t, 1, 1.5);
         if (x.t === tag) seasoned('sea', 6);
         return n + big + small;
       }, 0);
-      const x = suffer(mates, hurtA), y = suffer(foes, hurtB);
-      for (const m of mates) country(m.t).toll[3] = round2(country(m.t).toll[3] + y / mates.length);
-      for (const f of foes) country(f.t).toll[3] = round2(country(f.t).toll[3] + x / foes.length);
+      const x = suffer(mates, hurtA), lost = sunk, y = suffer(foes, hurtB);
+      for (const m of mates) country(m.t).toll[3] = round2(country(m.t).toll[3] + (sunk - lost) / mates.length);
+      for (const f of foes) country(f.t).toll[3] = round2(country(f.t).toll[3] + lost / foes.length);
       if (!ours && x + y < 4) return;
       const list = Object.entries(tally(gone)).map(([id, n]) => `${n} ${gearName(id)}`).join(', '), won = mates.some(m => m.t === tag) ? y >= x : x > y;
       note(ours ? 'battle' : 'world', `${T('Deniz muharebesi: {0} ({1} - {2})', seaName(z), countryName(lead.t), countryName(foes[0].t))}${ours && list ? ` · ${T('Kayıp: {0}', list)}` : ''}`, ours ? { [won ? 'good' : 'bad']: 1 } : {});
@@ -2808,7 +2815,7 @@
       const c = country(tag);
       let left = Math.floor(n + luck());
       if (left <= 0) return;
-      c.toll[4] += left;
+      c.toll[4] += Math.min(left, ownForces().boats);
       for (const id of Object.keys(c.stock)) { const g = gearOf(id); if (left > 0 && g && g.kind === 'nav' && shipSort(g.base || id) === 4) left -= takeStock(c, id, left); }
       c.boats = Math.max(0, c.boats - left);
       fewer();
@@ -2947,12 +2954,12 @@
     function promote(id) { const c = country(tag), g = c.gen[id]; if (!g || g.m || g.k !== 'land' || g.s < 3 || c.cp < PROMOTION) return false; c.cp -= PROMOTION; g.m = 1; return true; }
 
     const FIELDS = ['army', 'navy', 'air'];
-    const learnFrom = (t, k, n) => { const { xp } = country(t); xp[k] = Math.min(500, round2(xp[k] + n * Math.max(0, 1 + mod(t, `experience_gain_${FIELDS[k]}_factor`)))); };
+    const learnFrom = (t, k, n) => { const { xp } = country(t); xp[k] = clamp(round2(xp[k] + n * Math.max(0, 1 + mod(t, `experience_gain_${FIELDS[k]}_factor`))), 0, 500); };
     const DOCTRINE_WORDS = { army: 'land', navy: 'naval', air: 'air' };
-    const cheaper = (c, d) => { let best = null; for (const x of c.less) if ((!x.cats.length || x.cats.some(k => k === d.folder || (d.cats || []).includes(k))) && (!best || x.by > best.by)) best = x; return best; };
-    function doctrinePrice(t, d) {
-      const c = country(t), less = cheaper(c, d);
-      return Math.max(0, Math.round((d.xp || 100) * Math.max(0.1, 1 + mod(t, `${DOCTRINE_WORDS[d.doc] || d.doc}_doctrine_cost_factor`)) * (1 - (less ? less.by : 0))));
+    const cheaper = (c, d, id) => { let best = null; for (const x of c.less) if ((!x.cats.length || x.cats.some(k => k === id || k === d.folder || (d.cats || []).includes(k))) && (!best || x.by > best.by)) best = x; return best; };
+    function doctrinePrice(t, d, id) {
+      const c = country(t), less = cheaper(c, d, id);
+      return Math.max(0, Math.round((d.xp ?? 100) * Math.max(0.1, 1 + mod(t, `${DOCTRINE_WORDS[d.doc] || d.doc}_doctrine_cost_factor`)) * (1 - (less ? less.by : 0))));
     }
     // Exercises burn fuel, so they stop before the store is empty, and in a war.
     function planDrill(c) {
@@ -2964,7 +2971,7 @@
     function adopt(t, id) {
       const c = country(t), d = docs.get(id), at = docList.find(x => x.id === id), k = d ? FIELDS.indexOf(d.doc) : -1;
       if (k < 0 || !doctrineOpen(t, at) || (t === tag && docAllowed(id)(self()) === false)) return false;
-      const price = doctrinePrice(t, d), less = cheaper(c, d);
+      const price = doctrinePrice(t, d, id), less = cheaper(c, d, id);
       if (c.xp[k] < price) return false;
       c.xp[k] = round2(c.xp[k] - price);
       if (less && --less.n <= 0) c.less.splice(c.less.indexOf(less), 1);
@@ -3003,12 +3010,12 @@
         for (const z of seen) { const [a, b] = sideViews('sky', z); list.set(z, { z, name: regionName(z), ours: a.map(Math.round), theirs: b.map(Math.round), up: rate(a[0], b[0], 20), share: c.fly[z] || EMPTY, fights: fights.get(z) || 0, wish: (c.wish.air || NOTHING)[z] || 0, at: airMap().heads[z] }); }
       }
       return {
-        known: warKnown, war, wing: wing.map(Math.round), quality: quality(year), year: Math.round(year), hurt: c.hurt, raid: Boolean(c.raid), order: c.wish.raid || '', byHand: Boolean(c.wish.air), dry: dryness(c), lost: Math.round(c.toll[0]), shot: Math.round(c.toll[1]), ace: 1 + mod(tag, 'air_attack_factor'),
+        known: warKnown, war, wing: wing.map(Math.round), quality: quality(year), year: Math.round(year), hurt: c.hurt, raid: Boolean(c.raid), order: c.wish.raid || '', byHand: Boolean(c.wish.air), dry: dryness(c), lost: Math.round(c.toll[0]), shot: Math.round(c.toll[1]), ace: plus(mod(tag, 'air_attack_factor')),
         enemies: biggest(wingOf, 5), regions: [...list.values()].sort((a, b) => (b.share[0] + b.share[1]) - (a.share[0] + a.share[1]) || b.fights - a.fights || total(b.theirs) - total(a.theirs) || a.z - b.z).slice(0, 14),
       };
     }
     function seaView() {
-      const c = country(tag), { navy, boats } = ownForces(), war = c.wars.length > 0, list = [], count = (c.navy || EMPTY).map(n => Math.round(n / 2));  // without a model: two for a ship
+      const c = country(tag), { navy, boats } = ownForces(), war = c.wars.length > 0, list = [], count = (lumped() ? navy : c.navy || EMPTY).map((n, k) => Math.round(n / SHIP_SIZE[k]));
       for (const id in c.stock) { const g = gearOf(id), k = g && g.kind === 'nav' ? shipSort(g.base || id) : 4; if (k < 4) count[k - 1] += Math.floor(c.stock[id]); }
       if (war && ground) {
         const own = harbours(tag), seen = new Set([...Object.keys(c.sea).map(Number), ...own.keys(), ...Object.keys(c.wish.sea || NOTHING).map(Number)]);
@@ -3017,20 +3024,20 @@
       }
       return {
         known: warKnown, map: Boolean(ground), war, count, navy: navy.map(Math.round), boats: Math.round(boats), need: boatsNeeded(), carried: carried(tag), sunk: c.sunk, dry: dryness(c), byHand: Boolean(c.wish.sea), goal: c.goal >= 0 ? seaName(c.goal) : '', admiral: admiral(tag),
-        lost: Math.round(c.toll[2]), won: Math.round(c.toll[3]), ships: Math.round(c.toll[4]), enemies: biggest(shipsOf, 5), seas: list.sort((a, b) => b.share[0] - a.share[0] || b.share[1] - a.share[1] || total(b.theirs) - total(a.theirs) || a.z - b.z),
+        lost: Math.round(c.toll[2]), won: Math.round(c.toll[3]), convoys: Math.round(c.toll[4]), enemies: biggest(shipsOf, 5), seas: list.sort((a, b) => b.share[0] - a.share[0] || b.share[1] - a.share[1] || total(b.theirs) - total(a.theirs) || a.z - b.z),
         list: Object.entries(c.stock).map(([id, n]) => ({ id, n, g: gearOf(id) })).filter(x => x.g && x.g.kind === 'nav' && x.n > 0).map(x => ({ name: gearName(x.id), n: x.n, sort: shipSort(x.g.base || x.id) })).sort((a, b) => a.sort - b.sort || b.n - a.n),
       };
     }
     function fuelView() {
       if (!fuelKnown) return null;
-      const c = country(tag), fu = tank(tag), use = fuelUsed(tag), made = fuelMade(tag), used = use.army + use.sea + use.air;
+      const c = country(tag), fu = c.fu || [fuelRoom(tag)], use = fuelUsed(tag), made = fuelMade(tag), used = use.army + use.sea + use.air;
       return { have: fu[0], room: fuelRoom(tag), made, used, dry: dryness(c), parts: use, days: used > made ? Math.floor(fu[0] / (used - made)) : null };
     }
     // What the player wants: how much weight a region or a sea gets, 0 to 3. Nothing chosen: the computer shares out.
     // It begins with what the computer has done, so that one choice does not call everybody else home.
     function takeOver(what) {
-      const c = country(tag), now = Object.entries(what === 'air' ? c.fly : c.sea).map(([z, p]) => [z, Math.max(p[0], p[1])]).filter(x => x[1] > 0), top = Math.max(...now.map(x => x[1]), 0);
-      if (!c.wish[what]) c.wish[what] = now.length ? Object.fromEntries(now.map(([z, n]) => [z, clamp(Math.round(n / top * 3), 1, 3)])) : { [(what === 'air' ? regionOf : seaOf)(chief(tag))]: 1 };
+      const c = country(tag), ports = what === 'air' ? NONE : [...harbours(tag)], home = what === 'air' ? regionOf(chief(tag)) : ports.reduce((a, b) => (b[1] > a[1] ? b : a), [-1, 0])[0], now = Object.entries(what === 'air' ? c.fly : c.sea).map(([z, p]) => [z, Math.max(p[0], p[1])]).filter(x => x[1] > 0), top = Math.max(...now.map(x => x[1]), 0);
+      if (!c.wish[what]) c.wish[what] = now.length ? Object.fromEntries(now.map(([z, n]) => [z, clamp(Math.round(n / top * 3), 1, 3)])) : home < 0 ? {} : { [home]: 1 };
     }
     function wish(what, z, n) {
       takeOver(what);
@@ -3043,6 +3050,7 @@
     function reshare(c) {
       if (!c.wars.length) return;
       const side = sideOf(tag);
+      crowd = null;  // the battles of this moment, as after loading
       flyOut(tag, c, side);
       if (ground) sailOut(tag, c, side);
       pacts++;
@@ -3071,7 +3079,7 @@
       const c = country(tag), ways = new Map(), x = self();
       for (const d of docList) {
         const t = docs.get(d.id), key = `${t.doc} ${t.folder || ''}`, w = ways.get(key) || ways.set(key, { kind: t.doc, id: t.folder || '', name: plain(text(t.folder || '')) || (t.folder || '').replace(/_/g, ' '), steps: [] }).get(key);
-        const has = Boolean(c.tech[d.id]), open = !has && doctrineOpen(tag, d) && docAllowed(d.id)(x) !== false, price = has ? 0 : doctrinePrice(tag, t);
+        const has = Boolean(c.tech[d.id]), open = !has && doctrineOpen(tag, d) && docAllowed(d.id)(x) !== false, price = has ? 0 : doctrinePrice(tag, t, d.id);
         w.steps.push({ id: d.id, name: plain(text(d.id) || d.id), has, open, price, can: open && c.xp[FIELDS.indexOf(t.doc)] >= price, shut: !has && d.xor.some(y => c.tech[y]) });
       }
       return { auto: Boolean(W.auto.doctrine), fuel: fuelKnown, xp: FIELDS.map((k, i) => ({ kind: k, n: c.xp[i], drill: Boolean(c.drill[i]) })), ways: [...ways.values()].filter(w => FIELDS.includes(w.kind)).map(w => ({ ...w, begun: w.steps.some(s => s.has), shut: !w.steps.some(s => s.has) && !w.steps.some(s => s.open) })) };
@@ -3506,6 +3514,7 @@
       }
       if (W.day % 30 === 0) { tired(); if (docs.size) for (const t of now) if (t !== tag) planDoctrines(t); }
       if (W.day % 7 === 0 && general() && country(tag).wars.length) assignCommanders();
+      crowd = null;
     }
     // The played country is counted like the others where its production is not simulated.
     const lumped = () => !gear.size || Boolean(options.unarmed);
@@ -3568,8 +3577,8 @@
     // A month of new planes and ships for a country whose production is not simulated.
     function moreForces(t, c) {
       const f = factoriesOf(t), planes = f.mil * 30 * PLANES_MADE * (1 - c.hurt), ships = f.nav * 30 * SHIPS_MADE;
-      c.wing = (t === tag ? c.wing || EMPTY : wingOf(t)).map((n, i) => round2(n + planes * PLANE_SPLIT[i]));
-      c.navy = (t === tag ? c.navy || EMPTY : navyOf(t)).map((n, i) => round2(n + ships * SHIP_SPLIT[i]));
+      c.wing = wingOf(t).map((n, i) => round2(n + planes * PLANE_SPLIT[i]));
+      c.navy = navyOf(t).map((n, i) => round2(n + ships * SHIP_SPLIT[i]));
       if (t === tag) fewer();
     }
     // Whoever has been to war builds the army up again in peace, up to what it would have without one.
@@ -3716,12 +3725,14 @@
       }
       let idle = 0;
       if (side.front.length && side.coast.length) for (const f of free) if (c.arm[f.id] && !side.hot.has(f.id)) idle += f.n;
-      if ((!side.front.length || idle > 8) && (!own || stance([...side.foes][0]) === 'attack')) landing(t, c, side);
+      if ((!side.front.length || idle > 8) && (!own || [...side.foes].some(x => stance(x) === 'attack'))) landing(t, c, side);
+      else c.goal = -1;
     }
     const sideOfFoe = (y, x) => { const f = sideOf(y).hot.get(x); return f ? Math.min(3, f.foes.length) : 1; };
     // No enemy can be reached on foot: gather at a port, then cross where few stand.
     function landing(t, c, side) {
       if (!ground || (c.sail || 0) > W.day || !side.coast.length) return;
+      c.goal = -1;
       if (t !== tag) { const n = navyOf(t); if (n[0] + n[1] < 12) return; }  // without ships of its own it leaves this to its allies
       const foe = overSeas(side);
       if (!foe || edge(t, foe, 'sea') < (t === tag ? 0.1 : 0.2)) return;
@@ -3731,7 +3742,7 @@
         if (holder(id) !== t || !side.ports.has(side.root[id])) continue;
         const ready2 = c.arm[id] ? sizeOf(c.arm[id]) : 0;
         for (const x of seaTo(id)) {
-          if (!side.foes.has(holder(x)) || (t !== tag || W.ai) && c.post[holder(x)] === 'hold') continue;
+          if (!side.foes.has(holder(x)) || (t === tag && !W.ai ? stance(holder(x)) !== 'attack' : c.post[holder(x)] === 'hold')) continue;
           let guards = watch.get(x);
           if (guards === undefined) { guards = 0; for (const y of defendersOf(x, t)) guards += sizeOf(y.a); watch.set(x, guards); }
           const v = Math.min(10, ready2) - guards * 2 + Math.min(10, worthOf(stateOf(x)) / 3) - farOff(id, x);
@@ -3744,7 +3755,7 @@
       if (ready2 >= need && c.arm[from].o > 0.85) {
         if (seaEdge(t, holder(to), to) < (t === tag ? 0.1 : 0.2)) return;
         if (oddsOf([{ t, id: from, a: c.arm[from] }], defendersOf(to, t), to) > 1.1) { strikeAt(t, to, [from]); c.sail = W.day + 30; c.goal = -1; note(t === tag ? 'battle' : 'world', T('Çıkarma: {0} → {1}', countryName(t), plain(stateName(to)))); }
-        else c.sail = W.day + 60;
+        else { c.sail = W.day + 60; c.goal = -1; }
         return;
       }
       let short = need - ready2 - c.mov.reduce((n, m) => n + (m.to === from ? sizeOf(m) : 0), 0);

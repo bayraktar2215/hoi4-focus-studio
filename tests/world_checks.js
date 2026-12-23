@@ -135,7 +135,7 @@ check('planes and ships are spread by the computer, or where the player wants th
 check('a war in the air and at sea costs planes, ships and convoys', () => {
   const g = atWar('GER', 'ENG', '1939.8.14', 200), a = g.airView(), s = g.seaView();
   yes(a.lost + a.shot > 0, 'no plane was lost');
-  yes(s.lost + s.won + s.ships > 0, 'nothing was sunk');
+  yes(s.lost + s.won + s.convoys > 0, 'nothing was sunk');
   yes(s.count.every(n => n >= 0) && a.wing.every(n => n >= 0), 'less than nothing is left');
 });
 
@@ -201,9 +201,83 @@ check('far lands of a country that gives up go to whoever fights on, not to the 
   yes(!far.some(id => g.holderOf(id) === 'GER'), `Germany holds ${far.filter(id => g.holderOf(id) === 'GER')}`);
 });
 
+// The same game twice: one goes on, the other is loaded from it just before every order.
+check('an order does the same after loading, whatever a script has changed', () => {
+  const a = atWar('GER', 'ENG'), b = game('GER', '1939.8.14', 3, { ai: false, live: false }), plain = (g) => { const s = JSON.parse(JSON.stringify(g.save())), o = typeof s === 'string' ? JSON.parse(s) : s; delete o.logged; return JSON.stringify(o); };
+  a.setWar('POL', true);
+  const orders = [g => g.wishRaid('front'), g => g.leaveTo('air'), g => g.wishRaid('raid'), g => g.leaveTo('sea'), g => g.wish('sea', 3, 2), g => g.run('59 = { add_victory_points = { value = 40 } }'), g => g.run('58 = { victory_points = { 1 30 } }'), g => g.run('126 = { buildings = { arms_factory = 0 } }'), nothing => nothing];
+  for (let i = 0; i < 54; i++) {
+    a.airView(); a.warView();
+    b.load(a.save());
+    for (const g of [a, b]) { orders[i % orders.length](g); pass(g, 1); }
+    yes(plain(a) === plain(b), `the worlds differ after order ${i % orders.length} on ${Sim.dateOf(a.world.day).join('.')}`);
+  }
+});
+
+check('looking at the fuel does not change the world', () => {
+  const g = atWar('GER', 'POL', '1939.8.14', 3);
+  g.world.c.GER.fu = null;  // as in a game that was saved before there was fuel
+  yes(g.fuelView().have > 0, 'the store is empty');
+  eq(g.world.c.GER.fu, null);
+});
+
+check('generals land only where the player attacks', () => {
+  const g = game('ENG', '1939.8.14', 1, { ai: false, live: false });
+  g.setHistory(false);
+  for (const t of ['GER', 'ITA']) g.setWar(t, true);
+  g.setStance('GER', 'attack'); g.setStance('ITA', 'hold');
+  for (let i = 0; i < 450; i++) {
+    pass(g, 1);
+    for (const id in g.world.bat) yes(!(g.world.bat[id].by === 'ENG' && g.holderOf(Number(id)) === 'ITA'), `England attacks Italy at ${id}`);
+  }
+});
+
+check('the fleet of a country whose capital lies inland stays at its own ports', () => {
+  const g = atWar('TUR', 'GRE', '1939.8.14', 0), ports = new Set(g.seaView().seas.filter(s => s.home).map(s => s.z));
+  g.takeOver('sea');
+  const seas = Object.keys(g.world.c.TUR.wish.sea).map(Number);
+  yes(seas.length && seas.every(z => ports.has(z)), `sent to ${seas}`);
+});
+
+check('the convoys that are lost are the ones there were, and the crews learn from it', () => {
+  const g = atWar('ENG', 'GER', '1939.8.14', 0), had = g.seaView().boats, before = g.world.c.ENG.xp[1];
+  g.setAuto('arms', false);
+  pass(g, 200);
+  const { convoys, boats } = g.seaView();
+  yes(convoys > 0 && convoys <= had + 1, `${convoys} of ${had} lost`);
+  yes(boats >= 0 && boats <= had, `${boats} left`);
+  yes(g.world.c.ENG.xp[1] > before + 8, `only ${g.world.c.ENG.xp[1]} experience`);
+});
+
+check('a new role does not take anything from a commander', () => {
+  const g = game('GER', '1939.8.14', 3, { ai: false }), { gen } = g.country('GER'), id = Object.keys(gen).find(x => gen[x].k === 'land' && !gen[x].m && gen[x].s >= 3), n = Object.keys(gen).length;
+  Object.assign(gen[id], { x: 30, at: 'POL' });
+  const was = { ...gen[id] };
+  g.run(`add_field_marshal_role = { character = ${id} skill = 1 traits = { } }`);
+  const now = g.country('GER').gen[id];
+  eq([now.m, now.s, now.x, now.at, now.t], [1, was.s, 30, 'POL', was.t]);
+  g.run('add_corps_commander_role = { skill = 3 }');
+  eq(Object.keys(g.country('GER').gen).length, n, 'nobody without a name');
+});
+
+check('a discount for one doctrine counts for that one alone', () => {
+  const g = game('GER', '1939.8.14', 3, { ai: false }), price = () => g.doctrinesView().ways.flatMap(w => w.steps).filter(s => !s.has), [one, other] = price();
+  g.run(`add_doctrine_cost_reduction = { name = x cost_reduction = 0.5 uses = 1 technology = ${one.id} }`);
+  const now = new Map(price().map(s => [s.id, s.price]));
+  eq([now.get(one.id), now.get(other.id)], [Math.round(one.price / 2), other.price]);
+});
+
+check('bad modifiers never give less than nothing', () => {
+  data.ENG.play.ideas.curse = { cat: 'country', body: 'modifier = { experience_gain_army = -1 experience_gain_navy = -1 convoy_escort_efficiency = -3 air_attack_factor = -2 air_strategic_bomber_bombing_factor = -3 }' };
+  const g = atWar('ENG', 'GER', '1939.8.14', 5);
+  delete data.ENG.play.ideas.curse;
+  g.run('add_ideas = curse');
+  for (let i = 0; i < 40; i++) { pass(g, 1); const c = g.world.c.ENG; yes(c.xp.every(n => n >= 0) && c.sunk >= 0 && c.sunk <= 1 && g.world.c.GER.hurt >= 0, `${c.xp}, ${c.sunk}, ${g.world.c.GER.hurt}`); }
+});
+
 (async () => {
   const ground = await readGround();
-  for (const tag of ['TUR', 'GER', 'SWE']) data[tag].ground = ground;
+  for (const tag of ['TUR', 'GER', 'SWE', 'ENG']) data[tag].ground = ground;
   let failed = 0;
   for (const [name, fn] of checks) {
     let problem = '';

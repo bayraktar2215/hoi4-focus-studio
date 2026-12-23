@@ -35,7 +35,7 @@ class SimTest(unittest.TestCase):
             server.configure({"gamePath": False}, mod, data, data / ".studio_token")
             bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
             countries = {}
-            for tag in ("TUR", "GER", "SWE"):
+            for tag in ("TUR", "GER", "SWE", "ENG"):
                 play = server.build_play_data("WORKTREE", bundle, tag, "tr")
                 focuses = [{**f, "groups": f["prereqs"]} for f in play["tree"]["focuses"]]
                 countries[tag] = {"play": play, "head": play["tree"]["head"], "focuses": focuses, "events": play["events"], "start": "1936.1.1"}

@@ -1579,15 +1579,15 @@ def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
     techs = {}
     for name, body in blocks_in(text, "technologies"):
         tech: dict = {"cost": 1, "year": 0, "folder": "", "cats": [], "to": [], "needs": [], "xor": [], "gives": [], "mods": ""}
-        numbers, doctrine, troops = [], "", {}
+        numbers, doctrine, branch, troops = [], False, "army", {}
         for key, op, value, is_block in iter_entries(body):
             low = key.lower()
             if not is_block:
                 value = constants.get(value, value)
                 if low == "doctrine":
-                    doctrine = doctrine or ("army" if value == "yes" else "")
-                elif low == "xp_research_type":
-                    doctrine = value.strip('"')
+                    doctrine = value == "yes"
+                elif low == "xp_research_type":  # ordinary technologies have it too: there experience only makes them cheaper
+                    branch = value.strip('"')
                 elif low in ("xp_unlock_cost", "xp_research_cost"):
                     tech["xp"] = script_number(value, 100)
                 elif low in ("research_cost", "start_year"):
@@ -1612,12 +1612,15 @@ def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
                         kind = "armor" if re.search(r"armou?r|tank|mobile|mech", low) else "infantry"
                         name2 = TROOP_VALUES[key2].format(kind)
                         # Several kinds of troops share a name here, and the best of them counts.
-                        troops[name2] = max(troops.get(name2, 0), script_number(constants.get(number, number), 0) / (60 if key2 == "max_organisation" else 1))
+                        troops[name2] = max(troops.get(name2, 0), script_number(constants.get(number, number), 0) / (60 if key2 == "max_organisation" else 1), key=abs)
         if doctrine:  # these say what they change for each kind of troops
             numbers += [f"{k} = {v:g}" for k, v in troops.items() if v]
-            tech["doc"], tech["xp"] = doctrine, tech.get("xp") or 100
+            tech["doc"] = branch
+            tech["xp"] = tech.get("xp", 100)
+        else:
+            tech.pop("xp", None)
         tech["mods"] = " ".join(numbers)
-        techs[name] = {k: v for k, v in tech.items() if v}
+        techs[name] = {k: v for k, v in tech.items() if v or k == "xp"}
     return techs
 
 

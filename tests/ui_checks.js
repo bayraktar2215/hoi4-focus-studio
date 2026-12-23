@@ -885,6 +885,13 @@ check('without a mod: a commander gets a front, a doctrine is adopted', async (p
   await p.click('#drawer .play-card .top');
   await p.click('#drawer [data-p="adopt"]');
   eq(await p.evaluate(() => [play.game.doctrinesView().ways.filter(w => w.begun).length, play.game.world.c.GER.xp[0] < 400]), [1, true]);
+  // The way that has begun is open until it is folded.
+  const folds = [];
+  for (let n = 0; n < 3; n++) {
+    await p.click('#drawer .play-card.hot .top');
+    folds.push(await p.getAttribute('#drawer .play-card.hot .top', 'aria-expanded'));
+  }
+  eq(folds, ['false', 'true', 'false']);
 });
 
 check('without a mod: the map shows who rules the sky and the sea', async (p) => {

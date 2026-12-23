@@ -554,6 +554,16 @@ class ReadyWorldTest(unittest.TestCase):
         self.assertFalse([n for n in names if n.startswith("WORLD_")])
         self.assertEqual(len(names), len(set(names)))
 
+    def test_only_a_doctrine_is_a_doctrine(self):
+        text = '''technologies = {
+            radar = { research_cost = 1.5 start_year = 1936 xp_research_type = navy xp_boost_cost = 25 xp_research_bonus = 1.0 }
+            free_way = { doctrine = yes xp_research_type = air xp_unlock_cost = 0 infantry = { supply_consumption = -0.1 } }
+            old_way = { doctrine = yes }
+        }'''
+        techs = server.parse_technologies(text, "")
+        self.assertEqual([(techs[k].get("doc"), techs[k].get("xp")) for k in ("radar", "free_way", "old_way")], [(None, None), ("air", 0), ("army", 100)])
+        self.assertIn("supply_consumption_factor = -0.1", techs["free_way"]["mods"])
+
     def test_the_names_follow_the_language(self):
         names = [next(c["name"] for c in server.ready_countries("WORKTREE", self.bundle(), lang)["countries"] if c["tag"] == "GER") for lang in ("tr", "en")]
         self.assertEqual(names, ["Almanya", "Germany"])

@@ -10,6 +10,8 @@ const eq = (got, want, what = '') => {
   if (a !== b) throw new Error(`${what} got ${a}, wanted ${b}`);
 };
 
+const holds = (value, what) => { if (!value) throw new Error(what); };
+
 const focus = (id, more = {}) => ({ id, title: id, cost: 1, groups: [], mutually: [], available: '', bypass: '', reward: '', extra: [], ...more });
 const event = (id, more = {}) => ({ id, type: 'country_event', title: id, desc: '', picture: '', isTriggeredOnly: true, fireOnlyOnce: false, options: [{ label: 'ok', effect: '' }], extra: [], ...more });
 // A country with 50 % stability whose ruling party nobody supports, where political power grows by exactly 2 a day.
@@ -665,7 +667,7 @@ check('the states a focus speaks of are found, chances are not taken for states'
 /* War. A row of states: AAA holds 1 to 3, BBB 4 to 6, CCC 7; the island 8 belongs to DDD. */
 const GUARD = [['foot', 'foot', 'foot', 'foot', 'foot', 'foot'], []], FOOT = { mp: 1000, days: 90, need: { rifle: 100 }, w: { sp: 4, hp: 25, og: 60, mo: 0.3, wd: 2 } };
 const ROW = { ids: [1, 2, 3, 4, 5, 6, 7, 8], near: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6], coast: [1, 0, 0, 0, 0, 0, 1, 1], x: [10, 20, 30, 40, 50, 60, 70, 40], y: [10, 10, 10, 10, 10, 10, 10, 40], w: 200, terrain: Array(8).fill('plains') };
-const atWar = ({ mine = 6, theirs = 2, live = false, ground = ROW, options = {}, b = {}, gov = 'fascism', others = {}, seed = 1 } = {}) => {
+const atWar = ({ mine = 6, theirs = 2, live = false, ground = ROW, options = {}, b = {}, gov = 'fascism', others = {}, play = {}, seed = 1 } = {}) => {
   const owner = { 1: 'AAA', 2: 'AAA', 3: 'AAA', 4: 'BBB', 5: 'BBB', 6: 'BBB', 7: 'CCC', 8: 'DDD' }, men = (list) => ({ at: Object.fromEntries(Object.entries(list).map(([id, n]) => [id, { Guard: n }])), t: { Guard: GUARD } });
   const orders = (n) => ({ templates: [`name = "Guard" regiments = { ${'foot = { x = 0 y = 0 } '.repeat(6)}}`], divisions: { Guard: n }, run: '', at: { 3: { Guard: n } } });
   const g = Sim.createGame({
@@ -675,7 +677,7 @@ const atWar = ({ mine = 6, theirs = 2, live = false, ground = ROW, options = {},
       states: ROW.ids.map(id => ({ id, name: `STATE_${id}`, mp: 3000000, cat: 'city', owner: owner[id], cores: [owner[id]], vp: id === 1 || id === 6 ? 20 : 5, b: { infrastructure: 5, industrial_complex: 5, arms_factory: 5, ...(ROW.coast[id - 1] ? { naval_base: 5 } : {}), ...(b[id] || {}) } })),
       orders: { AAA_1936: orders(mine) },
       nations: { BBB: [['', { cap: 6, oob: 'BBB', st: 0.6, ws: 0.6, gov, pop: { [gov]: 100 } }]], CCC: [['', { cap: 7, oob: 'CCC', st: 0.6, ws: 0.6, gov: 'democratic', pop: { democratic: 100 } }]], DDD: [['', { cap: 8, oob: 'DDD', st: 0.6, ws: 0.6, gov: 'democratic', pop: { democratic: 100 } }]] },
-      armies: { BBB: men({ 4: theirs }), CCC: men({ 7: 2 }), DDD: men({ 8: 1 }), ...others },
+      armies: { BBB: men({ 4: theirs }), CCC: men({ 7: 2 }), DDD: men({ 8: 1 }), ...others }, ...play,
     },
     head: '', focuses: [], events: [], start: '1936.1.1', ...(ground ? { ground } : {}),
   }, { seed, live, ...options }).reset({ seed });
@@ -980,6 +982,18 @@ check('an army is built up again in peace', () => {
   const before = g.countryView('BBB').divisions;
   g.play(700);
   eq([before < 2, g.countryView('BBB').divisions > 4], [true, true]);
+});
+
+check('without equipment in the mod you have as many planes and ships as your enemy', () => {
+  const g = atWar({ mine: 6, theirs: 6, play: { equipment: {} }, b: { 1: { dockyard: 5 }, 4: { dockyard: 5 } } });
+  g.play(400);
+  g.setWar('BBB', true);
+  g.day();
+  const a = g.airView(), s = g.seaView(), w = g.warView();
+  holds(a.wing[0] > 100 && a.wing[0] === a.enemies[0].n[0], `${a.wing} against ${a.enemies[0].n}`);
+  holds(s.navy[0] > 0 && Math.abs(w.sea) < 0.1 && Math.abs(w.air) < 0.1, `sea ${w.sea}, air ${w.air}`);
+  g.play(60);
+  holds(g.airView().wing.every(n => n > 0) && Math.abs(g.warView().air) < 0.3, `later ${g.airView().wing}, air ${g.warView().air}`);
 });
 
 check('land without an owner is no country', () => {

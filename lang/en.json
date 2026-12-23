@@ -1395,7 +1395,6 @@
  "Avcı uçaklarının etkisi": "Effect of fighters",
  "Az": "A little",
  "Batırdığın gemi": "Ships you sank",
- "Batırdığın konvoy": "Convoys you sank",
  "Başka bir yol seçtin": "You chose another path",
  "Beceri": "Skill",
  "Bir general seçtiğin düşmana karşı savaşan birliklere, bir mareşal bütün cephelere, bir amiral donanmaya bonus verir. Savaştıkça beceri kazanırlar.": "A general gives a bonus to the troops that fight the enemy you choose, a field marshal to all fronts, an admiral to the navy. They gain skill as they fight.",
@@ -1559,5 +1558,6 @@
  "İkmalci": "Quartermaster",
  "Şehir savaşçısı": "Street fighter",
  "Şu an cephedeki birliklere yardım ediyorlar.": "They are helping the troops at the front.",
- "Şu an düşmanın fabrikalarını vuruyorlar.": "They are hitting the enemy's factories."
+ "Şu an düşmanın fabrikalarını vuruyorlar.": "They are hitting the enemy's factories.",
+ "Kaybettiğin konvoy": "Convoys you lost"
 }

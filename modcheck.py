@@ -8,6 +8,8 @@ import difflib
 import re
 from collections import defaultdict
 
+import modcode
+
 TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|"|[{}]|[<>=!]=?|[^\s{}=<>!"#]+')
 EVENT_KINDS = ("country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event")
 FOCUS_KINDS = ("focus", "shared_focus", "joint_focus")
@@ -49,7 +51,7 @@ CHANGES = re.compile(r"[\[\]@^?:]|^(yes|no)$")  # names that are put together wh
 
 def read_script(text: str, rel: str) -> dict:
     """What one script file defines and names, and what is wrong in it: every entry with its line."""
-    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": []}
+    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": [], "apart": [], "quiet": []}
     root = nest(text, found["issues"])
     folder = rel.rsplit("/", 1)[0]
     if folder == "common/national_focus":
@@ -87,9 +89,14 @@ def read_script(text: str, rel: str) -> dict:
         kind = {"common/scripted_effects": "effect", "common/scripted_triggers": "trigger", "common/dynamic_modifiers": "dynamic"}.get(folder)
         if kind:
             found["defs"] += [(kind, k, line) for k, v, line in root if isinstance(v, list)]
+        elif folder in ("common/buildings", "common/ideologies"):
+            found["defs"] += [("building" if folder == "common/buildings" else "ideology", n, at) for k, v, _line in root if k in ("buildings", "ideologies") and isinstance(v, list) for n, _body, at in v]
+        elif folder == "common/modifier_definitions":
+            found["defs"] += [("modifier", k, line) for k, _v, line in root]
         elif folder == "common/opinion_modifiers":
             found["defs"] += [("opinion", n, at) for k, v, _line in root if k == "opinion_modifiers" and isinstance(v, list) for n, _body, at in v]
     walk(root, found["refs"], top=True)
+    found["code"] = modcode.read_code(root, folder)
     return found
 
 
@@ -156,6 +163,8 @@ def line_of(items: list, key: str, default: int) -> int:
 def walk(items: list, refs: list, top: bool = False) -> None:
     for k, v, line in items:
         kind = NAMED.get(k)
+        if k == "random_events" and isinstance(v, list):
+            refs += [("event", x, at) for _n, x, at in v if isinstance(x, str) and x != "0" and not CHANGES.search(x)]
         if kind and not (top and k in EVENT_KINDS):  # at the top of a file it is the event itself
             for word, at in named_in(v, kind[1], line):
                 word = word.removeprefix("sp:")
@@ -240,6 +249,8 @@ def read_focus(body: list, line: int, found: dict) -> None:
         if key in ("prerequisite", "mutually_exclusive") and isinstance(v, list):
             named = [(x, l) for k, x, l in v if k == "focus" and isinstance(x, str)]
             found["refs"] += [("focus", x, l) for x, l in named]
+            if key == "mutually_exclusive":
+                found["apart"] += [(name, x, l) for x, l in named if x != name]
             if any(x == name for x, _l in named):
                 found["issues"].append(("bad", "itself", at, name, key))
         elif key == "relative_position_id" and isinstance(v, str):
@@ -284,6 +295,10 @@ def read_events(root: list, found: dict) -> None:
                             found["texts"].append((x, l))
             if isinstance(value(v, "picture"), str):
                 found["pics"].append((value(v, "picture"), line_of(v, "picture", at)))
+            if value(v, "is_triggered_only") == "yes":
+                found["quiet"].append((name, at))
+                if value(v, "mean_time_to_happen") is not None:
+                    found["issues"].append(("warn", "mtth-idle", line_of(v, "mean_time_to_happen", at), name))
             if value(v, "is_triggered_only") != "yes" and value(v, "mean_time_to_happen") is None and value(v, "trigger") is None:
                 found["issues"].append(("warn", "every-day", at, name))
 
@@ -366,8 +381,8 @@ KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", 
 ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree", "org", "project", "upgrade"}  # defined twice, one of them is lost
 
 
-def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool) -> list:
-    """All that is wrong, as [level, what, file, line, ...names]. `known`: what the game itself defines, by kind.
+def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool, said: dict[str, set] | None = None) -> tuple[list, dict]:
+    """(All that is wrong, what the code uses). What is wrong: [level, what, file, line, ...names]. `known`: what the game itself defines, by kind.
     `sure`: the game's files were read, so a name that is nowhere is a mistake and not only a question."""
     issues = [[i[0], i[1], rel, *i[2:]] for part in (scripts, locs, sprites) for rel, found in part for i in found["issues"]]
     defs: dict[str, dict] = {k: {} for k in KINDS}
@@ -396,6 +411,17 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
                 near[kind, name] = close[0] if close else ""
             ours = kind == "event" and name.rsplit(".", 1)[0] in spaces
             issues.append(["bad" if sure or ours or near[kind, name] else "maybe", "unknown", rel, line, kind, name, near[kind, name]])
+
+    # Two focuses that exclude each other both have to say so; an event that waits to be called needs somebody who does.
+    apart = {(a, b) for _rel, found in scripts for a, b, _line in found["apart"]}
+    called = {name for _rel, found in scripts for kind, name, _line in found["refs"] if kind == "event"}
+    for rel, found in scripts:
+        issues += [["warn", "one-sided", rel, line, a, b] for a, b, line in found["apart"] if b in defs["focus"] and (b, a) not in apart]
+        issues += [["maybe", "not-called", rel, line, name] for name, line in found["quiet"] if name not in called]
+
+    own = {kind: {name for _rel, found in scripts for k, name, _line in found["defs"] if k == kind} | set(known.get(kind, ())) for kind in ("effect", "trigger", "modifier", "building", "ideology")}
+    slips, used = modcode.judge(scripts, own, said or {})
+    issues += slips
 
     # Texts and pictures
     langs: dict[str, set] = defaultdict(set)
@@ -426,4 +452,4 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
 
     order = {"bad": 0, "warn": 1, "maybe": 2}
     issues.sort(key=lambda i: (order[i[0]], i[2], i[3]))
-    return issues
+    return issues, used

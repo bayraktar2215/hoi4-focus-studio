@@ -358,6 +358,9 @@
     .stat b { display: block; font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
     .issue { border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 9px; padding: 9px 11px; background: var(--field); }
     .issue.bad { border-left-color: var(--red); } .issue.good { border-left-color: var(--green); } .issue.info { border-left-color: var(--blue); }
+    .gauge { display: flex; align-items: center; gap: 10px; } .gauge b { font-size: 21px; font-variant-numeric: tabular-nums; } .gauge-bar { flex: 1; display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--field); }
+    .gauge-bar i, .gauge-key i { background: var(--line); } .gauge-bar i { min-width: 2px; } i.good { background: var(--green) !important; } i.near { background: var(--blue) !important; } i.asked { background: var(--amber) !important; } i.shown { background: #8f7fb8 !important; } i.none { background: var(--red) !important; }
+    .gauge-key { display: grid; gap: 3px; margin-top: 9px; font-size: 12.5px; } .gauge-key span { display: flex; align-items: center; gap: 7px; } .gauge-key i { width: 9px; height: 9px; border-radius: 3px; flex: none; } .gauge-key b { margin-left: auto; font-variant-numeric: tabular-nums; }
     .issue .chip-wrap { margin-top: 7px; } .issue > button, .list-row > button.mono { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; } .issue > button:not(.mono), .issue > button span { font: inherit; } .issue > button:hover { text-decoration: underline; }
     .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
     .toast {
@@ -5254,7 +5257,8 @@
       return [v.name, `
         ${leader ? `<div class="play-card"><div class="top">${pic}<span><b>${escapeHtml(leader.name)}</b><small>${escapeHtml(creed === leader.ideology ? game.ideologyName(v.gov) : creed)}</small></span></div>${game.leaderTraits(leader).map(t => `<div><b>${paint(t.name)}</b>${effectsHtml(t.lines)}</div>`).join('')}</div>` : ''}
         ${block(T('Partiler'), `<div class="col"><div class="bars">${parties.map(([g, n]) => `<i style="width:${n}%;background:${colors[g] || '#8d9bb0'}"></i>`).join('')}</div><div class="legend">${parties.map(([g, n]) => `<span><i style="background:${colors[g] || '#8d9bb0'}"></i>${escapeHtml(game.ideologyName(g))} ${percent(n / 100)}</span>`).join('')}</div></div>`)}
-        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), ...(power.orgs ? [line(T('Sanayi kuruluşları'), signed(-power.orgs))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), ...(power.orgs ? [line(T('Sanayi kuruluşları'), signed(-power.orgs))] : []), ...(power.upkeep ? [line(T('Günlük gider'), signed(-power.upkeep))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${sumsHtml(game)}
         ${block(T('Milli ruhlar'), spirits.length ? `<div class="col">${spirits.map(spirit).join('')}</div>` : none())}
         ${block(T('Hükümet'), `<div class="col"><span>${escapeHtml(held.join(', ')) || none()}</span>${button('panel', 'gov', T('Danışmanlar ve yasalar'), { icon: 'council' })}</div>`)}
         ${game.balances().map(balanceHtml).join('')}
@@ -5320,7 +5324,7 @@
       const a = game.army(), card = (t) => `<div class="play-card"><div class="top">${ic('shield')}<span><b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.made)}</small></span><span class="count"><b>×${t.n}</b></span></div>
           ${t.needs.length ? `<div class="stock">${t.needs.map(x => `<span>${escapeHtml(x.name)}</span><b class="${x.have < x.n ? 'short' : ''}">${number.format(Math.floor(x.have))} / ${number.format(x.n)}</b>`).join('')}</div>` : ''}
           <small class="muted">${T('{0} kişi, {1} gün eğitim', number.format(t.mp), number.format(t.days))}</small>
-          <div class="row">${[1, 5].map(n => button('train', `${n}:${t.name}`, T('{0} tümen eğit', n), { icon: 'plus', off: t.can < n, title: t.can < n ? T('İnsan gücü yetmiyor') : '' })).join('')}</div></div>`;
+          <div class="row">${[1, 5].map(n => button('train', `${n}:${t.name}`, T('{0} tümen eğit', n), { icon: 'plus', off: t.can < n || (t.elite && t.room < n), title: t.can < n ? T('İnsan gücü yetmiyor') : t.elite && t.room < n ? T('Özel kuvvet sınırı dolu: {0} / {1} tabur', a.elite.used, a.elite.cap) : '' })).join('')}</div></div>`;
       const row = (t) => `<div class="play-card"><div class="top">${ic('clock')}<span><b>${escapeHtml(t.name)}${t.n > 1 ? ` ×${t.n}` : ''}</b><small>${t.days ? T('{0} gün kaldı', number.format(t.days)) : T('Teçhizat bekliyor')} · ${T('teçhizat {0}', percent(t.armed))}</small></span>${button('untrain', t.i, '', { icon: 'close', cls: 'btn-icon', title: T('Eğitimi iptal et') })}</div><span class="meter"><i style="width:${Math.round(t.share * 100)}%"></i></span></div>`;
       return [T('Ordu'), `${economyTabs('army')}
         ${figuresHtml([[T('Tümen'), number.format(a.divisions)], [T('Eğitimde'), number.format(a.training.reduce((n, t) => n + t.n, 0))], [T('İnsan gücü'), short(a.manpower)]])}
@@ -5621,7 +5625,7 @@
       if (checked() || tried()) lookOver();
       const misspelt = missing.length ? new Set(game.strangeNames().filter(x => !x.real).map(x => x.key)) : null;
       return [T('Rapor'), `
-        ${checkHtml()}${tried() ? trialHtml() : ''}
+        ${measureHtml()}${checkHtml()}${tried() ? trialHtml() : ''}
         ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
         ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
         ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Bu oyunda sıra bunlara geldi, stüdyo hesaplamadan geçti.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span>${misspelt.has(x.key) ? ` <span style="color:var(--red)">${T('Tanınmıyor, yazımını kontrol et')}</span>` : ''}<div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
@@ -6707,6 +6711,14 @@
       case 'no-title': return T('{0}: başlık (title) yok', n[0]);
       case 'no-desc': return T('{0}: açıklama (desc) yok', n[0]);
       case 'no-name': return T('{0}: seçeneğin adı (name) yok', n[0]);
+      case 'one-sided': return T('{0}, {1} odağını dışlıyor ama {1} bunu yazmıyor', n[0], n[1]);
+      case 'not-called': return T('{0}: is_triggered_only yazıyor ama onu çağıran bir yer yok', n[0]);
+      case 'mtth-idle': return T('{0}: is_triggered_only varken mean_time_to_happen işe yaramaz', n[0]);
+      case 'no-command': return (n[1] === 'effect' ? T('Oyunda böyle bir komut bilinmiyor: {0}.', n[0]) : T('Oyunda böyle bir koşul bilinmiyor: {0}.', n[0])) + meant(n[2]);
+      case 'no-modifier': return T('Oyunda böyle bir değiştirici bilinmiyor: {0}.', n[0]) + meant(n[1]);
+      case 'no-moment': return T('Oyun böyle bir on_action çağırmıyor: {0}.', n[0]) + meant(n[1]);
+      case 'misplaced': return n[1] === 'effect' ? T('{0} bir koşul, burada ise komut bekleniyor', n[0]) : T('{0} bir komut, burada ise koşul bekleniyor', n[0]);
+      case 'scope': return n[2] === 'NONE' ? T('{0}: on_startup içinde hangi ülke için olduğu belli değil. Önüne TAG = { } veya every_country = { } yaz', n[0]) : T('{0}, {1} kapsamında çalışmaz. Çalıştığı yer: {2}', n[0], SCOPE_NAMES[n[2]] || n[2], n[3].split(' ').map(x => SCOPE_NAMES[x] || x.toLowerCase()).join(', '));
       case 'every-day': return T('{0}: koşulu ve is_triggered_only satırı yok, sürekli çıkar', n[0]);
       case 'no-text': return T('Metni yazılmamış: {0}', n[0]);
       case 'no-picture': return T('Resmi tanımlı değil: {0}', n[0]);
@@ -6721,6 +6733,7 @@
       default: return [what, ...n].join(' ');
     }
   }
+  const SCOPE_NAMES = { COUNTRY: T('ülke'), STATE: T('eyalet'), CHARACTER: T('karakter'), INDUSTRIAL_ORG: T('sanayi kuruluşu'), SPECIAL_PROJECT: T('özel proje'), FACTION: T('ittifak'), COMBATANT: T('muharebe'), ACE: T('as pilot'), OPERATION: T('operasyon'), PURCHASE_CONTRACT: T('satın alma'), RAID_INSTANCE: T('baskın'), STRATEGIC_REGION: T('bölge') };
   const SURE_NAMES = { bad: T('Hata'), warn: T('Uyarı'), maybe: T('Belki') };
 
   function foundMore() { if (state.tab !== 'play' || !play.game) return; if (play.panel === 'report') drawPanel(true); drawPlay(true); }
@@ -6772,6 +6785,39 @@
       ${count('maybe') && !check.sure ? `<p class="muted" style="margin:7px 0 0;">${T('"Belki" olanlar modda yok. Oyunun kendisinde varsa sorun değildir.')}</p>` : ''}
       <div class="col" style="margin-top:8px;">${[...files].map(([file, rows]) => `<div class="col" style="gap:4px;"><span class="mono" style="font-size:11.5px;word-break:break-all;">${escapeHtml(file)}</span>${rows.map(row).join('')}</div>`).join('') || none()}</div>
       <div class="row" style="margin-top:8px;">${list.length > most ? button('more-issues', String(most + 200), T('{0} tane daha', number.format(list.length - most)), {}) : ''}${button('copy-issues', '', T('Listeyi kopyala'), { icon: 'copy' })}</div>`);
+  }
+  // Where stability and war support come from, part by part.
+  function sumsHtml(game) {
+    const s = game.sums(), rows = (parts, all) => effectsHtml([...parts.filter(([, n], i) => !i || Math.abs(n) >= 0.0005).map(([name, n], i) => ({ t: `${name}: ${i ? (n > 0 ? '+' : '−') : ''}${percent(Math.abs(n))}`, tone: !i ? '' : n < 0 ? 'bad' : 'good' })), { t: T('Toplam: {0}', percent(all)), tone: '' }]);
+    return block(T('İstikrar'), rows(s.stabilityParts, s.stability)) + block(T('Savaş Desteği'), rows(s.supportParts, s.warSupport));
+  }
+  /* How much of the mod is simulated: every command, condition, modifier and moment in its files, graded by the engine. */
+  const GRADES = [['full', T('Oyundaki gibi hesaplanıyor'), 'good'], ['near', T('Oyuna yakın hesaplanıyor'), 'near'], ['asked', T('Cevabı sen veriyorsun'), 'asked'], ['shown', T('Yalnızca gösteriliyor'), 'shown'], ['none', T('Hesaplanmıyor'), 'none']];
+  const WORD_NAMES = { effect: T('Komut'), trigger: T('Koşul'), modifier: T('Değiştirici'), moment: T('Olay anı') };
+  function measure() {
+    const { check, game } = play;
+    if (!check || !check.used) return null;
+    if (check.measured) return check.measured;
+    const sums = Object.fromEntries(GRADES.map(([g]) => [g, 0])), left = [];
+    let all = 0;
+    for (const kind in check.used) for (const [name, [n, file, line]] of Object.entries(check.used[kind])) {
+      const g = game.grade(kind, name);
+      if (g === 'unknown') continue;  // told among the mistakes
+      all += n; sums[g] += n;
+      if (g !== 'full' && g !== 'near') left.push({ g, kind, name, n, file, line });
+    }
+    left.sort((a, b) => b.n - a.n);
+    return check.measured = { all, sums, left };
+  }
+  function measureHtml() {
+    const m = checked() && measure();
+    if (!m || !m.all) return '';
+    const part = (n) => n / m.all, done = part(m.sums.full + m.sums.near), rows = GRADES.filter(([g]) => m.sums[g]), order = ['asked', 'shown', 'none'];
+    const list = m.left.slice().sort((a, b) => order.indexOf(b.g) - order.indexOf(a.g) || b.n - a.n);
+    return block(T('Modunun ne kadarı hesaplanıyor'), `<div class="gauge" role="img" aria-label="${T('Hesaplanan pay: {0}', percent(done))}"><b>${percent(Math.floor(done * 1000) / 1000)}</b><span class="gauge-bar">${rows.map(([g, , cls]) => `<i class="${cls}" style="width:${(part(m.sums[g]) * 100).toFixed(2)}%"></i>`).join('')}</span></div>
+      <div class="gauge-key">${rows.map(([g, name, cls]) => `<span><i class="${cls}"></i>${name}<b>${number.format(m.sums[g])}</b></span>`).join('')}</div>
+      <p class="muted" style="margin:8px 0 0;">${T('Moddaki {0} komut, koşul ve değiştirici sayıldı. Savaşla ilgili olanlar il yerine eyalet düzeyinde hesaplandığı için oyuna yakındır, birebir değildir.', number.format(m.all))}</p>
+      ${list.length ? section('play-left', 'code', T('Hesaplanmayanlar'), String(list.length), false, `<div class="col" style="gap:5px;">${list.slice(0, 120).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.name)}</b> <span class="muted">×${x.n} · ${WORD_NAMES[x.kind]} · ${GRADES.find(g => g[0] === x.g)[1]}</span><br>${fileLine(x.file, x.line)}</div>`).join('')}</div>`) : ''}`);
   }
   // Where something comes from: 'focus:ID' becomes a button to that focus.
   function fromHtml(from) {

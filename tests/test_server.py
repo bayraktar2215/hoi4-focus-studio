@@ -751,6 +751,48 @@ TST_more = {
             ("unknown", 3, "project", "TST_boat", ""), ("unknown", 4, "spec", "TST_seas", "TST_sea"), ("unknown", 2, "goal", "TST_goal", ""),
             ("unknown", 3, "project", "TST_shipp", "TST_ship")})
 
+    def test_the_code_itself_is_read_with_its_scope_and_the_kind_of_its_block(self):
+        effects = """TST_do = {
+	add_politcal_power = 10
+	has_war = yes
+	every_owned_state = {
+		limit = { is_core_of = ROOT add_stability = 0.1 }
+		add_stability = 0.1
+		add_extra_state_shared_building_slots = 1
+		owner = { add_stability = 0.1 }
+	}
+	random_list = {
+		50 = { modifier = { factor = 2 has_war = yes } TST_other = yes }
+		50 = { nothing_like_it = yes }
+	}
+	if = { limit = { TST_asked = yes democratic > 0.5 industrial_complex > 2 } } else = { TST_other = yes }
+}
+TST_other = { }
+"""
+        actions = "on_actions = {\n\ton_startup = {\n\t\teffect = {\n\t\t\tadd_stability = 0.1\n\t\t\tTST = { add_stability = 0.1 }\n\t\t}\n\t}\n\ton_daily_TST = { effect = { add_stability = 0.1 } }\n\ton_dayly = { effect = { } }\n\ton_war = { random_events = { 100 = tst.2 100 = 0 } }\n}\n"
+        ideas = "ideas = {\n\tcountry = {\n\t\tTST_calm = {\n\t\t\tmodifier = {\n\t\t\t\tstability_factr = 0.1\n\t\t\t\tstability_factor = 0.1\n\t\t\t\tproduction_speed_dockyard_factor = 0.1\n\t\t\t\tTST_own_modifier = 1\n\t\t\t}\n\t\t}\n\t}\n}\n"
+        events = self.EVENTS + "country_event = {\n\tid = tst.3\n\thidden = yes\n\tis_triggered_only = yes\n\tmean_time_to_happen = { days = 5 }\n}\n"
+        focus = self.FOCUS.replace("onee", "one").replace("id = TST_one\n", "id = TST_one\n\t\tmutually_exclusive = { focus = TST_two }\n", 1)
+        got = self.check(("common/scripted_effects/e.txt", effects), ("common/scripted_triggers/t.txt", "TST_asked = { has_war = yes }\n"), ("common/on_actions/a.txt", actions),
+                         ("common/ideas/i.txt", ideas), ("common/modifier_definitions/m.txt", "TST_own_modifier = { color_type = good value_type = number }\n"), events=events, focus=focus)
+        kinds = {"no-command", "misplaced", "scope", "no-moment", "no-modifier", "one-sided", "not-called", "mtth-idle"}
+        self.assertEqual({(i[1], i[3], *i[4:6]) for i in got if i[1] in kinds} - {("not-called", 3, "tst.1")}, {
+            ("no-command", 2, "add_politcal_power", "effect"), ("misplaced", 3, "has_war", "effect"), ("misplaced", 5, "add_stability", "trigger"), ("scope", 6, "add_stability", "effect"),
+            ("no-command", 12, "nothing_like_it", "effect"), ("scope", 4, "add_stability", "effect"), ("no-moment", 9, "on_dayly", "on_daily"), ("no-modifier", 5, "stability_factr", "stability_factor"),
+            ("one-sided", 5, "TST_one", "TST_two"), ("not-called", 10, "tst.3"), ("mtth-idle", 13, "tst.3")})
+        self.assertIn(("unknown", 10, "event", "tst.2"), {(i[1], i[3], *i[4:6]) for i in got})
+        self.assertIn("add_political_power", next(i for i in got if i[1] == "no-command" and i[3] == 2))
+
+    def test_the_moments_the_server_keeps_are_those_the_engine_calls(self):
+        source = (ROOT / "sim.js").read_text(encoding="utf-8")
+        heard = re.search(r"const HEARD = new Set\(`([^`]*)`", source)[1].split()
+        self.assertEqual({f"on_{name}" for name in server.MOMENTS}, set(heard))
+
+    def test_every_rule_the_engine_asks_for_is_read_from_the_defines(self):
+        asked = set(re.findall(r"RULE\('([A-Z_0-9]+)'", (ROOT / "sim.js").read_text(encoding="utf-8")))
+        self.assertEqual(asked - server.DEFINES, set())
+        self.assertEqual(server.parse_defines("NDefines.NCountry.BASE_STABILITY_WAR_FACTOR = -0.4\n-- MAX_SHARED_SLOTS = 3\n", ""), {"BASE_STABILITY_WAR_FACTOR": -0.4})
+
     def test_a_bracket_in_a_comment_or_a_text_counts_for_nothing(self):
         got = self.check(events=self.EVENTS + "# } } {\n", focus=self.FOCUS.replace("onee", "one"))
         self.assertEqual([i for i in got if i[0] == "bad"], [])

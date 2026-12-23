@@ -1885,6 +1885,94 @@ check('ideas can last weeks and months, and a leader of another party can get a 
   eq(g.world.c.AAA.leads.democratic.traits, ['stern']);
 });
 
+const near = (a, b, what = '') => { if (Math.abs(a - b) > 1e-6) throw new Error(`${what} got ${a}, wanted ${b}`); };
+
+check('stability and war support count the war, the kind of war, the ruling party and the tension', () => {
+  const g = start([], { play: twoLands(), history: 'set_politics = { ruling_party = neutrality } set_popularities = { neutrality = 40 democratic = 60 } set_stability = 0.5 set_war_support = 0.3' });
+  near(g.sums().stability, 0.5 + 0.4 * 0.15); near(g.sums().warSupport, 0.3);
+  g.run('add_threat = 50'); g.world.threat = 50;
+  near(g.sums().warSupport, 0.5);
+  g.run('declare_war_on = { target = BBB type = annex_everything }');
+  const calm = g.world.threat / 100 * 0.4;
+  near(g.sums().stability, 0.56 - 0.2); near(g.sums().warSupport, 0.3 + calm - 0.2, 'who attacks');
+  near(g.sums('BBB').warSupport - g.world.c.BBB.ws - calm, 0.2, 'who is attacked');
+});
+
+check('modifiers act on what war does to stability, and by the week', () => {
+  const ideas = { steady: { cat: 'country', body: 'modifier = { war_stability_factor = 0.05 offensive_war_stability_factor = 0.05 defensive_war_stability_factor = 0.5 party_popularity_stability_factor = 0.05 }' }, growing: { cat: 'country', body: 'modifier = { stability_weekly = 0.01 stability_weekly_factor = 1 war_support_weekly = -0.01 weekly_manpower = 500 political_power_cost = 0.5 }' } };
+  const g = start([], { play: twoLands({ ideas }), history: 'set_politics = { ruling_party = neutrality } set_popularities = { neutrality = 100 } set_stability = 0.5 set_war_support = 0.5' });
+  g.run('add_ideas = steady'); near(g.sums().stability, 0.5 + 0.2);
+  g.run('declare_war_on = { target = BBB type = annex_everything }'); near(g.sums().stability, 0.7 - 0.1);
+  const h = start([], { play: twoLands({ ideas }), history: 'set_politics = { ruling_party = neutrality } set_popularities = { neutrality = 100 } set_stability = 0.5 set_war_support = 0.5' });
+  const daily = () => { const at = h.world.c.AAA.pp; h.play(1); return h.world.c.AAA.pp - at; }, before = daily();
+  h.run('add_ideas = growing');
+  near(before - daily(), 0.5);
+  const c = h.world.c.AAA, was = [c.st, c.ws, c.mp];
+  h.play(7);
+  near(c.st - was[0], 0.02); near(c.ws - was[1], -0.01); eq(c.mp - was[2], 500);
+});
+
+check('a spirit with do_effect counts only while its condition holds', () => {
+  const g = start([], { play: { ideas: { bold: { cat: 'country', body: 'do_effect = { has_country_flag = go } modifier = { political_power_gain = 1 }' } } } }), gain = () => g.sums('AAA').mods.political_power_gain || 0;
+  g.run('add_ideas = bold'); eq(gain(), 0);
+  g.run('set_country_flag = go'); eq(gain(), 1);
+  g.run('clr_country_flag = go'); g.play(1); eq(gain(), 0);
+});
+
+check('an ideology brings modifiers and rules, a spirit and a script overrule them', () => {
+  const ideologies = { democratic: 'types = { liberalism = { } } rules = { can_create_factions = no can_guarantee_other_ideologies = no } modifiers = { generate_wargoal_tension = 1 join_faction_tension = 0.8 }', fascism: 'types = { nazism = { } } rules = { can_create_factions = yes }' };
+  const g = start([], { play: twoLands({ ideologies, ideas: { league: { cat: 'country', body: 'rule = { can_create_factions = yes }' } } }), history: 'set_politics = { ruling_party = democratic } set_popularities = { democratic = 100 } add_political_power = 200' });
+  const stop = (id) => (g.dealings('BBB').find(x => x.id === id) || {}).stop;
+  eq([g.test('has_rule = can_create_factions'), g.sums('AAA').mods.generate_wargoal_tension], [false, 1]);
+  eq([Boolean(stop('justify')), Boolean(stop('join'))], [true, true]);
+  g.run('add_ideas = league'); eq(g.test('has_rule = can_create_factions'), true);
+  g.run('set_rule = { can_create_factions = no }'); eq(g.test('has_rule = can_create_factions'), false);
+  g.world.threat = 100; eq(stop('justify'), '');
+  g.run('set_politics = { ruling_party = fascism }'); eq(g.sums('AAA').mods.generate_wargoal_tension || 0, 0);
+});
+
+check('a subject gives factories and men to its overlord, as its degree of freedom says', () => {
+  const autonomy = { autonomy_puppet: 'min_freedom_level = 0.4 modifier = { cic_to_overlord_factor = 0.25 mic_to_overlord_factor = 0.5 autonomy_manpower_share = 0.5 conscription = 0.01 }' };
+  const g = start([], { play: twoLands({ autonomy, ideas: { gift: { cat: 'country', body: 'targeted_modifier = { tag = AAA cic_to_target_factor = 0.5 }' } } }, Object.fromEntries([1, 2, 3, 4].map(id => [id, { b: { industrial_complex: 4, arms_factory: 2 } }]))) });
+  const f = (t) => { const x = g.sums(t).factories; return [x.civ, x.mil]; };
+  eq([f('AAA'), f('BBB')], [[8, 4], [8, 4]]);
+  g.run('puppet = BBB');
+  eq([f('AAA'), f('BBB')], [[10, 6], [6, 2]]);
+  g.run('end_puppet = BBB'); eq([f('AAA'), f('BBB')], [[8, 4], [8, 4]]);
+  g.run('BBB = { add_ideas = gift }'); eq([f('AAA'), f('BBB')], [[12, 4], [4, 4]]);
+});
+
+check('bonuses for a kind of battalion count for its part of the division', () => {
+  const units = { foot: { mp: 1000, days: 90, need: { }, cat: ['category_all_infantry'], w: { og: 60 } }, gun: { mp: 500, days: 90, need: { }, cat: ['category_line_artillery'] }, elite: { mp: 1000, days: 90, need: { }, cat: ['category_all_infantry', 'category_special_forces'] } };
+  const g = start([], { play: { units } });
+  g.run('division_template = { name = "Mixed" regiments = { foot = { x = 0 y = 0 } gun = { x = 0 y = 1 } } }');
+  const { by } = g.mightOf('AAA', 'Mixed');
+  near(by.infantry[2], 0.5); near(by.artillery[2], 0.5); near(by.infantry[0] + by.artillery[0], 1);
+  eq([Boolean(by.armor), Boolean(by.special_forces)], [false, false]);
+});
+
+check('only a part of the army may be special forces', () => {
+  const units = { foot: { mp: 1000, days: 90, need: { } }, marine: { mp: 1000, days: 90, need: { }, cat: ['category_special_forces'] } };
+  const g = armed({ play: { units, ideas: { more: { cat: 'country', body: 'modifier = { special_forces_cap_flat = 10 }' } } } });
+  g.run('add_manpower = 10000000 division_template = { name = "Sea" regiments = { marine = { x = 0 y = 0 } marine = { x = 0 y = 1 } } }');
+  eq(g.army().elite, { used: 0, cap: 24, left: 24 });
+  eq([g.train('Sea', 13), g.train('Sea', 12), g.train('Sea', 1)], [false, true, false]);
+  g.run('add_ideas = more'); eq([g.army().elite.left, g.train('Sea', 5)], [10, true]);
+});
+
+check('what the engine says it simulates is in its code, and nothing of the game is unknown to it', () => {
+  const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '..', 'sim.js'), 'utf8'), names = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'script_names.json'), 'utf8'));
+  let code = src;
+  for (const [a, b] of [['const MODIFIER_NAMES = {', '\n    };'], ['const ACTING = new Set(`', '`.split'], ['const HEARD = new Set(`', '`.split'], ['const OTHER_EFFECTS', '`.split'], ['const OTHER_TRIGGERS', '`.split']]) { const i = code.indexOf(a), j = code.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`no ${a}`); code = code.slice(0, i) + code.slice(j); }
+  const list = (name) => new RegExp(`const ${name} = new Set\\(\`([^\`]*)`).exec(src)[1].split(/\s+/);
+  eq(list('ACTING').filter(m => !new RegExp(`(?:\\.|'|"|\`)${m}(?:@|\\b)`).test(code)), []);
+  eq(list('HEARD').filter(m => !new RegExp(`['\`]${m}(?:['\`]|_\\$)`).test(code)), []);
+  const g = start([]), lost = [];
+  for (const [kind, part] of [['effect', names.effects], ['trigger', names.triggers]]) for (const words of Object.values(part)) for (const w of words.split(' ')) if (g.grade(kind, w) === 'unknown') lost.push(w);
+  eq(lost, []);
+  eq([g.grade('modifier', 'stability_factor'), g.grade('modifier', 'army_attack_factor'), g.grade('modifier', 'operative_slot'), g.grade('effect', 'add_political_power'), g.grade('effect', 'no_such_thing'), g.grade('moment', 'on_daily_GER')], ['full', 'near', 'none', 'full', 'unknown', 'full']);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

@@ -71,6 +71,37 @@
   }
 
   // Commands of the script language that are not simulated here. What is in no list is most likely misspelt.
+  // Modifiers that the engine reads somewhere, and moments (on_actions) that it calls. A test compares both with the code.
+  const ACTING = new Set(`air_accidents_factor air_attack_factor air_cas_efficiency air_defence_factor air_fuel_consumption_factor air_mission_efficiency air_strategic_bomber_bombing_factor air_strategic_bomber_defence_factor
+    air_superiority_efficiency army_attack_against_major_factor army_attack_against_minor_factor army_attack_factor army_bonus_air_superiority_factor army_breakthrough_against_major_factor
+    army_breakthrough_against_minor_factor army_claim_attack_factor army_claim_defence_factor army_core_attack_factor army_core_defence_factor army_defence_against_major_factor army_defence_against_minor_factor
+    army_defence_factor army_fuel_consumption_factor army_morale army_morale_factor army_non_core_attack_factor army_non_core_defence_factor army_org army_org_factor army_org_regain army_speed_factor
+    army_speed_factor_for_controller army_strength_factor attack_bonus_against attack_bonus_against_cores attrition attrition_for_controller autonomy_manpower_share base_fuel_gain base_fuel_gain_factor
+    breakthrough_bonus_against breakthrough_factor can_guarantee_other_ideologies cas_damage_reduction cic_to_overlord_factor cic_to_target_factor civilian_factory_use combat_width_factor command_power_gain
+    command_power_gain_mult compliance_gain compliance_growth compliance_growth_on_our_occupied_states conscription conscription_factor consumer_goods_expected_value consumer_goods_factor
+    conversion_cost_civ_to_mil_factor conversion_cost_mil_to_civ_factor convoy_escort_efficiency convoy_raiding_efficiency_factor defence defense_bonus_against defensive_war_stability_factor dig_in_speed
+    dig_in_speed_factor enemy_army_bonus_air_superiority_factor enemy_attrition enemy_justify_war_goal_time equipment_capture equipment_capture_factor exiled_government_weekly_manpower forced_surrender_limit
+    fuel_cost fuel_gain fuel_gain_factor generate_wargoal_tension global_building_slots global_building_slots_factor guarantee_cost guarantee_tension heat_attrition heat_attrition_factor
+    industrial_capacity_dockyard industrial_capacity_factory industry_air_damage_factor industry_free_repair_factor industry_repair_factor join_faction_tension justify_war_goal_time
+    justify_war_goal_when_in_major_war_time land_night_attack legitimacy_daily legitimacy_gain_factor local_building_slots local_building_slots_factor local_factories local_manpower local_non_core_manpower
+    local_resources_factor max_command_power max_command_power_mult max_dig_in max_dig_in_factor max_fuel max_fuel_factor max_planning max_planning_factor max_surrender_limit_offset mic_to_overlord_factor
+    mic_to_target_factor min_export naval_coordination naval_damage_factor naval_defense_factor naval_hit_chance navy_capital_ship_attack_factor navy_capital_ship_defence_factor navy_fuel_consumption_factor
+    navy_screen_attack_factor navy_screen_defence_factor navy_submarine_attack_factor navy_submarine_defence_factor no_compliance_gain non_core_manpower offence offensive_war_stability_factor
+    out_of_supply_factor party_popularity_stability_factor planning_speed political_power_cost political_power_factor political_power_gain power_balance_daily power_balance_weekly
+    production_factory_efficiency_gain_factor production_factory_max_efficiency_factor production_factory_start_efficiency_factor production_lack_of_resource_penalty_factor production_speed_buildings_factor
+    recruitable_population recruitable_population_factor research_speed_factor resistance_growth resistance_growth_on_our_occupied_states resistance_target resistance_target_on_our_occupied_states
+    special_forces_cap special_forces_cap_flat special_forces_min special_forces_training_time_factor special_project_speed_factor stability_factor stability_weekly stability_weekly_factor starting_compliance
+    state_production_speed_buildings_factor state_resources_factor supply_combat_penalties_on_core_factor supply_consumption_factor supply_factor surrender_limit terrain_penalty_reduction
+    training_time_army_factor training_time_factor war_stability_factor war_support_factor war_support_weekly war_support_weekly_factor weekly_manpower winter_attrition winter_attrition_factor`.split(/\s+/));
+  const ACTING_KINDS = /^(?:\w+_cost_factor|\w+_drift|(?:state_)?(?:repair|production)_speed_\w+_factor|(?:state_|local_)resources_\w+_factor|state_resource_(?:cost_)?\w+|\w+_doctrine_cost_factor|experience_gain_\w+?(?:_factor)?|special_project_\w*speed_factor|modifier_army_sub_unit_\w+_(?:attack|defence|max_org)_factor|army_(?:infantry|armor|artillery)_(?:attack|defence)_factor|(?:cavalry|motorized|mechanized|rocket|special_forces)_(?:attack|defence)_factor)$/;
+  // Wars are fought by states and not by provinces, so what acts in them is close to the game and not the same.
+  const ROUGHLY = /^(?:army_|navy_|naval_|air_|land_night|attack_bonus|defense_bonus|breakthrough|offence|defence|cas_|combat_|dig_in|max_dig|max_plan|planning|attrition|enemy_a|heat_|winter_|out_of_supply|supply_|terrain_|special_forces|modifier_army|cavalry|motorized|mechanized|rocket|convoy_|fuel_|max_fuel|base_fuel|surrender_|max_surrender|resistance|compliance|industry_air)/;
+  const HEARD = new Set(`on_annex on_army_leader_lost_combat on_army_leader_won_combat on_assume_faction_leadership on_before_peace_conference_start on_border_war_lost on_capitulation on_capitulation_immediate on_civil_war_end
+    on_civil_war_end_before_annexation on_create_faction on_daily on_declare_war on_exile_government_reinstated on_faction_formed on_force_government on_generate_wargoal on_government_change
+    on_government_exiled on_guarantee on_join_faction on_justifying_wargoal_pulse on_leave_faction on_monthly on_naval_invasion on_new_term_election on_nuke_drop on_offer_join_faction on_peace
+    on_peaceconference_ended on_peaceconference_started on_puppet on_release_as_free on_release_as_puppet on_ruling_party_change on_ruling_party_change_immediate on_startup on_state_control_changed
+    on_subject_annexed on_subject_autonomy_level_change on_subject_free on_uncapitulation on_unit_leader_created on_unit_leader_level_up on_war on_war_relation_added on_wargoal_expire on_weekly`.split(/\s+/));
+
   const OTHER_EFFECTS = new Set(`activate_mission_tooltip add_ace add_civil_war_target add_decryption add_design_template_bonus add_divisional_commander_xp add_equipment_subsidy add_extra_shared_building_slots add_hanger_bays
     add_history_entry add_ideology_popularity add_mastery add_nationalism add_nationality add_party_popularity add_raid_history_entry add_random_valid_trait add_random_valid_trait_from_unit
     add_region_efficiency add_relation_rule_override add_scaled_political_power add_special_project_prototype_reward_progress add_state_resistance_compliance_modifier add_temporary_buff_to_units
@@ -521,8 +552,16 @@
       if (c.wars.length) { if (wagesWar(c, true)) out.push([T('Saldırı savaşı'), ATTACKER]); if (wagesWar(c, false)) out.push([T('Savunma savaşı'), ATTACKED]); }
       return out;
     }
-    const sumParts = (list) => { let n = 0; for (const x of list) n += x[1]; return clamp(n, 0, 1); };
-    const stability = (t) => sumParts(stabilityParts(t)), warSupport = (t) => sumParts(supportParts(t));
+    // The same sums without the names: asked for thousands of times a year.
+    function stability(t) {
+      const c = country(t), m = modifiersOf(t), n = c.st + (m.stability_factor || 0) + (c.pop[c.gov] || 0) / 100 * Math.max(0, BY_PARTY + (m.party_popularity_stability_factor || 0));
+      if (!c.wars.length) return clamp(n, 0, 1);
+      return clamp(n + Math.min(0, AT_WAR + (m.war_stability_factor || 0) + (m.offensive_war_stability_factor && wagesWar(c, true) ? m.offensive_war_stability_factor : 0) + (m.defensive_war_stability_factor && wagesWar(c, false) ? m.defensive_war_stability_factor : 0)), 0, 1);
+    }
+    function warSupport(t) {
+      const c = country(t), n = c.ws + mod(t, 'war_support_factor') + W.threat / 100 * BY_TENSION;
+      return clamp(c.wars.length ? n + (wagesWar(c, true) ? ATTACKER : 0) + (wagesWar(c, false) ? ATTACKED : 0) : n, 0, 1);
+    }
     function politicalPower(t) {
       const s = stability(t), effect = s < 0.5 ? (s - 0.5) : (s - 0.5) * 0.4;
       const gain = DAILY_POWER + mod(t, 'political_power_gain'), factor = mod(t, 'political_power_factor');
@@ -3927,13 +3966,13 @@
     const count = (list) => { const n = {}; for (const e of list || []) if (e.k) n[e.k] = (n[e.k] || 0) + 1; return n; };
     function template(v, x) { const name = get(v, 'name', ''); if (name) { here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; mights.clear(); } }
     function needOf(name, c = country(tag)) {
-      const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {} };
+      const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {}, size: 0, elite: 0 };
       for (const list of [t.r, t.s]) for (const id in list) {
         const u = units[id];
         if (!u) continue;
         out.mp += (u.mp || 0) * list[id];
         out.days = Math.max(out.days, u.days || 0);
-        if (sortsOf(id).includes('special_forces')) out.elite = true;
+        if (list === t.r) { out.size += list[id]; if (sortsOf(id).includes('special_forces')) out.elite += list[id]; }
         for (const k in u.need) out.gear[k] = (out.gear[k] || 0) + u.need[k] * list[id];
       }
       return out;
@@ -3971,9 +4010,20 @@
       if (!name) delete c.lost;
     }
     const trainingDays = (need) => Math.max(1, Math.round((need.days || 90) * Math.max(0.1, 1 + mod(tag, 'training_time_factor') + mod(tag, 'training_time_army_factor') + (need.elite ? mod(tag, 'special_forces_training_time_factor') : 0))));
+    // Only so many battalions may be special forces: a part of the army, and at least a few.
+    const ELITE_PART = RULE('SPECIAL_FORCES_CAP_BASE', 0.05), ELITE_LEAST = RULE('SPECIAL_FORCES_CAP_MIN', 24);
+    function eliteRoom(c = country(tag)) {
+      let all = 0, some = 0;
+      const count = (name, n) => { const x = needOf(name, c); all += x.size * n; some += x.elite * n; };
+      for (const k in c.div) count(k, c.div[k]);
+      for (const t of c.trn) count(t.t, t.n);
+      const cap = Math.floor(Math.max(ELITE_LEAST + mod(tag, 'special_forces_min'), all * ELITE_PART * Math.max(0, 1 + mod(tag, 'special_forces_cap'))) + mod(tag, 'special_forces_cap_flat') + 1e-9);
+      return { used: some, cap, left: Math.max(0, cap - some) };
+    }
     function train(name, n = 1) {
       const c = country(tag), need = needOf(name);
       if (!c.tpl[name] || n < 1 || manpower(tag) < need.mp * n) return false;
+      if (need.elite && need.elite * n > eliteRoom(c).left) return false;
       c.mp -= need.mp * n;
       const same = c.trn.find(t => t.t === name && !t.d);
       if (same) same.n += n; else c.trn.push({ t: name, n, d: 0, got: {} });
@@ -4017,7 +4067,7 @@
       if (!need.mp || most < 1) return;
       // As many as the store can arm, but not all of it: the front needs weapons too.
       const armed = Math.min(...Object.keys(need.gear).map(k => inStock(c, k) / need.gear[k])), n = Math.min(most, Math.ceil(mil / (c.wars.length ? 4 : 8)), Math.floor(manpower(tag) / need.mp / 2), Math.max(armed >= 0.5 ? 1 : 0, Math.floor(armed * 0.7)));
-      if (n > 0) train(name, n);
+      if (n > 0) train(name, need.elite ? Math.min(n, Math.floor(eliteRoom(c).left / need.elite)) : n);
     }
 
     /* ----- war: the ground, what a division is worth, supply, battles
@@ -4065,7 +4115,7 @@
     }
     function setLord(t, lord, aut = '') {
       const c = country(t), was = c.lord, old = c.aut;
-      c.lord = lord; c.aut = lord ? aut : 'autonomy_free'; pacts++;
+      c.lord = lord; c.aut = lord ? aut : 'autonomy_free'; pacts++; touch(t);
       if (was !== lord || old !== c.aut) delete c.free;
       if (was && !c.gone && (was !== lord || old !== c.aut)) { soon('on_subject_autonomy_level_change', t, was); if (!lord) soon('on_subject_free', t, was); }
       if (was !== lord && warKnown) goHome();
@@ -4606,7 +4656,7 @@
         const c = country(x), w = wingOf(x);
         camp.air += total(w);
         if (!total(w)) continue;
-        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)), all = m.air_attack_factor;
+        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)) * plus(m.air_mission_efficiency), all = m.air_attack_factor;
         const up = w[0] * fit * plus(all, m.air_superiority_efficiency), help = fit * plus(all, m.air_cas_efficiency), far = w[2] * fit * plus(m.air_strategic_bomber_bombing_factor);
         for (const z in c.fly) {
           const p = c.fly[z], s = camp.sky.get(+z) || camp.sky.set(+z, [0, 0, 0]).get(+z);
@@ -4625,7 +4675,7 @@
         const c = country(x), n = navyOf(x);
         camp.sea += total(n);
         if (!total(n)) continue;
-        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * plus(m.navy_capital_ship_attack_factor) + n[1] * 0.7 * plus(m.navy_screen_attack_factor)) * wet * plus((m.naval_coordination || 0) * 0.5);
+        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * plus(m.navy_capital_ship_attack_factor) + n[1] * 0.7 * plus(m.navy_screen_attack_factor)) * wet * plus((m.naval_coordination || 0) * 0.5, m.naval_damage_factor, m.naval_hit_chance);
         const escort = n[1] * wet * plus(m.convoy_escort_efficiency), under = n[2] * wet * plus(m.navy_submarine_attack_factor, m.convoy_raiding_efficiency_factor);
         for (const z in c.sea) {
           const p = c.sea[z], s = camp.wet.get(+z) || camp.wet.set(+z, [0, 0, 0]).get(+z);
@@ -4725,7 +4775,7 @@
     }
     // Six days in the air: fighters meet, bombers find their targets, guns on the ground fire.
     function airWar(t, c, side) {
-      const w = wingOf(t), lost = [0, 0, 0], guards = Math.max(0.5, 1 + mod(t, 'air_defence_factor')), sky = skyOf(side), { camp } = side, against = camp.rivals || (camp.rivals = [...new Set(camp.foes.map(campOf))].map(x => x.all[0]));
+      const w = wingOf(t), lost = [0, 0, 0], guards = Math.max(0.5, 1 + mod(t, 'air_defence_factor')), firm = Math.max(0.5, 1 + mod(t, 'air_strategic_bomber_defence_factor')), mishap = 0.008 * Math.max(0, 1 + mod(t, 'air_accidents_factor')), sky = skyOf(side), { camp } = side, against = camp.rivals || (camp.rivals = [...new Set(camp.foes.map(campOf))].map(x => x.all[0]));
       let sum = 0;
       for (const key in c.fly) {
         const p = c.fly[key], z = Number(key), ours = (sky.get(z) || EMPTY)[0];
@@ -4734,8 +4784,8 @@
         const risk = foes / (foes + ours + 20), aim = c.raid && p[2] && w[2] ? aimsOf(side).get(z) : null;
         const heat = busyAt().at.has(z) || aim ? 1 : 0.25;  // where nobody fights on the ground there is little to fly for
         lost[0] += w[0] * p[0] * 0.05 * risk * heat;
-        lost[1] += w[1] * p[1] * (0.07 * risk + 0.008) * heat;
-        lost[2] += w[2] * p[2] * (0.07 * risk + 0.008) * heat;
+        lost[1] += w[1] * p[1] * (0.07 * risk + mishap) * heat;
+        lost[2] += w[2] * p[2] * (0.07 * risk / firm + mishap) * heat;
         sum += foes * risk;
         if (!aim) continue;
         const x = country(aim.t), shield = 1 - Math.min(0.6, plants(aim.t).guns * 0.02), power = w[2] * p[2] * (1 - 0.7 * risk) * plus(mod(t, 'air_strategic_bomber_bombing_factor')) * shield;
@@ -4820,7 +4870,7 @@
       let sunk = 0;  // in ships
       const suffer = (list, part) => list.reduce((n, x) => {
         const before = country(x.t).toll[2];
-        const m = modifiersOf(x.t), big = x.big * part / Math.max(0.5, 1 + (m.navy_capital_ship_defence_factor || 0)), small = x.small * part * 1.3 / Math.max(0.5, 1 + (m.navy_screen_defence_factor || 0));
+        const m = modifiersOf(x.t), big = x.big * part / Math.max(0.5, 1 + (m.navy_capital_ship_defence_factor || 0) + (m.naval_defense_factor || 0)), small = x.small * part * 1.3 / Math.max(0.5, 1 + (m.navy_screen_defence_factor || 0) + (m.naval_defense_factor || 0));
         gone.push(...loseShips(x.t, 0, big), ...loseShips(x.t, 1, small));
         sunk += country(x.t).toll[2] - before;
         learnFrom(x.t, 1, 1.5);
@@ -4896,6 +4946,7 @@
       do nextCommander++; while (gen[`new_${nextCommander}`]);
       gen[`new_${nextCommander}`] = { k, m, s: 1 + (luck() < 0.35 ? 1 : 0), x: 0, t: luck() < 0.4 ? [LEARNED[k][Math.floor(luck() * LEARNED[k].length)]] : [], at: '', n: k === 'sea' ? T('{0}. Filo Komutanı', nextCommander) : T('{0}. Ordu Komutanı', nextCommander), ...more };
       leads.clear();
+      soon('on_unit_leader_created', thing('man', tag, `new_${nextCommander}`), tag);
       return `new_${nextCommander}`;
     }
     const leads = new Map();  // foe -> what the own commanders add there
@@ -4943,6 +4994,7 @@
         g.x = round2(g.x + n * (g.at === '*' ? 0.5 : 1) * (g.t.some(x => (TRAITS[x] || {}).slow) ? 0.5 : 1));
         if (g.x < nextSkill(g)) continue;
         g.x = 0; g.s++;
+        soon('on_unit_leader_level_up', thing('man', tag, id), tag);
         const open = LEARNED[k].filter(x => !g.t.includes(x)), fresh = g.s % 2 && open.length ? open[Math.floor(luck() * open.length)] : '';
         if (fresh) g.t.push(fresh);
         leads.clear();
@@ -5293,6 +5345,7 @@
       let dead = 0, fallen = 0;
       for (const { t, a } of D) { a.o = Math.max(0, a.o - x.orgD * dice); const lost = Math.min(a.h, x.strD * dice); a.h -= lost; dead += lose(t, a, lost); }
       for (const { t, a } of A) { a.o = Math.max(0, a.o - x.orgA * back); const lost = Math.min(a.h, x.strA * back); a.h -= lost; fallen += lose(t, a, lost); }
+      if (warKnown) { loot(A, D, x.strD * dice); loot(D, A, x.strA * back); }
       // Who has no strength left is gone.
       const spent = (list) => list.filter(({ t, id, a }) => {
         if (a.h > 0.02) return true;
@@ -5312,6 +5365,18 @@
       b.p = clamp(x.a.ogNow / x.a.og / Math.max(0.01, x.a.ogNow / x.a.og + spirit), 0, 1);
       if (spirit < 0.06 || left.every(y => y.a.h < 0.12)) win(target, b, fit, left);
     }
+    // Weapons picked up where the enemy lost them, for those who know how.
+    function loot(takers, losers, lost) {
+      for (const { t } of takers) {
+        const part = clamp((mod(t, 'equipment_capture') + mod(t, 'equipment_capture_factor')) / takers.length, 0, 1);
+        if (!part) continue;
+        for (const { t: from, a } of losers) for (const k in a.d) {
+          if (t !== tag || lumped()) { country(t).pot = Math.min((country(t).pot || 0) + mightOf(from, k).cost * a.d[k] * lost * part, 40000); continue; }
+          const need = needOf(k, country(from)).gear;
+          for (const kind in need) { const model = newestModel(from, kind); if (gearOf(model)) putStock(country(tag), model, Math.floor(need[kind] * a.d[k] * lost * part)); }
+        }
+      }
+    }
     // Men that a loss of strength costs; the weapons are lost with them.
     function lose(t, a, share) {
       let men = 0;
@@ -5319,8 +5384,16 @@
       country(t).dead += men;
       return men;
     }
+    // The commanders of the front hear how a battle went.
+    function heard(name, foe) {
+      if (!calls.has(name)) return;
+      const { gen } = country(tag);
+      for (const id in gen) if (gen[id].k === 'land' && gen[id].at === foe) soon(name, thing('man', tag, id), tag);
+    }
     function win(target, b, A, D) {
       const lead = A[0].t, ours = concerns(A), theirs = concerns(D);
+      if (ours && D.length) heard('on_army_leader_won_combat', D[0].t);
+      if (theirs) heard('on_army_leader_lost_combat', lead);
       delete W.bat[target];
       for (const { t, a } of D) giveWay(t, target, a);
       for (const { t, id, a } of A) {
@@ -6943,8 +7016,9 @@
     }
 
     // Modifiers with a condition are looked at once a day, and after what somebody types.
-    const freshen = () => { if (anyAlive) { for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; } stir(); } };
-    const anyAlive = Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
+    const freshen = () => { if (anyAlive) { for (const t in W.c) { let old = false; for (const id in W.c[t].dyn) if (alive(id)) { old = true; break; } if (!old && moody) for (const id in W.c[t].ideas) { const i = ideaOf(id); if (i && i.when) { old = true; break; } } if (old) touch(t); } stir(); } };
+    const moody = Object.values(play.ideas || {}).some(i => /\bdo_effect\b/.test(i.body));  // spirits that count only while a condition holds
+    const anyAlive = moody || Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
     // Dynamic modifiers go when their own condition says so.
     function leaveModifiers() {
       for (const t in W.c) for (const id in W.c[t].dyn) { const { off } = terms(id); if (off && off(self(t)) === true) { delete W.c[t].dyn[id]; touch(t); } }
@@ -7494,6 +7568,15 @@
     // The names that no table knows, with what they come from and the name that was probably meant.
     // `real`: the language has it, it is only not simulated here.
     let strangers = null, strangersAt = -1;
+    // How far a word of the mod is simulated: 'full', 'near' (much like the game), 'shown' (told, without a consequence),
+    // 'asked' (the player answers), 'none', 'unknown' (no word of the game).
+    function grade(kind, name) {
+      if (kind === 'modifier') return !ACTING.has(name) && !ACTING_KINDS.test(name) ? 'none' : ROUGHLY.test(name) ? 'near' : 'full';
+      if (kind === 'moment') return HEARD.has(name.replace(/_[A-Z][A-Z0-9]{2}$/, '')) ? 'full' : 'none';
+      if (kind === 'effect') return NOTED.has(name) ? 'shown' : SILENT.has(name) || EFFECTS[name] || WORDS.has(name.toLowerCase()) || /^(?:(?:global_)?every|random)_/.test(name) && !OTHER_EFFECTS.has(name) ? 'full' : OTHER_EFFECTS.has(name) ? 'none' : 'unknown';
+      return OTHER_TRIGGERS.has(name) ? 'asked' : TRIGGERS[name] || BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
+    }
+    const WORDS = new Set('and or not if else else_if limit hidden_trigger hidden_effect custom_trigger_tooltip custom_override_tooltip count_triggers random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop meta_effect meta_trigger capital_scope any_of all_of any_of_scopes all_of_scopes random_scope_in_array break'.split(' '));
     function strangeNames() {
       if (strangersAt === strange.size) return strangers;
       const said = play.words || {};  // the names in the documentation of the game, when it is installed
@@ -7793,7 +7876,9 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, hasDecision: (id) => Boolean(decisionOf(id)), log, unknown, missing, problems, ideologies, statesKnown,
+      ...institutions, look, changes, expect, strangeNames, grade,
+      // The sums behind the numbers of a country: where stability and war support come from, and any modifier.
+      sums: (t = tag) => ({ stability: stability(t), warSupport: warSupport(t), stabilityParts: stabilityParts(t), supportParts: supportParts(t), mods: { ...modifiersOf(t) }, factories: { ...factoriesOf(t) } }), mightOf, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, hasDecision: (id) => Boolean(decisionOf(id)), log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
       reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
       takeStops() { const s = stops; stops = []; return s; },
@@ -7895,8 +7980,9 @@
           divisions: divisions(c), manpower: free, auto: Boolean(W.auto.army), names: Object.fromEntries(Object.keys(c.tpl).map(k => [k, c.div[k] || 0])), others: Object.entries(c.div).filter(([k]) => !c.tpl[k]).map(([name, n]) => ({ name, n })),
           templates: Object.keys(c.tpl).map((name) => {
             const need = needOf(name), t = c.tpl[name], say = (list) => Object.entries(list).map(([id, n]) => `${n} ${plain(text(id)) || id.replace(/_/g, ' ')}`).join(', ');
-            return { name, n: c.div[name] || 0, made: [say(t.r), say(t.s)].filter(Boolean).join(' + '), mp: need.mp, days: trainingDays(need), can: need.mp ? Math.floor(free / need.mp) : 99, needs: Object.entries(need.gear).map(([k, n]) => ({ name: gearName(k), n, have: inStock(c, k) })) };
+            return { name, n: c.div[name] || 0, made: [say(t.r), say(t.s)].filter(Boolean).join(' + '), mp: need.mp, days: trainingDays(need), can: need.mp ? Math.floor(free / need.mp) : 99, ...(need.elite ? { elite: need.elite, room: Math.floor(eliteRoom(c).left / need.elite) } : {}), needs: Object.entries(need.gear).map(([k, n]) => ({ name: gearName(k), n, have: inStock(c, k) })) };
           }),
+          elite: eliteRoom(c),
           training: c.trn.map((t, i) => {
             const need = needOf(t.t), days = trainingDays(need);
             let have = 0, all = 0;

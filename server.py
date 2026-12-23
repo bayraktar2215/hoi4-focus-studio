@@ -1827,9 +1827,9 @@ def parse_nation(text: str, _rel: str) -> list[list]:
 
 # The moments that the engine knows (sim.js calls them): blocks of on_actions for other moments never run in the play tab.
 MOMENTS = set("""startup daily weekly monthly war peace declare_war war_relation_added capitulation capitulation_immediate uncapitulation annex subject_annexed subject_free
-    subject_autonomy_level_change puppet release_as_puppet release_as_free liberate government_change ruling_party_change ruling_party_change_immediate new_term_election force_government
+    subject_autonomy_level_change puppet release_as_puppet release_as_free government_change ruling_party_change ruling_party_change_immediate new_term_election force_government
     before_peace_conference_start peaceconference_started peaceconference_ended state_control_changed create_faction faction_formed join_faction offer_join_faction leave_faction
-    assume_faction_leadership guarantee justifying_wargoal_pulse generate_wargoal wargoal_expire nuke_drop naval_invasion send_volunteers recall_volunteers border_war_lost coup_succeeded
+    assume_faction_leadership guarantee justifying_wargoal_pulse generate_wargoal wargoal_expire nuke_drop naval_invasion border_war_lost
     civil_war_end civil_war_end_before_annexation government_exiled exile_government_reinstated unit_leader_created unit_leader_level_up army_leader_won_combat army_leader_lost_combat""".split())
 _DAYS_RE = re.compile(r"on_(?:daily|weekly|monthly)_(" + TAG_PATTERN + ")")
 
@@ -1847,7 +1847,11 @@ DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREA
            "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
            "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT", "LAND_COMBAT_ORG_DAMAGE_MODIFIER", "LAND_COMBAT_STR_DAMAGE_MODIFIER",
            "LAND_COMBAT_ORG_DICE_SIZE", "LAND_COMBAT_STR_DICE_SIZE", "BASE_CHANCE_TO_AVOID_HIT", "CHANCE_TO_AVOID_HIT_AT_NO_DEF",
-           "MAX_SHARED_SLOTS", "INFRASTRUCTURE_RESOURCE_BONUS"}
+           "MAX_SHARED_SLOTS", "INFRASTRUCTURE_RESOURCE_BONUS",
+           "BASE_STABILITY_PARTY_POPULARITY_FACTOR", "BASE_STABILITY_WAR_FACTOR", "DEFAULT_EMPTY_REWARD_WEIGHT",
+           "DEFAULT_INITIAL_ATTACH_POLICY_COOLDOWN", "DEFAULT_INITIAL_POLICY_ATTACH_COST", "DEFAULT_INITIAL_TASK_CAPACITY",
+           "DESIGN_TEAM_RESEARCH_BONUS", "ITERATION_REWARD_DEFAULT_WEIGHT", "SPECIAL_FORCES_CAP_BASE", "SPECIAL_FORCES_CAP_MIN",
+           "WAR_SUPPORT_DEFENSIVE_WAR", "WAR_SUPPORT_OFFNSIVE_WAR", "WAR_SUPPORT_TENSION_IMPACT"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -2023,8 +2027,11 @@ def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
     on_disk = ref == "WORKTREE"
     has_file = lambda rel: not on_disk or rel in files or (MOD_ROOT / rel).is_file() or read_game_path(rel) is not None
     sure = bool(GAME_ROOT) and not READY_MADE
-    issues = modcheck.check(scripts, locs, sprites, known, set(game_sprites()) | set(list_draft_icons()), has_file, sure)
-    return {"files": len(scripts) + len(locs) + len(sprites), "sure": sure, "count": len(issues), "issues": issues[:3000]}
+    # The game's own scripted commands and conditions; those of the mod are found while reading it.
+    known.update(effect=library["effects"], trigger=library["triggers"], building=library["buildings"], ideology=library["ideologies"])
+    said = {kind: set(names) for kind, names in game_words().items()}
+    issues, used = modcheck.check(scripts, locs, sprites, known, set(game_sprites()) | set(list_draft_icons()), has_file, sure, said)
+    return {"files": len(scripts) + len(locs) + len(sprites), "sure": sure, "count": len(issues), "issues": issues[:3000], "used": used}
 
 
 def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, list]:

@@ -872,7 +872,7 @@
 + Cayenne | Fransız Guyanası | French Guiana
 = HOL | HOL | 1 | Suriname | .16 | 0 0 0
 + Paramaribo | Surinam | Suriname
-= HOL | HOL | 1 | Curaçao; Aruba; Caribbean Netherlands | .1 | 1 0 0
+= HOL | HOL | 1 | Curaçao; Aruba; Caribbean Netherlands; Netherlands: Saba, St. Eustatius | .1 | 1 0 0
 + Willemstad | Curaçao
 = ENG | GYA | 1 | Guyana | .33 | 0 0 0
 + Georgetown | Britanya Guyanası | British Guiana

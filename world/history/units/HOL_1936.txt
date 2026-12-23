@@ -3,12 +3,12 @@ division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 
 units = {
 	division = { location = 238 division_template = "Infantry Division" }
 	division = { location = 238 division_template = "Infantry Division" }
-	division = { location = 238 division_template = "Infantry Division" }
 	division = { location = 239 division_template = "Infantry Division" }
 	division = { location = 239 division_template = "Infantry Division" }
 	division = { location = 240 division_template = "Infantry Division" }
 	division = { location = 241 division_template = "Infantry Division" }
-	division = { location = 1868 division_template = "Cavalry Division" }
+	division = { location = 1868 division_template = "Infantry Division" }
+	division = { location = 1870 division_template = "Cavalry Division" }
 	fleet = { task_force = {
 		ship = { definition = battleship }
 		ship = { definition = heavy_cruiser }

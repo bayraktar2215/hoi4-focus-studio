@@ -189,6 +189,13 @@ check('colonies weigh less than the homeland when a country gives up', () => {
   eq(lost(), 1, 'everything');
 });
 
+check('neighbours lie beside each other, an island far away does not tie two continents', () => {
+  const { ids, near, x, y, w } = data.GER.ground;
+  for (let i = 0; i < near.length; i += 2) {
+    const [a, b] = [near[i], near[i + 1]], across = Math.abs(x[a] - x[b]), far = Math.hypot(Math.min(across, w - across), y[a] - y[b]) / w;
+    yes(far < 0.12, `${ids[a]} and ${ids[b]} are ${Math.round(far * 100)} % of the world apart`);
+  }
+});
 check('far lands of a country that gives up go to whoever fights on, not to the victor', () => {
   const g = game('GER', '1939.8.14', 3, { ai: false, live: false }), all = data.GER.play.states.map(s => s.id);
   g.setHistory(false);

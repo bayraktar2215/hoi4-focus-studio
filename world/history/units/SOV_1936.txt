@@ -62,6 +62,7 @@ units = {
 	division = { location = 577 division_template = "Infantry Division" }
 	division = { location = 577 division_template = "Infantry Division" }
 	division = { location = 580 division_template = "Infantry Division" }
+	division = { location = 585 division_template = "Infantry Division" }
 	division = { location = 589 division_template = "Infantry Division" }
 	division = { location = 589 division_template = "Infantry Division" }
 	division = { location = 594 division_template = "Infantry Division" }
@@ -69,7 +70,6 @@ units = {
 	division = { location = 603 division_template = "Infantry Division" }
 	division = { location = 608 division_template = "Infantry Division" }
 	division = { location = 613 division_template = "Infantry Division" }
-	division = { location = 618 division_template = "Infantry Division" }
 	division = { location = 618 division_template = "Infantry Division" }
 	division = { location = 633 division_template = "Infantry Division" }
 	division = { location = 633 division_template = "Infantry Division" }

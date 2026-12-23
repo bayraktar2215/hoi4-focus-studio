@@ -1113,6 +1113,59 @@ check('a super event of a mod is one for who watches, with its own words and pic
   eq(g.log.filter(x => x.s && x.s.k === 'mod').length, 1, 'in the diary');
 });
 
+check('who is not played knows its own political power, factories and experience', () => {
+  const g = world([{ tag: 'AAA', head: '', focuses: [
+    focus('rich', { available: 'has_political_power > 900', reward: 'set_country_flag = rich' }),
+    focus('mills', { available: 'num_of_civilian_factories > 3 num_of_factories < 5 amount_research_slots > -1 has_army_experience < 1', reward: 'set_country_flag = mills' }),
+  ] }]);
+  for (let i = 0; i < 40; i++) g.day();
+  eq(flags(g, 'AAA'), ['mills']);
+  eq([g.test('has_political_power > 900', 'AAA'), g.test('has_political_power < 900', 'AAA'), g.test('command_power > 1', 'AAA') !== null], [false, true, true]);
+});
+
+check('a focus that cannot be cancelled waits for its conditions, also elsewhere', () => {
+  const g = world([{ tag: 'AAA', head: '', focuses: [focus('wait', { available: 'NOT = { has_country_flag = stop }', extra: ['cancel_if_invalid = no'], reward: 'set_country_flag = done' })] }]);
+  for (let i = 0; i < 9; i++) g.day();
+  g.run('set_country_flag = stop', 'AAA');
+  for (let i = 0; i < 40; i++) g.day();
+  eq(flags(g, 'AAA'), ['stop'], 'not yet');
+  g.run('clr_country_flag = stop', 'AAA');
+  for (let i = 0; i < 8; i++) g.day();
+  eq(flags(g, 'AAA'), ['done']);
+});
+
+check('event targets belong to the chain of events they were saved in', () => {
+  const send = (who, name) => ({ tag: who, head: '', focuses: [focus(`${who}1`, { reward: `${name} = { save_event_target_as = friend } country_event = { id = t.1 days = 3 }` })] });
+  const g = world([send('AAA', 'BBB'), send('BBB', 'AAA')], { events: [event('t.1', { options: [{ label: 'x', effect: 'event_target:friend = { set_country_flag = hit }' }] })] });
+  for (let i = 0; i < 40; i++) g.day();
+  eq([flags(g, 'AAA'), flags(g, 'BBB')], [['hit'], ['hit']]);
+  // Those saved when the event came are there for the answer, days later and after loading.
+  const h = start([], { events: [event('t.2', { options: [{ label: 'x', effect: 'event_target:me = { set_country_flag = asked }' }], extra: ['immediate = { ROOT = { save_event_target_as = me } }'] })] });
+  h.fireEvent('t.2');
+  h.load(h.save());
+  h.answer(0);
+  eq([h.test('has_country_flag = asked'), h.test('has_event_target = me')], [true, false]);
+  h.run('ROOT = { save_global_event_target_as = all }');
+  eq(h.test('has_event_target = all'), true);
+});
+
+check('a super event for every country is shown once, its title with the names filled in', () => {
+  const g = world([{ tag: 'AAA', head: '', focuses: [focus('A1', { reward: 'every_country = { country_event = superevent.1 }' })] }], { events: [event('superevent.1', { title: '[ROOT.GetName] shakes the world', desc: 'x' })] });
+  for (let i = 0; i < 40; i++) g.day();
+  const seen = g.takeStops().filter(x => x.k === 'mod');
+  eq([seen.length, seen[0] && seen[0].title.includes('[')], [1, false]);
+});
+
+check('a war is as old as its first day, whoever joins later', () => {
+  const g = atWar({ mine: 4, theirs: 4 }), age = () => { const w = g.worldView().wars.find(x => [...x.a.in, ...x.b.in].includes('BBB')); return w && g.world.day - w.since; };
+  g.setWar('BBB', true);
+  const first = age();
+  g.play(8);
+  g.run('CCC = { declare_war_on = { target = AAA type = annex_everything } }');
+  g.play(4);
+  eq([first, age()], [0, 12]);
+});
+
 check('the life of the other countries can be stopped and started', () => {
   const g = start([]);
   g.setLive(true); g.play(5);

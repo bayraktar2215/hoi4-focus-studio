@@ -165,8 +165,9 @@
 
   const NONE = [];
   class Ctx {
-    // s: THIS, r: ROOT, f: FROM, p: the context PREV leads to, more: FROM.FROM and further, t: temporary variables
-    constructor(s, r, f, p, more) { this.s = s; this.r = r; this.f = f; this.p = p; this.more = more || (p ? p.more : NONE); this.t = p ? p.t : {}; }
+    // s: THIS, r: ROOT, f: FROM, p: the context PREV leads to, more: FROM.FROM and further, t: temporary variables,
+    // o: the outermost context, which keeps tg: the event targets that were saved on the way
+    constructor(s, r, f, p, more) { this.s = s; this.r = r; this.f = f; this.p = p; this.more = more || (p ? p.more : NONE); this.t = p ? p.t : {}; this.o = p ? p.o : this; this.tg = null; }
   }
   const into = (c, s) => new Ctx(s, c.r, c.f, c);
 
@@ -246,13 +247,13 @@
     // bon: research bonuses, res: resources from scripts, bop: balances of power, lines: production, stock: equipment, imp: civilian
     // factories that pay for imports, own: designs of the country, tpl: division templates, div: divisions by template, trn: divisions in training
     // arm: where the divisions stand, mov: those on their way, on: the army is called up, pot: production of a country without lines,
-    // agg: wars it began, out: it has given up, sc: points for the peace, dead: losses, at0: the day of the last war, post: orders for the fronts
+    // beg: the day each of its wars began, agg: wars it began, out: it has given up, sc: points for the peace, dead: losses, at0: the day of the last war, post: orders for the fronts
     // wing: fighters, close support and bombers, navy: big ships, escorts and submarines, both without those in stock; fly, sea: shares of
     // them by region and by sea, raid: the bombers go for factories, goal: the sea of the next landing, hurt: arms production lost to bombs,
     // sunk: share of the convoys that does not arrive, boats: convoys, fu: fuel [in store, made, used, room], toll: lost and shot planes,
     // lost and sunk ships, lost convoys, wish: what the player wants flown and sailed, drill: exercises, taught: has the doctrines of the years before,
     // gen: commanders, less: cheaper doctrines, hit: atom bombs that fell on it
-    const newFields = () => ({ men: {}, roles: {}, que: [], lab: [], bon: [], res: {}, bop: {}, lines: [], stock: {}, imp: {}, own: {}, tpl: {}, div: {}, trn: [], arm: {}, mov: [], on: 0, pot: 0, agg: {}, out: 0, sc: 0, dead: 0, at0: 0, sail: 0, sin: 0, post: {},
+    const newFields = () => ({ men: {}, roles: {}, que: [], lab: [], bon: [], res: {}, bop: {}, lines: [], stock: {}, imp: {}, own: {}, tpl: {}, div: {}, trn: [], arm: {}, mov: [], on: 0, pot: 0, agg: {}, beg: {}, out: 0, sc: 0, dead: 0, at0: 0, sail: 0, sin: 0, post: {},
       wing: null, navy: null, fly: {}, sea: {}, raid: 0, goal: -1, hurt: 0, sunk: 0, boats: -1, fu: null, toll: [0, 0, 0, 0, 0], wish: {}, drill: [0, 0, 0], taught: 0, gen: {}, less: [], hit: 0 });
     // The focus under way and what goes on beside it: [until when] decisions and missions, waiting and taken ones, hidden,
     // skipped and unlocked focuses, the last focus. The played country has them in W, every other one in its own record.
@@ -545,7 +546,7 @@
         case 'FACTION_LEADER': return c => { const f = W.fac[here(c).fac]; return f ? f.lead : undefined; };
         default:
       }
-      if (key.startsWith('event_target:')) { const n = key.slice(13); return () => W.tgt[n]; }
+      if (key.startsWith('event_target:')) { const n = key.slice(13); return (c) => ((c || NOTHING).o && c.o.tg && n in c.o.tg ? c.o.tg[n] : W.tgt[n]); }
       if (key.startsWith('var:')) { const v = number(key.slice(4)); return typeof v === 'function' ? (c) => { const s = v(c); return s === null ? undefined : s; } : () => v; }
       if (isTag(key)) return () => key;
       if (/^\d+$/.test(key)) {
@@ -558,13 +559,13 @@
     }
 
     const READ = {
-      political_power: c => mine(c, x => x.pp), stability: c => known(c, (x, t) => stability(t)), war_support: c => known(c, (x, t) => warSupport(t)),
-      manpower: c => known(c, (x, t) => menOf(t)), num_of_factories: c => mine(c, () => factoriesOf(tag).all),
-      num_of_civilian_factories: c => mine(c, () => factoriesOf(tag).civ), num_of_military_factories: c => mine(c, () => factoriesOf(tag).mil),
-      num_of_naval_factories: c => mine(c, () => factoriesOf(tag).nav), threat: () => W.threat / 100,
+      political_power: c => minded(c, x => x.pp), stability: c => known(c, (x, t) => stability(t)), war_support: c => known(c, (x, t) => warSupport(t)),
+      manpower: c => known(c, (x, t) => menOf(t)), num_of_factories: c => minded(c, (x, t) => factoriesOf(t).all),
+      num_of_civilian_factories: c => minded(c, (x, t) => factoriesOf(t).civ), num_of_military_factories: c => minded(c, (x, t) => factoriesOf(t).mil),
+      num_of_naval_factories: c => minded(c, (x, t) => factoriesOf(t).nav), threat: () => W.threat / 100,
       num_owned_controlled_states: c => (statesKnown ? ownedBy(landlord(c)).filter(id => !stateOf(id).con).length : null), num_controlled_states: c => (statesKnown ? heldBy(landlord(c)).length : null),
       surrender_progress: c => losing(c),
-      command_power: c => mine(c, x => x.cp), date: () => W.day,
+      command_power: c => minded(c, x => x.cp), date: () => W.day,
     };
     const READ_AT = {
       modifier: (c, k) => mod(landlord(c), k), party_popularity: (c, k) => (here(c).pop[groupOf(k)] || 0) / 100,
@@ -736,9 +737,9 @@
       exists: v => yesNo(v, c => exists(landlord(c))), country_exists: v => { const t = toTag(v); return c => exists(t(c)); },
       has_stability: (v, op) => check(op, READ.stability, v), has_war_support: (v, op) => check(op, READ.war_support, v),
       has_political_power: (v, op) => check(op, READ.political_power, v), has_command_power: (v, op) => check(op, READ.command_power, v), command_power: (v, op) => check(op, READ.command_power, v),
-      political_power_daily: (v, op) => check(op, c => mine(c, () => politicalPower(tag).daily), v),
+      political_power_daily: (v, op) => check(op, c => minded(c, (x, t) => politicalPower(t).daily), v),
       has_manpower: (v, op) => check(op, READ.manpower, v),
-      has_army_experience: (v, op) => check(op, c => mine(c, x => x.xp[0]), v), has_navy_experience: (v, op) => check(op, c => mine(c, x => x.xp[1]), v), has_air_experience: (v, op) => check(op, c => mine(c, x => x.xp[2]), v),
+      has_army_experience: (v, op) => check(op, c => minded(c, x => x.xp[0]), v), has_navy_experience: (v, op) => check(op, c => minded(c, x => x.xp[1]), v), has_air_experience: (v, op) => check(op, c => minded(c, x => x.xp[2]), v),
       has_equipment: v => { const list = (v || []).filter(e => e.k).map(e => check(e.op, c => (kinds.has(e.k) ? mine(c, x => inStock(x, e.k)) : null), e.v)); return c => { let sure = true; for (const f of list) { const r = f(c); if (r === false) return false; if (r === null) sure = false; } return sure ? true : null; }; },
       has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, armySize, e.v); },
       divisions_in_state: (v) => { const id = find(v, 'state') ? who(get(v, 'state')) : null, e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => { const at = id ? id(c) : c.s; return warKnown && typeof at === 'number' ? postedAt(at).reduce((n, [t, a]) => n + (t === landlord(id ? c : c.p || c) ? sizeOf(a) : 0), 0) : null; }, e.v); },
@@ -750,13 +751,13 @@
       num_of_military_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).mil : null), v),
       num_of_naval_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).nav : null), v),
       num_of_controlled_states: (v, op) => check(op, READ.num_controlled_states, v), num_occupied_states: (v, op) => check(op, c => (statesKnown ? STATE_LISTS.occupied_state(c).length : null), v),
-      amount_research_slots: (v, op) => check(op, c => mine(c, x => x.slots), v),
-      not_already_hired_except_as: v => () => !person || !Object.keys(country(tag).ideas).some(id => { const i = ideaOf(id); return i && i.person === person && i.cat !== v; }),
-      has_idea_with_trait: v => c => mine(c, x => Object.keys(x.ideas).some(id => ((ideaOf(id) || {}).traits || NONE).includes(v))),
-      amount_taken_ideas: v => { const e = find(v, 'amount') || { op: '>', v: '0' }, cats = [...all(v, 'slots'), ...all(v, 'categories')].flatMap(x => words(x.v)); return check(e.op, c => mine(c, x => Object.keys(x.ideas).filter(id => { const i = ideaOf(id); return i && i.job && (!cats.length || cats.includes(i.cat) || cats.includes((seats.get(i.cat) || {}).group)); }).length), e.v); },
-      num_of_available_civilian_factories: (v, op) => check(op, c => (statesKnown && landlord(c) === tag ? spareFactories(tag) : null), v), num_of_civilian_factories_available_for_projects: (v, op) => TRIGGERS.num_of_available_civilian_factories(v, op),
+      amount_research_slots: (v, op) => check(op, c => minded(c, x => x.slots), v),
+      not_already_hired_except_as: v => c => !person || !Object.keys(here(c).ideas).some(id => { const i = ideaOf(id); return i && i.person === person && i.cat !== v; }),
+      has_idea_with_trait: v => c => minded(c, x => Object.keys(x.ideas).some(id => ((ideaOf(id) || {}).traits || NONE).includes(v))),
+      amount_taken_ideas: v => { const e = find(v, 'amount') || { op: '>', v: '0' }, cats = [...all(v, 'slots'), ...all(v, 'categories')].flatMap(x => words(x.v)); return check(e.op, c => minded(c, x => Object.keys(x.ideas).filter(id => { const i = ideaOf(id); return i && i.job && (!cats.length || cats.includes(i.cat) || cats.includes((seats.get(i.cat) || {}).group)); }).length), e.v); },
+      num_of_available_civilian_factories: (v, op) => check(op, c => (statesKnown ? minded(c, (x, t) => spareFactories(t)) : null), v), num_of_civilian_factories_available_for_projects: (v, op) => TRIGGERS.num_of_available_civilian_factories(v, op),
       has_resources_in_country: v => { const e = find(v, 'amount') || { op: '>', v: '0' }; return check(e.op, c => (statesKnown ? resourcesOf(landlord(c))[get(v, 'resource', '')] || 0 : null), e.v); },
-      is_researching_technology: v => c => mine(c, x => x.lab.some(l => l.t === v)),
+      is_researching_technology: v => c => minded(c, x => x.lab.some(l => l.t === v)),
       has_power_balance: v => { const id = isList(v) ? get(v, 'id', '') : v; return c => id in here(c).bop; },
       power_balance_value: v => { const e = find(v, 'value') || { op: '>', v: '0' }; return check(e.op, (c) => { const b = here(c).bop[get(v, 'id', '')]; return b ? b.v : 0; }, e.v); },
       is_power_balance_in_range: v => {
@@ -777,7 +778,7 @@
       },
       has_country_leader_with_trait: v => c => { const l = leaderOf(landlord(c)); return l ? (l.traits || []).includes(v) : null; },
       has_character: v => c => (landlord(c) === tag ? Boolean(country(tag).men[v]) || (play.characters[v] === undefined ? null : false) : full && peek(landlord(c)) ? Boolean(here(c).men[v]) : null),
-      has_elections: v => yesNo(v, c => mine(c, x => Boolean(x.elections))),
+      has_elections: v => yesNo(v, c => minded(c, x => Boolean(x.elections))),
       owns_state: v => { const id = who(v); return c => (statesKnown ? (stateOf(id(c)) || {}).owner === landlord(c) : null); },
       controls_state: v => { const id = who(v); return c => (statesKnown ? holder(id(c)) === landlord(c) : null); }, has_full_control_of_state: v => TRIGGERS.controls_state(v),
       is_owned_by: v => { const t = toTag(v); return c => ((stateOf(c.s) || {}).made ? null : (stateOf(c.s) || {}).owner === t(c)); },
@@ -802,13 +803,13 @@
       has_decision: v => c => Object.keys(mindOf(actor(c)).dec).some(id => id.split('@')[0] === v), has_active_mission: v => c => Object.keys(mindOf(actor(c)).mis).some(id => id.split('@')[0] === v),
       has_cosmetic_tag: v => c => here(c).cos === v,
       has_dynamic_modifier: v => c => (get(v, 'modifier', '') in here(c).dyn),
-      has_event_target: v => () => v in W.tgt, has_guaranteed: v => { const t = toTag(v); return c => known(c, x => Boolean(x.v[`guarantee@${t(c)}`])); },
+      has_event_target: v => c => Boolean(c.o.tg && v in c.o.tg) || v in W.tgt, has_guaranteed: v => { const t = toTag(v); return c => known(c, x => Boolean(x.v[`guarantee@${t(c)}`])); },
       is_in_array: v => { const [name, value] = listAndValue(v), at = place(name || ''), n = value === undefined ? c => c.s : scoped(value); return c => items(at, c).includes(valueOf(n, c)); },
       any_of_scopes: v => scopesInList(v, true), all_of_scopes: v => scopesInList(v, false), any_of: v => scopesInList(v, true, true), all_of: v => scopesInList(v, false, true),
       meta_trigger: v => c => nested(() => conditions(meta(v, c))(c), null),
       has_non_aggression_pact_with: v => { const t = toTag(v); return c => known(c, (x, me) => pact(me, t(c))); },
       is_major: v => yesNo(v, c => { const f = here(c).v.major; return f === undefined ? (full || play.readyMade ? isGreat(landlord(c)) : null) : Boolean(f); }),
-      num_faction_members: (v, op) => check(op, c => { const f = W.fac[here(c).fac]; return f ? f.in.length : mine(c, () => 0); }, v),
+      num_faction_members: (v, op) => check(op, c => { const f = W.fac[here(c).fac]; return f ? f.in.length : known(c, () => 0); }, v),
       num_subjects: (v, op) => check(op, c => COUNTRY_LISTS.subject_country(c).length, v),
       has_autonomy_state: v => c => (here(c).lord ? here(c).aut === v : full || landlord(c) === tag ? false : null),
       has_rule: v => { const id = isList(v) ? get(v, 'rule', '') : v; return c => { const r = here(c).rul; return r && id in r ? r[id] : null; }; },
@@ -830,7 +831,7 @@
       casualties: (v, op) => check(op, c => known(c, x => x.dead), v), casualties_k: (v, op) => check(op, c => known(c, x => x.dead / 1000), v),
       has_fuel: (v, op) => check(op, c => (fuelKnown ? mine(c, () => tank(tag)[0] * 40) : null), v), fuel_ratio: (v, op) => check(op, c => (fuelKnown ? mine(c, () => { const fu = tank(tag); return fu[3] ? fu[0] / fu[3] : 0; }) : null), v),
       num_of_nukes: (v, op) => check(op, c => here(c).nuk || 0, v),
-      has_tech_bonus: v => { const wants = [...all(v, 'technology'), ...all(v, 'category')].flatMap(e => words(e.v)); return c => mine(c, x => x.bon.some(b => wants.some(w => b.cats.includes(w) || b.techs.includes(w)))); },
+      has_tech_bonus: v => { const wants = [...all(v, 'technology'), ...all(v, 'category')].flatMap(e => words(e.v)); return c => minded(c, x => x.bon.some(b => wants.some(w => b.cats.includes(w) || b.techs.includes(w)))); },
       num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(Number); return find(v, 'types') ? () => null : check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id).reduce((m, [t, a]) => m + (t === landlord(c) ? sizeOf(a) : 0), 0), 0) : null), e.v); },
       // Of a state. Compliance and resistance do not move by themselves here: under foreign rule they are known once a script has set them.
       state_population: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? s.mp || 0 : null; }, v), state_population_k: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? (s.mp || 0) / 1000 : null; }, v),
@@ -1008,13 +1009,15 @@
     function war(a, b, silent = false) {
       if (!a || !b || a === b || atWar(a, b)) return;
       country(a).wars.push(b); country(b).wars.push(a);
+      country(a).beg[b] = country(b).beg[a] = W.day;
       pacts++;
       if (warKnown) for (const [x, y] of [[a, b], [b, a]]) for (const id of Object.keys(country(x).arm)) if (holder(Number(id)) === y) stepBack(x, Number(id));  // guests until today
       if (!silent) note(near(a) || near(b) ? 'war' : 'world', T('Savaş: {0} - {1}', countryName(a), countryName(b)));
     }
+    const begun = (t, x) => Math.max(country(t).beg[x] ?? (country(t).at0 || W.start), W.start);
     const near = (t) => (watched ? isGreat(t) : t === tag || allied(t, tag));  // news of these is news for the player
     function peace(a, b) {
-      for (const [x, y] of [[a, b], [b, a]]) { const c = peek(x); if (c) { c.wars = c.wars.filter(t => t !== y); delete c.agg[y]; } }
+      for (const [x, y] of [[a, b], [b, a]]) { const c = peek(x); if (c) { c.wars = c.wars.filter(t => t !== y); delete c.agg[y]; delete c.beg[y]; } }
       pacts++;
     }
     function join(t, name, lead) {
@@ -1308,7 +1311,7 @@
       add_dynamic_modifier: v => { const id = get(v, 'modifier', ''), d = Number(get(v, 'days', '0')); return (c) => { here(c).dyn[id] = d ? W.day + d : 0; if (d) W.due = Math.min(W.due, W.day + d); touch(landlord(c)); }; },
       force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); },
       remove_dynamic_modifier: v => (c) => { delete here(c).dyn[isList(v) ? get(v, 'modifier', '') : v]; touch(landlord(c)); },
-      save_event_target_as: v => (c) => { W.tgt[v] = c.s; }, save_global_event_target_as: v => EFFECTS.save_event_target_as(v), clear_global_event_target: v => () => { delete W.tgt[v]; },
+      save_event_target_as: v => (c) => { (c.o.tg || (c.o.tg = {}))[v] = c.s; }, save_global_event_target_as: v => (c) => { W.tgt[v] = c.s; }, clear_global_event_target: v => () => { delete W.tgt[v]; },
       set_major: v => (c) => { here(c).v.major = v === 'yes' ? 1 : 0; },
       clear_variable: v => { const at = place(v); return (c) => { const x = at.write(c); delete x[at.key]; delete x[`${at.key}^`]; }; },
       round_variable: v => { const at = place(v); return (c) => { const x = at.write(c); x[at.key] = Math.round(x[at.key] || 0); }; }, round_temp_variable: v => (c) => { c.t[v] = Math.round(c.t[v] || 0); },
@@ -1436,14 +1439,17 @@
       return (c) => {
         const wait = (valueOf(days, c) || 0) * 24 + (valueOf(hours, c) || 0)
           + Math.floor(random() * ((valueOf(rd, c) || 0) * 24 + (valueOf(rh, c) || 0) + (valueOf(rand, c) || 0) + (rd || rh || rand ? 1 : 0)));
-        const job = { id, to: landlord(c), from: c.r, ...(c.f !== c.r || c.more.length ? { more: [c.f, ...c.more].slice(0, 4) } : {}), at: W.day * 24 + W.hour + wait };
+        const job = { id, to: landlord(c), from: c.r, ...(c.f !== c.r || c.more.length ? { more: [c.f, ...c.more].slice(0, 4) } : {}), ...(c.o.tg ? { tg: { ...c.o.tg } } : {}), at: W.day * 24 + W.hour + wait };
         if (wait <= 0) { fire(job); return; }
         let i = W.q.length;
         while (i > 0 && W.q[i - 1].at > job.at) i--;
         W.q.splice(i, 0, job);
       };
     }
-    const eventContext = (job) => new Ctx(job.to, job.to, job.from, null, job.more);
+    // Targets that were saved go along to the events that are sent from there, and to nobody else.
+    const eventContext = (job) => { const c = new Ctx(job.to, job.to, job.from, null, job.more); if (job.tg) c.tg = { ...job.tg }; return c; };
+    let shownOn = -1;
+    const shown = new Set();  // super events of the day: one that goes to every country is shown once
     function fire(job) {
       const { id, to } = job;
       const e = eventOf(id);
@@ -1456,23 +1462,25 @@
         e.now(c);
         if (e.hidden || !e.options.length) return;
         const all = e.major && e.type === 'news_event';
-        if (e.super && (watched || (W.ai && (all || to === tag)))) tell({ k: 'mod', a: to, title: plain(variant(e.titles, e.title, c)) || id, text: plain(fill(variant(e.descs, e.desc, c), c)), pic: e.picture });
+        if (e.super && (watched || (W.ai && (all || to === tag))) && firstToday(id)) tell({ k: 'mod', a: to, title: titleOf(e, c), text: plain(fill(variant(e.descs, e.desc, c), c)), pic: e.picture });
         if (to === tag || all) {
-          if (watched) { const i = answer(e, c); if (!e.super) note('news', plain(variant(e.titles, e.title, c)) || id, { t: to }); if (i >= 0) e.options[i].run(c); e.after(c); }
-          else if (W.ai) choose(job, -1);
-          else { W.ask.push({ id, to, from: job.from, ...(job.more ? { more: job.more } : {}) }); stops.push({ kind: 'event', id }); }
+          if (watched) { const i = answer(e, c); if (!e.super) note('news', titleOf(e, c), { t: to }); if (i >= 0) e.options[i].run(c); e.after(c); }
+          else if (W.ai) choose(job, -1, c);
+          else { W.ask.push({ id, to, from: job.from, ...(job.more ? { more: job.more } : {}), ...(c.tg ? { tg: c.tg } : {}) }); stops.push({ kind: 'event', id }); }
         } else {
           const i = answer(e, c);
-          if (i >= 0) { note('other', `${countryName(to)}: ${plain(variant(e.titles, e.title, c)) || id} → ${plain(e.options[i].label)}`); e.options[i].run(c); e.after(c); }
+          if (i >= 0) { note('other', `${countryName(to)}: ${titleOf(e, c)} → ${plain(e.options[i].label)}`); e.options[i].run(c); e.after(c); }
         }
       });
     }
+    const titleOf = (e, c) => plain(fill(variant(e.titles, e.title, c), c)) || e.id;
+    const firstToday = (id) => { if (shownOn !== W.day) { shownOn = W.day; shown.clear(); } return !shown.has(id) && Boolean(shown.add(id)); };
     const answer = (e, c) => pick(e.options.map(o => (o.when(c) === false ? 0 : Math.max(0, o.ai(c)))));
-    function choose(job, index) {
-      const e = eventOf(job.id), c = eventContext(job);
+    function choose(job, index, begun) {
+      const e = eventOf(job.id), c = begun || eventContext(job);
       const i = index < 0 ? answer(e, c) : index, o = e.options[i];
       if (!o) return;
-      note('event', `${plain(variant(e.titles, e.title, c)) || job.id}: ${plain(variant(o.names, o.label, c))}`, { id: job.id });
+      note('event', `${titleOf(e, c)}: ${plain(variant(o.names, o.label, c))}`, { id: job.id });
       W.hist2.push([W.day, 'e', job.id, i]);
       o.run(c);
       e.after(c);
@@ -3605,7 +3613,7 @@
       const c = country(t), rival = rivalOf(t);
       if (c.out) return;
       if (rival && !country(rival).out && heldBy(rival).length) { reunite(rival, t); return; }
-      if (isGreat(t) || peoplesOf(t) > 12e6) tell({ k: 'fall', a: t, b: strongest(c.wars.filter(x => !country(x).out)) || by, id: chief(t), n: W.day - (c.at0 || W.start), dead: Math.round(c.dead) });
+      if (isGreat(t) || peoplesOf(t) > 12e6) tell({ k: 'fall', a: t, b: strongest(c.wars.filter(x => !country(x).out)) || by, id: chief(t), n: W.day - Math.min(...c.wars.map(x => begun(t, x)), W.day), dead: Math.round(c.dead) });
       c.out = 1; pacts++;
       if (t === tag) c.div = {};
       for (const id of Object.keys(c.arm)) dropStack(t, id);
@@ -4310,7 +4318,7 @@
         if (a > b || (a === b && t > x)) continue;  // seen from the other side
         const key = a === b ? `${t} ${x}` : `${a} ${b}`, w = wars.get(key) || wars.set(key, { a: { bloc: a, in: [] }, b: { bloc: b, in: [] }, since: W.day, battles: 0 }).get(key);
         add(w.a.in, t); add(w.b.in, x);
-        w.since = Math.min(w.since, country(t).at0 || W.start, country(x).at0 || W.start);
+        w.since = Math.min(w.since, begun(t, x));
       }
       const size = (t) => factoriesOf(t).all, names = (s) => { s.in.sort((x, y) => size(y) - size(x)); s.name = W.fac[s.bloc] && s.in.length > 1 ? plain(s.bloc) : countryName(s.in.includes(s.bloc) ? s.bloc : s.in[0]); s.divisions = s.in.reduce((n, t) => n + divisionsOf(t), 0); s.dead = Math.round(s.in.reduce((n, t) => n + (country(t).dead || 0), 0)); 
         // How much of its own land the side has lost, each country by its industry.
@@ -4935,9 +4943,13 @@
         const m = ownMind(t), k = W.day + turnOf(t);
         if (m.focus && ++m.focus.p >= m.focus.need) {
           const f = groveOf(t).byId.get(m.focus.id);
-          if (f && (f.goesOn || f.ready(self(t)) !== false)) finish(f, 'done', t);
-          m.focus = null;
-          takeFocus(t);
+          const ok = f && (f.goesOn || f.ready(self(t)) !== false);
+          if (f && !ok && !f.cancels) m.focus.p = m.focus.need - 1;  // it waits until its conditions hold again
+          else {
+            if (ok) finish(f, 'done', t);
+            m.focus = null;
+            takeFocus(t);
+          }
         }
         followUp(t);
         if (each) onAction('on_daily', t);
@@ -4945,11 +4957,13 @@
         if (k % 7 === 0 && !c.gone) week(t, c, m, k / 7);
       }
     }
+    const commandGain = (t) => ((armyKnown ? COMMAND_GAIN : 0) + mod(t, 'command_power_gain')) * Math.max(0, 1 + mod(t, 'command_power_gain_mult'));
     const takeFocus = (t) => { const f = chooseFocus(t); if (f) begin(f.id, t); };
     function week(t, c, m, n) {
       const x = self(t), g = groveOf(t), drift = modifiersOf(t);
       if (n % 4 === 1 && !m.laws) { m.laws = 1; startLaws(t); }
       c.pp = clamp(c.pp + politicalPower(t).daily * 7, -1000, 2000);
+      c.cp = clamp(c.cp + commandGain(t) * 7, 0, 200);
       for (const [i, key] of drifts) if (drift[key]) shiftSupport(c, i, drift[key] * 7);
       c.st = clamp(c.st + (drift.stability_weekly || 0), 0, 1); c.ws = clamp(c.ws + (drift.war_support_weekly || 0), 0, 1);
       if (leaving || Object.keys(c.roles).length) for (const id in c.ideas) { const i = ideaOf(id); if (i && i.leaves && i.leaves(x) === true) dropIdea(t, id); }
@@ -4998,7 +5012,7 @@
         return;
       }
       me.pp = clamp(me.pp + politicalPower(tag).daily, -1000, 2000);
-      me.cp = clamp(me.cp + ((armyKnown ? COMMAND_GAIN : 0) + mod(tag, 'command_power_gain')) * Math.max(0, 1 + mod(tag, 'command_power_gain_mult')), 0, 200);
+      me.cp = clamp(me.cp + commandGain(tag), 0, 200);
       const drift = modifiersOf(tag);
       fewer();
       fuelDay(tag, me, W.day % 3 === 0 || !me.fu);

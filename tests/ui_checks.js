@@ -1043,6 +1043,77 @@ check('without a mod: a great moment stops the clock, shows its window and goes 
   eq(await p.evaluate(() => [play.moment, $('play-super').classList.contains('hidden')]), [null, true]);
 });
 
+// Two moments that nobody has to wait for; the bar of their window runs out in a third of a second.
+const showMoments = (p, go = true) => p.evaluate((go) => {
+  play.show.level = 'off';
+  for (const [k, title] of [['fall', 'First'], ['bloc', 'Second']]) play.moments.push({ k, a: 'GER', b: 'ENG', title, text: 'x', day: play.game.world.day });
+  openMoment(go);
+  const bar = $('play-super').querySelector('.super-bar');
+  if (bar) bar.style.setProperty('--t', '0.3s');
+}, go);
+const momentOf = (p) => p.evaluate(() => (play.moment ? play.moment.title : null));
+
+check('without a mod: the window of a great moment has the keys to itself, waits behind other windows and ends with Esc', async (p) => {
+  await watchAll(p);
+  await rushTo(p, '1936.5.10');
+  await p.mouse.move(5, 5);
+  // The clock would go on by itself; behind the help it waits.
+  await p.evaluate(() => openModal('help-modal'));
+  await showMoments(p);
+  await p.waitForTimeout(700);
+  eq([await momentOf(p), await p.evaluate(() => play.clock)], ['First', 0], 'behind the help');
+  await p.evaluate(() => closeModals());
+  await p.waitForFunction(() => play.moment && play.moment.title === 'Second', null, { timeout: 3000 });
+  const day = await p.evaluate(() => play.game.world.day);
+  for (const key of ['ArrowLeft', 'm', '1']) await p.keyboard.press(key);
+  eq([await momentOf(p), await p.evaluate(() => [play.game.world.day, atlas.open])], ['Second', [day, true]], 'keys');
+  await p.keyboard.press('Escape');
+  eq([await momentOf(p), await p.evaluate(() => play.clock)], [null, 0]);
+  // One Esc closes them all.
+  await showMoments(p);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(500);
+  eq([await momentOf(p), await p.evaluate(() => [play.moments.length, play.clock, play.game.world.day])], [null, [0, 0, day]], 'all of them');
+  // Whoever has just moved the map keeps the place.
+  await p.evaluate(() => { atlas.touched = performance.now(); atlas.fly = null; });
+  await showMoments(p);
+  eq(await p.evaluate(() => Boolean(atlas.fly)), false, 'the view stays');
+  // The sound button does not hold the bar.
+  await p.click('#play-super [data-p="sound"]');
+  await p.mouse.move(5, 5);
+  await p.waitForFunction(() => !play.moment || play.moment.title === 'Second', null, { timeout: 3000 });
+  await p.evaluate(() => { closeMoments(); pauseClock(); });
+  // The arrow goes back a month, not to the start.
+  const now = await p.evaluate(() => { drawPlay(true); return play.game.world.day; });
+  await p.keyboard.press('ArrowLeft');
+  const back = await p.evaluate(() => play.game.world.day);
+  eq([back < now, now - back < 32], [true, true], 'a month');
+  // A new game leaves nothing of the old one open.
+  await showMoments(p);
+  await p.evaluate(() => restart({ start: '1936.1.1' }));
+  eq(await momentOf(p), null, 'a new game');
+});
+
+check('without a mod: a great moment passes without animations too, and time goes on after an answer', async (p) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await watchAll(p);
+  await p.mouse.move(5, 5);
+  await showMoments(p);
+  await p.waitForFunction(() => !play.moment || play.moment.title === 'Second', null, { timeout: 3000 });
+  await p.evaluate(() => { closeMoments(); pauseClock(); });
+  await showMoments(p, false);
+  await p.evaluate(() => { startClock(); nextMoment(); nextMoment(); });
+  eq(await p.evaluate(() => [play.moment, play.clock > 0]), [null, true]);
+  // A long diary loses its first days, but none of its great moments.
+  eq(await p.evaluate(() => {
+    pauseClock();
+    const { log, world } = play.game, line = (i) => ({ day: world.day, kind: 'news', text: String(i) });
+    log.length = 0; log.push({ ...line(0), s: { k: 'fall' } }, ...Array.from({ length: 3000 }, (x, i) => line(i)));
+    const kept = packGame().log;
+    return [kept.length, Boolean(kept[0].s), packGame(true).log.length];
+  }), [1501, true, 3001]);
+});
+
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
   await p.waitForSelector('.pick-card');
   await p.check('#pick-full');

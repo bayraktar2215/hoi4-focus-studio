@@ -589,9 +589,9 @@
     .super-date .hud-flag { width: 36px; height: 24px; font-size: 11px; letter-spacing: 0; text-shadow: 0 1px 1px rgba(0,0,0,.6); }
     .super-text h2 { margin: 7px 0 9px; font: 700 clamp(25px, 4.6vw, 42px)/1.12 Georgia, 'Times New Roman', serif; color: #f6ecd2; text-shadow: 0 2px 14px rgba(0,0,0,.9); text-wrap: balance; } .super-text p { margin: 0 auto; max-width: 60ch; font-size: 14.5px; line-height: 1.55; color: #d9cfb8; white-space: pre-line; max-height: 30vh; overflow-y: auto; }
     .super-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 15px 20px 18px; } .super-foot .btn-primary { min-width: 132px; }
-    .super-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform-origin: 0 0; animation: super-bar linear both; } .super-card:is(:hover, :focus-within:not(:focus)) .super-bar { animation-play-state: paused; }
+    .super-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform-origin: 0 0; animation: super-bar var(--t, 9s) linear both; } @media (hover: hover) { .super-card:hover .super-bar { animation-play-state: paused; } } .super-card:has(:focus-visible) .super-bar { animation-play-state: paused; }
     @keyframes super-in { from { opacity: 0; } } @keyframes super-card { from { opacity: 0; transform: translateY(18px) scale(.965); } } @keyframes super-zoom { from { transform: scale(1); } to { transform: scale(1.09); } } @keyframes super-bar { from { transform: scaleX(0); } }
-    @media (prefers-reduced-motion: reduce) { .play-super, .super-card, .super-pic canvas, .super-pic img { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .play-super, .super-card, .super-pic canvas, .super-pic img { animation: none; } .super-bar { animation: super-bar var(--t, 9s) step-end both !important; } }  /* it stands still, but its time runs */
     .moment { display: grid; grid-template-columns: 96px 1fr; gap: 2px 11px; align-items: center; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; } .moment:hover { border-color: var(--gold); }
     .moment img, .moment .blank { grid-row: 1 / 3; width: 96px; height: 42px; object-fit: cover; border-radius: 5px; background: #0f1318; } .moment b { align-self: end; line-height: 1.25; } .moment small { align-self: start; color: var(--muted); }
     .pick-watch { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; width: 100%; margin-top: 14px; padding: 13px 16px; border: 1px solid #7d6737; border-radius: 11px; background: linear-gradient(100deg, #3a2f18, #1d1f22 62%); color: inherit; font: inherit; text-align: left; cursor: pointer; } .pick-watch:hover { border-color: var(--gold); }
@@ -4377,7 +4377,7 @@
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
     const request = ++play.request;
-    if (play.game) play.before = packGame();  // kept until the new game stands: the answer may fail or be overtaken
+    if (play.game) play.before = packGame(true);  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
     Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || treeless() || state.loading, nodes: watching() ? [] : playNodes(), shown: [], study: null });
@@ -4461,9 +4461,10 @@
   const heldUp = () => { const { pending, world, letter } = play.game; return Boolean(pending || world.deal || letter || world.over); };
   const newSeed = () => Math.floor(Math.random() * 2 ** 30) + 1;
 
-  const packGame = () => {
-    const { world, log } = play.game, s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
-    return { s, log: log.slice(-1500), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), full: play.full, mine: play.mine, ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
+  // Of a long diary the end is kept, and every great moment.
+  const packGame = (whole = false) => {
+    const { world, log } = play.game, from = whole ? 0 : Math.max(0, log.length - 1500), s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
+    return { s, log: from ? [...log.slice(0, from).filter(x => x.s).slice(-200), ...log.slice(from)] : log.slice(), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), full: play.full, mine: play.mine, ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
   };
   const PLAY_STORE = `${STORAGE_KEY}:play:`;
   function savedGame() {
@@ -4511,7 +4512,7 @@
     game.load(to.s);
     play.terms = game.world.deal ? fairTerms() : {};
     game.log.length = 0;
-    game.log.push(...play.book.slice(0, game.world.logged));
+    game.log.push(...play.book.slice(0, game.world.logged).filter(x => x.day <= game.world.day));  // a diary that was cut no longer has them at their old places
     play.cut = points.indexOf(to);
     play.told = game.log.length;
     clearPlan();
@@ -4520,8 +4521,9 @@
   // Back to before the last thing the player did.
   function rewind() {
     if (!play.game) return;
-    const from = Math.min(play.cut, play.points.length);
-    for (let i = from - 1; i >= 0; i--) if (play.points[i].label) { goTo(i); return; }
+    const from = Math.min(play.cut, play.points.length), { day } = play.game.world;
+    // Who only watches does nothing that could be taken back: a month is what there is.
+    for (let i = from - 1; i >= 0; i--) if (watching() ? play.points[i].day < day : play.points[i].label) { goTo(i); return; }
     toast(T('Oyunun başındasın'));
   }
   function goToDay(day) {
@@ -4537,6 +4539,7 @@
   /* ----- time */
 
   function startClock() {
+    if (play.moment) play.onwards = true;  // once its window is closed
     if (!play.game || play.clock || play.moment || !whenReady(startClock)) return;
     if (heldUp()) { if (play.game.world.deal && !play.game.pending) PLAY_ACTIONS.table(); drawPlay(true); return; }
     play.last = performance.now();
@@ -6819,7 +6822,7 @@
       <div class="super-pic">${pic ? `<img src="${assetUrl('event_pic', pic, true)}" alt="" />` : '<canvas></canvas>'}</div>
       <div class="super-text"><div class="super-date">${flag(x.a)}<span>${dayText(x.day)}</span>${flag(x.b)}</div><h2>${escapeHtml(x.title)}</h2><p>${paint(x.text || '')}</p></div>
       <div class="super-foot">${button('sound', '', '', { icon: sound ? 'sound' : 'mute', cls: 'btn-icon', title: sound ? T('Sesi kapat') : T('Sesi aç') })}${play.data.play.map && (x.id || x.a) ? button('moment-map', '', T('Haritada göster'), { icon: 'map' }) : ''}${button('moment-next', '', `${play.moments.length ? T('Sıradaki') : T('Devam')}${more}`, { cls: 'btn-primary' })}</div>
-      ${auto ? `<i class="super-bar" style="animation-duration:${[10, 9, 8, 6.5, 5.5][play.speed]}s"></i>` : ''}</div>`;
+      ${auto ? `<i class="super-bar" style="--t:${[10, 9, 8, 6.5, 5.5][play.speed]}s"></i>` : ''}</div>`;
     playSuper.classList.remove('hidden');
     if (isSheet()) hidePanel();
     playSuper.firstElementChild.focus({ preventScroll: true });
@@ -6829,7 +6832,7 @@
       if (canvas) window.FocusSuper.paint(canvas, momentLook(x));
       if (play.show.sound) window.FocusSuper.play(x.k);
     });
-    if (watching() && play.cam && !x.old) showMomentPlace(x);
+    if (watching() && play.cam && !x.old && !(atlas.touched && performance.now() - atlas.touched < HANDS_OFF)) showMomentPlace(x);
   }
   function closeMoments() {
     play.moments = [];
@@ -6839,7 +6842,15 @@
     playSuper.innerHTML = '';
     if (window.FocusSuper) window.FocusSuper.hush();
   }
-  playSuper.addEventListener('animationend', (e) => { if (e.animationName === 'super-bar') nextMoment(); });
+  // The bar has run out. Behind another window it waits until that is closed.
+  const covered = () => Boolean(document.querySelector('.modal-backdrop:not(.hidden)')) || !$('play-pick').classList.contains('hidden') || state.tab !== 'play';
+  function momentOver() {
+    const x = play.moment;
+    if (!x) return;
+    if (!covered()) { nextMoment(); return; }
+    setTimeout(() => { if (play.moment === x) momentOver(); }, 1000);
+  }
+  playSuper.addEventListener('animationend', (e) => { if (e.animationName === 'super-bar') momentOver(); });
   function setSound(on) {
     play.show.sound = on;
     rememberPlace();
@@ -7110,6 +7121,7 @@
   function restart({ start, history = true }) {
     const assume = { ...play.game.assumptions };
     pauseClock();
+    closeMoments();
     clearPlan();
     play.seed = newSeed();
     play.game.reset({ start, seed: play.seed, assume });
@@ -7636,7 +7648,10 @@
     }
     const inField = e.target.closest && e.target.closest('input, textarea, select');
     if (inField) return;
-    if (state.tab === 'play' && play.moment && plain && [' ', 'Enter', 'ArrowRight'].includes(key) && !(tabbed && e.target.closest('button'))) { e.preventDefault(); if (!e.repeat) nextMoment(); return; }
+    if (state.tab === 'play' && play.moment) {  // the window has the keys; what lies behind it gets none
+      if (plain && [' ', 'Enter', 'ArrowRight'].includes(key) && !(tabbed && e.target.closest('button'))) { e.preventDefault(); if (!e.repeat) nextMoment(); }
+      return;
+    }
     if (state.tab === 'play' && plain && play.game) {
       const answers = [...playEvent.querySelectorAll('[data-p="answer"]')], id = { ' ': 'play-toggle', ArrowRight: 'play-skip', ArrowLeft: 'play-back', m: 'play-map', ...(watching() ? { c: 'play-cam' } : {}), ...(atlas.open ? { '+': 'map-in', '=': 'map-in', '-': 'map-out', 0: 'map-home' } : {}) }[key];
       const way = atlas.open && { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }[key];
@@ -7683,7 +7698,7 @@
   function goBack() {
     if (gesture && gesture.mode === 'drag') { renderTree(); return; }
     if (closeModals()) return;
-    if (state.tab === 'play' && play.moment) { nextMoment(); return; }
+    if (state.tab === 'play' && play.moment) { closeMoments(); drawPlay(true); return; }
     if (state.pickingIconFor) { leavePicking(); return; }
     if (state.tab === 'play' && !$('play-pick').classList.contains('hidden')) { if (play.tag) closePick(); return; }
     if (state.tab === 'play' && play.screen) { closeScreen(); return; }

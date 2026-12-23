@@ -2139,13 +2139,17 @@
         const id = Number(key), old = stateOf(id), t = old && old.dm ? holder(id) : '';
         if (!old || !old.dm) { delete W.dmg[key]; continue; }
         if (W.bat[id] || !t) continue;
-        const s = writeState(id), list = Object.keys(s.dm), hands = clamp(factoriesOf(t).civ, 1, PER_PROJECT) * REPAIR * PER_FACTORY / list.length, m = stateMods(s);
-        for (const k of list) {
-          const b = k.split('@')[0], speed = 1 + mod(t, 'industry_repair_factor') + mod(t, `repair_speed_${b}_factor`) + (m[`state_repair_speed_${b}_factor`] || 0) + (s.dm[k][1] || 0);
-          const left = s.dm[k][0] - hands * Math.max(0, speed) / ((yards.get(b) || NOTHING).cost || 7200);
-          if (left < 0.005) mend(s, k, 0); else s.dm[k] = [left, s.dm[k][1]];
-          if ((yards.get(b) || NOTHING).prov) tallyUp(s, b);
-        }
+        const list = Object.keys(old.dm), hands = clamp(factoriesOf(t).civ, 1, PER_PROJECT) * REPAIR * PER_FACTORY / list.length, m = stateMods(old);
+        const left = list.map((k) => {
+          const b = k.split('@')[0], speed = 1 + mod(t, 'industry_repair_factor') + mod(t, `repair_speed_${b}_factor`) + (m[`state_repair_speed_${b}_factor`] || 0) + (old.dm[k][1] || 0);
+          return old.dm[k][0] - hands * Math.max(0, speed) / ((yards.get(b) || NOTHING).cost || 7200);
+        });
+        const s = writeState(id);  // only now: it forgets what was counted before
+        list.forEach((k, i) => {
+          if (left[i] < 0.005) mend(s, k, 0); else s.dm = { ...s.dm, [k]: [left[i], s.dm[k][1]] };
+          if ((yards.get(k.split('@')[0]) || NOTHING).prov) tallyUp(s, k.split('@')[0]);
+        });
+        if (!s.dm) delete W.dmg[key];
         works++;
       }
     }

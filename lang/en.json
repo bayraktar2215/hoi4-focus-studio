@@ -2322,5 +2322,17 @@
  "T": "T",
  "Kurumlar düğmesi (": "The Institutions button (",
  "dünyada hiçbir şey kendiliğinden olmaz: gördüğün her değişiklik modundan veya senden gelir.": "world: nothing happens by itself. Every change you see comes from your mod or from you.",
- "dünyada öteki ülkeler de harekete geçer.": "world: the other countries act as well."
+ "dünyada öteki ülkeler de harekete geçer.": "world: the other countries act as well.",
+ "kaynak hakkı {0}: {1}": "resource rights {0}: {1}",
+ "hepsi": "all",
+ "kaynak hakkı kalktı": "resource rights ended",
+ "Meşruiyet": "Legitimacy",
+ "ambargo": "embargo",
+ "{0} ile iş birliği: {1}": "collaboration with {0}: {1}",
+ "Kaynak hakkı verilir: {0} → {1}": "Resource rights are given: {0} → {1}",
+ "Kaynak hakkı kalkar: {0}": "Resource rights end: {0}",
+ "Ambargo başlar: {0}": "Embargo begins: {0}",
+ "Ambargo kalkar: {0}": "Embargo ends: {0}",
+ "Zafer puanı: {0} (il {1})": "Victory points: {0} (province {1})",
+ "İş birliği, {0}: {1}": "Collaboration, {0}: {1}"
 }

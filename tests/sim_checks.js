@@ -1693,6 +1693,24 @@ check('technologies can be taken over, counted and asked for', () => {
   holds(g.world.c.AAA.fl.right, 'a condition was wrong');
 });
 
+check('resource rights, embargoes and victory points act on states', () => {
+  const g = start([], { play: { resources: ['steel', 'oil'], states: [{ id: 1, name: 'A', owner: 'AAA', cores: ['AAA'], r: { steel: 8 }, b: {} }, { id: 2, name: 'B', owner: 'BBB', cores: ['BBB'], r: { steel: 20, oil: 6 }, b: {}, vp: 5, tw: [[7, 5]] }] } });
+  const old = g.look();
+  const own = (k) => (g.economy().resources.find(x => x.id === k) || { n: 0 }).n;
+  const before = own('steel');
+  g.run('BBB = { give_resource_rights = { receiver = AAA state = 2 resources = { steel } } }');
+  eq([own('steel') - before, own('oil')], [20, 0], 'only what was named');
+  g.run('BBB = { give_resource_rights = { receiver = AAA state = 2 } }'); eq(own('oil'), 6, 'all of it');
+  const kept = g.save(); g.run('BBB = { remove_resource_rights = 2 }'); eq([own('steel'), own('oil')], [before, 0], 'taken back');
+  g.load(kept); eq(own('oil'), 6, 'saved with the game');
+  g.run('send_embargo = BBB'); eq([g.test('is_embargoing = BBB'), g.test('BBB = { is_embargoed_by = AAA }')], [true, true]);
+  g.run('break_embargo = BBB'); eq(g.test('is_embargoing = BBB'), false);
+  g.run('2 = { set_victory_points = { province = 7 value = 9 } set_victory_points = { province = 8 value = 3 } }'); eq(g.world.s[2].vp, 12);
+  g.run('set_legitimacy = 40 add_legitimacy = 80 add_collaboration = { target = BBB value = 0.3 }');
+  const told = g.changes(old).join('\n'); for (const x of ['5 → 12', '0 → 100', '%30', 'AAA']) holds(told.includes(x), `not told: ${x} in ${told}`);
+  eq([g.test('has_legitimacy > 99'), g.test('has_collaboration = { target = BBB value > 0.25 }')], [true, true]);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

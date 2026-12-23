@@ -845,6 +845,9 @@
       is_controlled_by: v => { const t = toTag(v); return c => ((stateOf(c.s) || {}).made ? null : holder(c.s) === t(c)); }, is_fully_controlled_by: v => TRIGGERS.is_controlled_by(v),
       is_owned_and_controlled_by: v => { const own = TRIGGERS.is_owned_by(v); return (c) => { const r = own(c); return r ? !stateOf(c.s).con : r; }; },
       is_claimed_by: v => { const t = toTag(v); return c => Boolean(stateOf(c.s)) && (stateOf(c.s).clm || NONE).includes(t(c)); }, is_neighbor_of: v => { const t = toTag(v); return c => (ground ? bordersOf(landlord(c)).land.includes(t(c)) : null); },
+      is_embargoing: v => { const t = toTag(v); return c => t(c) in (here(c).emb || NOTHING); }, is_embargoed_by: v => { const t = toTag(v); return c => landlord(c) in ((peek(t(c)) || NOTHING).emb || NOTHING); },
+      has_legitimacy: (v, op) => check(op, c => here(c).leg || 0, v),
+      has_collaboration: v => { const t = toTag(get(v, 'target', '')), e = find(v, 'value') || { op: '>', v: '0' }; return check(e.op, c => (here(c).col || NOTHING)[t(c)] || 0, e.v); },
       has_victory_points: v => c => { const s = stateOf(c.s); return s ? (s.vp || 0) > 0 : null; },
       is_core_of: v => { const t = toTag(v); return c => (stateOf(c.s) || { cores: [] }).cores.includes(t(c)); },
       is_capital: v => yesNo(v, c => { const o = landlord(c); return country(o).cap === c.s; }),
@@ -1254,7 +1257,11 @@
     const SILENT = new Set(['custom_effect_tooltip', 'effect_tooltip', 'log', 'show_ideas_tooltip', 'unlock_decision_tooltip',
       'unlock_decision_category_tooltip', 'custom_override_tooltip', 'tooltip', 'show_mio_tooltip', 'play_song',
       'reset_state_name', 'set_keyed_oob', 'set_convoys', 'goto_province', 'goto_state', 'hidden_trigger',
-      'save_global_event_target_as_tooltip', 'major']);
+      'save_global_event_target_as_tooltip', 'major',
+      // Names of places, sounds and figures on the map: nothing here depends on them.
+      'set_province_name', 'reset_province_name', 'sound_effect', 'scoped_sound_effect', 'scoped_play_song', 'event_option_tooltip', 'news_event_tooltip',
+      'show_unit_leaders_tooltip', 'unlock_mio_policy_tooltip', 'unlock_military_industrial_organization_tooltip', 'activate_shine_on_focus', 'deactivate_shine_on_focus', 'print_variables',
+      'create_entity', 'destroy_entity', 'set_entity_animation', 'set_entity_movement', 'set_entity_position', 'set_entity_rotation', 'set_entity_scale']);
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_mines',
       'add_daily_mastery', 'add_mastery_bonus', 'give_market_access',
@@ -1307,6 +1314,17 @@
       remove_ideas: v => { const list = words(v); return (c) => { for (const id of list) dropIdea(landlord(c), id); }; },
       swap_ideas: v => { const a = get(v, 'remove_idea', ''), b = get(v, 'add_idea', ''); return (c) => { const t = landlord(c); if (a) dropIdea(t, a); if (b) addIdea(t, b); }; },
       add_timed_idea: v => { const id = get(v, 'idea', ''), n = number(get(v, 'days', '0')); return (c) => addIdea(landlord(c), id, valueOf(n, c)); },
+      // What another country may dig here: all of it, or the named resources.
+      give_resource_rights: v => {
+        const to = toTag(get(v, 'receiver', '')), at = who(get(v, 'state', 'THIS')), only = words(get(v, 'resources', []));
+        return (c) => { const t = to(c), s = t ? writeState(at(c)) : null; if (s) { s.rg = { ...s.rg, ...(only.length ? Object.fromEntries(only.map(k => [k, t])) : { '*': t }) }; W.rg = 1; moves++; } };
+      },
+      remove_resource_rights: v => { const at = who(isList(v) ? get(v, 'state', 'THIS') : v); return (c) => { const s = writeState(at(c)); if (s) { delete s.rg; moves++; } }; },
+      send_embargo: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c); if (x) here(c).emb = { ...here(c).emb, [x]: 1 }; }; },
+      break_embargo: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), { emb } = here(c); if (x && emb) { here(c).emb = { ...emb }; delete here(c).emb[x]; } }; },
+      add_legitimacy: amount((x, n) => { x.leg = clamp((x.leg || 0) + n, 0, 100); }), set_legitimacy: amount((x, n) => { x.leg = clamp(n, 0, 100); }),
+      add_collaboration: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'value', '0')); return (c) => { const x = t(c), all = here(c).col || NOTHING; if (x) here(c).col = { ...all, [x]: clamp((all[x] || 0) + (valueOf(n, c) || 0), 0, 1) }; }; },
+      set_collaboration: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'value', '0')); return (c) => { const x = t(c); if (x) here(c).col = { ...here(c).col, [x]: clamp(valueOf(n, c) || 0, 0, 1) }; }; },
       modify_timed_idea: v => { const id = get(v, 'idea', ''), n = number(get(v, 'days', '0')); return (c) => { const x = here(c).ideas; if (x[id]) { x[id] += valueOf(n, c); W.due = 0; } }; },
       set_country_flag: v => setFlag(c => here(c).fl, v), clr_country_flag: v => clearFlag(c => here(c).fl, v), modify_country_flag: v => changeFlag(c => here(c).fl, v),
       set_global_flag: v => setFlag(() => W.gf, v), clr_global_flag: v => clearFlag(() => W.gf, v), modify_global_flag: v => changeFlag(() => W.gf, v),
@@ -1379,7 +1397,14 @@
       remove_state_core: v => { const id = who(v); return (c) => { const s = writeState(id(c)); if (s) s.cores = s.cores.filter(x => x !== landlord(c)); }; },
       add_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), true); }, remove_claim_by: v => { const t = toTag(v); return c => claim(c.s, t(c), false); }, add_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), true); }, remove_state_claim: v => { const id = who(v); return c => claim(id(c), landlord(c), false); },
       owner: v => { const t = toTag(v); return c => { if (typeof c.s === 'number') cede(c.s, t(c)); }; }, controller: v => { const t = toTag(v); return c => { if (typeof c.s === 'number' && t(c)) setHolder(c.s, t(c)); }; },
-      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) { s.vp = (s.vp || 0) + n; moves++; } }, add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { if (!stateOf(c.s)) return; for (const e of v) if (!isList(e.v)) setLevel(c.s, e.k, valueOf(number(e.v), c) || 0); else for (const x of e.v) if (!isList(x.v)) setLevel(c.s, x.k, valueOf(number(x.v), c) || 0, e.k); },
+      victory_points: v => (c) => { const [, n] = words(v).map(Number), s = n > 0 ? writeState(c.s) : null; if (s) { s.vp = (s.vp || 0) + n; moves++; } }, set_victory_points: v => (c) => {
+        const s = writeState(c.s), p = Number(get(v, 'province', '0')), n = Math.max(0, Number(get(v, 'value', '0')) || 0);
+        if (!s) return;
+        const list = s.tw || NONE, old = (list.find(x => x[0] === p) || NONE)[1] || 0;
+        s.tw = [...list.filter(x => x[0] !== p), ...(n ? [[p, n]] : [])].sort((a, b) => b[1] - a[1]);
+        s.vp = Math.max(0, (s.vp || 0) - old + n); moves++;
+      },
+      add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { if (!stateOf(c.s)) return; for (const e of v) if (!isList(e.v)) setLevel(c.s, e.k, valueOf(number(e.v), c) || 0); else for (const x of e.v) if (!isList(x.v)) setLevel(c.s, x.k, valueOf(number(x.v), c) || 0, e.k); },
       transfer_state: v => { const id = who(v); return c => cede(id(c), landlord(c)); },
       transfer_state_to: v => { const t = toTag(v); return c => cede(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
       set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return c => setHolder(id(c), landlord(c)); },
@@ -2945,16 +2970,22 @@
       const factor = (m.state_resources_factor || 0) + (m.local_resources_factor || 0) + (m[`state_resources_${k}_factor`] || 0), roads = PER_LEVEL * (s.b.infrastructure || 0);
       return { base, add, factor, roads, all: Math.max(0, (base + add) * Math.max(0, 1 + factor + roads)) };
     }
+    // Who digs a resource of a state: who holds it, unless the right was given to a country that is still there.
+    function digger(s, k, h) { const t = s.rg && (s.rg[k] || s.rg['*']); return t && t !== h && exists(t) !== false ? t : h; }
     function resourcesOf(t) {
       if (countedAt !== moves) recount();
       const known = riches.get(t);
       if (known) return known;
       const sum = {}, c = country(t), m = 1 + mod(t, 'local_resources_factor');
       for (const id of heldBy(t)) {
-        const s = stateOf(id), { r, owner } = s, share = owner === t ? underRule(s, t) : underForce(s) * 2;
-        if (!PER_LEVEL && stateMods(s) === NOTHING) for (const k in r) sum[k] = (sum[k] || 0) + r[k] * share;
-        else for (const k of resourceNames) { const n = depositOf(s, k).all; if (n) sum[k] = (sum[k] || 0) + n * share; }
+        const s = stateOf(id), { owner } = s, share = owner === t ? underRule(s, t) : underForce(s) * 2;
+        if (!PER_LEVEL && !s.rg && stateMods(s) === NOTHING) for (const k in s.r) sum[k] = (sum[k] || 0) + s.r[k] * share;
+        else for (const k of resourceNames) { const n = s.rg && digger(s, k, t) !== t ? 0 : depositOf(s, k).all; if (n) sum[k] = (sum[k] || 0) + n * share; }
         for (const b in c.brs || NOTHING) if (s.b[b]) for (const k in c.brs[b]) sum[k] = (sum[k] || 0) + c.brs[b][k] * sound(s, b) * share;
+      }
+      if (W.rg) for (const id in W.s) {
+        const s = W.s[id], h = s.rg ? holder(s.id) : t;
+        if (h !== t) for (const k of resourceNames) if (digger(s, k, h) === t) { const n = depositOf(s, k).all; if (n) sum[k] = (sum[k] || 0) + n * underRule(s, h); }
       }
       for (const k in sum) sum[k] = Math.floor(sum[k] * Math.max(0, m + mod(t, `local_resources_${k}_factor`)));
       for (const k in c.res) sum[k] = (sum[k] || 0) + c.res[k];
@@ -2965,9 +2996,10 @@
     // simulated: it is taken to be half of what lies in their states, which is what the usual trade law gives.
     const PER_TRADE = 8, SOLD = 0.5;
     const imports = (c = country(tag)) => { let n = 0; for (const k in c.imp) n += c.imp[k]; return n; };
+    const refuses = (a, b) => { const x = peek(a), y = peek(b); return Boolean((x && x.emb && x.emb[b]) || (y && y.emb && y.emb[a])); };  // no trade under an embargo
     function market(resource) {
       let n = 0;
-      for (const id of baseStates.keys()) { const s = stateOf(id); if (s.r && s.r[resource] && s.owner !== tag && !country(tag).wars.includes(s.owner)) n += s.r[resource]; }
+      for (const id of baseStates.keys()) { const s = stateOf(id); if (s.r && s.r[resource] && s.owner !== tag && !country(tag).wars.includes(s.owner) && !refuses(s.owner, tag)) n += s.r[resource]; }
       return Math.floor(n * SOLD);
     }
     function trade(resource, step) {
@@ -6335,7 +6367,7 @@
     const tone = (n) => (n > 0 ? 'good' : n < 0 ? 'bad' : '');
     const big = (n) => `${n > 0 ? '+' : ''}${Math.round(n).toLocaleString('en-US')}`;
     const PLUS = {
-      add_compliance: [T('Uyum'), signed], add_resistance: [T('Direniş'), n => signed(n)], set_compliance: [T('Uyum'), num], set_resistance: [T('Direniş'), num], add_nuclear_bombs: [T('Atom bombası'), signed],
+      add_compliance: [T('Uyum'), signed], add_resistance: [T('Direniş'), n => signed(n)], set_compliance: [T('Uyum'), num], set_resistance: [T('Direniş'), num], add_nuclear_bombs: [T('Atom bombası'), signed], add_legitimacy: [T('Meşruiyet'), signed], set_legitimacy: [T('Meşruiyet'), num],
       add_political_power: [T('Politik Güç'), signed], add_stability: [T('İstikrar'), share], add_war_support: [T('Savaş Desteği'), share],
       add_manpower: [T('İnsan Gücü'), big], add_command_power: [T('Komuta gücü'), signed], army_experience: [T('Kara Tecrübesi'), signed],
       navy_experience: [T('Deniz Tecrübesi'), signed], air_experience: [T('Hava Tecrübesi'), signed], add_research_slot: [T('Araştırma Slotu'), signed],
@@ -6436,6 +6468,10 @@
       set_truce: (v, c) => [line(T('{0} ile {1} gün ateşkes', nameOf(get(v, 'target', ''), c), get(v, 'days', '180')))], set_rule: v => v.filter(e => e.k && e.k !== 'desc').map(e => line(`${T('Kural')}: ${text(e.k) || e.k.replace(/_/g, ' ')}: ${e.v === 'yes' ? T('Evet') : T('Hayır')}`)),
       release_autonomy: (v, c) => [line(T('Kukla olur: {0}', nameOf(get(v, 'target', ''), c)), 'good')],
       annex_country: (v, c) => [line(T('İlhak: {0}', nameOf(get(v, 'target', ''), c)), 'good')], puppet: (v, c) => [line(T('Kukla olur: {0}', nameOf(isList(v) ? get(v, 'target', '') : v, c)), 'good')],
+      give_resource_rights: (v, c) => [line(T('Kaynak hakkı verilir: {0} → {1}', nameOf(get(v, 'state', 'THIS'), c), nameOf(get(v, 'receiver', ''), c)))], remove_resource_rights: (v, c) => [line(T('Kaynak hakkı kalkar: {0}', nameOf(isList(v) ? get(v, 'state', 'THIS') : v, c)))],
+      send_embargo: (v, c) => [line(T('Ambargo başlar: {0}', nameOf(isList(v) ? get(v, 'target', '') : v, c)))], break_embargo: (v, c) => [line(T('Ambargo kalkar: {0}', nameOf(isList(v) ? get(v, 'target', '') : v, c)))],
+      set_victory_points: v => [line(T('Zafer puanı: {0} (il {1})', get(v, 'value', '0'), get(v, 'province', '?')))],
+      add_collaboration: (v, c) => [line(T('İş birliği, {0}: {1}', nameOf(get(v, 'target', ''), c), get(v, 'value', '0')))], set_collaboration: (v, c) => [line(T('İş birliği, {0}: {1}', nameOf(get(v, 'target', ''), c), get(v, 'value', '0')))],
       transfer_state: (v, c) => [line(T('Eyalet alınır: {0}', nameOf(v, c)), 'good')], add_state_core: (v, c) => [line(T('Ulusal toprak olur: {0}', nameOf(v, c)), 'good')],
       create_faction: v => [line(T('İttifak kurulur: {0}', text(isList(v) ? get(v, 'name', '') : v) || (isList(v) ? get(v, 'name', '') : v)), 'good')], add_to_faction: (v, c) => [line(T('İttifaka katılır: {0}', nameOf(v, c)), 'good')], leave_faction: () => [line(T('İttifaktan ayrılır'))],
       white_peace: (v, c) => [line(T('Barış: {0}', nameOf(isList(v) ? get(v, 'tag', '') : v, c)))], release: (v, c) => [line(T('Bağımsız olur: {0}', nameOf(v, c)))],
@@ -6716,7 +6752,8 @@
         const TIES = { truce: T('ateşkes'), guarantee: T('garanti'), pact: T('saldırmazlık paktı'), access: T('askeri geçiş'), wargoal: T('savaş gerekçesi') }, plainOnly = (v) => Object.fromEntries(Object.entries(v || {}).filter(([k]) => !k.includes('@')));
         values(say, plainOnly(a.v), plainOnly(b.v));
         for (const k of keys(a.v, b.v)) { const [kind, x] = k.split('@'); if (x && TIES[kind] && (k in a.v) !== (k in b.v)) say(`${k in b.v ? '+' : '−'} ${TIES[kind]}: ${countryName(x)}`); }
-        values(say, a.rul, b.rul); move(T('Atom bombası'), a.nuk, b.nuk); list(say, T('teknoloji paylaşımı'), asKeys(a.grp), asKeys(b.grp)); list(say, T('ilişki modifier'), a.rel, b.rel);
+        values(say, a.rul, b.rul); move(T('Meşruiyet'), a.leg || 0, b.leg || 0); list(say, T('ambargo'), a.emb, b.emb, countryName);
+        for (const x of keys(a.col, b.col)) if ((a.col || {})[x] !== (b.col || {})[x]) say(T('{0} ile iş birliği: {1}', countryName(x), `%${Math.round(((b.col || {})[x] || 0) * 100)}`)); move(T('Atom bombası'), a.nuk, b.nuk); list(say, T('teknoloji paylaşımı'), asKeys(a.grp), asKeys(b.grp)); list(say, T('ilişki modifier'), a.rel, b.rel);
         for (const k of keys(a.stock, b.stock)) move(gearName(k), a.stock[k], b.stock[k], whole);
         for (const k of keys(a.div, b.div)) if (JSON.stringify(a.div[k]) !== JSON.stringify(b.div[k])) { say(T('Tümenler değişti')); break; }
         for (const k of keys(a.op, b.op)) if (JSON.stringify(a.op[k]) !== JSON.stringify(b.op[k])) say(T('{0} ile ilişki değişti', countryName(k)));
@@ -6736,6 +6773,8 @@
         if (a.pb !== b.pb) for (const p of keys(a.pb, b.pb)) for (const k of keys((a.pb || {})[p], (b.pb || {})[p])) { const [x, y] = [inProvince(a, k, p), inProvince(b, k, p)]; if (x !== y) say(`${buildingName(k)} (${T('il {0}', p)}): ${x} → ${y}`); }
         for (const k of keys(a.dm, b.dm)) if (harm(a, k) !== harm(b, k)) say(`${T('Hasar')}, ${buildingName(k.split('@')[0])}: ${num(harm(a, k))} → ${num(harm(b, k))}`);
         if (a.cat !== b.cat) say(`${T('Kategori')}: ${kindName(a.cat)} → ${kindName(b.cat)}`);
+        if ((a.vp || 0) !== (b.vp || 0)) say(`${T('Zafer puanı')}: ${a.vp || 0} → ${b.vp || 0}`);
+        for (const k of keys(a.rg, b.rg)) if ((a.rg || {})[k] !== (b.rg || {})[k]) say(b.rg && b.rg[k] ? T('kaynak hakkı {0}: {1}', countryName(b.rg[k]), k === '*' ? T('hepsi') : resourceName(k)) : T('kaynak hakkı kalktı'));
         list(say, T('dinamik modifier'), a.dyn, b.dyn, x => text(x) || x);
         const added = (b.sm || NONE).filter(x => !(a.sm || NONE).some(y => JSON.stringify(y) === JSON.stringify(x)));
         for (const [what] of added) for (const l of describeModifiers(isList(what) ? what.map(([k, n]) => ({ k, v: String(n) })) : NONE)) say(`+ ${l.t}`);
@@ -7119,7 +7158,7 @@
           places: { total, used, queued: queued(id, '', true, t), over: Math.max(0, over), most: MOST_SLOTS, raw: s.slots, parts, factor }, cells, works: buildings,
           provinces: all.map(p => ({ id: p, sea: byTheSea(s, p), worth: ((s.tw || NONE).find(x => x[0] === p) || NONE)[1] || 0, name: plain(text(`VICTORY_POINTS_${p}`)), mods: Object.entries((s.pm || NOTHING)[p] || NOTHING).map(([k, until]) => ({ id: k, name: text(k) || k, until })) })),
           mods, asleep: asleep.map(x => ({ id: x, name: text(x) || x })), people: { all: s.mp || 0, share, sent: Math.round((s.mp || 0) * share * people), law: people },
-          deposits: resourceNames.map(r => ({ id: r, name: resourceName(r), ...depositOf(s, r) })).filter(x => x.base || x.add || x.all), more: resourceNames.map(r => [r, resourceName(r)]),
+          deposits: resourceNames.map(r => { const by = digger(s, r, holds); return { id: r, name: resourceName(r), to: by && by !== holds ? countryName(by) : '', ...depositOf(s, r) }; }).filter(x => x.base || x.add || x.all), more: resourceNames.map(r => [r, resourceName(r)]),
           law: lawOf(s), laws: Object.keys(play.occupation || {}).map(l => [l, text(l) || l]), flags: Object.keys(s.fl || NOTHING), vars: Object.entries(s.v || NOTHING).map(([k, n]) => [k, isList(n) ? `[${n.join(', ')}]` : n]), script: s.do || '', held: holds,
           line: que.map((q, i) => ({ i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), n: q.n, at: q.at || '', here: q.s === id, share: clamp(q.p / buildCost(q.b, q.s, q, t), 0, 1) })).filter(q => q.here),
         };

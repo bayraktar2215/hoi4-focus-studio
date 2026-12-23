@@ -6459,8 +6459,10 @@
 
   // Runs one scenario in a fresh world. Every step tells what it did; a question that is answered with no, and a
   // command that the language does not know, make it fail.
-  function runScenario(game, { text, start, seed = 1 }, T) {
+  // write: also returns the questions that would hold at the end.
+  function runScenario(game, { text, start, seed = 1, write = false }, T) {
     game.reset({ seed, ...(start ? { start } : {}) });
+    const first = write ? game.look() : null;
     const steps = readSteps(text), out = [], strange0 = new Set(game.strangeNames().map(x => x.key));
     let as = game.tag, ok = true, asked = 0;
     const next = (i) => { for (let j = i + 1; j < steps.length; j++) if (steps[j].k !== 'say') return steps[j]; return null; };
@@ -6510,7 +6512,7 @@
       ok = ok && step.ok;
       out.push(step);
     }
-    return { ok, asked, day: game.world.day, steps: out };
+    return { ok, asked, day: game.world.day, steps: out, ...(write ? { more: game.expect(first) } : {}) };
   }
   // Writes the scenario of a focus, a decision or an event: it is done once, and what it has changed becomes the questions.
   // For one thing its text, for a list one after the other in the same world.

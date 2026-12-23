@@ -405,7 +405,7 @@ check('going back to a day keeps what was done before it, and a failed reload ke
 
 check('panels of the play tab: a decision, the world and code of your own', async (p) => {
   await playMod(p);
-  await p.click('#play-world');
+  await p.click('#play-lab');
   await p.click('#drawer [data-p="go"][data-v="tools"]');
   await p.fill('#drawer textarea', 'add_political_power = 200\nadd_ideas = no_such_spirit\nmake_it_rain = yes');
   await p.click('[data-p="run"]');
@@ -811,6 +811,7 @@ check('without a mod: a country is chosen, played and found again', async (p) =>
 });
 
 check('without a mod: the headlines pass by, and history can be turned off', async (p) => {
+  await p.click('#pick-world [data-calm=""]');
   await chosen(p, 'SWE');
   await p.evaluate(() => { play.game.begin(play.nodes.find(n => play.game.status(play.game.byId.get(n.id)) === 'open').id); while (!play.game.log.some(x => x.kind === 'news')) play.game.day(); drawPlay(true); });
   eq(await p.evaluate(() => [$('play-news').classList.contains('on'), $('play-news').textContent.length > 12]), [true, true]);
@@ -1267,7 +1268,7 @@ check('without a mod: a state may be chosen on the map while another world is be
 });
 
 check('without a mod: with full AI the others play their trees and the own country is yours', async (p) => {
-  await p.waitForSelector('.pick-card');
+  await p.click('#pick-world [data-calm=""]');
   await p.check('#pick-full');
   await chosen(p, 'TUR');
   await p.evaluate(() => { for (let i = 0; i < 200; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } drawPlay(true); });
@@ -1314,6 +1315,97 @@ check('a phone fits every page of the war and the economy', async (p) => {
   }
 });
 
+/* ----- trying a mod: the quiet world, the laboratory of a state, scenarios */
+
+const lot = (p) => p.evaluate(() => ['full', 'hurt', 'busy', 'free'].map(k => document.querySelectorAll(`#drawer .lot.${k}`).length));
+check('the laboratory fills, damages and empties the places of a state, and every step can be taken back', async (p) => {
+  await playMod(p);
+  await p.keyboard.press('t');
+  await p.waitForSelector('#drawer .lots');
+  eq(await lot(p), [7, 0, 0, 3], 'as the state begins');
+  await p.click('#drawer .lot.free');
+  await p.click('#drawer [data-p="lab"][data-v*="type = arms_factory level = 1 instant_build"]');
+  eq(await lot(p), [8, 0, 0, 2], 'one more');
+  await p.click('#drawer .lot.full[data-v="arms_factory"]');
+  await p.click('#drawer [data-p="lab"][data-v="damage_building = { type = arms_factory damage = 1 }"]');
+  eq(await lot(p), [7, 1, 0, 2], 'one is damaged');
+  await p.click('#drawer [data-p="lab"][data-v="add_building_construction = { type = arms_factory level = 1 }"]');
+  eq(await lot(p), [7, 1, 1, 1], 'one is being built');
+  await p.click('#drawer [data-p="hurry-all"]');
+  await p.click('#drawer [data-p="mend"]');
+  eq(await lot(p), [9, 0, 0, 1], 'finished and repaired');
+  await p.fill('#drawer [data-level="arms_factory"]', '0');
+  await p.press('#drawer [data-level="arms_factory"]', 'Enter');
+  eq((await lot(p))[0], 5, 'a number is typed');
+  for (let i = 0; i < 3; i++) await p.click('#drawer [data-p="undo"]');
+  eq(await lot(p), [7, 1, 1, 1], 'three steps back');
+  eq(await p.evaluate(() => [doneLines().length, play.did.length]), [3, 6], 'what was taken back does not count');
+  await p.selectOption('#drawer [data-cat]', 'town');
+  eq(await p.evaluate(() => play.game.stateLab(901).cat), 'town');
+});
+
+check('the laboratory finds a state, and its modifiers, flags and owner can be changed', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('slots'));
+  await p.fill('#drawer [data-keep="stateFind"]', '903');
+  await p.click('#drawer [data-p="lab-state"]');
+  eq(await p.evaluate(() => [play.panel, play.game.stateLab(903).places.total]), ['slots:903', await p.evaluate(() => play.game.stateLab(903).places.total)]);
+  const before = await p.evaluate(() => play.game.stateLab(903).places.total);
+  await p.evaluate(() => { document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); });
+  await p.fill('#drawer [data-keep="ownMod"]', 'local_building_slots = 2');
+  await p.click('#drawer [data-p="add-mod"]');
+  eq(await p.evaluate(() => play.game.stateLab(903).places.total), before + 2, 'a modifier of my own');
+  await p.fill('#drawer [data-keep="labFlag"]', 'my_flag');
+  await p.click('#drawer [data-p="add-flag"]');
+  eq(await p.evaluate(() => play.game.stateLab(903).flags), ['my_flag']);
+  await p.selectOption('#drawer [data-keep="labTag"]', 'DMO');
+  await p.click('#drawer [data-p="lab-tag"][data-v="give"]');
+  eq(await p.evaluate(() => play.game.ownerOf(903)), 'DMO');
+});
+
+check('a scenario is written from what was done and from a focus, runs in a worker and tells what went wrong', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { openPanel('slots:901'); labRun('add_building_construction = { type = arms_factory level = 1 instant_build = yes }'); });
+  await p.click('#drawer [data-p="state-test"]');
+  await p.waitForFunction(() => !play.testing && [...play.tests.values()].some(r => r.ok && r.asked > 1));
+  eq(await p.evaluate(() => scenarios().map(x => /\? 901 = \{ arms_factory > 2 \}/.test(x.text))), [true], 'what was built is asked for');
+  await p.fill('#drawer [data-keep="testFocus"]', 'DMO_state_industry');
+  await p.click('#drawer [data-p="test-focus"]');
+  await p.waitForFunction(() => !play.testing && play.tests.size === 2);
+  eq(await p.evaluate(() => [...play.tests.values()].map(r => r.ok)), [true, true]);
+  await p.fill('#drawer [data-test]', 'focus DMO_state_industry\n? has_idea = DMO_not_there');
+  await p.click('#drawer .btn-primary[data-p="test"][data-v]:not([data-v=""])');
+  await p.waitForSelector('#drawer .step-line.no');
+  eq(await p.textContent('#play-lab .badge'), '1');
+  await p.click('#drawer [data-p="test-all"]');
+  await p.waitForFunction(() => !play.testing && play.tests.size === 6);
+  eq(await p.evaluate(() => [...play.tests.values()].filter(r => !r.ok).length), 1, 'one for every other focus, and all of them hold');
+});
+
+check('the quiet world leaves everything to the mod and me; the living one goes on from there', async (p) => {
+  await playMod(p);
+  eq(await p.evaluate(() => [play.calm, play.game.world.live, play.game.world.calm, $('play-mode-calm').classList.contains('on')]), [true, 0, 1, true]);
+  await p.evaluate(() => { play.game.run('add_political_power = 77'); });
+  const pp = await p.evaluate(() => play.game.view().pp);
+  await p.click('#play-mode-live');
+  await p.waitForFunction(() => !play.loading && play.game && !play.game.world.calm);
+  eq(await p.evaluate(() => [play.calm, play.game.world.live, play.game.view().pp]), [false, 1, pp], 'the same game');
+  await p.evaluate(() => saveGame());
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await p.evaluate(() => play.calm), false, 'a saved game keeps its world');
+});
+
+check('a phone fits every page of the laboratory', async (p) => {
+  await playMod(p);
+  for (const page of ['slots', 'tests', 'tools']) {
+    await p.evaluate((v) => { PLAY_ACTIONS.go(v); document.querySelectorAll('#drawer [data-sec]').forEach(d => { d.open = true; }); }, page);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.
@@ -1328,7 +1420,7 @@ check('a phone fits every page of the war and the economy', async (p) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     // The checks share one server: their saves must not meet each other's drafts.
-    await page.route(/\/api\/(event_)?drafts/, (route) => route.fulfill(
+    await page.route(/\/api\/((event_)?drafts|scenarios)/, (route) => route.fulfill(
       { json: route.request().method() === 'GET' ? { drafts: {}, versions: {}, snapshots: [] } : { ok: true, version: String(Math.random()) } }));
     let problem = '';
     try {

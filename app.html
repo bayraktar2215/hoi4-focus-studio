@@ -630,6 +630,8 @@
     .yard { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); font-size: 12.5px; } .yard .ic { width: 16px; height: 16px; color: var(--c, var(--muted)); } .yard small { grid-column: 2 / -1; color: var(--muted); } .yard.on { border-color: var(--gold); }
     .steps { display: inline-flex; align-items: center; gap: 3px; } .steps .btn { width: 26px; padding: 0; min-height: 26px; justify-content: center; } .steps input { width: 44px; min-height: 26px; height: 26px; padding: 0 4px; text-align: center; } .steps b { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
     .pairs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: center; font-size: 12.5px; }
+    .chip-wrap > .chip:has(> [data-p="lab"]) { padding: 3px 5px 3px 10px; } .chip > [data-p="lab"] { display: grid; place-items: center; }
+    @media (pointer: coarse) { .steps .btn, .steps input { min-height: 36px; height: 36px; } .steps .btn { width: 36px; } .lots { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); } }
     .step-line { display: grid; grid-template-columns: 16px 26px minmax(0, 1fr); gap: 2px 6px; font-size: 12px; padding: 3px 0; align-items: start; } .step-line .ic { width: 14px; height: 14px; margin-top: 2px; } .step-line.yes > .ic { color: var(--green); } .step-line.no > .ic { color: var(--red); } .step-line.say { color: var(--gold-2); } .step-line code { word-break: break-word; } .step-line > i { font-style: normal; color: var(--muted); text-align: right; } .step-line > div { grid-column: 3; color: var(--muted); } .step-line .needs { margin-top: 3px; }
     .test-head { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .test-head .yes { color: var(--green); } .test-head .no { color: var(--red); }
     .stack { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; font-size: 12.5px; } .stack small, .stack .meter { grid-column: 1 / -1; color: var(--muted); } .stack .meter { height: 4px; background: #0d1116; } .stack .late, span.late { color: var(--amber); } .stack .meter + .meter { margin-top: -2px; }
@@ -5719,18 +5721,19 @@
   const TESTS_AUTO = `${STORAGE_KEY}:testsAuto`;
   function testsAuto() { try { return localStorage.getItem(TESTS_AUTO) !== '0'; } catch (_) { return true; } }
   const scenarios = () => (state.scenarios[play.game.tag] || {}).tests || [];
-  function keepScenario(x) {
+  // fill: what the steps have changed is asked for at the end, all of it (true) or what concerns one state.
+  function keepScenario(x, fill = '') {
     const { tag } = play.game, doc = state.scenarios[tag] || (state.scenarios[tag] = { tests: [] });
     doc.tests.push(x);
     scenarioStore.touch(tag);
     play.open = `test:${x.id}`;
     play.panel = '';
     openPanel('tests');
-    runTests([x]);
+    runTests([x], fill);
   }
   const newTest = (name, text) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, text });
   // The scenarios run in a worker, each in a fresh quiet world built from what the page has.
-  function runTests(list = scenarios()) {
+  function runTests(list = scenarios(), fill = '') {
     if (!list.length) return;
     if (play.testing) play.testing.terminate();
     const worker = play.testing = new Worker('/sim.js'), { data } = play, end = () => { worker.terminate(); if (play.testing === worker) play.testing = null; drawLab(); };
@@ -5739,8 +5742,11 @@
       if (m.progress !== undefined) return;
       if (m.error) toast(m.error, true); else for (const r of m.result) play.tests.set(r.id, r);
       end();
+      if (!fill || m.error || !play.game) return;
+      const x = list[0], more = m.result[0].more.filter(q => fill === true || q.startsWith(`? ${fill} = {`)).slice(0, 40);
+      if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(play.game.tag); runTests([x]); }
     };
-    worker.postMessage({ data, tests: true, options: { list: list.map(({ id, name, text, start }) => ({ id, name, text, start })), words: DICT } });
+    worker.postMessage({ data, tests: true, options: { list: list.map(({ id, name, text, start }) => ({ id, name, text, start, write: Boolean(fill) })), words: DICT } });
     drawLab();
   }
   function drawLab() {
@@ -7420,11 +7426,11 @@
     'state-test'(id) {
       const text = typedText(id);
       if (!text) { toast(T('Bu eyalette henüz bir şey yapmadın'), true); return; }
-      keepScenario({ ...newTest(play.game.plain(play.game.nameOfState(Number(id))), `${text}\n? ${id} = { free_building_slots = { building = industrial_complex size > ${Math.max(0, freeOf(id)) - 1} include_locked = no } }`), start: startText() });
+      keepScenario({ ...newTest(play.game.plain(play.game.nameOfState(Number(id))), `${text}\n? ${id} = { free_building_slots = { building = industrial_complex size > ${Math.max(0, freeOf(id)) - 1} include_locked = no } }`), start: startText() }, id);
     },
     test(v) { runTests(v ? scenarios().filter(x => x.id === v) : undefined); },
     'test-new'() { keepScenario(newTest(T('Yeni senaryo'), `# ${T('Ne deniyorsun?')}\n${T('gün')} 1\n? has_war = no`)); },
-    'test-typed'() { keepScenario({ ...newTest(T('Yaptıklarım, {0}', dayText(play.game.world.day)), typedText()), start: startText() }); },
+    'test-typed'() { keepScenario({ ...newTest(T('Yaptıklarım, {0}', dayText(play.game.world.day)), typedText()), start: startText() }, true); },
     'test-focus'() {
       const id = (play.inputs.testFocus || '').trim(), { game } = play;
       if (!game.byId.has(id)) { toast(T('Bu ID ile odak yok: {0}', id || '?'), true); return; }

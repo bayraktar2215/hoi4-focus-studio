@@ -1,0 +1,107 @@
+guiTypes = {
+	containerWindowType = {
+		name = "DMO_treasury_window"
+		position = { x = -260 y = -190 }
+		size = { width = 520 height = 380 }
+		orientation = center
+		moveable = yes
+
+		background = {
+			name = "Background"
+			quadTextureSprite = "GFX_DMO_panel"
+		}
+		instantTextBoxType = {
+			name = "DMO_treasury_title"
+			position = { x = 0 y = 18 }
+			font = "hoi_24header"
+			text = "DMO_treasury_title"
+			maxWidth = 520
+			maxHeight = 32
+			format = center
+		}
+		iconType = {
+			name = "DMO_treasury_gauge"
+			spriteType = "GFX_DMO_gauge"
+			position = { x = 60 y = 66 }
+		}
+		instantTextBoxType = {
+			name = "DMO_treasury_money"
+			position = { x = 40 y = 96 }
+			font = "hoi_18mbs"
+			text = "DMO_treasury_money"
+			maxWidth = 440
+			maxHeight = 24
+			format = center
+		}
+		instantTextBoxType = {
+			name = "DMO_treasury_mood"
+			position = { x = 40 y = 122 }
+			font = "hoi_16mbs"
+			text = "[GetDMOTreasuryMood]"
+			maxWidth = 440
+			maxHeight = 40
+			format = center
+		}
+		buttonType = {
+			name = "DMO_treasury_loan"
+			position = { x = 40 y = 170 }
+			quadTextureSprite = "GFX_DMO_button"
+			buttonText = "DMO_treasury_loan"
+			buttonFont = "hoi_18mbs"
+			pdx_tooltip = "DMO_treasury_loan_tt"
+		}
+		buttonType = {
+			name = "DMO_treasury_factory"
+			position = { x = 270 y = 170 }
+			quadTextureSprite = "GFX_DMO_button"
+			buttonText = "DMO_treasury_factory"
+			buttonFont = "hoi_18mbs"
+			pdx_tooltip = "DMO_treasury_factory_tt"
+		}
+		instantTextBoxType = {
+			name = "DMO_treasury_no_loans"
+			position = { x = 40 y = 250 }
+			font = "hoi_16mbs"
+			text = "DMO_treasury_no_loans"
+			maxWidth = 440
+			maxHeight = 24
+			format = center
+		}
+		gridboxType = {
+			name = "DMO_treasury_loans"
+			position = { x = 40 y = 226 }
+			size = { width = 440 height = 120 }
+			slotsize = { width = 440 height = 40 }
+			max_slots_horizontal = 1
+			format = "UPPER_LEFT"
+		}
+		buttonType = {
+			name = "DMO_treasury_close"
+			position = { x = -44 y = 14 }
+			orientation = upper_right
+			quadTextureSprite = "GFX_DMO_close"
+			shortcut = "ESCAPE"
+		}
+	}
+
+	containerWindowType = {
+		name = "DMO_loan_entry"
+		size = { width = 440 height = 40 }
+		instantTextBoxType = {
+			name = "DMO_loan_text"
+			position = { x = 8 y = 9 }
+			font = "hoi_16mbs"
+			text = "DMO_loan_text"
+			maxWidth = 210
+			maxHeight = 22
+			format = left
+		}
+		buttonType = {
+			name = "DMO_loan_repay"
+			position = { x = 230 y = 0 }
+			quadTextureSprite = "GFX_DMO_button"
+			buttonText = "DMO_loan_repay"
+			buttonFont = "hoi_16mbs"
+		}
+	}
+}

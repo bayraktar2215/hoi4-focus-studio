@@ -4,6 +4,11 @@ state = {
 	manpower = 900000
 	state_category = rural
 
+	resources = {
+		tungsten = 18
+		steel = 8
+	}
+
 	history = {
 		owner = DMN
 		add_core_of = DMN

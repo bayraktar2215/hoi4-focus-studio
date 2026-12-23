@@ -4,6 +4,10 @@ state = {
 	manpower = 3200000
 	state_category = city
 
+	resources = {
+		steel = 24
+	}
+
 	history = {
 		owner = DMO
 		add_core_of = DMO

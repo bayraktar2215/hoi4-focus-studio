@@ -155,12 +155,15 @@
 
     /* ----- countries and states */
 
+    // men: characters in the country, roles: advisor roles given by scripts, que: buildings under construction, lab: research slots,
+    // bon: research bonuses, res: resources from scripts, bop: balances of power
+    const newFields = () => ({ men: {}, roles: {}, que: [], lab: [], bon: [], res: {}, bop: {} });
     function country(t) {
       let c = W.c[t];
       if (!c) {
         c = W.c[t] = {
           pp: 0, st: 0.5, ws: 0.5, mp: 0, xp: [0, 0, 0], cp: 0, slots: 2, gov: (play.rulers || {})[t] || '', pop: {}, leads: {},
-          ideas: {}, fl: {}, v: {}, tech: {}, done: {}, op: {}, wars: [], offs: {}, dyn: {}, fac: '', lord: '', cos: '', cap: 0, eq: {},
+          ideas: {}, fl: {}, v: {}, tech: {}, done: {}, op: {}, wars: [], offs: {}, dyn: {}, fac: '', lord: '', cos: '', cap: 0, ...newFields(),
         };
       }
       return c;
@@ -174,7 +177,6 @@
         if (!b) return null;
         s = W.s[id] = { ...b, b: { ...b.b }, cores: [...b.cores], fl: { ...b.fl } };
       }
-      owned = null;
       factories.clear();
       return s;
     }
@@ -188,7 +190,23 @@
       }
       return owned.get(t) || [];
     }
+    const held = new Map();  // who holds the seats of the played country, by seat
     const touch = (t) => { modifiers.delete(t); };
+    // What the known technologies give together; only a new technology changes it.
+    const techSums = new Map();
+    let techFrontier = null;  // technologies whose predecessors are known, in the order of the files
+    const touchTech = (t) => { techSums.delete(t); if (t === tag) techFrontier = null; touch(t); };
+    function countTech(all, id) {  // the factors of consumer goods multiply, so they stay apart
+      for (const e of techNumbers(id)) if (e[0] === 'consumer_goods_factor') all.goods.push(e); else all.sum.set(e[0], (all.sum.get(e[0]) || 0) + e[1]);
+    }
+    function techSum(t) {
+      let all = techSums.get(t);
+      if (!all) {
+        techSums.set(t, all = { goods: [], sum: new Map() });
+        for (const id in country(t).tech) countTech(all, id);
+      }
+      return all;
+    }
     const landlord = (c) => (typeof c.s === 'string' ? c.s : (stateOf(c.s) || {}).owner);
     const here = (c) => country(landlord(c));
     // Only the country being played is simulated; numbers of the others are not known.
@@ -218,10 +236,10 @@
     }
 
     const numbers = (body) => (body || []).filter(e => !isList(e.v) && Number.isFinite(Number(e.v))).map(e => [e.k, Number(e.v)]);
-    const inBlocks = (ast) => all(ast, 'modifier').flatMap(e => numbers(e.v));
+    const inBlocks = (ast) => [...all(ast, 'modifier').flatMap(e => numbers(e.v)), ...all(ast, 'research_bonus').flatMap(e => numbers(e.v).map(([k, n]) => [`research@${k}`, n]))];
     const once = (read) => { const known = new Map(); return (id) => { let v = known.get(id); if (!v) known.set(id, v = read(id)); return v; }; };
-    const ideaNumbers = once(id => (play.ideas[id] ? inBlocks(parse(play.ideas[id].body)) : []));
     const traitNumbers = once(id => numbers(parse(play.traits[id])));
+    const techNumbers = once(id => (techs.has(id) ? numbers(parse(techs.get(id).mods)) : []));
     // Some dynamic modifiers take their numbers from variables: then a change of a variable changes the modifiers.
     const moving = Object.values(play.dynamic || {}).some(body => parse(body).some(e => !isList(e.v) && !isNumber(e.v) && !['yes', 'no'].includes(e.v) && !['icon', 'name', 'desc'].includes(e.k)));
     const dynamicNumbers = once(id => parse(play.dynamic[id]).filter(e => !isList(e.v) && e.v !== 'yes' && e.v !== 'no' && !['icon', 'name', 'desc'].includes(e.k)).map(e => [e.k, number(e.v)]));
@@ -230,13 +248,22 @@
       let sum = modifiers.get(t);
       if (sum) return sum;
       sum = {};
-      const add = (list) => { for (const [k, n] of list) sum[k] = (sum[k] || 0) + n; };
+      let goods = 1;
+      const add = (list) => { for (const [k, n] of list) { sum[k] = (sum[k] || 0) + n; if (k === 'consumer_goods_factor') goods *= 1 + n; } };
       const c = country(t);
       modifiers.set(t, sum);  // now already: a value may be a variable that asks for a modifier
-      for (const id in c.ideas) add(ideaNumbers(id));
+      for (const id in c.ideas) { const idea = ideaOf(id); if (idea) add(idea.numbers); }
+      const known = techSum(t);
+      add(known.goods); add(known.sum);
+      for (const id in c.bop) {
+        const b = c.bop[id], range = rangeOf(id, b.v);
+        if (range) add(range.numbers);
+        for (const m in b.m) add(staticNumbers(m));
+      }
       for (const id of (leaderOf(t) || {}).traits || []) add(traitNumbers(id));
       for (const id in c.dyn) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
       if (t === tag) for (const id in W.dec) { const d = decisions.get(id); if (d) add(d.numbers); }
+      sum.goods = goods;  // the factors of consumer goods multiply
       return sum;
     }
     const mod = (t, key) => modifiersOf(t)[key] || 0;
@@ -261,12 +288,20 @@
 
     /* ----- names and texts */
 
-    const ideaName = (id) => text(id) || id;
+    const ideaName = (id) => { const i = ideaOf(id); return text(id) || (i && i.name) || id; };
     function countryName(t) {
       const c = W && peek(t), gov = c && c.gov;
       if (c && c.cos) { const n = loc[`${c.cos}_${gov}`] || loc[c.cos]; if (n) return text(`${c.cos}_${gov}`) || text(c.cos); }
       return (gov && loc[`${t}_${gov}`] && text(`${t}_${gov}`)) || (data.countries || {})[t] || text(t) || t;
     }
+    const seatName = (id) => text(id) || SEAT_NAMES[id] || id.replace(/_/g, ' ');
+    const SEAT_NAMES = {
+      laws: T('Yasalar'), mobilization_laws: T('Askere alma yasası'), economy: T('Ekonomi yasası'), trade_laws: T('Ticaret yasası'), political_advisor: T('Siyasi danışman'), military_staff: T('Askeri kadro'), theorist: T('Kuramcı'), army_chief: T('Kara kuvvetleri komutanı'),
+      navy_chief: T('Deniz kuvvetleri komutanı'), air_chief: T('Hava kuvvetleri komutanı'), high_command: T('Yüksek komuta'), research_production: T('Tasarımcılar ve sanayi'), tank_manufacturer: T('Tank tasarımcısı'), naval_manufacturer: T('Gemi tasarımcısı'),
+      aircraft_manufacturer: T('Uçak tasarımcısı'), materiel_manufacturer: T('Teçhizat tasarımcısı'), industrial_concern: T('Sanayi kuruluşu'),
+    };
+    const RESOURCES = { oil: T('Petrol'), aluminium: T('Alüminyum'), rubber: T('Kauçuk'), tungsten: T('Tungsten'), steel: T('Çelik'), chromium: T('Krom'), coal: T('Kömür') };
+    const resourceName = (id) => plain(text(`PRODUCTION_MATERIALS_${id.toUpperCase()}`) || text(`state_resource_${id}`)) || RESOURCES[id] || id;
     const FOUR_NAMES = { democratic: T('Demokratik'), communism: T('Komünist'), fascism: T('Faşist'), neutrality: T('Tarafsız') };
     const ideologyName = (g) => text(g) || FOUR_NAMES[g] || g;
     const stateName = (id) => { const s = stateOf(id); return !s ? T('Eyalet {0}', id) : s.made ? T('Bir eyalet') : s.label || text(s.name) || T('Eyalet {0}', id); };
@@ -294,24 +329,46 @@
         .replace(/\[([^\][]+)\]/g, (m, code) => {
           if (!W) return m;
           const at = c || new Ctx(tag, tag, tag, null);
+          if (code[0] === '!') return tipOf(code.slice(1), at);
           if (code[0] === '?') {
-            const v = number(code.slice(1).split('|')[0]);
-            const n = typeof v === 'function' ? v(at) : v;
-            return n === null ? '?' : String(Math.round(n * 100) / 100);
+            const [name, form = ''] = code.slice(1).split('|'), ask = /^(.+)\.(Get\w+)$/.exec(name);
+            const n = valueOf(asReader(ask ? ask[1] : name), at);
+            if (!ask) return n === null || n === undefined ? '?' : typeof n === 'number' ? figure(n, form) : text(n) || n;
+            return /^GetToken/.test(ask[2]) ? text(n) || String(n) : named(ask[2], n, m, at, level);
           }
           const parts = code.split('.'), what = parts.pop();
           let s = at.s;
           if (parts.length) { const to = scopeKey(parts.join('.')); s = to ? to(at) : undefined; }
-          if (s === undefined || s === null) return m;
+          return named(what, s, m, at, level);
+        });
+    }
+    // What a scope is called: [ROOT.GetName], or a text that the mod chooses by script, [ROOT.GetMyText].
+    function named(what, s, m, at, level) {
+          if (what in (play.scriptedTexts || {})) {
+            const c = s === undefined || s === null || s === at.s ? at : into(at, s), pick = level < 6 && chosen(what).find(o => !o.when || o.when(c) === true);
+            return pick ? text(pick.key, c, level + 1) || (loc[pick.key] === undefined ? pick.key : '') : '';
+          }
+          if (/^GetDate/.test(what)) return showDate(W.day);
+          if (s === undefined || s === null || s === 0) return m;
           const own = typeof s === 'string' ? s : (stateOf(s) || {}).owner;
           if (/^GetName/.test(what)) return scopeName(s);
+          if (what === 'GetTag') return own || m;
           if (/^GetAdjective/.test(what)) return text(`${own}_ADJ`) || countryName(own);
           if (/^GetLeader/.test(what)) return (leaderOf(own) || {}).name || T('Lider');
           if (/^GetRulingParty|^GetRulingIdeology/.test(what)) return ideologyName(country(own).gov);
           if (/^GetFactionName/.test(what)) return country(own).fac || m;
           if (/^GetYear/.test(what)) return String(dateOf(W.day)[0]);
           return m;
-        });
+    }
+    const chosen = once(id => all(parse(play.scriptedTexts[id]), 'text').map(e => ({ when: find(e.v, 'trigger') ? conditions(get(e.v, 'trigger')) : null, key: get(e.v, 'localization_key', get(e.v, 'localisation_key', '')) })));
+    // A number as the text wants it: |2 decimals, |% a share, |+ green above zero, |- red above zero, |= with its sign, |* in thousands, |Y a colour.
+    function figure(n, form) {
+      const digits = /\d/.exec(form), part = form.includes('%') && !form.includes('%%');
+      let v = part ? n * 100 : n, end = form.includes('%') ? '%' : '';
+      if (form.includes('*')) for (const [size, letter] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (Math.abs(v) >= size) { v /= size; end = letter + end; break; }
+      const good = form.includes('+') ? n > 0 : form.includes('-') ? n < 0 : null, colour = good === null ? (/[A-Z]/.exec(form) || [''])[0] : n === 0 ? 'Y' : good ? 'G' : 'R';
+      const s = `${n > 0 && /[+=-]/.test(form) ? '+' : ''}${digits ? v.toFixed(Number(digits[0])) : Math.round(v * 100) / 100}${end}`;
+      return colour ? `\u00a7${colour}${s}\u00a7!` : s;
     }
     const plain = (s) => String(s || '').replace(/§./g, '');
 
@@ -529,6 +586,20 @@
       num_of_naval_factories: (v, op) => check(op, c => (statesKnown ? factoriesOf(landlord(c)).nav : null), v),
       num_of_controlled_states: (v, op) => check(op, READ.num_owned_controlled_states, v),
       amount_research_slots: (v, op) => check(op, c => mine(c, x => x.slots), v),
+      not_already_hired_except_as: v => () => !person || !Object.keys(country(tag).ideas).some(id => { const i = ideaOf(id); return i && i.person === person && i.cat !== v; }),
+      has_idea_with_trait: v => c => mine(c, x => Object.keys(x.ideas).some(id => ((ideaOf(id) || {}).traits || NONE).includes(v))),
+      amount_taken_ideas: v => { const e = find(v, 'amount') || { op: '>', v: '0' }, cats = [...all(v, 'slots'), ...all(v, 'categories')].flatMap(x => words(x.v)); return check(e.op, c => mine(c, x => Object.keys(x.ideas).filter(id => { const i = ideaOf(id); return i && i.job && (!cats.length || cats.includes(i.cat) || cats.includes((seats.get(i.cat) || {}).group)); }).length), e.v); },
+      num_of_available_civilian_factories: (v, op) => check(op, c => (statesKnown && landlord(c) === tag ? spareFactories(tag) : null), v), num_of_civilian_factories_available_for_projects: (v, op) => TRIGGERS.num_of_available_civilian_factories(v, op),
+      has_resources_in_country: v => { const e = find(v, 'amount') || { op: '>', v: '0' }; return check(e.op, c => (statesKnown ? resourcesOf(landlord(c))[get(v, 'resource', '')] || 0 : null), e.v); },
+      is_researching_technology: v => c => mine(c, x => x.lab.some(l => l.t === v)),
+      has_power_balance: v => { const id = isList(v) ? get(v, 'id', '') : v; return c => id in here(c).bop; },
+      power_balance_value: v => { const e = find(v, 'value') || { op: '>', v: '0' }; return check(e.op, (c) => { const b = here(c).bop[get(v, 'id', '')]; return b ? b.v : 0; }, e.v); },
+      is_power_balance_in_range: v => {
+        const id = get(v, 'id', ''), e = find(v, 'range') || { op: '=', v: '' };
+        return (c) => { const b = here(c).bop[id], { ranges = NONE } = bops.get(id) || {}; return Boolean(b) && COMPARE[e.op](ranges.indexOf(rangeOf(id, b.v)), ranges.findIndex(r => r.id === e.v)); };
+      },
+      is_power_balance_side_active: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; return Boolean(b) && [b.l, b.r].includes(get(v, 'side', '')); },
+      has_power_balance_modifier: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; return Boolean(b) && get(v, 'modifier', '') in b.m; },
       has_tech: v => c => { const r = words(v).every(t => here(c).tech[t]); return r ? true : landlord(c) === tag && play.start ? false : null; },
       has_dlc: () => () => W.dlc, is_historical_focus_on: v => yesNo(v, () => W.hist), is_ironman: v => yesNo(v, () => false), is_debug: v => yesNo(v, () => false),
       is_tutorial: v => yesNo(v, () => false), difficulty: (v, op) => check(op, () => 2, v), game_rules_allow_achievements: v => yesNo(v, () => false),
@@ -540,7 +611,7 @@
         return (c) => { const l = leaderOf(landlord(c)); if (!l) return landlord(c) === tag && play.start ? false : null; return wants.every(e => (e.k === 'ideology' ? l.ideology === e.v || groupOf(e.v) === groupOf(l.ideology || '') : l.name === e.v || l.id === e.v)); };
       },
       has_country_leader_with_trait: v => c => { const l = leaderOf(landlord(c)); return l ? (l.traits || []).includes(v) : null; },
-      has_character: v => c => (landlord(c) === tag ? Boolean(country(tag).v[`character@${v}`]) || null : null),
+      has_character: v => c => (landlord(c) === tag ? Boolean(country(tag).men[v]) || (play.characters[v] === undefined ? null : false) : null),
       has_elections: v => yesNo(v, c => mine(c, x => Boolean(x.elections))),
       owns_state: v => { const id = who(v); return c => (statesKnown ? (stateOf(id(c)) || {}).owner === landlord(c) : null); },
       controls_state: v => TRIGGERS.owns_state(v), has_full_control_of_state: v => TRIGGERS.owns_state(v),
@@ -700,26 +771,27 @@
     const changeFlag = (box, v) => { const name = get(v, 'flag', ''), n = number(get(v, 'value', '1')); return (c) => { const f = box(c)[name] || (box(c)[name] = { d: W.day, v: 0 }); f.v += valueOf(n, c); }; };
 
     function addIdea(t, id, days = 0) {
-      const c = country(t), idea = play.ideas[id];
+      const c = country(t), idea = ideaOf(id);
       if (!idea) {
         problem(T('Milli ruh bulunamadı: {0}', id));
         if (play.hasGame) return;  // without the game's files it may be one of the game's own
       }
-      if (idea && idea.law) for (const other in c.ideas) if (play.ideas[other] && play.ideas[other].cat === idea.cat && other !== id) dropIdea(t, other);
+      if (idea && idea.law) for (const other of heldIn(c, idea.cat)) if (other !== id) dropIdea(t, other);
       const isNew = !(id in c.ideas);
       c.ideas[id] = days > 0 ? W.day + days : 0;
+      if (isNew) held.clear();
       if (days > 0) W.due = Math.min(W.due, W.day + days);
       touch(t);
-      const start = isNew && idea && find(parse(idea.body), 'on_add');
-      if (start) effects(start.v)(new Ctx(t, t, t, null));
+      if (isNew && idea) idea.start(self(t));
     }
     function dropIdea(t, id) {
       const c = country(t);
       if (!(id in c.ideas)) return;
       delete c.ideas[id];
+      held.clear();
       touch(t);
-      const end = play.ideas[id] && find(parse(play.ideas[id].body), 'on_remove');
-      if (end) effects(end.v)(new Ctx(t, t, t, null));
+      const idea = ideaOf(id);
+      if (idea) idea.end(self(t));
     }
     function shiftSupport(c, group, points) {
       const now = c.pop[group] || 0, next = clamp(now + points, 0, 100), rest = 100 - now;
@@ -754,7 +826,7 @@
       if (f) { f.in = f.in.filter(x => x !== t); if (!f.in.length) delete W.fac[c.fac]; else if (f.lead === t) f.lead = f.in[0]; }
       c.fac = '';
     }
-    function giveState(id, t) { const s = writeState(id); if (s && t) s.owner = t; }
+    function giveState(id, t) { const s = writeState(id); if (s && t) { s.owner = t; owned = null; } }
     function annex(by, t) {
       if (!t || t === by) return;
       for (const id of [...ownedBy(t)]) giveState(id, by);
@@ -779,7 +851,7 @@
     }
     function employ(t, id, always, wanted) {
       const c = country(t);
-      c.v[`character@${id}`] = 1;
+      c.men[id] = 1;
       if (play.characters[id] === undefined) return;
       for (const role of all(parse(play.characters[id]), 'country_leader')) {
         const group = groupOf(get(role.v, 'ideology', ''));
@@ -820,10 +892,14 @@
     };
     // Script written by a script: every [NAME] in the text is filled in, then it runs.
     const meta = (v, c) => {
+      if (!isList(v)) return [];
       const code = get(v, 'text', []);
       const words = new Map(v.filter(e => e.k !== 'text' && e.k !== 'debug' && !isList(e.v)).map(e => [e.k, plain(fill(e.v.replace(/^"|"$/g, ''), c))]));
       return parse((isList(code) ? code.map(source).join(' ') : code).replace(/\[([\w.]+)\]/g, (m, k) => words.get(k) ?? m).replace(/"([\w.@^:]+)"/g, '$1'));
     };
+    const rolesOf = (c, who, slot) => [...people.values(), ...Object.keys(c.roles).filter(id => c.roles[id] && !people.has(id)).map(ideaOf)].filter(i => i.person === who && (!slot || i.cat === slot));
+    // An advisor by idea token or by character.
+    const advisor = (v, c) => { const id = isList(v) ? get(v, 'character', get(v, 'idea_token', '')) : v, i = ideaOf(id); return i && i.job ? i : rolesOf(here(c), id, isList(v) ? get(v, 'slot', '') : '')[0]; };
     const setVariable = (combine, temp) => (v) => {
       const pairs = get(v, 'var') !== undefined ? [[get(v, 'var'), get(v, 'value', '0')]] : without(v, 'tooltip').filter(e => e.k).map(e => [e.k, e.v]);
       const jobs = pairs.map(([name, value]) => {
@@ -847,10 +923,10 @@
       'reset_state_name', 'set_keyed_oob', 'oob', 'set_oob', 'load_oob', 'set_naval_oob', 'set_air_oob', 'set_convoys', 'goto_province', 'goto_state', 'hidden_trigger',
       'save_global_event_target_as_tooltip', 'major']);
     // Real changes that are shown and logged, but have no numbers here to act on.
-    const NOTED = new Set(['add_tech_bonus', 'add_doctrine_cost_reduction', 'add_equipment_to_stockpile', 'create_equipment_variant', 'division_template',
-      'create_unit', 'add_resource', 'army_leader_xp', 'create_corps_commander', 'create_field_marshal', 'create_navy_leader', 'add_mines',
+    const NOTED = new Set(['add_doctrine_cost_reduction', 'add_equipment_to_stockpile', 'create_equipment_variant', 'division_template',
+      'create_unit', 'army_leader_xp', 'create_corps_commander', 'create_field_marshal', 'create_navy_leader', 'add_mines',
       'add_ai_strategy', 'add_daily_mastery', 'add_mastery_bonus', 'diplomatic_relation', 'give_market_access',
-      'add_relation_modifier', 'set_rule', 'set_party_name', 'add_fuel', 'add_trait', 'activate_advisor', 'deactivate_advisor', 'generate_scientist_character',
+      'add_relation_modifier', 'set_rule', 'set_party_name', 'add_fuel', 'add_trait', 'generate_scientist_character',
       'add_breakthrough_progress', 'add_breakthrough_points', 'set_equipment_fraction', 'add_nuclear_bombs', 'send_equipment', 'give_military_access',
       'launch_nuke', 'add_intel', 'create_intelligence_agency', 'upgrade_intelligence_agency', 'add_operation_token', 'set_fuel_ratio', 'modify_tech_sharing_bonus']);
 
@@ -890,13 +966,31 @@
       promote_character: v => (c) => employ(landlord(c), isList(v) ? get(v, 'character', '') : v, true, isList(v) ? get(v, 'ideology') : undefined),
       add_country_leader_role: v => (c) => { const id = get(v, 'character', ''), role = get(v, 'country_leader', []); if (get(v, 'promote_leader') !== 'yes') return; here(c).leads[groupOf(get(role, 'ideology', ''))] = leaderFrom(id, role); touch(landlord(c)); },
       retire_country_leader: () => (c) => { const x = here(c); delete x.leads[x.gov]; touch(landlord(c)); }, kill_country_leader: v => EFFECTS.retire_country_leader(v),
-      retire_character: v => (c) => { const x = here(c); delete x.v[`character@${v}`]; for (const g in x.leads) if (x.leads[g].id === v) delete x.leads[g]; touch(landlord(c)); },
+      retire_character: v => (c) => { const t = landlord(c), x = here(c); delete x.men[v]; for (const g in x.leads) if (x.leads[g].id === v) delete x.leads[g]; for (const id in x.ideas) if ((ideaOf(id) || {}).person === v) dropIdea(t, id); touch(t); },
       add_country_leader_trait: v => (c) => { const l = leaderOf(landlord(c)), id = isList(v) ? get(v, 'trait', '') : v; if (l) { l.traits = [...(l.traits || []), id]; touch(landlord(c)); } },
       remove_country_leader_trait: v => (c) => { const l = leaderOf(landlord(c)); if (l) { l.traits = (l.traits || []).filter(t => t !== v); touch(landlord(c)); } },
       set_country_leader_ideology: v => (c) => { const l = leaderOf(landlord(c)); if (l) l.ideology = v; },
       set_cosmetic_tag: v => (c) => { here(c).cos = v; }, drop_cosmetic_tag: () => (c) => { here(c).cos = ''; },
       set_capital: v => (c) => { here(c).cap = Number(isList(v) ? get(v, 'state', '0') : v); }, capital: v => EFFECTS.set_capital(v),
-      set_technology: v => (c) => { for (const e of v) if (e.k && e.k !== 'popup') { if (e.v === '0') delete here(c).tech[e.k]; else here(c).tech[e.k] = 1; } },
+      set_technology: v => (c) => { for (const e of v) if (e.k && e.k !== 'popup') { if (e.v === '0') delete here(c).tech[e.k]; else here(c).tech[e.k] = 1; } touchTech(landlord(c)); },
+      add_tech_bonus: v => (c) => { here(c).bon.push({ name: get(v, 'name', ''), n: Number(get(v, 'uses', '1')) || 1, b: valueOf(number(get(v, 'bonus', '0')), c) || 0, a: valueOf(number(get(v, 'ahead_reduction', '0')), c) || 0, cats: all(v, 'category').flatMap(e => words(e.v)), techs: all(v, 'technology').flatMap(e => words(e.v)) }); },
+      add_resource: v => { const type = get(v, 'type', ''), n = number(get(v, 'amount', '0')), at = find(v, 'state') ? who(get(v, 'state')) : null; return (c) => { const id = at ? at(c) : c.s, s = typeof id === 'number' ? writeState(id) : null; if (s) (s.r = { ...s.r })[type] = Math.max(0, (s.r[type] || 0) + (valueOf(n, c) || 0)); else here(c).res[type] = (here(c).res[type] || 0) + (valueOf(n, c) || 0); }; },
+      add_advisor_role: v => { const id = get(v, 'character', ''), role = get(v, 'advisor', []), text = role.map(source).join(' '), token = get(role, 'idea_token', `${id}_${get(role, 'slot', '')}`); return (c) => { const x = here(c); x.men[id] = 1; x.roles[token] = [id, text]; held.clear(); if (get(v, 'activate') === 'yes') addIdea(landlord(c), token); }; },
+      remove_advisor_role: v => { const id = get(v, 'character', ''), slot = get(v, 'slot', ''); return (c) => { const x = here(c); for (const i of rolesOf(x, id, slot)) { dropIdea(landlord(c), i.id); x.roles[i.id] = 0; } }; },
+      activate_advisor: v => (c) => { const i = advisor(v, c); if (i) { here(c).men[i.person] = 1; addIdea(landlord(c), i.id); } else problem(T('Danışman bulunamadı: {0}', isList(v) ? get(v, 'character', '') : v)); },
+      deactivate_advisor: v => (c) => { const i = advisor(v, c); if (i) dropIdea(landlord(c), i.id); },
+      set_power_balance: v => (c) => {
+        const id = get(v, 'id', ''), b = bops.get(id);
+        if (!b) { problem(T('Güç dengesi bulunamadı: {0}', id)); return; }
+        const old = here(c).bop[id], at = find(v, 'set_value') ? valueOf(number(get(v, 'set_value')), c) || 0 : old && get(v, 'set_default') !== 'yes' ? old.v : b.start;
+        here(c).bop[id] = { v: clamp(at, -1, 1), l: get(v, 'left_side', old ? old.l : b.left), r: get(v, 'right_side', old ? old.r : b.right), m: old ? old.m : {} };
+        touch(landlord(c));
+      },
+      remove_power_balance: v => (c) => { delete here(c).bop[isList(v) ? get(v, 'id', '') : v]; touch(landlord(c)); },
+      add_power_balance_value: v => { const id = get(v, 'id', ''), n = number(get(v, 'value', '0')); return (c) => { const b = here(c).bop[id]; if (b) setBalance(landlord(c), id, b.v + (valueOf(n, c) || 0)); }; },
+      add_power_balance_modifier: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; if (b) { b.m[get(v, 'modifier', '')] = 1; touch(landlord(c)); } },
+      remove_power_balance_modifier: v => (c) => { const b = here(c).bop[get(v, 'id', '')]; if (b) { delete b.m[get(v, 'modifier', '')]; touch(landlord(c)); } },
+      remove_all_power_balance_modifiers: v => (c) => { const b = here(c).bop[isList(v) ? get(v, 'id', '') : v]; if (b) { b.m = {}; touch(landlord(c)); } },
       add_building_construction: v => c => build(c, v), remove_building: v => c => build(c, v, -1),
       add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); factories.clear(); },
       add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) s.slots += valueOf(n, c); }; },
@@ -1127,7 +1221,7 @@
         allow: allow ? conditions(allow.v) : null,
         ai: (f.ai || '').trim() ? weight(parse(f.ai), 1) : weight(f.aiWillDo === undefined || f.aiWillDo === '' ? undefined : String(f.aiWillDo), 1),
         reward: effects(parse(f.reward)), select: select ? effects(select.v) : nothing, skipped: skip ? effects(skip.v) : nothing,
-        cancels: get(extra, 'cancel_if_invalid') !== 'no', goesOn: get(extra, 'continue_if_invalid') === 'yes', source: f, extra,
+        children: [], cancels: get(extra, 'cancel_if_invalid') !== 'no', goesOn: get(extra, 'continue_if_invalid') === 'yes', source: f, extra,
       };
       if (!byId.has(f.id)) byId.set(f.id, item);
       return item;
@@ -1135,6 +1229,7 @@
     for (const f of focuses) {
       f.parents = f.groups.map(g => g.map(id => byId.get(id)).filter(Boolean)).filter(g => g.length);
       f.rivals = f.mutually.map(id => byId.get(id)).filter(Boolean);
+      for (const p of f.parents.flat()) p.children.push(f);
     }
     for (const f of focuses) for (const r of f.rivals) if (!r.rivals.includes(f)) r.rivals.push(f);  // the game reads one-sided ones like this too
     const skippable = focuses.some(f => f.bypass && f.autoBypass);
@@ -1156,11 +1251,15 @@
     // Focuses that could be started or skipped now, conditions aside. Most days nothing changes here.
     let frontier = null;
     function reachable() {
-      if (!frontier) {
-        const done = country(tag).done;
-        frontier = focuses.filter(f => !done[f.id] && !W.hid[f.id] && parentsDone(f, done) && !excluded(f, done));
-      }
+      if (!frontier) { const { done } = country(tag); frontier = focuses.filter(f => startable(f, done)); }
       return frontier;
+    }
+    const startable = (f, done) => !done[f.id] && !W.hid[f.id] && parentsDone(f, done) && !excluded(f, done);
+    // After a focus only what hangs below it can be new.
+    function advanceFrontier(f) {
+      if (!frontier) return;
+      const { done } = country(tag);
+      frontier = [...new Set([...frontier, ...f.children])].filter(x => startable(x, done)).sort((a, b) => a.i - b.i);
     }
     const parentsDone = (f, done) => f.parents.every(g => g.some(p => done[p.id])) || Boolean(W.open[f.id]);
     const excluded = (f, done) => f.rivals.some(r => done[r.id]);
@@ -1203,7 +1302,7 @@
       if (W.focus && W.focus.id === f.id) W.focus = null;
       if (how === 'bypassed') { W.byp[f.id] = 1; f.skipped(self()); } else f.reward(self());
       c.done[f.id] = W.day || 1;
-      frontier = null;
+      advanceFrontier(f);
       W.last = f.id;
       note(how, how === 'bypassed' ? T('Odak atlandı: {0}', plain(f.title)) : T('Odak bitti: {0}', plain(f.title)), { id: f.id });
       stops.push({ kind: 'focus', id: f.id, how });
@@ -1251,10 +1350,10 @@
     }
     const isMission = (d) => d.limit !== null;
     function decisionState(d) {
-      const c = at(d);
       if (W.dec[d.id] !== undefined) return 'running';
       if (W.mis[d.id] !== undefined) return 'mission';
       if ((d.once && W.taken[d.id]) || (W.wait[d.id] || 0) > W.day) return 'waiting';
+      const c = at(d);
       if (d.catShown(c) === false || d.shown(c) === false || d.targetReady(c) === false) return 'hidden';
       if (isMission(d) && !d.selectable) return 'hidden';
       const r = d.ready(c);
@@ -1275,7 +1374,7 @@
       W.taken[id] = (W.taken[id] || 0) + 1;
       note('decision', T('Karar: {0}', plain(decisionName(d))), { id });
       const days = d.lasts === null ? 0 : valueOf(d.lasts, c);
-      if (d.lasts !== null) { W.dec[id] = days < 0 ? 1e9 : W.day + days; touch(tag); }
+      if (d.lasts !== null) { W.dec[id] = days < 0 ? 1e9 : W.day + days; if (d.numbers.length) touch(tag); }
       d.run(c);
       if (d.lasts === null) rest(d);
       return true;
@@ -1285,7 +1384,7 @@
       const d = decisions.get(id);
       if (!d || W.dec[id] === undefined) return;
       delete W.dec[id];
-      touch(tag);
+      if (d.numbers.length) touch(tag);
       rest(d);
       if (normally) { note('decision', T('Karar bitti: {0}', plain(decisionName(d)))); d.end(at(d)); }
     }
@@ -1293,11 +1392,485 @@
       const d = decisions.get(id);
       if (!d || W.mis[id] !== undefined) return;
       W.mis[id] = W.day + (valueOf(d.limit, at(d)) || 0);
-      touch(tag);
       note('mission', T('Görev başladı: {0}', plain(decisionName(d))), { id });
       stops.push({ kind: 'mission', id });
     }
     const decisionName = (d) => fill(loc[d.key] || d.key, at(d));
+
+    /* ----- laws, advisors and designers */
+
+    // The places of a government. The mod's own list of categories changes or extends these.
+    const seats = new Map();
+    const seat = (id, group) => { let s = seats.get(id); if (!s) seats.set(id, s = { id, group, n: 0, cost: 150, removal: 0 }); return s; };
+    for (const id of ['mobilization_laws', 'economy', 'trade_laws']) Object.assign(seat(id, 'laws'), { n: 1, removal: -1 });
+    for (const [group, ...ids] of [['political_advisor', 'political_advisor', 'political_advisor', 'political_advisor'], ['military_staff', 'theorist', 'army_chief', 'navy_chief', 'air_chief', 'high_command', 'high_command', 'high_command'],
+      ['research_production', 'tank_manufacturer', 'naval_manufacturer', 'aircraft_manufacturer', 'materiel_manufacturer', 'industrial_concern']]) for (const id of ids) seat(id, group).n++;
+    for (const [group, body] of Object.entries(play.ideaTags || {})) {
+      const ast = parse(body), named = [...all(ast, 'slot'), ...all(ast, 'character_slot')].map(e => e.v);
+      for (const id of new Set(named)) {
+        const s = Object.assign(seat(id, group), { group, n: named.filter(x => x === id).length });
+        if (find(ast, 'cost')) s.cost = Number(get(ast, 'cost')) || 0;
+        if (find(ast, 'removal_cost')) s.removal = Number(get(ast, 'removal_cost')) || 0;
+        if (get(ast, 'hidden') === 'yes') s.hidden = true;
+      }
+    }
+
+    const personName = (id) => { const n = get(parse(play.characters[id] || ''), 'name', id); return text(n) || n; };
+    // Everything a country can have as an idea: spirits, laws, designers and people in office.
+    function makeIdea(id, cat, ast, more = {}) {
+      const place = seats.get(cat), traits = words(get(ast, 'traits', [])).filter(t => typeof t === 'string');
+      const job = Boolean(place) || Boolean(more.law) || Boolean(more.designer);
+      if (job && !place) seat(cat, more.law ? 'laws' : 'research_production').n = 1;
+      return {
+        id, cat, ast, traits, job, law: false, person: '', ...more,
+        numbers: [...inBlocks(ast), ...traits.flatMap(t => (play.traits[t] === undefined ? [] : traitNumbers(t)))],
+        start: effects(get(ast, 'on_add', [])), end: effects(get(ast, 'on_remove', [])), leaves: find(ast, 'cancel') ? conditions(get(ast, 'cancel', [])) : null,
+        ...(job ? {
+          allowed: conditions(get(ast, 'allowed', [])), shown: conditions(get(ast, 'visible', [])), ready: conditions(get(ast, 'available', [])), ai: weight(get(ast, 'ai_will_do', undefined), 1),
+          cost: number(get(ast, 'cost', String(seats.get(cat).cost))), removal: Number(get(ast, 'removal_cost', String(seats.get(cat).removal))) || 0, stays: get(ast, 'can_be_fired') === 'no',
+        } : {}),
+      };
+    }
+    const ideas = new Map(), people = new Map();
+    for (const [id, i] of Object.entries(play.ideas || {})) ideas.set(id, makeIdea(id, i.cat, parse(i.body), { law: i.law, ...(i.designer ? { designer: true } : {}) }));
+    const roleOf = (person, ast) => makeIdea(get(ast, 'idea_token', `${person}_${get(ast, 'slot', '')}`), get(ast, 'slot', 'political_advisor'), ast, { person, name: personName(person), role: true });
+    for (const [person, body] of Object.entries(play.characters || {})) for (const e of all(parse(body), 'advisor')) {
+      const i = roleOf(person, e.v);
+      ideas.set(i.id, i);
+      people.set(i.id, i);
+    }
+    const jobs = [...ideas.values()].filter(i => i.job);
+    // Roles that a script gave somebody are part of the saved game, so they are found by their text.
+    const given = new Map();
+    function ideaOf(id) {
+      const known = ideas.get(id);
+      if (known) return known;
+      for (const t in W ? W.c : {}) {
+        const r = W.c[t].roles[id];
+        if (!r) continue;
+        const key = `${r[0]}|${r[1]}`;
+        if (!given.has(key)) given.set(key, roleOf(r[0], parse(r[1])));
+        return given.get(key);
+      }
+      return undefined;
+    }
+    const holders = (c, cat) => Object.keys(c.ideas).filter(id => { const i = ideaOf(id); return i && i.job && i.cat === cat; });
+    function heldIn(c, cat) {
+      if (c !== W.c[tag]) return holders(c, cat);
+      let list = held.get(cat);
+      if (!list) held.set(cat, list = holders(c, cat));
+      return list;
+    }
+    const inCountry = (c, i) => !i.role || (c.men[i.person] === 1 && c.roles[i.id] !== 0);
+    // `allowed` is read once, when the game starts.
+    let allowedJobs = null;
+    function candidates(cat) {
+      const c = country(tag);
+      if (!allowedJobs) {
+        const x = self();
+        allowedJobs = new Map();
+        for (const i of jobs) if (i.allowed(x) !== false) (allowedJobs.get(i.cat) || allowedJobs.set(i.cat, []).get(i.cat)).push(i);
+      }
+      const list = (allowedJobs.get(cat) || NONE).filter(i => inCountry(c, i));
+      for (const id in c.roles) if (c.roles[id] && !ideas.has(id)) { const i = ideaOf(id); if (i.cat === cat) list.push(i); }
+      return list;
+    }
+    let person = '';  // whose requirements are being read
+    const about = (i, read, x) => { const old = person; person = i.person; try { return read(x); } finally { person = old; } };
+    const jobCost = (i, x = self()) => Math.max(0, Math.round((valueOf(i.cost, x) || 0) * Math.max(0, 1 + mod(tag, `${i.cat}_cost_factor`) + (i.role ? mod(tag, `${get(i.ast, 'ledger', 'civilian')}_advisor_cost_factor`) : 0))));
+    // held, hidden, open, unsure, blocked (a requirement), poor (too little political power)
+    function jobState(i, x = self()) {
+      const c = country(tag);
+      if (i.id in c.ideas) return 'held';
+      if (about(i, i.shown, x) === false) return 'hidden';
+      const r = about(i, i.ready, x);
+      return r === false ? 'blocked' : jobCost(i, x) > c.pp ? 'poor' : r === null ? 'unsure' : 'open';
+    }
+    function appoint(id, instead) {
+      const i = ideaOf(id), c = country(tag);
+      if (!i || !i.job || !['open', 'unsure'].includes(jobState(i))) return false;
+      const held = heldIn(c, i.cat), out = i.law ? null : held.length >= (seats.get(i.cat) || { n: 1 }).n ? instead : null;
+      if (out === undefined || (out && (!held.includes(out) || !dismiss(out)))) return false;
+      c.pp -= jobCost(i);
+      W.hist2.push([W.day, 'i', id]);
+      addIdea(tag, id);
+      note('hire', i.law ? T('Yasa değişti: {0}', plain(ideaName(id))) : T('Göreve geldi: {0}', plain(ideaName(id))), { idea: id });
+      return true;
+    }
+    const canLeave = (i) => !i.law && !i.stays && i.removal >= 0 && i.removal <= country(tag).pp;
+    function dismiss(id) {
+      const i = ideaOf(id), c = country(tag);
+      if (!i || !(id in c.ideas) || !canLeave(i)) return false;
+      c.pp -= i.removal;
+      dropIdea(tag, id);
+      note('hire', T('Görevden ayrıldı: {0}', plain(ideaName(id))), { idea: id });
+      return true;
+    }
+    function startLaws() {
+      const x = self(), c = country(tag);
+      for (const cat of new Set(jobs.filter(i => i.law).map(i => i.cat))) {
+        if (heldIn(c, cat).length) continue;
+        const first = candidates(cat).find(i => get(i.ast, 'default') === 'yes' && i.ready(x) !== false);
+        if (first) addIdea(tag, first.id);
+      }
+    }
+    // Once a week the computer looks for the best law or person it can pay.
+    function govern() {
+      const c = country(tag), x = self();
+      let best = null, top = 0;
+      for (const [cat, s] of seats) {
+        if (s.hidden) continue;
+        const held = heldIn(c, cat), law = held.length && ideaOf(held[0]).law;
+        if (!law && held.length >= s.n) continue;
+        const now = law ? ideaOf(held[0]).ai(x) : 0;
+        for (const i of candidates(cat)) {
+          if (jobCost(i, x) > c.pp || jobState(i, x) !== 'open') continue;  // the price first: conditions take longer
+          const w = i.ai(x);
+          if (w <= now) continue;
+          const roll = random() * w;
+          if (roll > top) { top = roll; best = i; }
+        }
+      }
+      if (best) appoint(best.id);
+    }
+
+    /* ----- economy: consumer goods, construction, resources */
+
+    // Used where the game's own files are not there to be read. cost: production needed for one level, max: levels in a state
+    const YARD = {
+      industrial_complex: { cost: 10800, shared: 1, fast: 1 }, arms_factory: { cost: 7200, shared: 1, fast: 1 }, dockyard: { cost: 6400, shared: 1, fast: 1 }, synthetic_refinery: { cost: 14500, shared: 1, max: 3, fast: 1 }, fuel_silo: { cost: 5000, shared: 1, fast: 1 },
+      infrastructure: { cost: 6000, max: 5 }, air_base: { cost: 1250, max: 10, fast: 1 }, anti_air_building: { cost: 2500, max: 5, fast: 1 }, radar_station: { cost: 3375, max: 6, fast: 1 }, nuclear_reactor: { cost: 30000, max: 1, fast: 1 },
+    };
+    const yards = new Map(Object.entries(YARD));
+    for (const [id, body] of Object.entries(play.buildings || {})) {
+      const ast = parse(body), cap = get(ast, 'level_cap', []), cost = Number(get(ast, 'base_cost', '0'));
+      if (!cost) continue;
+      const province = Boolean(find(cap, 'province_max')) || get(ast, 'provincial') === 'yes';
+      if (province) { yards.delete(id); continue; }  // a place on the map is needed
+      yards.set(id, {
+        cost, more: Number(get(ast, 'per_level_extra_cost', '0')) || 0, shared: get(cap, 'shares_slots', get(ast, 'shares_slots')) === 'yes' ? 1 : 0,
+        max: Number(get(cap, 'state_max', get(ast, 'max_level', '0'))) || 0, fast: get(ast, 'infrastructure_construction_effect') === 'yes' ? 1 : 0,
+      });
+    }
+    const PER_FACTORY = 5, PER_PROJECT = 15;  // production of a civilian factory in a day, factories on one building
+
+    // Newer laws set a share that factors change; older ones and most mods add up the factors themselves.
+    function consumerGoods(t) {
+      const m = modifiersOf(t), f = factoriesOf(t), base = m.consumer_goods_expected_value || 0;
+      const part = clamp(base ? base * m.goods : m.consumer_goods_factor || 0, 0, 1);
+      return { share: part, factories: Math.min(f.civ, Math.floor((f.civ + f.mil) * part + 1e-9)) };
+    }
+    const spareFactories = (t) => Math.max(0, factoriesOf(t).civ - consumerGoods(t).factories);
+    const slotsOf = (s) => Math.floor(s.slots * (1 + mod(tag, 'global_building_slots_factor')) + mod(tag, 'global_building_slots'));
+    const usedSlots = (s) => { let n = 0; for (const [k, y] of yards) if (y.shared) n += s.b[k] || 0; return n; };
+    const queued = (id, b, shared) => { let n = 0; for (const q of country(tag).que) if (q.s === id && (shared ? (yards.get(q.b) || {}).shared : q.b === b)) n += q.n; return n; };
+    // How many more levels of a building fit into a state, with what is already in the queue.
+    function room(b, id) {
+      const y = yards.get(b), s = stateOf(id);
+      if (!y || !s || s.owner !== tag) return 0;
+      const own = y.max ? y.max - (s.b[b] || 0) - queued(id, b) : 99;
+      return Math.max(0, Math.min(own, y.shared ? slotsOf(s) - usedSlots(s) - queued(id, b, true) : 99));
+    }
+    const buildCost = (b, id) => { const y = yards.get(b), s = stateOf(id); return y.cost + (y.more || 0) * ((s && s.b[b]) || 0); };
+    const buildSpeed = (b, id) => PER_FACTORY * Math.max(0.1, 1 + mod(tag, 'production_speed_buildings_factor') + mod(tag, `production_speed_${b}_factor`)) * (1 + (yards.get(b).fast ? 0.2 * ((stateOf(id) || { b: {} }).b.infrastructure || 0) : 0));
+    function order(b, id, n = 1) {
+      const fits = Math.min(n, room(b, id)), { que } = country(tag), last = que.find(q => q.b === b && q.s === id);
+      if (fits <= 0) return 0;
+      if (last) last.n += fits; else que.push({ b, s: id, n: fits, p: 0 });
+      return fits;
+    }
+    function construct(c) {
+      let left = spareFactories(tag);
+      for (let i = 0; i < c.que.length && left > 0; i++) {
+        const q = c.que[i], n = Math.min(left, PER_PROJECT), s = stateOf(q.s);
+        if (!s || s.owner !== tag || !yards.has(q.b)) { c.que.splice(i--, 1); continue; }
+        left -= n;
+        q.p += n * buildSpeed(q.b, q.s);
+        const cost = buildCost(q.b, q.s);
+        if (q.p < cost) continue;
+        q.p -= cost;
+        const w = writeState(q.s);
+        w.b[q.b] = (w.b[q.b] || 0) + 1;
+        note('build', T('Yapıldı: {0} ({1})', buildingName(q.b), plain(stateName(q.s))));
+        if (--q.n <= 0) c.que.splice(i--, 1);
+      }
+    }
+    // Civilian factories first, arms from 1938 on or in a war; roads where nothing else fits.
+    function planBuilding() {
+      const c = country(tag), own = ownedBy(tag);
+      if (c.que.length >= Math.ceil(spareFactories(tag) / PER_PROJECT) || !own.length) return;
+      const wanted = [W.day >= ARMS_FROM || c.wars.length ? 'arms_factory' : 'industrial_complex', 'infrastructure'];
+      for (const b of wanted) {
+        let best = null, top = -1;
+        for (const id of own) {
+          if (room(b, id) < 1) continue;
+          const s = stateOf(id), score = (s.cores.includes(tag) ? 100 : 0) + (b === 'infrastructure' ? -(s.b.infrastructure || 0) * 10 + s.slots : (s.b.infrastructure || 0) * 10 + Math.min(9, slotsOf(s) - usedSlots(s)));
+          if (score > top) { top = score; best = id; }
+        }
+        if (best !== null) { order(b, best); return; }
+      }
+    }
+    const ARMS_FROM = dayOf('1938.1.1');
+
+    const resourceNames = [...new Set([...(play.resources || []), ...(play.states || []).flatMap(s => Object.keys(s.r || {}))])];
+    function resourcesOf(t) {
+      const sum = {}, c = country(t), m = 1 + mod(t, 'local_resources_factor');
+      for (const id of ownedBy(t)) { const { r } = stateOf(id); for (const k in r) sum[k] = (sum[k] || 0) + r[k]; }
+      for (const k in sum) sum[k] = Math.floor(sum[k] * Math.max(0, m + mod(t, `local_resources_${k}_factor`)));
+      for (const k in c.res) sum[k] = (sum[k] || 0) + c.res[k];
+      return sum;
+    }
+
+    /* ----- research */
+
+    const TECH_DAYS = 100, SAVED_DAYS = 30;  // days for a cost of 1 at normal speed; days an empty slot saves
+    const techs = new Map(Object.entries(play.techs || {}));
+    const before = new Map();
+    for (const [id, t] of techs) for (const to of t.to || []) (before.get(to) || before.set(to, []).get(to)).push(id);
+    const techAllowed = once(id => { const t = techs.get(id); return conditions([...parse(t.allow || ''), ...parse(t.allow_branch || '')]); });
+    const yearNow = () => W.day / 365;
+    const techAhead = (t) => Math.max(0, (t.year || 0) - yearNow());
+    const techList = [...techs].map(([id, t], at) => ({ id, at, from: before.get(id) || null, needs: t.needs || NONE, xor: t.xor || NONE })), techAt = new Map(techList.map(t => [t.id, t]));
+    const waiting = new Map();  // technology -> those that wait for it
+    for (const t of techList) for (const p of new Set([...(t.from || []), ...t.needs])) (waiting.get(p) || waiting.set(p, []).get(p)).push(t);
+    const within = (t, tech) => !tech[t.id] && (!t.from || t.from.some(p => tech[p])) && t.needs.every(p => tech[p]) && !t.xor.some(p => tech[p]);
+    // One more is known: only what waited for it can be new.
+    function addTech(t, id) {
+      const { tech } = country(t);
+      if (tech[id]) return;
+      tech[id] = 1;
+      if (techSums.has(t)) countTech(techSums.get(t), id);
+      touch(t);
+      if (t !== tag || !techFrontier) return;
+      const next = new Set(techFrontier);
+      for (const w of waiting.get(id) || NONE) next.add(w.id);
+      techFrontier = [...next].map(k => techAt.get(k)).filter(w => within(w, tech)).sort((a, b) => a.at - b.at).map(w => w.id);
+    }
+    function researchable(x = self()) {
+      const { tech, lab } = country(tag);
+      if (!techFrontier) techFrontier = techList.filter(t => within(t, tech)).map(t => t.id);
+      return techFrontier.filter(id => !lab.some(l => l.t === id) && techAllowed(id)(x) !== false);
+    }
+    const bonusFor = (id) => {
+      if (!country(tag).bon.length) return null;
+      const t = techs.get(id), cats = t.cats || [];
+      let best = null;
+      for (const b of country(tag).bon) if ((b.techs.includes(id) || b.cats.some(x => cats.includes(x) || x === t.folder)) && (!best || b.b + b.a > best.b + best.a)) best = b;
+      return best;
+    };
+    const techKeys = new Map([...techs.values()].map(t => [t, (t.cats || []).map(x => `research@${x}`)]));
+    const speeds = new Map();
+    let speedsOf = null;
+    function techSpeed(t, bonus = 0) {
+      const m = modifiersOf(tag);
+      if (m !== speedsOf) { speedsOf = m; speeds.clear(); }  // new modifiers are a new object
+      let base = speeds.get(t);
+      if (base === undefined) {
+        base = 0;
+        for (const k of techKeys.get(t)) base += m[k] || 0;
+        speeds.set(t, base += 1 + (m.research_speed_factor || 0));
+      }
+      return Math.max(0.1, base + bonus);
+    }
+    const techNeed = (t) => (t.cost || 1) * TECH_DAYS;
+    // Every year ahead of its time makes a technology 200 % slower; the penalty shrinks as time goes by.
+    const techStep = (t, slot) => techSpeed(t, slot.b) / (1 + 2 * Math.max(0, techAhead(t) - (slot.a || 0)));
+    // Counting stops at `enough` days.
+    function techDays(id, slot = {}, enough = 5000) {
+      const t = techs.get(id);
+      let left = techNeed(t) - (slot.p || 0) - (slot.f || 0), days = 0, ahead = Math.max(0, techAhead(t) - (slot.a || 0));
+      const speed = techSpeed(t, slot.b || 0);
+      while (left > 0 && days < enough) {
+        if (ahead <= 0) return days + Math.ceil(left / speed - 1e-9);
+        left -= speed / (1 + 2 * ahead); ahead -= 1 / 365; days++;
+      }
+      return days;
+    }
+    function fillLab() { const c = country(tag); while (c.lab.length < c.slots) c.lab.push({ t: '', f: 0 }); if (c.lab.length > c.slots) c.lab.length = Math.max(0, c.slots); return c.lab; }
+    function research(id, at) {
+      const lab = fillLab(), slot = at === undefined ? lab.find(l => !l.t) : lab[at];
+      if (!slot || !techs.has(id) || !researchable().includes(id)) return false;
+      const b = bonusFor(id), { bon } = country(tag);
+      if (slot.t) stopResearch(lab.indexOf(slot));
+      const free = lab[lab.indexOf(slot)].f || 0;
+      if (b && --b.n <= 0) bon.splice(bon.indexOf(b), 1);
+      lab[lab.indexOf(slot)] = { t: id, p: free * techSpeed(techs.get(id), b ? b.b : 0), b: b ? b.b : 0, a: b ? b.a : 0, f: 0 };
+      return true;
+    }
+    function stopResearch(at) { const { lab } = country(tag); if (lab[at]) lab[at] = { t: '', f: 0 }; }
+    function learn(t, id) {
+      const x = techs.get(id);
+      addTech(t, id);
+      for (const s of (x && x.subs) || []) addTech(t, s);
+      if (x && x.on_research_complete) effects(parse(x.on_research_complete))(self(t));
+    }
+    function studyDay() {
+      for (const [i, slot] of fillLab().entries()) {
+        if (!slot.t) { slot.f = Math.min(SAVED_DAYS, (slot.f || 0) + 1); continue; }
+        const t = techs.get(slot.t);
+        slot.p += techStep(t, slot);
+        if (slot.p < techNeed(t) - 1e-9) continue;
+        country(tag).lab[i] = { t: '', f: 0 };
+        learn(tag, slot.t);
+        note('tech', T('Araştırıldı: {0}', plain(text(slot.t) || slot.t)));
+        stops.push({ kind: 'tech', id: slot.t });
+      }
+    }
+    function planResearch() {
+      for (const slot of fillLab()) {
+        if (slot.t) continue;
+        const open = researchable();
+        if (!open.length) return;
+        let best = '', top = Infinity;
+        for (const id of open) { const b = bonusFor(id), luck = 0.8 + 0.4 * random(), days = techDays(id, b ? { b: b.b, a: b.a } : {}, Math.min(5000, top / luck + 1)) * luck; if (days < top) { top = days; best = id; } }
+        research(best);
+      }
+    }
+
+    /* ----- balance of power */
+
+    const staticNumbers = once(id => numbers(parse((play.statics || {})[id] || '')));
+    const bops = new Map();
+    for (const [id, body] of Object.entries(play.bops || {})) {
+      const ast = parse(body);
+      const range = (side) => (e) => ({ id: get(e.v, 'id', ''), side, min: Number(get(e.v, 'min', '0')), max: Number(get(e.v, 'max', '0')), numbers: inBlocks(e.v), ast: e.v, on: effects(get(e.v, 'on_activate', [])), off: effects(get(e.v, 'on_deactivate', [])) });
+      bops.set(id, {
+        id, start: Number(get(ast, 'initial_value', '0')) || 0, left: get(ast, 'left_side', ''), right: get(ast, 'right_side', ''), cat: get(ast, 'decision_category', ''),
+        sides: Object.fromEntries(all(ast, 'side').map(e => [get(e.v, 'id', ''), get(e.v, 'icon', '')])),
+        ranges: [...all(ast, 'range').map(range('')), ...all(ast, 'side').flatMap(s => all(s.v, 'range').map(range(get(s.v, 'id', ''))))].sort((a, b) => a.min - b.min),
+      });
+    }
+    const rangeOf = (id, v) => { const b = bops.get(id); return b && (b.ranges.find(r => v >= r.min && v < r.max) || (v >= 1 ? b.ranges[b.ranges.length - 1] : b.ranges[0])); };
+    function setBalance(t, id, v) {
+      const c = country(t), b = c.bop[id];
+      if (!b) return;
+      const old = rangeOf(id, b.v), now = rangeOf(id, v);
+      b.v = clamp(v, -1, 1);
+      if (old === now) return;
+      touch(t);
+      if (old) old.off(self(t));
+      if (now) { now.on(self(t)); if (t === tag) note('bop', T('Güç dengesi: {0}', plain(text(now.id) || now.id))); }
+    }
+
+    /* ----- windows that the mod adds itself (scripted GUI) */
+
+    // Interface files write their keys in any case.
+    const field = (ast, ...names) => { if (isList(ast)) for (const e of ast) if (names.includes(e.k.toLowerCase())) return e.v; return undefined; };
+    // A length as [share of the parent in percent, pixels].
+    function measure(v, size) {
+      if (typeof v !== 'string') return null;
+      if (v.includes('%')) return [parseFloat(v) || 0, 0];
+      const n = parseFloat(v) || 0;
+      return size && n < 0 ? [100, n] : [0, n];
+    }
+    const PARTS = { containerwindowtype: 'box', windowtype: 'box', icontype: 'icon', background: 'icon', instanttextboxtype: 'text', textboxtype: 'text', buttontype: 'button', guibuttontype: 'button', checkboxtype: 'button', gridboxtype: 'grid', listboxtype: 'grid', smoothlistboxtype: 'grid' };
+    const CLICKS = { left: ['click'], right: ['right_click'], shift: ['shift_click', 'click'], control: ['control_click', 'click'], alt: ['alt_click', 'click'] };
+    const isBar = (v) => /scrollbar/.test(v);
+    const pictures = play.pictures || {};
+
+    function makePart(kind, ast, g, level = 0) {
+      const name = field(ast, 'name') || '', at = field(ast, 'position'), size = field(ast, 'size');
+      const node = {
+        kind, name, x: measure(field(at, 'x')), y: measure(field(at, 'y')), w: measure(field(size, 'width', 'x') ?? field(ast, 'maxwidth'), true), h: measure(field(size, 'height', 'y') ?? field(ast, 'maxheight'), true),
+        at: String(field(ast, 'orientation') || 'upper_left').toLowerCase(), origo: String(field(ast, 'origo') || 'upper_left').toLowerCase(), middle: field(ast, 'centerposition') === 'yes', scale: Number(field(ast, 'scale')) || 1,
+        sprite: field(ast, 'spritetype', 'quadtexturesprite'), frame: Number(field(ast, 'frame')) || 1, text: field(ast, 'text', 'buttontext'), font: field(ast, 'font', 'buttonfont') || '', align: String(field(ast, 'format') || '').toLowerCase(), valign: String(field(ast, 'vertical_alignment') || '').toLowerCase(),
+        tip: field(ast, 'pdx_tooltip') || '', clip: field(ast, 'clipping') === 'yes', kids: [], shown: name ? g.test(`${name}_visible`) : null, ready: null, clicks: null, list: null, set: name ? g.properties[name] : undefined,
+      };
+      if (kind === 'button' || (name && g.effects[`${name}_click`])) {
+        node.ready = g.test(`${name}_click_enabled`);
+        node.clicks = Object.keys(CLICKS).filter(c => g.effects[`${name}_${CLICKS[c][0]}`]);
+      }
+      if (kind === 'grid') {
+        const l = g.lists[name], slot = field(ast, 'slotsize', 'slot_size'), wide = field(slot, 'width', 'x'), high = field(slot, 'height', 'y'), across = Number(field(ast, 'max_slots_horizontal'));
+        node.slot = [parseFloat(wide) || 0, parseFloat(high) || 0];
+        node.across = across || (node.w && node.w[1] && node.slot[0] ? Math.max(1, Math.floor(node.w[1] / node.slot[0])) : 1);
+        if (l && level < 4) {
+          const entry = (play.windows || {})[get(l, 'entry_container', '')];
+          node.list = { items: get(l, 'array', ''), value: get(l, 'value', 'v'), index: get(l, 'index', 'i'), into: get(l, 'change_scope') === 'yes', entry: entry === undefined ? null : makePart('box', parse(entry), g, level + 1) };
+          if (!node.list.entry) problem(T('Liste penceresi bulunamadı: {0}', get(l, 'entry_container', '')));
+        }
+      }
+      if (isList(ast)) for (const e of ast) {
+        const k = e.k.toLowerCase();
+        if (!isList(e.v)) continue;
+        if (PARTS[k]) node.kids.push(makePart(PARTS[k], e.v, g, level));
+        else if (k.endsWith('type') && !isBar(k)) g.skipped.add(e.k);
+        if (k === 'background') Object.assign(node.kids[node.kids.length - 1], { back: true });
+      }
+      return node;
+    }
+    const guis = new Map();
+    for (const [id, body] of Object.entries(play.guis || {})) {
+      const ast = parse(body), blocks = (k) => Object.fromEntries((get(ast, k, []) || []).filter(e => e.k && isList(e.v)).map(e => [e.k, e.v]));
+      const tests = blocks('triggers'), g = {
+        id, ast, window: get(ast, 'window_name', ''), context: get(ast, 'context_type', ''), shown: conditions(get(ast, 'visible', [])), tests, effects: blocks('effects'), properties: blocks('properties'), lists: blocks('dynamic_lists'), skipped: new Set(), root: null,
+        test: once(name => (tests[name] ? conditions(tests[name]) : null)),
+      };
+      guis.set(id, g);
+    }
+    const guiRoot = (g) => { if (!g.root) g.root = makePart('box', parse(play.windows[g.window]), g); return g.root; };
+    let live = null;  // the window being drawn: { g, parts: key -> [part, scope] }
+    const tipOf = (name, c) => {
+      const g = live && live.g;
+      if (!g) return '';
+      const flat = (list, level = 0) => list.flatMap(x => [`${'  '.repeat(level)}${x.t}`, ...flat(x.kids || [], level + 1)]);
+      if (g.effects[name]) return flat(describe(g.effects[name], c)).join('\n');
+      return g.tests[name] ? judge(g.tests[name], c).map(x => `${x.ok === false ? '\u2717' : x.ok ? '\u2713' : '?'} ${x.t}`).join('\n') : '';
+    };
+    const words2 = (key, c) => (key === undefined ? '' : loc[key] === undefined ? fill(String(key), c) : text(key, c));
+
+    function drawPart(node, c, path) {
+      if (node.shown && node.shown(c) === false) return null;
+      const key = `${path}/${node.name}`, out = { key, kind: node.kind, x: node.x, y: node.y, w: node.w, h: node.h, at: node.at, origo: node.origo, middle: node.middle, scale: node.scale, back: node.back, clip: node.clip };
+      let { sprite, frame } = node;
+      if (node.set) {
+        const s = node.set, own = (k) => { const v = get(s, k); return v === undefined ? undefined : valueOf(number(v), c) ?? undefined; };
+        const image = get(s, 'image');
+        if (image !== undefined) sprite = plain(fill(image, c)) || sprite;
+        frame = own('frame') ?? frame;
+        if (find(s, 'x')) out.x = [0, own('x') || 0];
+        if (find(s, 'y')) out.y = [0, own('y') || 0];
+      }
+      if (sprite) { out.pic = pictures[sprite] || null; out.sprite = sprite; out.frame = frame; }
+      const said = words2(node.text, c);
+      if (said) { out.text = said; out.font = node.font; out.align = node.align; out.valign = node.valign; }
+      if (node.clicks) { out.clicks = node.clicks; out.off = Boolean(node.ready && node.ready(c) === false); }
+      if (node.clicks || node.tip) { live.parts.set(key, [node, c]); out.tip = Boolean(node.tip) || Boolean(node.ready); }
+      if (node.list && node.list.entry) {
+        const l = node.list, at = place(l.items), items = at.read(c)[`${at.key}^`] || NONE;
+        Object.assign(out, { slot: node.slot, across: node.across });
+        out.kids = items.slice(0, 300).map((x, i) => {
+          const inner = l.into && scopeOf(x) !== undefined ? into(c, scopeOf(x)) : new Ctx(c.s, c.r, c.f, c.p, c.more);
+          inner.t = { ...c.t, [l.value]: x, [l.index]: i };
+          return drawPart(l.entry, inner, `${key}#${i}`);
+        }).filter(Boolean);
+        return out;
+      }
+      if (node.kids.length) out.kids = node.kids.map((k, i) => drawPart(k, c, k.name ? key : `${key}.${i}`)).filter(Boolean);
+      return out;
+    }
+    const scopeOf = (x) => (typeof x === 'number' ? (stateOf(x) ? x : undefined) : typeof x === 'string' && isTag(x) ? x : undefined);
+    function drawWindow(id) {
+      const g = guis.get(id);
+      if (!g || (play.windows || {})[g.window] === undefined || g.shown(self()) === false) return null;
+      live = { g, parts: new Map() };
+      return { id, root: drawPart(guiRoot(g), self(), ''), skipped: [...g.skipped] };
+    }
+    function clickWindow(id, key, how = 'left') {
+      if (!drawWindow(id)) return false;
+      const [node, c] = live.parts.get(key) || [], name = node && (CLICKS[how] || CLICKS.left).map(x => `${node.name}_${x}`).find(n => live.g.effects[n]);
+      if (!name || (node.ready && node.ready(c) === false)) return false;
+      W.hist2.push([W.day, 'w', `${id}|${key}`]);
+      effects(live.g.effects[name])(c);
+      return true;
+    }
+    // A window has no name of its own: its heading, or else the name of its script.
+    function windowName(g) {
+      let head;
+      const look = (n) => { if (head === undefined && n.kind === 'text' && n.text && /title|header|heading|caption/i.test(n.name)) head = n.text; if (head === undefined) n.kids.forEach(look); };
+      look(guiRoot(g));
+      return plain(words2(head, self())) || text(g.id) || g.id.replace(/_/g, ' ');
+    }
 
     /* ----- a day */
 
@@ -1331,6 +1904,15 @@
       for (const [g, key] of drifts) if (drift[key]) shiftSupport(me, g, drift[key]);
       if (W.day % 7 === 0) { me.st = clamp(me.st + (drift.stability_weekly || 0), 0, 1); me.ws = clamp(me.ws + (drift.war_support_weekly || 0), 0, 1); }
       if (W.day >= W.due) expire();
+      if (me.que.length) construct(me);
+      if (techs.size) studyDay();
+      for (const id in me.bop) { const step = (drift.power_balance_daily || 0) + (drift.power_balance_weekly || 0) / 7; if (step) setBalance(tag, id, me.bop[id].v + step); }
+      if (W.day % 7 === 3) {
+        for (const id in me.ideas) { const i = ideaOf(id); if (i && i.leaves && i.leaves(self()) === true) dropIdea(tag, id); }
+        if (W.ai || W.auto.gov) govern();
+        if (W.ai || W.auto.build) planBuilding();
+      }
+      if (techs.size && (W.ai || W.auto.tech)) planResearch();
 
       if (W.focus) {
         const f = byId.get(W.focus.id), ok = f.ready === yes || f.ready(self()) !== false;
@@ -1345,7 +1927,7 @@
         else if (W.day >= W.dec[id] || (d.endsWhen && d.endsWhen(c) === true)) endDecision(id);
       }
       for (const id in W.mis) {
-        const d = decisions.get(id), c = at(d), over = () => { delete W.mis[id]; touch(tag); };
+        const d = decisions.get(id), c = at(d), over = () => { delete W.mis[id]; };
         if (d.cancelsWhen && d.cancelsWhen(c) === true) { over(); d.stop(c); }
         else if (!d.selectable && d.goal && d.ready(c) === true) { over(); W.taken[id] = 1; rest(d); note('mission', T('Görev tamamlandı: {0}', plain(decisionName(d)))); d.run(c); }
         else if (W.day >= W.mis[id]) { over(); W.taken[id] = 1; rest(d); note('fail', T('Görev başarısız: {0}', plain(decisionName(d)))); d.fail(c); stops.push({ kind: 'fail', id }); }
@@ -1400,10 +1982,10 @@
       W = {
         v: 2, tag, day: start, start, hour: 0, gv: {}, seed: (o.seed ?? options.seed ?? 1) | 0, c: {}, s: {}, gf: {}, q: [], fired: {}, ask: [], threat: 0, focus: null, fac: {}, tgt: {},
         dec: {}, mis: {}, wait: {}, taken: {}, hid: {}, byp: {}, open: {}, as: { ...(o.assume || {}) }, dlc: true, hist: true, ai: Boolean(options.ai), due: 1e9, idle: 0, last: '',
-        logged: 0, hist2: [], running: false, quiet: true,
+        logged: 0, hist2: [], running: false, quiet: true, auto: { ...(o.auto || {}) },
       };
-      log.length = 0; owned = null; usable = null; frontier = null; stops = [];
-      modifiers.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
+      log.length = 0; owned = null; usable = null; allowedJobs = null; frontier = null; techFrontier = null; stops = [];
+      modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
@@ -1415,6 +1997,7 @@
       for (const e of dated.sort((a, b) => dayOf(a.k) - dayOf(b.k))) effects(e.v)(self());
       if (!me.gov) me.gov = ideologies.includes('neutrality') ? 'neutrality' : ideologies[0];
       if (!Object.keys(me.pop).length) me.pop[me.gov] = 100;
+      startLaws();
       W.running = true; W.quiet = Boolean(options.quiet);
       findHidden();
       onAction('on_startup');
@@ -1428,9 +2011,18 @@
       // The mod may have changed since: what it no longer contains cannot go on.
       if (W.focus && !byId.has(W.focus.id)) W.focus = null;
       for (const list of [W.dec, W.mis]) for (const id in list) if (!decisions.has(id)) delete list[id];
-      if (!W.gv) W.gv = {};
+      if (W.v < 2) {  // saved before there were advisors, buildings and research
+        Object.assign(W, { v: 2, gv: {}, auto: {} });
+        for (const t in W.c) {
+          const c = W.c[t];
+          Object.assign(c, newFields());
+          for (const k in c.v) if (k.startsWith('character@')) { c.men[k.slice(10)] = 1; delete c.v[k]; }
+        }
+      }
       W.ask = W.ask.filter(job => events.has(job.id));
-      owned = null; usable = null; frontier = null; modifiers.clear(); factories.clear(); unknown.clear(); stops = [];
+      owned = null; usable = null; allowedJobs = null; frontier = null; techFrontier = null; modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
+      for (const slot of country(tag).lab) if (slot.t && !techs.has(slot.t)) Object.assign(slot, { t: '', p: 0 });
+      for (const id in country(tag).bop) if (!bops.has(id)) delete country(tag).bop[id];
       if (log.length > W.logged) log.length = W.logged;
       return api;
     }
@@ -1458,14 +2050,14 @@
       political_power_gain: T('Günlük Politik Güç'), political_power_factor: T('Politik Güç kazancı'), stability_factor: T('İstikrar'), stability_weekly: T('Haftalık istikrar'),
       war_support_factor: T('Savaş Desteği'), war_support_weekly: T('Haftalık savaş desteği'), conscription: T('Askere alınabilir nüfus'), conscription_factor: T('Askere alma çarpanı'),
       production_speed_buildings_factor: T('İnşaat hızı'), industrial_capacity_factory: T('Fabrika üretimi'), industrial_capacity_dockyard: T('Tersane üretimi'),
-      consumer_goods_factor: T('Tüketim malları'), research_speed_factor: T('Araştırma hızı'), army_attack_factor: T('Ordu saldırısı'), army_defence_factor: T('Ordu savunması'),
+      consumer_goods_factor: T('Tüketim malları'), consumer_goods_expected_value: T('Tüketim malları'), min_export: T('Pazara çıkan kaynak'), global_building_slots_factor: T('Yapı alanı'), political_advisor_cost_factor: T('Siyasi danışman bedeli'), power_balance_daily: T('Günlük güç dengesi'), power_balance_weekly: T('Haftalık güç dengesi'), research_speed_factor: T('Araştırma hızı'), army_attack_factor: T('Ordu saldırısı'), army_defence_factor: T('Ordu savunması'),
       army_core_attack_factor: T('Kendi topraklarında saldırı'), army_core_defence_factor: T('Kendi topraklarında savunma'), army_morale_factor: T('Moral'), army_org_factor: T('Organizasyon'),
       training_time_factor: T('Eğitim süresi'), monthly_population: T('Aylık nüfus artışı'), command_power_gain: T('Günlük komuta gücü'), command_power_gain_mult: T('Komuta gücü kazancı'),
       production_factory_max_efficiency_factor: T('Üretim verimliliği üst sınırı'), local_resources_factor: T('Kaynak kazancı'), justify_war_goal_time: T('Savaş gerekçesi süresi'),
       ai_focus_defense_factor: '', experience_gain_army_factor: T('Kara tecrübesi kazancı'), army_speed_factor: T('Ordu hızı'), dig_in_speed_factor: T('Siper kazma hızı'),
     };
     // Some numbers are better when they fall.
-    const LOWER = /consumer_goods|_time|cost|justify|_drift$|attrition|penalty/;
+    const LOWER = /consumer_goods|_time|cost|justify|attrition|penalty/, NEUTRAL = /_drift$|^power_balance_|^min_export$/;
     function describeModifiers(body) {
       const out = [];
       for (const e of body || []) {
@@ -1476,11 +2068,13 @@
           || (/^production_speed_\w+_factor$/.test(e.k) && BUILDING_KEYS.has(e.k.slice(17, -7)) ? T('{0} yapım hızı', buildingName(e.k.slice(17, -7))) : /_drift$/.test(e.k) ? T('Günlük {0} desteği', ideologyName(e.k.slice(0, -6))) : e.k.replace(/_/g, ' '));
         if (!name) continue;
         const flat = /_gain$|_drift$|^max_|_slot|_range$/.test(e.k) || Math.abs(n) >= 5;
-        out.push(line(`${name}: ${flat ? signed(n) : share(n)}`, LOWER.test(e.k) ? (/_drift$/.test(e.k) ? '' : tone(-n)) : tone(n)));
+        out.push(line(`${name}: ${flat ? signed(n) : share(n)}`, NEUTRAL.test(e.k) ? '' : tone(LOWER.test(e.k) ? -n : n)));
       }
       return out;
     }
-    const describeIdea = (id) => { const idea = play.ideas[id]; return idea ? all(parse(idea.body), 'modifier').flatMap(e => describeModifiers(e.v)) : []; };
+    const describeTraits = (traits) => (traits || []).map(t => line(text(t) || t, '', play.traits[t] === undefined ? undefined : describeModifiers(parse(play.traits[t]))));
+    const describeResearch = (ast) => all(ast, 'research_bonus').flatMap(e => numbers(e.v)).map(([k, n]) => line(`${T('Araştırma')}, ${text(k) || k.replace(/_/g, ' ')}: ${share(n)}`, tone(n)));
+    const describeIdea = (id) => { const i = ideaOf(id); return i ? [...describeTraits(i.traits), ...all(i.ast, 'modifier').flatMap(e => describeModifiers(e.v)), ...describeResearch(i.ast)] : []; };
     const ideaLine = (label, id, kind) => { const kids = describeIdea(id); return line(`${label}: ${ideaName(id)}`, kind, kids.length ? kids : undefined); };
     const listNames = {
       every_: { state: T('Uyan her eyalet'), country: T('Uyan her ülke') }, random_: { state: T('Rastgele bir eyalet'), country: T('Rastgele bir ülke') },
@@ -1509,6 +2103,13 @@
       complete_national_focus: v => [line(T('Odak hemen biter: {0}', focusName(isList(v) ? get(v, 'focus', '') : v)), 'good')], unlock_national_focus: v => [line(T('Odak açılır: {0}', focusName(v)), 'good')],
       set_technology: v => v.filter(e => e.k && e.k !== 'popup').map(e => line(T('Teknoloji: {0}', text(e.k) || e.k), 'good')),
       add_tech_bonus: v => [line(`${T('Araştırma')}: ${text(get(v, 'name', '')) || words(get(v, 'category', '')).join(', ')} ${find(v, 'bonus') ? share(Number(get(v, 'bonus', '0'))) : ''} ×${get(v, 'uses', '1')}`, 'good')],
+      add_resource: v => { const n = constant(get(v, 'amount', '0')); return [line(`${resourceName(get(v, 'type', ''))}: ${signed(typeof n === 'number' ? n : 0)}`, typeof n === 'number' ? tone(n) : '')]; },
+      activate_advisor: (v, c) => { const i = advisor(v, c || self()), id = isList(v) ? get(v, 'character', '') : v; return [line(T('Göreve gelir: {0}', i ? ideaName(i.id) : text(id) || id), 'good', i ? describeIdea(i.id) : undefined)]; },
+      deactivate_advisor: (v, c) => { const i = advisor(v, c || self()), id = isList(v) ? get(v, 'character', '') : v; return [line(T('Görevden ayrılır: {0}', i ? ideaName(i.id) : text(id) || id))]; },
+      add_advisor_role: v => { const role = get(v, 'advisor', []), slot = get(role, 'slot', ''); return [line(T('{0} artık danışman olabilir: {1}', personName(get(v, 'character', '')), seatName(slot)), 'good', describeTraits(words(get(role, 'traits', []))))]; },
+      remove_advisor_role: v => [line(T('{0} artık danışman olamaz', personName(get(v, 'character', ''))))],
+      set_power_balance: v => [line(T('Güç dengesi başlar: {0}', text(get(v, 'id', '')) || get(v, 'id', '')))], remove_power_balance: v => { const id = isList(v) ? get(v, 'id', '') : v; return [line(T('Güç dengesi biter: {0}', text(id) || id))]; },
+      add_power_balance_value: v => { const n = constant(get(v, 'value', '0')), id = get(v, 'id', ''), b = country(tag).bop[id] || {}, d = bops.get(id) || {}, side = get(v, 'tooltip_side', n < 0 ? b.l || d.left : b.r || d.right) || id; return [line(`${text(side) || side}: ${typeof n === 'number' ? share(Math.abs(n)) : n}`)]; },
       add_equipment_to_stockpile: v => { const n = Number(get(v, 'amount', '0')); return [line(`${T('Teçhizat')}: ${big(n)} ${text(get(v, 'type', '')) || get(v, 'type', '')}`, tone(n))]; },
       add_opinion_modifier: (v, c) => [line(T('{0} ile ilişki: {1}', nameOf(get(v, 'target', ''), c), text(get(v, 'modifier', '')) || get(v, 'modifier', '')))],
       add_named_threat: v => [line(`${T('Dünya gerginliği')}: ${signed(Number(get(v, 'threat', '0')))}`, 'bad')], set_cosmetic_tag: v => [line(T('Yeni ülke adı: {0}', text(`${v}_${W ? country(tag).gov : ''}`) || text(v) || v))],
@@ -1582,6 +2183,9 @@
       tag: (v, c) => T('Ülke: {0}', nameOf(v, c)), original_tag: (v, c) => T('Ülke: {0}', nameOf(v, c)), owns_state: (v, c) => T('Sahip olduğu eyalet: {0}', nameOf(v, c)), controls_state: (v, c) => T('Kontrol ettiği eyalet: {0}', nameOf(v, c)), has_full_control_of_state: (v, c) => T('Kontrol ettiği eyalet: {0}', nameOf(v, c)),
       has_country_flag: v => `flag ${isList(v) ? get(v, 'flag', '') : v}`, has_global_flag: v => `global flag ${isList(v) ? get(v, 'flag', '') : v}`, has_tech: v => T('Teknoloji: {0}', words(v).map(x => text(x) || x).join(', ')), has_dlc: v => `DLC: ${v}`,
       has_country_leader: v => T('Lider: {0}', isList(v) ? words([v.find(e => ['name', 'character', 'ideology'].includes(e.k)) || { v: '?' }])[0] : v), custom_trigger_tooltip: (v, c) => text(get(v, 'tooltip', ''), c) || get(v, 'tooltip', ''),
+      power_balance_value: v => `${text(get(v, 'id', '')) || get(v, 'id', '')} ${SIGN[(find(v, 'value') || {}).op] || ''} ${T('%{0}', num(Number(get(v, 'value', '0')) * 100, 0))}`,
+      is_power_balance_in_range: v => `${text(get(v, 'id', '')) || get(v, 'id', '')} ${SIGN[(find(v, 'range') || {}).op] || ''} ${text(get(v, 'range', '')) || get(v, 'range', '')}`, has_power_balance: v => { const id = isList(v) ? get(v, 'id', '') : v; return text(id) || id; },
+      not_already_hired_except_as: () => T('Başka bir görevi yok'), num_of_available_civilian_factories: (v, c, op) => `${T('Boş sivil fabrika')} ${SIGN[op] || op} ${v}`,
       has_opinion: (v, c) => T('{0} ile ilişki: {1}', nameOf(get(v, 'target', ''), c), `${SIGN[(find(v, 'value') || {}).op] || ''} ${get(v, 'value', '')}`), has_decision: v => T('Karar: {0}', text(v) || v),
     };
     // One condition in words.
@@ -1590,6 +2194,10 @@
     }
     function explained(e, c) {
       const { k, v, op } = e;
+      if (k === 'check_variable' && isList(v)) {
+        const named2 = (x) => String(x).replace(/\^num$/, ` (${T('adet')})`), whole = get(v, 'var'), tests = whole === undefined ? v.filter(x => x.k && x.k !== 'tooltip') : [{ k: whole, op: SIGN[get(v, 'compare')] ? get(v, 'compare') : '>=', v: get(v, 'value', '0') }];
+        return tests.map(x => { const n = constant(x.v, c); return `${text(x.k) || named2(x.k)} ${SIGN[x.op] || x.op} ${typeof n === 'number' ? num(n) : named2(x.v)}`; }).join(', ');
+      }
       if (YES_NO[k]) return YES_NO[k][v === 'no' ? 1 : 0];
       if (LEVEL[k]) { const n = constant(v, c); return `${LEVEL[k][0]} ${SIGN[op] || op} ${typeof n === 'number' ? (LEVEL[k][1] === 100 ? T('%{0}', num(n * 100, 1)) : num(n)) : num(n)}`; }
       if (SAY[k]) return SAY[k](v, c, op);
@@ -1633,6 +2241,14 @@
 
     /* ----- what the page uses */
 
+    const portrait = (id) => { const p = get(parse(play.characters[id] || ''), 'portraits', []), set = [get(p, 'civilian', []), get(p, 'army', []), get(p, 'navy', [])]; for (const s of set) for (const size of ['small', 'large']) { const x = get(s, size); if (x) return x; } return ''; };
+    function jobView(i) {
+      const s = jobState(i);
+      return {
+        id: i.id, name: ideaName(i.id), desc: text(`${i.id}_desc`), cost: jobCost(i), state: s, law: i.law, person: i.person, picture: get(i.ast, 'picture', i.id), portrait: i.person ? portrait(i.person) : '', until: country(tag).ideas[i.id] || 0,
+        traits: i.traits.map(t => text(t) || t), lines: describeIdea(i.id), removal: i.removal, fixed: i.law || i.stays || i.removal < 0,
+      };
+    }
     const api = {
       tag, focuses, byId, decisions, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
@@ -1652,7 +2268,8 @@
         return {
           day: W.day, date: dateOf(W.day), pp: c.pp, power: pp, stability: stability(tag), warSupport: warSupport(tag), manpower: manpower(tag), xp: c.xp, command: c.cp, slots: c.slots,
           factories: factoriesOf(tag), gov: c.gov, pop: c.pop, leader: leaderOf(tag), name: countryName(tag), wars: c.wars, faction: c.fac, lord: c.lord, threat: W.threat,
-          ideas: Object.keys(c.ideas).map(id => ({ id, until: c.ideas[id], law: Boolean(play.ideas[id] && play.ideas[id].law), cat: play.ideas[id] ? play.ideas[id].cat : '', picture: play.ideas[id] ? get(parse(play.ideas[id].body), 'picture', id) : id })).filter(x => !play.ideas[x.id] || !/^hidden/.test(x.cat)),
+          idle: { civ: W.auto.build || W.ai ? 0 : Math.max(0, spareFactories(tag) - c.que.length * PER_PROJECT), lab: techs.size && !W.auto.tech && !W.ai ? c.slots - c.lab.reduce((n, l) => n + (l.t ? 1 : 0), 0) : 0 },
+          ideas: Object.keys(c.ideas).map(id => { const i = ideaOf(id); return { id, until: c.ideas[id], job: Boolean(i && i.job), cat: i ? i.cat : '', picture: i ? get(i.ast, 'picture', id) : id }; }).filter(x => !/^hidden/.test(x.cat)),
           focus: W.focus, flags: c.fl, globals: W.gf, variables: Object.fromEntries(Object.entries({ ...c.v, ...Object.fromEntries(Object.entries(W.gv).map(([k, x]) => [`global.${k}`, x])) }).map(([k, x]) => (isList(x) ? [k.slice(0, -1), `[${x.join(', ')}]`] : [k, x]))), states: ownedBy(tag).length,
         };
       },
@@ -1667,6 +2284,85 @@
         return out;
       },
       decisionDetails(id) { const d = decisions.get(id), c = at(d); return { needs: judge(get(d.ast, 'available', []), c), effects: describe(get(d.ast, 'complete_effect', []), c), after: describe(get(d.ast, 'remove_effect', []), c), fail: describe(get(d.ast, 'timeout_effect', []), c), modifiers: all(d.ast, 'modifier').flatMap(e => describeModifiers(e.v)) }; },
+      // The government: every group of places with who holds them. `offers` lists who could take one.
+      government() {
+        const c = country(tag), groups = new Map();
+        for (const s of seats.values()) {
+          if (s.hidden) continue;
+          const held = heldIn(c, s.id).map(id => jobView(ideaOf(id)));
+          if (!held.length && !candidates(s.id).length) continue;
+          (groups.get(s.group) || groups.set(s.group, []).get(s.group)).push({ id: s.id, name: seatName(s.id), n: Math.max(s.n, held.length), held });
+        }
+        return [...groups].map(([id, list]) => ({ id, name: seatName(id), seats: list }));
+      },
+      offers(cat) {
+        const order = { held: 0, open: 1, unsure: 1, poor: 2, blocked: 3 };
+        return candidates(cat).map(jobView).filter(i => i.state !== 'hidden').sort((a, b) => (order[a.state] - order[b.state]) || a.cost - b.cost);
+      },
+      jobNeeds: (id) => { const i = ideaOf(id); return i && i.job ? about(i, x => judge(get(i.ast, 'available', []), x), self()) : []; },
+      appoint, dismiss,
+      economy() {
+        const c = country(tag), f = factoriesOf(tag), goods = consumerGoods(tag), spare = spareFactories(tag), exported = clamp(mod(tag, 'min_export'), 0, 1);
+        let left = spare;
+        const all = resourcesOf(tag);
+        return {
+          ...f, goods, spare, busy: Math.min(spare, c.que.length * PER_PROJECT), auto: Boolean(W.auto.build), exported,
+          queue: c.que.map((q, i) => {
+            const n = Math.min(left, PER_PROJECT), cost = buildCost(q.b, q.s), rate = n * buildSpeed(q.b, q.s);
+            left -= n;
+            return { i, b: q.b, name: buildingName(q.b), state: stateName(q.s), n: q.n, share: clamp(q.p / cost, 0, 1), factories: n, days: rate ? Math.ceil((cost - q.p) / rate) : null };
+          }),
+          resources: [...new Set([...resourceNames, ...Object.keys(all)])].map(id => ({ id, name: resourceName(id), n: all[id] || 0 })),
+          speed: 1 + mod(tag, 'production_speed_buildings_factor'),
+        };
+      },
+      buildings: () => [...yards].map(([id, y]) => ({ id, name: buildingName(id), cost: y.cost })),
+      sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: Math.ceil(buildCost(b, id) / Math.max(1, Math.min(PER_PROJECT, spareFactories(tag)) * buildSpeed(b, id))) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
+      order, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
+      setAuto(what, on) { W.auto[what] = on; if (!on) return; if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); },
+      hasResearch: techs.size > 0,
+      research() {
+        const lab = fillLab(), c = country(tag);
+        return {
+          auto: Boolean(W.auto.tech), known: Object.keys(c.tech).filter(id => techs.has(id)).length, total: techs.size, speed: 1 + mod(tag, 'research_speed_factor'),
+          slots: lab.map((l, i) => (l.t ? { i, id: l.t, name: text(l.t) || l.t, share: clamp(l.p / techNeed(techs.get(l.t)), 0, 1), days: techDays(l.t, l) } : { i, id: '', saved: l.f || 0 })),
+          bonuses: c.bon.map(b => ({ name: plain(text(b.name)) || [...b.cats, ...b.techs].map(x => text(x) || x).join(', '), n: b.n, share: b.b, ahead: b.a })),
+        };
+      },
+      techOffers: () => researchable().map((id) => {
+        const t = techs.get(id), b = bonusFor(id);
+        return { id, name: text(id) || id, folder: text(t.folder || '') || (t.folder || '').replace(/_/g, ' '), year: t.year || 0, days: techDays(id, b ? { b: b.b, a: b.a } : {}), ahead: techAhead(t) > 0, bonus: b ? b.b : 0 };
+      }).sort((a, b) => a.folder.localeCompare(b.folder) || a.year - b.year || a.days - b.days),
+      techLines: (id) => { const t = techs.get(id) || {}; return [...describeModifiers(parse(t.mods || '')), ...((t.gives || []).length ? [line(T('Açar: {0}', t.gives.map(g => text(g) || g).join(', ')), 'good')] : []), ...describe(parse(t.on_research_complete || ''), self())]; },
+      startResearch: research, stopResearch,
+      windows() {
+        const x = self(), out = [];
+        for (const g of guis.values()) if ((play.windows || {})[g.window] !== undefined && g.shown(x) !== false) out.push({ id: g.id, name: windowName(g), context: g.context });
+        return out;
+      },
+      hasWindows: guis.size > 0, lostWindows: [...guis.values()].filter(g => (play.windows || {})[g.window] === undefined).map(g => g.window || g.id),
+      window: drawWindow, clickWindow,
+      windowTip(id, key) {
+        if (!drawWindow(id)) return [];
+        const [node, c] = live.parts.get(key) || [];
+        if (!node) return [];
+        const said = words2(node.tip || undefined, c), needs = live.g.tests[`${node.name}_click_enabled`];
+        // Why a button is off is always told, also where the mod's own tooltip keeps quiet about it.
+        const why = needs && !/[\u2713\u2717]/.test(said) && (!said || (node.ready && node.ready(c) === false)) ? judge(needs, c) : [];
+        return [...(said ? said.split(/\\n|\n/).map(t => ({ t })) : []), ...why];
+      },
+      windowOf: (cat) => get(parse((play.categories || {})[cat] || ''), 'scripted_gui', ''),
+      balances() {
+        const c = country(tag), m = modifiersOf(tag);
+        return Object.keys(c.bop).filter(id => bops.has(id)).map((id) => {
+          const b = c.bop[id], d = bops.get(id), now = rangeOf(id, b.v), side = (x) => ({ id: x, name: text(x) || x, icon: d.sides[x] || '' });
+          return {
+            id, name: text(id) || id, desc: text(`${id}_desc`), v: b.v, left: side(b.l), right: side(b.r), weekly: (m.power_balance_daily || 0) * 7 + (m.power_balance_weekly || 0), cat: d.cat,
+            ranges: d.ranges.map(r => ({ id: r.id, name: text(r.id) || r.id, min: r.min, max: r.max, on: r === now, lines: [...all(r.ast, 'modifier').flatMap(e => describeModifiers(e.v)), ...describe(get(r.ast, 'on_activate', []), self())] })),
+            extra: Object.keys(b.m).map(x => line(text(x) || x, '', describeModifiers(parse((play.statics || {})[x] || '')))),
+          };
+        });
+      },
       takeDecision, judge: (script) => judge(parse(script)), describe: (script) => describe(parse(script), self()), describeIdea, leaderTraits: (l) => ((l && l.traits) || []).map(t => ({ name: text(t) || t, lines: play.traits[t] ? describeModifiers(parse(play.traits[t])) : [] })),
       text, plain, ideaName, countryName, ideologyName, focusName, eventName, scopeName, exists, country,
       categoryName: (cat) => text(cat) || cat, categoryIcon: (cat) => { const i = get(parse((play.categories || {})[cat] || ''), 'icon', ''); return isList(i) ? '' : i; },

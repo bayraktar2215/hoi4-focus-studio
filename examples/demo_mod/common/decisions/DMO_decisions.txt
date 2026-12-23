@@ -1,4 +1,26 @@
 DMO_home_affairs = {
+	DMO_open_treasury = {
+		cost = 0
+		visible = { NOT = { has_country_flag = DMO_treasury_open } }
+		complete_effect = {
+			hidden_effect = { set_country_flag = DMO_treasury_open }
+			custom_effect_tooltip = DMO_open_treasury_tt
+		}
+		ai_will_do = { factor = 0 }
+	}
+
+	DMO_open_debate = {
+		cost = 25
+		days_re_enable = 45
+		complete_effect = {
+			add_power_balance_value = {
+				id = DMO_power_balance
+				value = -0.1
+			}
+		}
+		ai_will_do = { factor = 1 }
+	}
+
 	DMO_town_meetings = {
 		cost = 40
 		days_remove = 60

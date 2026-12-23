@@ -5,7 +5,7 @@
 Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event düzenleyicisi. Bilgisayarında küçük bir sunucu açar; telefon veya tabletten de bağlanıp ağacı sürükleyerek tasarlarsın.
 
 - Mod klasörünü ve git dallarını canlı okur; odakları, eventleri, `.dds` ikonları ve lider portrelerini gösterir
-- **Oyna** sekmesi: ağacını, eventlerini ve kararlarını oyunu açmadan gün gün oynatır
+- **Oyna** sekmesi: ağacını, eventlerini, kararlarını, danışmanlarını, ekonomisini ve modun kendi pencerelerini oyunu açmadan gün gün oynatır
 - Taslakları ayrı bir `drafts/` klasöründe tutar, **mod dosyalarına hiçbir zaman yazmaz**
 - VE/VEYA önkoşulları, dışlayıcılar, koşullar, ödüller, AI önceliği ve arama filtreleri
 - `.txt` ağaçlarını içe alır; `focus_tree`, `shared_focus` ve `joint_focus` olarak oyuna hazır `.txt` + `.yml` üretir
@@ -36,12 +36,16 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
 - Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
+- **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
+- **Ekonomi**: tüketim malları, inşaat sırası, kaynaklar ve bonuslarıyla araştırma.
+- **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
+- Atamaları, inşaatı ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
 - **Dünya** panelinde istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
 
-Hesaplanmayanlar: harita, çatışma, üretim, araştırma ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Birlik veya teçhizat veren etkiler yalnızca günlüğe yazılır. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Hesaplanmayanlar: harita, çatışma, teçhizat üretimi, ticaret, ikmal, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO), ittifak hedefleri ve diğer ülkelerin kendi oyunu. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Birlik veya teçhizat veren etkiler yalnızca günlüğe yazılır. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
-Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
+Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerleri, milli ruhlar, yasalar, danışmanlar, teknolojiler, yapılar, ideolojiler, metinler ve ikonlar. Bulunmazsa stüdyo yalnızca modunun içindekileri bilir.
 
 <details>
 <summary>Kullanılan kurallar</summary>
@@ -51,7 +55,11 @@ Oyun bulunursa onun dosyaları da okunur (bkz. `gamePath`): başlangıç değerl
 - İktidar partisinin desteği istikrara en çok %15 ekler. Savaş %20 düşürür.
 - `bypass`, odağı ödülsüz tamamlar. `cancel_if_invalid`, `continue_if_invalid` ve `allow_branch` uygulanır.
 - AI her odağın `ai_will_do` değerini rastgele bir sayıyla çarpar ve en yükseğini alır; son biten odağın devamı 1,5 kat sayılır.
-- Hafızadan yazıldı, oyunun güncel sürümüyle karşılaştırılmadı: `mean_time_to_happen` içeren eventler 20 günde bir denenir.
+- Hafızadan yazıldı, oyunun güncel sürümüyle karşılaştırılmadı:
+  - Sivil fabrika günde 5 üretim verir, bir yapıda en çok 15'i çalışır, altyapının her seviyesi inşaatı %20 hızlandırır. Oyunun dosyaları yoksa yapı maliyetleri de hafızadandır.
+  - Teknoloji 100 gün × `research_cost` sürer. Zamanından erken her yıl onu %200 yavaşlatır.
+  - Oyuncunun ülkesine, bir karar grubuna veya odak ekranına bağlı scripted GUI pencereleri çizilir. Animasyonlar ve `ai_` blokları atlanır.
+  - `mean_time_to_happen` içeren eventler 20 günde bir denenir.
 
 Kurallar `sim.js` içindedir. Oyunda farklı işleyen bir şey görürsen oyuna güven ve bir issue aç.
 

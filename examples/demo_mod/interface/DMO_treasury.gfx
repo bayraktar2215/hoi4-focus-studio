@@ -1,0 +1,35 @@
+spriteTypes = {
+	corneredTileSpriteType = {
+		name = "GFX_DMO_panel"
+		size = { x = 48 y = 48 }
+		texturefile = "gfx/interface/treasury/DMO_panel.dds"
+		borderSize = { x = 16 y = 16 }
+	}
+	spriteType = {
+		name = "GFX_DMO_button"
+		texturefile = "gfx/interface/treasury/DMO_button.dds"
+		effectFile = "gfx/FX/buttonstate.lua"
+	}
+	spriteType = {
+		name = "GFX_DMO_close"
+		texturefile = "gfx/interface/treasury/DMO_close.dds"
+		effectFile = "gfx/FX/buttonstate.lua"
+	}
+	spriteType = {
+		name = "GFX_DMO_gauge"
+		texturefile = "gfx/interface/treasury/DMO_gauge.dds"
+		noOfFrames = 6
+	}
+	spriteType = {
+		name = "GFX_DMO_parliament_side"
+		texturefile = "gfx/interface/treasury/DMO_parliament_side.dds"
+	}
+	spriteType = {
+		name = "GFX_DMO_cabinet_side"
+		texturefile = "gfx/interface/treasury/DMO_cabinet_side.dds"
+	}
+	spriteType = {
+		name = "GFX_idea_DMO_hearth_works"
+		texturefile = "gfx/interface/ideas/DMO_hearth_works.dds"
+	}
+}

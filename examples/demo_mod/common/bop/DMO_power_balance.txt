@@ -1,0 +1,51 @@
+DMO_power_balance = {
+	initial_value = -0.15
+	left_side = DMO_parliament_side
+	right_side = DMO_cabinet_side
+	decision_category = DMO_home_affairs
+
+	range = {
+		id = DMO_balance_even
+		min = -0.3
+		max = 0.3
+		modifier = { research_speed_factor = 0.02 }
+	}
+	side = {
+		id = DMO_parliament_side
+		icon = GFX_DMO_parliament_side
+		range = {
+			id = DMO_parliament_leads
+			min = -0.7
+			max = -0.3
+			modifier = { political_power_factor = 0.1 }
+		}
+		range = {
+			id = DMO_parliament_rules
+			min = -1
+			max = -0.7
+			modifier = {
+				political_power_factor = 0.2
+				war_support_factor = -0.1
+			}
+		}
+	}
+	side = {
+		id = DMO_cabinet_side
+		icon = GFX_DMO_cabinet_side
+		range = {
+			id = DMO_cabinet_leads
+			min = 0.3
+			max = 0.7
+			modifier = { production_speed_buildings_factor = 0.1 }
+		}
+		range = {
+			id = DMO_cabinet_rules
+			min = 0.7
+			max = 1
+			modifier = {
+				production_speed_buildings_factor = 0.2
+				stability_factor = -0.1
+			}
+		}
+	}
+}

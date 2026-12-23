@@ -410,10 +410,66 @@ check('panels of the play tab: a decision, the world and code of your own', asyn
   await p.click('[data-p="run"]');
   eq(await game(p, g => [g.view().pp, g.problems.size, [...g.missing.keys()]]), [200, 1, ['make_it_rain']]);
   await p.click('#play-decisions');
-  await p.click('#drawer [data-p="decide"]');
+  await p.click('#drawer [data-p="decide"][data-v="DMO_town_meetings"]');
   eq(await game(p, g => g.view().pp), 160, 'the decision costs 40');
   await p.click('#play-report');
   eq(await p.evaluate(() => /no_such_spirit/.test(document.getElementById('drawer').innerText)), true, 'the report names it');
+});
+
+check('advisors are hired, factories built and technologies researched from their panels', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.game.run('add_political_power = 200'); drawPlay(true); });
+  await p.click('#play-gov');
+  await p.click('.seat.vacant[data-v="seat:political_advisor"]');
+  await p.click('[data-p="hire"][data-v="DMO_selin_moor"]');
+  eq(await game(p, g => [g.view().pp, g.test('has_idea = DMO_selin_moor')]), [50, true], 'hired');
+  await p.waitForFunction(() => [...document.querySelectorAll('.seat img.face')].some(i => i.naturalWidth > 0));
+  await p.click('[data-p="dismiss"][data-v="DMO_selin_moor"]');
+  eq(await game(p, g => g.test('has_idea = DMO_selin_moor')), false, 'dismissed');
+  await p.click('#play-economy');
+  await p.selectOption('[data-keep="building"]', 'infrastructure');
+  await p.click('[data-p="build"][data-v="1"]');
+  eq(await game(p, g => g.economy().queue.map(q => [q.b, q.n])), [['infrastructure', 1]], 'ordered');
+  await p.click('[data-p="go"][data-v="research"]');
+  await p.click('[data-p="unfold"][data-v="slot:1"]');
+  await p.click('[data-p="learn"][data-v="DMO_field_radios"]');
+  eq(await game(p, g => g.research().slots.map(s => s.id)), ['', 'DMO_field_radios', ''], 'in the slot that was opened');
+  await p.click('[data-auto="tech"]');
+  eq(await game(p, g => g.world.auto.tech), true);
+  await p.evaluate(() => { stopHere(); goTo(0); });
+  eq(await game(p, g => [g.research().slots.some(s => s.id), g.economy().queue.length]), [false, 0], 'rewound');
+});
+
+check('a window of the mod opens with its decision, and its buttons work', async (p) => {
+  await playMod(p);
+  await p.click('#play-decisions');
+  await p.click('#drawer [data-p="decide"][data-v="DMO_open_treasury"]');
+  const press = (name) => p.click(`#play-screen button[data-w$="${name}"]`);
+  await press('DMO_treasury_loan'); await press('DMO_treasury_loan');
+  eq(await game(p, g => [g.view().variables.DMO_treasury, document.querySelectorAll('[data-w$="DMO_loan_repay"]').length]), [360, 2], 'two loans');
+  await press('DMO_treasury_factory');
+  await press('DMO_loan_repay');
+  eq(await game(p, g => [g.view().variables.DMO_treasury, g.view().factories.civ]), [110, 8]);
+  await p.click('#play-screen button[data-w$="DMO_treasury_factory"]', { force: true });
+  eq(await p.evaluate(() => [play.game.view().variables.DMO_treasury, document.querySelector('.screen-tip').textContent.includes('\u2717')]), [110, true], 'switched off, and it says why');
+  await p.keyboard.press('Escape');
+  eq(await p.evaluate(() => [document.getElementById('play-screen').classList.contains('hidden'), play.game.windows().length]), [true, 1], 'hidden, still open in the game');
+  await p.click('#play-screens');
+  await press('DMO_treasury_close');
+  eq(await game(p, g => g.windows().length), 0, 'closed by its own button');
+});
+
+check('a phone shows the government, the economy and the windows of the mod', async (p) => {
+  await playMod(p);
+  for (const name of ['gov', 'economy']) {
+    await p.tap(`#play-${name}`);
+    eq(await p.evaluate(() => { const d = document.getElementById('drawer-body'); return [d.scrollWidth <= d.clientWidth, d.innerText.length > 100]; }), [true, true], name);
+    await p.tap('#close-drawer-btn');
+  }
+  await p.evaluate(() => PLAY_ACTIONS.decide('DMO_open_treasury'));
+  eq(await p.evaluate(() => { const r = document.querySelector('.screen-stage > div > *').getBoundingClientRect(), d = document.getElementById('play-dock').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.bottom <= d.top, r.width > 300]; }), [true, true, true, true], 'fits above the controls');
+  await p.tap('#play-screen button[data-w$="DMO_treasury_loan"]');
+  eq(await game(p, g => g.view().variables.DMO_treasury), 260);
 });
 
 check('the AI trial shows on every card how often a focus is taken', async (p) => {
@@ -430,6 +486,10 @@ check('time stops when the play tab is left, and its page is fully translated', 
   await p.keyboard.press(' ');
   eq(await p.evaluate(() => Boolean(play.clock)), true, 'space starts time');
   await p.click('#play-log');
+  await p.evaluate(() => { stopHere(); PLAY_ACTIONS.decide('DMO_open_treasury'); });
+  const seen = [];
+  for (const name of ['gov', 'economy', 'research', 'decisions', 'log']) seen.push(await p.evaluate((name) => { play.panel = ''; openPanel(name); if (name === 'gov') PLAY_ACTIONS.unfold('seat:political_advisor'); if (name === 'research') PLAY_ACTIONS.unfold('slot:0'); return document.body.innerText; }, name));
+  eq(seen.join('\n').match(/.*[\u00e7\u011f\u0131\u015f\u0130\u011e\u015e].*/g) || [], [], 'Turkish text in the panels');
   eq(await p.evaluate(() => (document.body.innerText.match(/.*[\u00e7\u011f\u0131\u015f\u0130\u011e\u015e].*/g) || [])), [], 'Turkish text');
   await p.click('#tab-ref');
   eq(await p.evaluate(() => [Boolean(play.clock), document.getElementById('hud').offsetHeight]), [false, 0]);

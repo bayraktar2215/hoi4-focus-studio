@@ -1,0 +1,25 @@
+leader_traits = {
+	DMO_silver_tongue = {
+		random = no
+		political_power_factor = 0.15
+		power_balance_weekly = -0.01
+	}
+	DMO_master_builder = {
+		random = no
+		production_speed_buildings_factor = 0.1
+	}
+	DMO_iron_hand = {
+		random = no
+		stability_factor = 0.05
+		power_balance_weekly = 0.02
+	}
+	DMO_old_strategist = {
+		random = no
+		research_speed_factor = 0.05
+		planning_speed = 0.05
+	}
+	DMO_builders_guild = {
+		random = no
+		production_speed_industrial_complex_factor = 0.05
+	}
+}

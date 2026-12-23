@@ -1,0 +1,12 @@
+defined_text = {
+	name = GetDMOTreasuryMood
+	text = {
+		trigger = { check_variable = { DMO_treasury > 299 } }
+		localization_key = DMO_treasury_full
+	}
+	text = {
+		trigger = { check_variable = { DMO_treasury < 50 } }
+		localization_key = DMO_treasury_empty
+	}
+	text = { localization_key = DMO_treasury_fair }
+}

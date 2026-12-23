@@ -1277,7 +1277,9 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "gfx/interface/goals", "history/countries", "history/states", "common/ideas", "common/characters",
                   "common/scripted_effects", "common/scripted_triggers", "common/country_leader", "common/decisions",
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
-                  "common/bookmarks", "common/on_actions", "descriptor.mod"]
+                  "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/technologies",
+                  "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
+                  "common/scripted_localisation", "descriptor.mod"]
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1531,10 +1533,100 @@ def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
 def parse_ideas(text: str, _rel: str) -> dict[str, dict]:
     ideas = {}
     for category, body in blocks_in(text, "ideas"):
-        law = any(k == "law" and v == "yes" for k, _op, v, sub in iter_entries(body) if not sub)
-        ideas.update((key, {"cat": category, "law": law, "body": squeeze(blk)})
-                     for key, _op, blk, is_block in iter_entries(body) if is_block)
+        entries = list(iter_entries(body))
+        kinds = {k for k, _op, v, sub in entries if not sub and v == "yes"}
+        kind = {"designer": True} if "designer" in kinds else {}
+        ideas.update((key, {"cat": category, "law": "law" in kinds, **kind, "body": squeeze(blk)})
+                     for key, _op, blk, is_block in entries if is_block)
     return ideas
+
+
+def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
+    """What the research screen needs of each technology. Doctrines cost experience and are left out."""
+    constants = dict(re.findall(r"^\s*(@\w+)\s*=\s*([-\d.]+)", text, re.M))
+    techs = {}
+    for name, body in blocks_in(text, "technologies"):
+        tech: dict = {"cost": 1, "year": 0, "folder": "", "cats": [], "to": [], "needs": [], "xor": [], "gives": [], "mods": ""}
+        numbers, doctrine = [], False
+        for key, op, value, is_block in iter_entries(body):
+            low = key.lower()
+            if not is_block:
+                value = constants.get(value, value)
+                if low == "doctrine":
+                    doctrine = value == "yes"
+                elif low in ("research_cost", "start_year"):
+                    tech["cost" if low == "research_cost" else "year"] = script_number(value, 0)
+                elif re.fullmatch(r"-?[\d.]+", value) and low not in ("xp_unlock_cost", "xp_boost_cost", "force_use_small_tech_layout"):
+                    numbers.append(f"{key} {op} {value}")
+            elif low == "folder":
+                tech["folder"] = next((v.strip('"') for k, _o, v, sub in iter_entries(value) if k == "name" and not sub), "")
+            elif low == "path":
+                tech["to"] += [v for k, _o, v, sub in iter_entries(value) if k == "leads_to_tech" and not sub]
+            elif low in ("categories", "xor", "enable_equipments", "sub_technologies"):
+                tech[{"categories": "cats", "xor": "xor", "enable_equipments": "gives"}.get(low, "subs")] = value.split()
+            elif low == "dependencies":
+                tech["needs"] = [k for k, *_rest in iter_entries(value)]
+            elif low == "enable_building":
+                tech["gives"] += [v for k, _o, v, sub in iter_entries(value) if k == "building" and not sub]
+            elif low in ("allow", "allow_branch", "on_research_complete"):
+                tech[low] = squeeze(value)
+        tech["mods"] = " ".join(numbers)
+        if not doctrine:
+            techs[name] = {k: v for k, v in tech.items() if v}
+    return techs
+
+
+_SPRITE_TYPE_RE = re.compile(r"\b(spriteType|corneredTileSpriteType|frameAnimatedSpriteType|progressbartype|maskedShieldType|textSpriteType)\s*=\s*\{", re.I)
+
+
+def parse_gfx_details(text: str, _rel: str = "") -> dict[str, dict]:
+    """Pictures as the windows need them: file, frames in a row, stretched borders, bars."""
+    found, text, pos = {}, strip_comments(text), 0
+    while m := _SPRITE_TYPE_RE.search(text, pos):
+        pos = find_block_end(text, m.end())
+        block = text[m.end() : pos - 1]
+        fields = {k.lower(): v.strip().strip('"') for k, _op, v, _sub in iter_entries(block)}
+        pair = lambda key: [script_number(v, 0) for _k, _op, v, sub in iter_entries(fields.get(key, "")) if not sub]
+        kind = m.group(1).lower()
+        sprite = {"file": (fields.get("texturefile") or fields.get("texturefile1") or "").replace("\\", "/")}
+        if fields.get("noofframes", "1") != "1":
+            sprite["frames"] = script_number(fields["noofframes"], 1)
+        if kind.startswith("cornered") and pair("bordersize"):
+            sprite["border"] = pair("bordersize")
+        if kind == "progressbartype":
+            sprite["bar"] = [[script_number(x, 0) for x in re.findall(r"[\d.]+", fields.get(k, ""))] for k in ("color", "colortwo")]
+            sprite["under"] = fields.get("texturefile2", "").replace("\\", "/")
+            sprite["up"] = fields.get("horizontal") == "no"
+        if pair("size"):
+            sprite["size"] = pair("size")
+        if fields.get("name"):
+            found[fields["name"]] = sprite
+    return found
+
+
+def parse_gui(text: str, _rel: str = "") -> dict[str, str]:
+    """The windows of an interface file by name."""
+    windows = {}
+    for key, body in blocks_in(text):
+        if key.lower() == "guitypes":
+            for _kind, _op, window, sub in iter_entries(body):
+                name = next((v.strip('"') for k, _o, v, inner in iter_entries(window) if k.lower() == "name" and not inner), "") if sub else ""
+                if name:
+                    windows[name] = squeeze(window)
+    return windows
+
+
+def image_size(raw: bytes) -> tuple[int, int] | None:
+    """Width and height from the first bytes of a picture."""
+    if raw[:4] == b"DDS " and len(raw) >= 20:
+        height, width = struct.unpack_from("<II", raw, 12)
+    elif raw[:8] == b"\x89PNG\r\n\x1a\n" and len(raw) >= 24:
+        width, height = struct.unpack_from(">II", raw, 16)
+    elif len(raw) >= 18 and raw[2] in (2, 10):  # TGA
+        width, height = struct.unpack_from("<HH", raw, 12)
+    else:
+        return None
+    return width, height
 
 
 def parse_decisions(text: str, _rel: str) -> list[tuple[str, str, str]]:
@@ -1572,6 +1664,8 @@ def parse_states(text: str, _rel: str) -> list[dict]:
             "b": {k: script_number(v, 0) for name, _op, blk, is_block in entries if name == "buildings" and is_block
                   for k, _o, v, sub in iter_entries(blk) if not sub},
         }
+        if "resources" in top:
+            state["r"] = {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top["resources"]) if not sub}
         later = [[k, squeeze(v)] for k, _op, v, sub in entries if sub and re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", k)]
         if later:
             state["later"] = later
@@ -1610,6 +1704,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
     def joined(kind: str, folder: str, parse) -> list:
         return [item for part in read(kind, folder, parse) for item in part]
 
+    defined = re.compile(r'\bname\s*=\s*"?([\w.\-]+)')
     tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
     return {
         "countries": files("history/countries"),
@@ -1628,7 +1723,67 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "bookmarks": joined("bookmarks", "common/bookmarks", parse_bookmarks),
         "onActions": joined("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]),
         "events": {ev["id"]: ev for ev in read_events(ref, bundle)},
+        "ideaTags": blocks("common/idea_tags", "idea_categories"),
+        "buildings": blocks("common/buildings", "buildings"),
+        "techs": {k: v for part in read("technologies", "common/technologies", parse_technologies) for k, v in part.items()},
+        "resources": list(blocks("common/resources", "resources")),
+        "statics": blocks("common/modifiers"),
+        "bops": blocks("common/bop"),
+        "guis": blocks("common/scripted_guis", "scripted_gui"),
+        "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
+                                                        lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
+                          if (m := defined.search(body))},
     }
+
+
+# Windows of the map or of another country's screens have nothing to open them here.
+OWN_WINDOWS = {"player_context", "decision_category", "national_focus_context", "selected_country_context", ""}
+IDEA_SLOTS = {"political_advisor", "theorist", "army_chief", "navy_chief", "air_chief", "high_command", "tank_manufacturer", "naval_manufacturer",
+              "aircraft_manufacturer", "materiel_manufacturer", "industrial_concern", "mobilization_laws", "economy", "trade_laws"}
+_IMAGE_SIZES: dict[tuple, tuple | None] = {}
+
+
+def pick_windows(ref: str, bundle: dict, guis: dict[str, str]) -> dict[str, str]:
+    """The windows that the scripted GUIs open, and the entries of their lists."""
+    wanted = {name for body in guis.values() for name in re.findall(r'\b(?:window_name|entry_container)\s*=\s*"?([\w.\-]+)', body)}
+    if not wanted:
+        return {}
+    inside = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("interface/") and rel.endswith(".gui"))
+    found = {name: body for _rel, windows in parse_files(ref, "gui", inside, parse_gui) for name, body in windows.items() if name in wanted}
+    missing = wanted - found.keys()
+    for rel in game_files("interface") if missing else []:
+        if rel.endswith(".gui"):
+            text = read_game_bytes(rel).decode("utf-8-sig", errors="replace")
+            if any(name in text for name in missing):
+                found.update((name, body) for name, body in parse_gui(text).items() if name in missing)
+    return found
+
+
+def pick_pictures(ref: str, bundle: dict, names: set[str]) -> dict[str, dict]:
+    """Files and sizes of the pictures that the windows can show."""
+    inside = sorted((rel, v) for rel, v in bundle["files"].items() if rel.startswith("interface/") and rel.endswith(".gfx"))
+    found = {name: dict(sprite) for _rel, sprites in parse_files(ref, "gfx_details", inside, parse_gfx_details)
+             for name, sprite in sprites.items() if name in names}
+    if GAME_ROOT and names - found.keys():
+        everything = from_game("sprites in detail", lambda: {
+            name: sprite for rel in game_files("interface") if rel.endswith(".gfx")
+            for name, sprite in parse_gfx_details(read_game_bytes(rel).decode("utf-8-sig", errors="replace")).items()})
+        found.update((name, dict(everything[name])) for name in names - found.keys() if name in everything)
+    if not found:
+        return {}
+    own = {rel.lower(): (rel, v) for rel, v in file_versions(ref, ["gfx"]).items()}
+    files = {}
+    for sprite in found.values():
+        for rel in filter(None, (sprite["file"], sprite.get("under"))):
+            files[rel] = own.get(rel.lower().lstrip("/"), (rel, FROM_GAME))
+    new = [f for f in set(files.values()) if f not in _IMAGE_SIZES]
+    for file, raw in zip(new, read_many(ref, new)):
+        _IMAGE_SIZES[file] = image_size(raw)
+    for sprite in found.values():
+        size = _IMAGE_SIZES.get(files.get(sprite["file"]))
+        if size:
+            sprite.update(w=size[0], h=size[1], file=files[sprite["file"]][0])
+    return {name: sprite for name, sprite in found.items() if "w" in sprite or "bar" in sprite}
 
 
 def game_events(wanted: set[str]) -> list[dict]:
@@ -1660,8 +1815,20 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if t["tag"] == tag]
     texts += [(_read_raw(folder / f"{tag}.json") or b"").decode("utf-8", errors="replace") for folder in (DRAFTS_DIR, EVENT_DRAFTS_DIR)]
     texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
-    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic")
+    # Laws, designers and advisors can be hired without any script naming them.
+    slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
+    hired = {name: idea for name, idea in library["ideas"].items()
+             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(tag, idea["body"])}
+    guis = {}
+    for name, body in library["guis"].items():
+        parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
+        if parts.get("context_type", "") in OWN_WINDOWS and meant_for(tag, f"allowed = {{ {parts.get('visible', '')} }}"):
+            guis[name] = body
+    windows = pick_windows(ref, bundle, guis)
+    texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
+    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts")
     picked: dict[str, dict] = {kind: {} for kind in kinds}
+    picked["ideas"].update(hired)
     words: set[str] = set()
     while texts:
         fresh = "\n".join(texts)
@@ -1683,16 +1850,27 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
     names = words | tags | {s["name"] for s in library["states"]} | set(library["ideologies"])
     names |= {f"{t}_{i}{end}" for t in tags for i in library["ideologies"] for end in ("", "_party", "_party_long")}
     names |= {d[0] for d in decisions} | {name for name, _date in library["bookmarks"]}
+    names |= {*slots, *library["ideaTags"], *library["buildings"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
+    names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
+    techs = library["techs"]
+    plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ()))}
     loc, game_loc = {}, game_localisation()
-    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")]
+    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")] + list(plain)
     while todo:
         key = todo.pop()
         text = bundle["loc"].get(key, game_loc.get(key))
         if text is not None and key not in loc:
             loc[key] = text
             todo += re.findall(r"\$([\w.\-]+)\$", text)
+            scripted = [n for n in re.findall(r"\b(\w+)\]", text) if n in library["scriptedTexts"] and n not in picked["scriptedTexts"]] if "[" in text else []
+            for name in scripted:  # a text may be chosen by a script, which names more texts
+                body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
+                todo += _WORD_RE.findall(body)
+                picked["triggers"].update((w, library["triggers"][w]) for w in _WORD_RE.findall(body) if w in library["triggers"])
+    shown = {w for text in (*guis.values(), *windows.values(), *loc.values(), *picked["scriptedTexts"].values()) for w in re.findall(r"\bGFX_[\w.\-]+", text)} if guis else set()
     sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
     pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
+    pictures |= {f"GFX_{n}" for n in slots} | {f"GFX_{n}_medium" for n in techs}
     pictures |= {f"{start}{w}" for w in words for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_")}
     flags = [rel for rel in game_files("gfx/flags") + [rel for rel in bundle["files"] if rel.startswith("gfx/flags/")]
              if rel.count("/") == 2 and rel.rsplit("/", 1)[1].startswith(tag)]
@@ -1709,6 +1887,13 @@ def build_play_data(ref: str, bundle: dict, tag: str) -> dict:
         "bookmarks": library["bookmarks"],
         "onActions": on_actions,
         "events": list(events.values()),
+        "ideaTags": library["ideaTags"],
+        "buildings": library["buildings"],
+        "techs": techs,
+        "resources": library["resources"],
+        "guis": guis,
+        "windows": windows,
+        "pictures": pick_pictures(ref, bundle, shown) if shown else {},
         "loc": loc,
         "sprites": sorted(pictures & sprites),
         "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),

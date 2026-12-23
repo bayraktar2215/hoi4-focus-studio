@@ -1,0 +1,48 @@
+# A few technologies of their own, so that the research screen has something to show
+technologies = {
+	DMO_assembly_lines = {
+		production_factory_max_efficiency_factor = 0.1
+		path = { leads_to_tech = DMO_night_shifts research_cost_coeff = 1 }
+		research_cost = 1.5
+		start_year = 1936
+		folder = { name = industry_folder position = { x = 0 y = 0 } }
+		categories = { industry }
+	}
+	DMO_night_shifts = {
+		industrial_capacity_factory = 0.1
+		research_cost = 1.75
+		start_year = 1938
+		folder = { name = industry_folder position = { x = 0 y = 2 } }
+		categories = { industry }
+	}
+	DMO_cast_concrete = {
+		production_speed_buildings_factor = 0.1
+		path = { leads_to_tech = DMO_steel_frames research_cost_coeff = 1 }
+		research_cost = 1
+		start_year = 1936
+		folder = { name = industry_folder position = { x = 2 y = 0 } }
+		categories = { industry construction_tech }
+	}
+	DMO_steel_frames = {
+		production_speed_buildings_factor = 0.1
+		research_cost = 1.25
+		start_year = 1937
+		folder = { name = industry_folder position = { x = 2 y = 2 } }
+		categories = { industry construction_tech }
+	}
+	DMO_field_radios = {
+		research_speed_factor = 0.03
+		research_cost = 1
+		start_year = 1936
+		folder = { name = electronics_folder position = { x = 0 y = 0 } }
+		categories = { electronics }
+	}
+	DMO_guard_rifle = {
+		enable_equipments = { DMO_guard_rifle_equipment }
+		research_cost = 1.25
+		start_year = 1936
+		folder = { name = infantry_folder position = { x = 0 y = 0 } }
+		categories = { infantry_weapons }
+		on_research_complete = { add_war_support = 0.02 }
+	}
+}

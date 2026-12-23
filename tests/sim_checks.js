@@ -298,6 +298,137 @@ check('the trial plays many games and finds the focus that is never taken', () =
   eq(r.focuses.map(f => [f.id, f.n]), [['A', 20], ['B', 20], ['C', 0]]);
 });
 
+/* ----- government, economy, research, balances of power and windows of the mod */
+
+const STATES = [{ id: 1, name: 'One', mp: 1000000, cat: 'megalopolis', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 6, arms_factory: 4 }, r: { steel: 10 } }];
+const LAWS = {
+  peace: { cat: 'economy', law: true, body: 'default = yes cost = 150 modifier = { consumer_goods_factor = 0.3 }' },
+  total: { cat: 'economy', law: true, body: 'cost = 150 available = { has_war = yes } modifier = { consumer_goods_factor = 0.1 }' },
+  works: { cat: 'industrial_concern', designer: true, body: 'cost = 100 research_bonus = { industry = 0.5 }' },
+};
+const PEOPLE = {
+  anna: 'name = "Anna" advisor = { slot = political_advisor idea_token = anna_pol cost = 150 traits = { clever } } advisor = { slot = theorist idea_token = anna_theory cost = 50 allowed = { always = yes } available = { not_already_hired_except_as = theorist } }',
+  bert: 'name = "Bert" advisor = { slot = political_advisor idea_token = bert_pol cost = 100 }',
+};
+const governed = (more = {}) => start([], { play: { states: STATES, ideas: LAWS, characters: PEOPLE, traits: { clever: 'political_power_factor = 0.5' }, ...more.play }, history: `recruit_character = anna recruit_character = bert ${more.history || ''}`, options: more.options });
+const offer = (g, cat, id) => g.offers(cat).find(o => o.id === id);
+
+check('an advisor costs political power, works while in office and can be dismissed', () => {
+  const g = governed();
+  eq(offer(g, 'political_advisor', 'anna_pol').state, 'poor');
+  eq(g.appoint('anna_pol'), false, 'without power');
+  g.run('add_political_power = 200');
+  const daily = g.view().power.daily;
+  g.appoint('anna_pol');
+  eq([pp(g), g.view().power.daily - daily], [50, 1], 'cost and trait');
+  eq([g.test('has_idea = anna_pol'), g.test('is_political_advisor_hired = yes') !== undefined], [true, true]);
+  eq(offer(g, 'theorist', 'anna_theory').state, 'blocked', 'only one office');
+  g.dismiss('anna_pol');
+  eq([g.view().power.daily - daily, g.test('has_idea = anna_pol')], [0, false], 'dismissed');
+});
+
+check('a law replaces the one before it and waits for its conditions', () => {
+  const g = governed();
+  g.run('add_political_power = 200');
+  eq([g.test('has_idea = peace'), offer(g, 'economy', 'total').state], [true, 'blocked'], 'the default law');
+  g.setWar('BBB', true);
+  g.appoint('total');
+  eq([g.test('has_idea = total'), g.test('has_idea = peace'), pp(g)], [true, false, 50]);
+});
+
+check('consumer goods take civilian factories, the others build', () => {
+  const g = governed();
+  const e = g.economy();
+  eq([e.goods.factories, e.spare], [3, 3], '30 % of ten factories');
+  eq(g.order('industrial_complex', 1, 1), 1, 'added');
+  // 10800 points at 3 factories with 5 points a day each
+  eq(g.economy().queue[0].days, 720);
+  g.play(720);
+  eq([g.view().factories.civ, g.economy().queue.length], [7, 0], 'built');
+});
+
+check('a state has room only for as many buildings as its category allows', () => {
+  const g = governed({ play: { states: [{ ...STATES[0], cat: 'rural' }] } });
+  eq([g.sites('industrial_complex').length, g.order('industrial_complex', 1, 1), g.economy().queue.length], [0, 0, 0]);
+});
+
+const TECHS = {
+  wheels: { cost: 1, year: 1936, folder: 'industry_folder', cats: ['industry'], to: ['engines'], mods: 'political_power_gain = 1' },
+  engines: { cost: 1, year: 1937, folder: 'industry_folder', cats: ['industry'] },
+};
+check('research takes 100 days per cost, more when it is ahead of its time, and opens what follows', () => {
+  const g = governed({ play: { techs: TECHS }, history: 'set_research_slots = 2' });
+  eq(g.techOffers().map(t => [t.id, t.days]), [['wheels', 100]]);
+  g.startResearch('wheels');
+  g.play(99);
+  eq(g.test('has_tech = wheels'), false);
+  g.play(1);
+  eq([g.test('has_tech = wheels'), g.techOffers().map(t => t.id)], [true, ['engines']]);
+  if (!(g.techOffers()[0].days > 150)) throw new Error('1937 is not later than 1936');
+  g.run('add_tech_bonus = { name = x bonus = 1 uses = 1 category = industry }');
+  const { days } = g.techOffers()[0];
+  g.startResearch('engines');
+  eq([g.research().slots.find(s => s.id).days, g.research().bonuses.length], [days, 0], 'the bonus is used up');
+});
+
+const BALANCE = 'initial_value = 0 left_side = L right_side = R range = { id = even min = -0.5 max = 0.5 } side = { id = L range = { id = l_wins min = -1 max = -0.5 modifier = { political_power_gain = 1 } on_activate = { set_country_flag = left_won } } } side = { id = R range = { id = r_wins min = 0.5 max = 1 } }';
+check('a balance of power moves between its ranges, which act on the country', () => {
+  const g = governed({ play: { bops: { scale: BALANCE } }, history: 'set_power_balance = { id = scale }' });
+  const { gain } = g.view().power;
+  g.run('add_power_balance_value = { id = scale value = -0.6 }');
+  eq([g.balances()[0].v, g.balances()[0].ranges.find(r => r.on).id, g.view().power.gain - gain], [-0.6, 'l_wins', 1]);
+  eq([g.test('has_country_flag = left_won'), g.test('power_balance_value = { id = scale value < -0.5 }'), g.test('is_power_balance_in_range = { id = scale range = l_wins }')], [true, true, true]);
+  g.run('add_power_balance_value = { id = scale value = -3 }');
+  eq(g.balances()[0].v, -1, 'not beyond the end');
+});
+
+const PLAY = {
+  guis: { bank: 'context_type = player_context window_name = "bank_window" visible = { has_country_flag = bank_open } effects = { bank_take_click = { add_to_variable = { gold = 10 } add_to_array = { bills = gold } } bank_take_shift_click = { add_to_variable = { gold = 100 } } bill_pay_click = { subtract_from_variable = { gold = bill } } } triggers = { bank_take_click_enabled = { check_variable = { gold < 25 } } bank_note_visible = { check_variable = { gold > 5 } } } dynamic_lists = { bank_bills = { array = bills value = bill entry_container = "bill_entry" } }' },
+  windows: {
+    bank_window: 'name = "bank_window" size = { width = 200 height = 100 } instantTextBoxType = { name = "bank_note" text = "Gold: [?gold]" } buttonType = { name = "bank_take" buttonText = "Take" } gridboxType = { name = "bank_bills" slotsize = { width = 200 height = 20 } }',
+    bill_entry: 'name = "bill_entry" buttonType = { name = "bill_pay" buttonText = "Pay [?bill]" }',
+  },
+};
+check('a window of the mod opens, shows its variables and its buttons work', () => {
+  const g = governed({ play: PLAY });
+  const parts = () => { const all = []; (function walk(n) { all.push(n); (n.kids || []).forEach(walk); })(g.window('bank').root); return all; };
+  const click = (name, how) => g.clickWindow('bank', parts().filter(n => n.clicks && n.key.endsWith(name))[0].key, how);
+  eq(g.windows().length, 0, 'closed');
+  g.run('set_country_flag = bank_open');
+  eq(g.windows().map(w => w.id), ['bank']);
+  eq(parts().some(n => n.text && /^Gold/.test(n.text)), false, 'the note is hidden');
+  click('bank_take'); click('bank_take');
+  eq(g.view().variables.gold, 20);
+  eq(parts().filter(n => n.text).map(n => n.text), ['Gold: 20', 'Take', 'Pay 10', 'Pay 20']);
+  click('bill_pay');
+  eq(g.view().variables.gold, 10, 'the first entry');
+  click('bank_take', 'shift');
+  eq([g.view().variables.gold, parts().find(n => n.key.endsWith('bank_take')).off], [110, true]);
+  click('bank_take');
+  eq(g.view().variables.gold, 110, 'a disabled button does nothing');
+});
+
+check('a saved game keeps its government, buildings, research and balances', () => {
+  const make = () => governed({ play: { techs: TECHS, bops: { scale: BALANCE } }, history: 'set_research_slots = 2 set_power_balance = { id = scale set_value = 0.2 }' });
+  const g = make();
+  g.run('add_political_power = 500');
+  g.appoint('anna_pol'); g.appoint('works'); g.order('arms_factory', 1, 2); g.startResearch('wheels'); g.play(40);
+  const h = make();
+  h.load(g.save());
+  g.play(1000); h.play(1000);
+  const plain = (x) => JSON.stringify({ ...JSON.parse(x.save()), logged: 0 });  // the log itself is not part of a saved game
+  eq(plain(h) === plain(g), true);
+  eq([h.view().factories.mil, h.test('has_tech = wheels')], [6, true]);
+});
+
+check('the computer appoints, builds and researches when it is told to', () => {
+  const g = governed({ play: { techs: TECHS }, history: 'set_research_slots = 1' });
+  g.run('add_political_power = 500');
+  for (const what of ['gov', 'build', 'tech']) g.setAuto(what, true);
+  g.play(120);
+  eq([g.view().ideas.filter(i => i.job).length > 1, g.economy().queue.length > 0, g.test('has_tech = wheels')], [true, true, true]);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

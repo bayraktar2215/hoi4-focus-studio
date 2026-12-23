@@ -461,8 +461,8 @@
     .fc-share { display: inline-block; padding: 1px 4px; border-radius: 5px; background: rgba(79,209,224,.18); color: var(--cyan); font-weight: 700; } .fc-share.none { background: rgba(242,127,120,.2); color: var(--red); }
 
     @media (min-width: 701px) {
-      @container (max-width: 940px) { .play-dock .btn:not(#play-toggle) { min-width: 40px; } .play-dock .btn:not(#play-toggle) .lbl { display: none; } }
-      @container (max-width: 740px) { .play-dock .btn:not(#play-toggle) { min-width: 32px; padding-inline: 5px; } .play-dock .speed { display: none; } }
+      @container (max-width: 1130px) { .play-dock .btn:not(#play-toggle) { min-width: 40px; } .play-dock .btn:not(#play-toggle) .lbl { display: none; } }
+      @container (max-width: 830px) { .play-dock .btn:not(#play-toggle) { min-width: 32px; padding-inline: 5px; } .play-dock .speed { display: none; } }
     }
     .play-dock .btn { min-width: 54px; position: relative; } .play-dock .break { display: none; }
     .play-event > div:focus { outline: none; }
@@ -513,6 +513,42 @@
     .c-Y, .c-H { color: #ffd56a; } .c-G { color: #5fd08a; } .c-R { color: #ff8178; } .c-B { color: #6fa8ff; } .c-g { color: #9aa3ad; } .c-O { color: #ff9d4a; } .c-L { color: #c9b98f; } .c-T, .c-W { color: #fff; }
     .hoi4-ev-news .c-Y, .hoi4-ev-news .c-H { color: #7a5200; } .hoi4-ev-news .c-W, .hoi4-ev-news .c-T { color: #000; } .hoi4-ev-news .c-G { color: #1f6a3a; } .hoi4-ev-news .c-R { color: #9c241c; }
     .issue + details { margin-top: 8px; }
+    .seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+    .seat {
+      display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 5px 7px; border: 1px solid var(--line); border-radius: 10px; background: #1b2129;
+      color: var(--text); font: inherit; font-size: 11.5px; line-height: 1.25; text-align: center; cursor: pointer;
+    }
+    .seat:hover, .seat[aria-expanded="true"] { border-color: var(--gold); } .seat[aria-expanded="true"] { background: var(--gold-bg); }
+    .seat small { color: var(--muted); } .seat > span { overflow-wrap: anywhere; } .seat.vacant { border-style: dashed; color: var(--soft); }
+    .face { width: 50px; height: 52px; object-fit: cover; object-position: top; border: 1px solid #6b5a3c; border-radius: 6px; background: #2f2818; flex: none; }
+    .seat .idea-pic { width: 50px; height: 52px; font-size: 15px; } .seat.vacant .idea-pic { background: none; border-style: dashed; color: var(--muted); }
+    .play-card .face { width: 42px; height: 44px; }
+    .offers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(216,177,90,.06); }
+    .meter { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: var(--field); } .meter i { display: block; height: 100%; background: var(--gold); }
+    .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; } .figures .stat { padding: 7px 5px; font-size: 11.5px; } .figures .stat b { font-size: 16px; }
+    .tabs2 { display: flex; width: 100%; } .tabs2 .btn { flex: 1; }
+    .switch { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; } .switch input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
+    .tech { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+    .tech:hover { border-color: var(--gold); } .tech small { color: var(--muted); } .tech small.late { color: var(--amber); }
+    .balance { display: grid; grid-template-columns: 34px 1fr 34px; gap: 4px 8px; align-items: center; font-size: 12px; } .balance img { width: 34px; height: 34px; object-fit: contain; } .balance > .ic { width: 22px; height: 22px; justify-self: center; color: var(--muted); }
+    .balance .ends { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; } .balance .ends span:last-child { text-align: right; }
+    .scale { position: relative; height: 16px; border-radius: 5px; background: linear-gradient(90deg, #3f6ea8, #323a45 50%, #a5503f); } .scale i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(8,11,15,.65); }
+    .scale b { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--gold-2); box-shadow: 0 0 0 2px rgba(8,11,15,.75); }
+
+    /* A window that the mod adds itself, laid out as its .gui file says. */
+    .play-screen { position: absolute; inset: 0; z-index: 31; display: flex; flex-direction: column; background: rgba(6,8,11,.8); }
+    .play-screen.hidden { display: none; } .play-screen:not(.hidden) ~ .bottom-bar :is(.play-now, .map-tools) { display: none; }
+    .screen-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; flex: none; } .screen-tabs { display: flex; gap: 5px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; } .screen-tabs .btn { flex: none; }
+    .screen-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; margin-bottom: 86px; }
+    .screen-stage > div { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+    .screen-note { padding: 0 12px 6px; font-size: 11.5px; color: var(--muted); flex: none; } .screen-note:empty { display: none; }
+    .w { position: absolute; box-sizing: border-box; pointer-events: none; color: #e9e2d0; line-height: 1.25; } .w.clip { overflow: hidden; }
+    .w-text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.8); display: flex; } .w-text > span { flex: 1; min-width: 0; }
+    .w-hit { pointer-events: auto; cursor: pointer; border: none; background-color: transparent; padding: 0; font: inherit; color: #f3ead2; display: flex; align-items: center; justify-content: center; text-align: center; text-shadow: 0 1px 2px #000; }
+    .w-hit:hover { filter: brightness(1.25); } .w-hit:active { filter: brightness(.85); } .w-hit.off { filter: grayscale(.9) brightness(.62); cursor: not-allowed; } .w-hit:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+    .w-plain { background: linear-gradient(180deg, #4a5148, #32382f); border: 1px solid #756241; border-radius: 4px; padding: 5px 12px; min-width: 30px; min-height: 26px; }
+    .w-back { width: 100%; height: 100%; background: #22282a; border: 2px solid #756241; border-radius: 4px; }
+    .screen-tip { position: absolute; z-index: 2; max-width: min(320px, calc(100% - 16px)); padding: 7px 10px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-line; pointer-events: none; } .screen-tip:empty { display: none; }
 
     @media (max-width: 1240px) {
       .brand span, #palette-btn kbd { display: none; }
@@ -561,7 +597,8 @@
       [data-tab="play"] #src-group, [data-tab="play"] .search, [data-tab="play"] #save-status, [data-tab="play"] #help-btn, [data-tab="play"] #lang-select, [data-tab="play"] .bar-break.second { display: none !important; }
       #play-src { order: 11; } #play-src .lbl { display: inline; } #play-new { order: 11; } #play-new .lbl { display: none; }
       .hud { padding: 3px 6px; } .hud-item { padding: 2px 7px; gap: 5px; min-height: 38px; }
-      .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; }
+      .play-dock { flex-wrap: wrap; } .play-dock .btn { flex: 1 1 0; min-width: 0; } .play-dock .btn .lbl { max-width: 100%; font-size: 9.5px; letter-spacing: -.01em; } #play-log { display: none; }  /* the date opens the same panel */
+      .screen-stage { margin-bottom: 124px; } .play-dock .badge { right: 2px; }
       .play-dock #play-toggle { min-width: 0; } .play-dock #play-date { flex: 1.6 1 0; min-width: 0; padding: 6px 0 4px; } #play-date b { font-size: 12px; }
       .play-dock .break { display: block; flex-basis: 100%; height: 0; } .dock .speed button { width: 13px; }
       .play-now { width: 100%; } [data-tab="play"] .toast { bottom: 188px; }
@@ -627,6 +664,8 @@
   <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.500" y="6.500" width="11" height="11" rx="2"/><path d="M9.500 3v3.500M14.500 3v3.500M9.500 17.500V21M14.500 17.500V21M3 9.500h3.500M3 14.500h3.500M17.500 9.500H21M17.500 14.500H21"/></symbol>
   <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 4l12.500 12.500M20 4L7.500 16.500M14.500 18.500l4-4M17 17l3 3M9.500 18.500l-4-4M7 17l-3 3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></symbol>
+  <symbol id="i-council" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.500z"/><path d="M5.500 10v7M10 10v7M14 10v7M18.500 10v7M3.500 20h17"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2"/><path d="M3 9h18M6.200 6.800h.01M9 6.800h.01M7 13h6M7 16h4"/></symbol>
   <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M5 20.500h14M6 17h12v-3l-4-1.500c-.8-3 1-3.500 1-6a3 3 0 0 0-6 0c0 2.500 1.800 3 1 6L6 14z"/></symbol>
 </svg>
 <div class="app-shell">
@@ -716,6 +755,13 @@
       <button id="tool-cancel-btn" class="btn btn-sm" type="button">Vazgeç</button>
     </div>
 
+    <!-- A WINDOW THAT THE MOD ADDS -->
+    <div id="play-screen" class="play-screen hidden" data-on="play" role="dialog" aria-label="Modun ekranları">
+      <div class="screen-head"><div class="screen-tabs"></div><button class="btn btn-icon" type="button" data-p="screen-close" title="Kapat" aria-label="Kapat"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div class="screen-note"></div>
+      <div class="screen-stage"><div></div><p class="screen-tip" role="tooltip"></p></div>
+    </div>
+
     <div class="bottom-bar" data-on="ref edit play">
       <div class="bottom-center">
         <div id="multi-bar" class="multi-bar" role="toolbar" aria-label="Seçili odaklar">
@@ -751,6 +797,9 @@
           <i class="sep"></i><i class="break"></i>
           <button id="play-ai" class="btn" type="button" aria-pressed="false" title="Odakları, kararları ve event seçeneklerini bilgisayar seçsin"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg><span class="lbl">Yapay Zeka</span></button>
           <button id="play-decisions" class="btn" type="button" title="Kararlar ve görevler"><svg class="ic" aria-hidden="true"><use href="#i-stamp"/></svg><span class="lbl">Kararlar</span><span class="badge"></span></button>
+          <button id="play-gov" class="btn" type="button" title="Danışmanlar, yasalar ve tasarımcılar"><svg class="ic" aria-hidden="true"><use href="#i-council"/></svg><span class="lbl">Hükümet</span></button>
+          <button id="play-economy" class="btn" type="button" title="Fabrikalar, inşaat, kaynaklar ve araştırma"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="lbl">Ekonomi</span></button>
+          <button id="play-screens" class="btn" type="button" title="Modun kendi açılır ekranları" hidden><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg><span class="lbl">Ekranlar</span><span class="badge"></span></button>
           <button id="play-world" class="btn" type="button" title="Savaş, gerginlik ve deneme araçları"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="lbl">Dünya</span></button>
           <button id="play-log" class="btn" type="button" title="Olan biten ve zaman çizelgesi"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span class="lbl">Günlük</span></button>
           <button id="play-report" class="btn" type="button" title="Eksikler, varsayımlar ve toplu deneme"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span class="lbl">Rapor</span><span class="badge warn"></span></button>
@@ -866,7 +915,8 @@
         <tr><td>Dosya bırak</td><td>Görseli karta bırakınca ikon olur; .txt ve .json ağaç olarak alınır</td></tr>
       </tbody></table>
       <h3>Oyna sekmesi</h3>
-      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Harita, savaş ve üretim hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
+      <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Harita, savaş ve teçhizat üretimi hesaplanmaz; bunlara bağlı koşulların cevabını sen seçersin. Eksikler Rapor düğmesinde listelenir.</p>
+      <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı ve araştırmayı açar. Modun kendi pencereleri Ekranlar düğmesindedir. Atamaları, inşaatı ve araştırmayı bilgisayara bırakabilirsin.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
@@ -3980,10 +4030,11 @@
     points: [], cut: 0, book: null,                      // moments to go back to; `cut` is the one shown
     plan: new Set(), goal: '',                           // focuses that are taken one after another
     panel: '', html: '', drawn: 0, held: false, open: '', inputs: {},
+    screens: null, screen: '',                           // the mod's windows that are open now, and the one shown
     seed: 1, study: null, workers: [], progress: 0,
   };
   const SPEEDS = [3, 8, 20, 60, 250];                    // days per second
-  const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event');
+  const hud = $('hud'), playNow = $('play-now'), playEvent = $('play-event'), playScreen = $('play-screen');
   const playKey = () => `${play.src}:${play.tag}`;
   const playTree = () => (play.src === 'draft' ? state.drafts[play.tag] : state.refData.trees[play.tag]);
   const isPlayable = (tree) => Boolean(tree && (tree.nodes || tree.focuses || []).length);
@@ -4086,6 +4137,7 @@
     play.seed = (before && before.seed) || newSeed();
     game.reset({ start: (before && before.start) || '1936.1.1', seed: play.seed });
     play.game = game;
+    Object.assign(play, { screens: null, screen: '' });
     play.points = [{ day: game.world.day, label: T('Oyunun başı'), s: game.save() }];
     play.cut = 0;
     play.book = null;
@@ -4279,6 +4331,7 @@
     mark(label);
     run(play.game);
     handleStops(false);
+    drawScreens(true);
     mark('');  // going back to a later day starts from here, with what was done
     saveGame();
     drawPlay(true);
@@ -4356,7 +4409,7 @@
   function drawHud(v) {
     if (!hudParts || hudParts.key !== playKey()) {
       hud.innerHTML = `<button class="hud-item" type="button" data-p="panel" data-v="country" title="${T('Ülke, lider ve milli ruhlar')}"><span class="hud-who"></span><span><b></b><small></small></span></button>`
-        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${id === 'threat' ? 'world' : 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
+        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${{ threat: 'world', civ: 'economy', mil: 'economy', nav: 'economy', slots: 'research' }[id] || 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
         + '<div class="hud-ideas"></div>';
       const items = [...hud.children];
       hudParts = { key: playKey(), flag: items[0].firstChild, name: items[0].querySelector('b'), gov: items[0].querySelector('small'), ideas: items[items.length - 1], ideasKey: '', flagKey: '' };
@@ -4370,12 +4423,12 @@
     set('stability', percent(v.stability));
     set('war', percent(v.warSupport));
     set('manpower', short(v.manpower));
-    set('civ', String(v.factories.civ));
+    set('civ', String(v.factories.civ), v.idle.civ ? T('{0} boşta', v.idle.civ) : '', 'down');
     set('mil', String(v.factories.mil));
     set('nav', String(v.factories.nav));
-    set('slots', String(v.slots));
+    set('slots', String(v.slots), v.idle.lab ? T('{0} boşta', v.idle.lab) : '', 'down');
     set('threat', T('%{0}', number.format(v.threat)), v.wars.length ? T('Savaşta') : '', 'down');
-    const spirits = v.ideas.filter(i => !i.law), key = spirits.map(i => i.id).join();
+    const spirits = v.ideas.filter(i => !i.job), key = spirits.map(i => i.id).join();
     if (p.ideasKey !== key) {
       p.ideasKey = key;
       p.ideas.style.display = spirits.length ? '' : 'none';
@@ -4438,8 +4491,8 @@
   // `now`: also what is otherwise drawn only a few times a second.
   function drawPlay(now = false) {
     const { game } = play, on = Boolean(game) && state.tab === 'play';
-    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-decisions', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
-    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); } return; }
+    for (const id of ['play-back', 'play-toggle', 'play-skip', 'play-date', 'play-ai', 'play-decisions', 'play-gov', 'play-economy', 'play-screens', 'play-world', 'play-log', 'play-report', 'play-new']) $(id).disabled = !game;
+    if (!on) { if (!game) { hud.innerHTML = playNow.innerHTML = playNow.shown = ''; hudParts = null; put($('play-date').firstChild, ''); playEvent.classList.add('hidden'); playScreen.classList.add('hidden'); $('play-screens').hidden = true; } return; }
     const changed = drawCards(), v = game.view(), running = play.clock > 0;
     drawHud(v);
     drawNow(play.shown);
@@ -4457,6 +4510,7 @@
       put($('play-decisions').lastChild, String(game.decisionList().filter(d => isOpen(d.state)).length || ''));
       put($('play-report').lastChild, String(issueCount() || ''));
       drawPanel(now);
+      drawScreens();
       if (changed || minimapStale) drawMinimap();
     }
     drawEvent();
@@ -4505,6 +4559,39 @@
     return [f.title, body, foot];
   }
 
+  /* ----- government, economy, research */
+
+  const facePic = (i) => (/^gfx\//i.test(i.portrait) ? `<img class="face" src="${gfxUrl(i.portrait)}" alt="" loading="lazy" />`
+    : spriteOf(i.portrait) ? `<img class="face" src="${assetUrl('icon', i.portrait, true)}" alt="" loading="lazy" />`
+    : ideaHtml(play.game.plain(i.name), `GFX_idea_${i.picture}`, i.picture, `GFX_${i.picture}`, `GFX_idea_${i.id}`));
+  const autoHtml = (what, on, label) => `<label class="switch"><input type="checkbox" data-auto="${what}" ${on ? 'checked' : ''} />${label}</label>`;
+  const figuresHtml = (list) => `<div class="figures">${list.map(([label, value]) => `<div class="stat"><b>${value}</b>${label}</div>`).join('')}</div>`;
+  const pointsText = (n) => (n ? T('{0} Politik Güç', number.format(n)) : T('Bedelsiz'));
+
+  function balanceHtml(b) {
+    const at = (v) => `${((v + 1) * 50).toFixed(1)}%`, now = b.ranges.find(r => r.on), pic = (s) => (spriteOf(s.icon) ? `<img src="${assetUrl('icon', s.icon, true)}" alt="" />` : ic('people'));
+    const lean = Math.abs(b.v) < 0.005 ? '' : ` · ${escapeHtml(play.game.plain(b.v < 0 ? b.left.name : b.right.name))} ${percent(Math.abs(b.v))}`;
+    return block(escapeHtml(play.game.plain(b.name)), `<div class="play-card">
+      <div class="balance">${pic(b.left)}<div class="scale" role="img" aria-label="${escapeHtml(play.game.plain(now ? now.name : b.name))}">${b.ranges.slice(1).map(r => `<i style="left:${at(r.min)}"></i>`).join('')}<b style="left:${at(b.v)}"></b></div>${pic(b.right)}
+        <div class="ends"><span>${paint(b.left.name)}</span><span>${paint(b.right.name)}</span></div></div>
+      ${now ? `<div><b>${paint(now.name)}</b>${lean}${now.lines.length ? effectsHtml(now.lines) : ''}</div>` : ''}
+      ${b.weekly ? `<small>${T('Haftada {0} yönüne {1} kayıyor', escapeHtml(play.game.plain(b.weekly < 0 ? b.left.name : b.right.name)), T('%{0}', fine.format(Math.abs(b.weekly) * 100)))}</small>` : ''}
+      ${b.extra.length ? effectsHtml(b.extra) : ''}
+      <details class="muted"><summary>${T('Bütün kademeler')}</summary>${b.ranges.map(r => `<div style="margin-top:6px;"><b>${paint(r.name)}</b>${r.lines.length ? effectsHtml(r.lines) : ''}</div>`).join('')}</details></div>`);
+  }
+
+  function offerHtml(i, full) {
+    const { game } = play, can = isOpen(i.state) && !full, needs = i.state === 'blocked' || i.state === 'unsure' ? game.jobNeeds(i.id) : [];
+    const why = full ? T('Boş yer yok, önce birini görevden al') : i.state === 'poor' ? T('Politik Güç yetmiyor') : i.state === 'blocked' ? T('Koşulu sağlanmıyor') : '';
+    const main = i.state === 'held' ? (i.fixed ? `<span class="pill">${i.law ? T('Yürürlükte') : T('Görevde')}</span>` : button('dismiss', i.id, T('Görevden al'), { icon: 'close' }))
+      : button('hire', i.id, i.law ? T('Yasayı çıkar') : T('Göreve getir'), { icon: i.law ? 'stamp' : 'plus', cls: can ? 'btn-primary' : '', off: !can, title: why });
+    return `<div class="play-card ${i.state === 'held' ? 'hot' : can ? 'can' : ''}"><div class="top">${facePic(i)}<span><b>${paint(i.name)}</b><small>${i.state === 'held' ? T('Görevde') : pointsText(i.cost)}${why && i.state !== 'blocked' ? ` · ${why}` : ''}</small></span></div>
+      ${i.lines.length ? effectsHtml(i.lines) : ''}${i.desc ? `<small style="white-space:pre-line;">${paint(i.desc)}</small>` : ''}${needs.length ? block(T('Koşullar'), needsHtml(needs)) : ''}<div>${main}</div></div>`;
+  }
+
+  // Two panels that belong together, with a row of tabs.
+  const economyTabs = (now) => `<div class="seg tabs2">${[['economy', T('Fabrikalar ve inşaat')], ['research', T('Araştırma')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+
   const PLAY_PANELS = {
     country() {
       const { game } = play, v = game.view(), { leader, power } = v;
@@ -4523,15 +4610,69 @@
       const pic = leader && (/^gfx\//.test(leader.pic) ? `<img class="leader-img" style="width:54px;height:54px;" src="${gfxUrl(leader.pic)}" alt="" />`
         : spriteOf(leader.pic) ? `<img class="leader-img" style="width:54px;height:54px;" src="${assetUrl('icon', leader.pic, true)}" alt="" />`
         : state.refData.leaders.includes(playCountry()) ? `<img class="leader-img" style="width:54px;height:54px;" src="${assetUrl('leader', playCountry(), true)}" alt="" />` : ic('people'));
-      const spirits = v.ideas.filter(i => !i.law), laws = v.ideas.filter(i => i.law);
+      const spirits = v.ideas.filter(i => !i.job), held = v.ideas.filter(i => i.job).map(i => game.plain(game.ideaName(i.id)));
       const line = (t, value) => ({ t: `${t}: ${value}`, tone: '' });
       return [v.name, `
         ${leader ? `<div class="play-card"><div class="top">${pic}<span><b>${escapeHtml(leader.name)}</b><small>${escapeHtml(creed === leader.ideology ? game.ideologyName(v.gov) : creed)}</small></span></div>${game.leaderTraits(leader).map(t => `<div><b>${paint(t.name)}</b>${effectsHtml(t.lines)}</div>`).join('')}</div>` : ''}
         ${block(T('Partiler'), `<div class="col"><div class="bars">${parties.map(([g, n]) => `<i style="width:${n}%;background:${colors[g] || '#8d9bb0'}"></i>`).join('')}</div><div class="legend">${parties.map(([g, n]) => `<span><i style="background:${colors[g] || '#8d9bb0'}"></i>${escapeHtml(game.ideologyName(g))} ${percent(n / 100)}</span>`).join('')}</div></div>`)}
         ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
         ${block(T('Milli ruhlar'), spirits.length ? `<div class="col">${spirits.map(spirit).join('')}</div>` : none())}
-        ${laws.length ? block(T('Yasalar ve danışmanlar'), `<div class="col">${laws.map(spirit).join('')}</div>`) : ''}
+        ${block(T('Hükümet'), `<div class="col"><span>${escapeHtml(held.join(', ')) || none()}</span>${button('panel', 'gov', T('Danışmanlar ve yasalar'), { icon: 'council' })}</div>`)}
+        ${game.balances().map(balanceHtml).join('')}
         ${block(T('Diğer'), effectsHtml([line(T('Eyalet'), v.states), line(T('Komuta gücü'), number.format(v.command)), line(T('Tecrübe (kara, deniz, hava)'), v.xp.map(x => number.format(x)).join(', ')), ...(v.faction ? [line(T('İttifak'), v.faction)] : []), ...(v.lord ? [line(T('Bağlı olduğu ülke'), game.countryName(v.lord))] : [])]))}`, ''];
+    },
+
+    gov() {
+      const { game } = play, groups = game.government(), v = game.view();
+      const seat = (s) => {
+        const on = play.open === `seat:${s.id}`, free = Math.max(0, s.n - s.held.length);
+        const tile = (i) => `<button class="seat ${i ? '' : 'vacant'}" type="button" data-p="unfold" data-v="seat:${escapeHtml(s.id)}" aria-expanded="${on}">${i ? facePic(i) : `<span class="idea-pic">${ic('plus')}</span>`}<span>${i ? `<b>${paint(i.name)}</b>` : T('Boş yer')}<br><small>${escapeHtml(game.plain(s.name))}</small></span></button>`;
+        const offers = on ? game.offers(s.id) : [];
+        return s.held.map(tile).join('') + tile(null).repeat(free)
+          + (on ? `<div class="offers"><b>${escapeHtml(game.plain(s.name))}</b>${offers.length ? offers.map(i => offerHtml(i, !i.law && !free)).join('') : `<span class="muted">${T('Şu an seçilebilecek kimse yok.')}</span>`}</div>` : '');
+      };
+      return [T('Hükümet'), `
+        ${figuresHtml([[T('Politik Güç'), number.format(Math.floor(v.pp))], [T('Günlük kazanç'), signed(v.power.daily)]])}
+        ${autoHtml('gov', game.world.auto.gov, T('Danışmanları ve yasaları bilgisayar seçsin'))}
+        ${groups.map(g => block(escapeHtml(game.plain(g.name)), `<div class="seats">${g.seats.map(seat).join('')}</div>`)).join('') || `<div class="note-box">${T('Bu ülke için danışman veya yasa bulunamadı.')}</div>`}
+        ${game.balances().map(balanceHtml).join('')}
+        ${play.data.play.hasGame ? '' : `<p class="muted" style="margin:0;">${T('Yalnızca modun kendi danışmanları ve yasaları görünür. Temel oyundakiler için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`, ''];
+    },
+
+    economy() {
+      const { game } = play, e = game.economy(), kinds = game.buildings(), pick = kinds.some(k => k.id === play.inputs.building) ? play.inputs.building : 'industrial_complex';
+      const sites = game.sites(pick), site = sites.some(s => String(s.id) === play.inputs.site) ? play.inputs.site : sites.length ? String(sites[0].id) : '';
+      const parts = [[T('Tüketim malları'), e.goods.factories, '#c98d4b'], [T('İnşaatta'), e.busy, '#62cb8d'], [T('Boşta'), e.spare - e.busy, '#5b6777']];
+      const row = (q) => `<div class="play-card"><div class="top">${ic({ arms_factory: 'gear', dockyard: 'anchor', infrastructure: 'map' }[q.b] || 'factory')}<span><b>${escapeHtml(q.name)}${q.n > 1 ? ` ×${q.n}` : ''}</b><small>${escapeHtml(game.plain(q.state))} · ${q.factories ? T('{0} fabrika, {1} gün', q.factories, number.format(q.days)) : T('Sırada bekliyor')}</small></span>${q.i ? button('hurry', q.i, '', { icon: 'top', cls: 'btn-icon', title: T('Sıranın başına al') }) : ''}${button('unorder', q.i, '', { icon: 'close', cls: 'btn-icon', title: T('Sıradan çıkar') })}</div><span class="meter"><i style="width:${Math.round(q.share * 100)}%"></i></span></div>`;
+      const choice = (name, value, list, label) => `<select class="select" data-keep="${name}" data-redraw style="flex:1 1 130px;min-width:0;" aria-label="${label}">${list.map(([v, t]) => `<option value="${escapeHtml(String(v))}" ${String(v) === value ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
+      return [T('Ekonomi'), `${economyTabs('economy')}
+        ${figuresHtml([[T('Sivil fabrika'), e.civ], [T('Askeri fabrika'), e.mil], [T('Tersane'), e.nav]])}
+        ${block(T('Sivil fabrikaların işi'), `<div class="col"><div class="bars">${parts.map(([, n, c]) => `<i style="width:${n / Math.max(1, e.civ) * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${parts.map(([name, n, c]) => `<span><i style="background:${c}"></i>${name} ${n}</span>`).join('')}</div><small class="muted">${T('Tüketim malları bütün fabrikaların {0} kadarını ister. İnşaat hızı {1}.', percent(e.goods.share), percent(e.speed))}</small></div>`)}
+        ${block(T('İnşaat sırası'), `<div class="col">${autoHtml('build', e.auto, T('Ne yapılacağını bilgisayar seçsin'))}${e.queue.map(row).join('') || `<span class="muted">${T('Sırada bir şey yok.')}</span>`}</div>`)}
+        ${game.statesKnown ? block(T('Yeni yapı'), `<div class="col"><div class="row">${choice('building', pick, kinds.map(k => [k.id, k.name]), T('Yapı'))}${sites.length ? choice('site', site, sites.map(s => [s.id, `${game.plain(s.name)} · ${T('{0} yer, {1} gün', s.room, number.format(s.days))}`]), T('Eyalet')) : ''}</div>
+          ${sites.length ? `<div class="row">${[1, 3].map(n => button('build', n, T('{0} tane yap', n), { icon: 'plus', cls: n === 1 ? 'btn-primary' : '' })).join('')}</div>` : `<span class="muted">${T('Bu yapı için boş yeri olan eyalet yok.')}</span>`}</div>`) : `<div class="note-box">${T('Modda bu ülkenin eyaletleri bulunamadı, inşaat yapılamaz.')}</div>`}
+        ${e.resources.length ? block(T('Kaynaklar'), `${figuresHtml(e.resources.map(r => [escapeHtml(r.name), number.format(r.n)]))}${e.exported ? `<small class="muted">${T('Ticaret yasası bunların {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}
+        <p class="muted" style="margin:0;">${T('Teçhizat üretimi, ticaret ve ikmal hesaplanmaz.')}</p>`, ''];
+    },
+
+    research() {
+      const { game } = play;
+      if (!game.hasResearch) return [T('Araştırma'), `${economyTabs('research')}<div class="note-box">${T('Modda teknoloji dosyası yok. Temel oyunun teknolojileri için config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</div>`, ''];
+      const r = game.research(), pickAt = /^slot:(\d+)$/.exec(play.open), at = pickAt ? Number(pickAt[1]) : -1, find = (play.inputs.tech || '').toLocaleLowerCase();
+      const slot = (s) => (s.id ? `<div class="play-card"><div class="top">${ic('flask')}<span><b>${paint(s.name)}</b><small>${T('{0} gün kaldı', number.format(s.days))}</small></span>${button('unresearch', s.i, '', { icon: 'close', cls: 'btn-icon', title: T('Araştırmayı bırak') })}</div><span class="meter"><i style="width:${Math.round(s.share * 100)}%"></i></span></div>`
+        : `<button class="tech" type="button" data-p="unfold" data-v="slot:${s.i}" aria-expanded="${at === s.i}" style="border-style:dashed;"><span>${T('Boş araştırma yeri')}</span>${ic(at === s.i ? 'up' : 'plus')}<small>${s.saved ? T('{0} gün birikti', s.saved) : ''}</small></button>`) + (at === s.i && !s.id ? list() : '');
+      const list = () => {
+        const all = game.techOffers(), some = find ? all.filter(t => game.plain(t.name).toLocaleLowerCase().includes(find) || t.id.toLowerCase().includes(find)) : all, folders = new Map();
+        for (const t of some) (folders.get(t.folder) || folders.set(t.folder, []).get(t.folder)).push(t);
+        const card = (t) => `<button class="tech" type="button" data-p="learn" data-v="${escapeHtml(t.id)}" title="${escapeHtml(game.plain(game.techLines(t.id).map(x => x.t).join('\n')))}"><b>${paint(t.name)}</b><span>${T('{0} gün', number.format(t.days))}</span><small class="${t.ahead ? 'late' : ''}">${t.year || ''}${t.ahead ? ` · ${T('zamanından erken')}` : ''}</small><small class="up">${t.bonus ? share(t.bonus) : ''}</small></button>`;
+        return `<div class="offers">${all.length > 12 ? `<input class="input" type="search" placeholder="${T('Teknoloji ara')}" ${keep('tech')} data-redraw aria-label="${T('Teknoloji ara')}" />` : ''}${[...folders].map(([name, items]) => `${name ? `<b>${escapeHtml(game.plain(name))}</b>` : ''}${items.map(card).join('')}`).join('') || `<span class="muted">${T('Araştırılabilecek teknoloji yok.')}</span>`}</div>`;
+      };
+      return [T('Araştırma'), `${economyTabs('research')}
+        ${figuresHtml([[T('Bilinen'), `${r.known}/${r.total}`], [T('Hız'), percent(r.speed)]])}
+        ${autoHtml('tech', r.auto, T('Araştırılacakları bilgisayar seçsin'))}
+        <div class="col">${r.slots.map(slot).join('')}</div>
+        ${r.bonuses.length ? block(T('Araştırma bonusları'), effectsHtml(r.bonuses.map(b => ({ t: `${b.name}: ${b.share ? share(b.share) : ''}${b.ahead ? ` ${T('{0} yıl erken', fine.format(b.ahead))}` : ''} ×${b.n}`, tone: 'good' })))) : ''}
+        <p class="muted" style="margin:0;">${T('Doktrinler ve özel projeler hesaplanmaz.')}</p>`, ''];
     },
 
     decisions() {
@@ -4552,7 +4693,8 @@
         return `<div class="play-card ${isOpen(d.state) ? 'can' : d.state === 'mission' ? 'hot' : ''}"><button class="top" type="button" data-p="unfold" data-v="${escapeHtml(d.id)}" aria-expanded="${open}">${icon}<span><b>${paint(d.name)}</b><small>${time}</small></span>${ic(open ? 'up' : 'down')}</button>${more}
           ${d.state === 'mission' || d.state === 'running' ? '' : button('decide', d.id, T('Kararı al'), { icon: 'stamp', cls: isOpen(d.state) ? 'btn-primary' : '', off: !isOpen(d.state), title: isOpen(d.state) ? '' : T('Koşulu sağlanmıyor veya Politik Güç yetmiyor') })}</div>`;
       };
-      const body = [...groups].map(([cat, items]) => block(escapeHtml(game.plain(game.categoryName(cat))), `<div class="col">${items.map(card).join('')}</div>`)).join('');
+      const scales = game.balances(), extra = (cat) => scales.filter(b => b.cat === cat).map(balanceHtml).join('') + ((play.screens || new Map()).has(game.windowOf(cat)) ? button('screen', game.windowOf(cat), T('Ekranı aç'), { icon: 'window' }) : '');
+      const body = [...groups].map(([cat, items]) => block(escapeHtml(game.plain(game.categoryName(cat))), `<div class="col">${extra(cat)}${items.map(card).join('')}</div>`)).join('');
       return [T('Kararlar'), body || `<div class="note-box">${T('Şu an görünen karar yok. Yenileri odaklarla veya zamanla açılabilir.')}</div>`, ''];
     },
 
@@ -4580,7 +4722,7 @@
 
     log() {
       const { game, points } = play, at = Math.min(play.cut, points.length - 1), [y, m, d] = FocusSim.dateOf(game.world.day), two = (n) => String(n).padStart(2, '0');
-      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', map: 'map' };
+      const icons = { start: 'play', done: 'check', bypassed: 'skip', cancel: 'close', decision: 'stamp', mission: 'flag', fail: 'close', event: 'news', idea: 'star', gov: 'people', war: 'swords', map: 'map', hire: 'council', build: 'factory', tech: 'flask', bop: 'scale' };
       const book = play.book || game.log, rows = [];
       let last = 0;
       for (let i = book.length - 1; i >= 0 && rows.length < 400; i--) {
@@ -4608,6 +4750,124 @@
         ${studyHtml()}`, ''];
     },
   };
+
+  /* ----- windows that the mod adds */
+
+  const ANCHORS = { upper_left: [0, 0], center_up: [50, 0], upper_right: [100, 0], center_left: [0, 50], center: [50, 50], center_right: [100, 50], lower_left: [0, 100], center_down: [50, 100], lower_right: [100, 100] };
+  const lengthCss = (share, v) => { const p = share + (v ? v[0] : 0), px = v ? v[1] : 0; return p ? (px ? `calc(${p}% + ${px}px)` : `${p}%`) : `${px}px`; };
+  const gfxCss = (path) => `url('${gfxUrl(path).replace(/['()]/g, c => `%${c.charCodeAt(0).toString(16)}`)}')`;
+
+  // One element of a window, with what is inside it.
+  function partHtml(n) {
+    const [ax, ay] = ANCHORS[n.at] || [0, 0], [ox, oy] = n.middle ? [50, 50] : ANCHORS[n.origo] || [0, 0], css = [], cls = ['w'], { pic } = n;
+    let inner = '';
+    if (n.back && (!pic || pic.border)) css.push('left:0;top:0');
+    else css.push(`left:${lengthCss(ax, n.x)};top:${lengthCss(ay, n.y)}`);
+    if (ox || oy) css.push(`transform:translate(${-ox}%,${-oy}%)`);
+    if (n.clip) cls.push('clip');
+    if (pic && pic.bar) {
+      const [w, h] = pic.size || [pic.w || 100, pic.h || 12], part = Math.max(0, Math.min(1, n.frame > 1 ? n.frame / 100 : n.frame)), fill = pic.w ? `background:${gfxCss(pic.file)} 0 0/${w}px ${h}px` : `background:rgb(${(pic.bar[0].length ? pic.bar[0] : [0.3, 0.7, 0.4]).slice(0, 3).map(x => Math.round((x <= 1 ? x * 255 : x))).join(',')})`;
+      css.push(`width:${w}px;height:${h}px;background:#14181c`);
+      inner = `<i style="position:absolute;left:0;bottom:0;${pic.up ? `width:100%;height:${part * 100}%` : `height:100%;width:${part * 100}%`};${fill}"></i>`;
+    } else if (pic && pic.border) {
+      const [bx, by] = pic.border, [w, h] = pic.size || [pic.w, pic.h];
+      css.push(n.back ? 'width:100%;height:100%' : `width:${n.w ? lengthCss(0, n.w) : `${w}px`};height:${n.h ? lengthCss(0, n.h) : `${h}px`}`, `border-style:solid;border-width:${by}px ${bx}px;border-image:${gfxCss(pic.file)} ${by} ${bx} fill stretch`);
+    } else if (pic) {
+      const frames = pic.frames || 1, w = pic.w / frames * n.scale, h = pic.h * n.scale, frame = Math.max(1, Math.min(frames, Math.round(n.frame > 0 && n.frame < 1 ? n.frame * frames : n.frame) || 1));
+      css.push(`width:${w}px;height:${h}px;background-image:${gfxCss(pic.file)}`);
+      if (frames > 1) css.push(`background-position:${-(frame - 1) * w}px 0`);
+      if (frames > 1 || n.scale !== 1) css.push(`background-size:${pic.w * n.scale}px ${h}px`);
+    } else {
+      if (n.back) cls.push('w-back');
+      else if (n.kind === 'button') cls.push('w-plain');
+      if (!n.back && n.w) css.push(`width:${lengthCss(0, n.w)}`);
+      if (!n.back && n.h) css.push(`${n.kind === 'text' ? 'min-height' : 'height'}:${lengthCss(0, n.h)}`);
+    }
+    if (n.text) {
+      const size = Number((/\d+/.exec(n.font) || [16])[0]);
+      css.push(`font-size:${Math.max(11, Math.min(40, size))}px`);
+      if (n.kind === 'text') {
+        cls.push('w-text');
+        css.push(`text-align:${/cent/.test(n.align) ? 'center' : /right/.test(n.align) ? 'right' : 'left'}`);
+        if (/cent/.test(n.valign)) css.push('align-items:center');
+      }
+      inner += `<span>${paint(n.text)}</span>`;
+    }
+    if (n.slot) {
+      const [w, h] = n.slot;
+      inner += (n.kids || []).map((k, i) => `<div class="w" style="left:${i % n.across * w}px;top:${Math.floor(i / n.across) * h}px;width:${w}px;height:${h}px">${partHtml({ ...k, x: null, y: null, at: 'upper_left', origo: 'upper_left' })}</div>`).join('');
+    } else inner += (n.kids || []).map(partHtml).join('');
+    const style = `style="${css.join(';')}"`;
+    if (!n.clicks && !n.tip) return `<div class="${cls.join(' ')}" ${style}>${inner}</div>`;
+    const data = `data-w="${escapeHtml(n.key)}" ${n.tip ? 'data-tip' : ''}`;
+    if (!n.clicks) return `<div class="${cls.join(' ')}" ${style} ${data}><i style="position:absolute;inset:0;pointer-events:auto"></i>${inner}</div>`;
+    return `<button type="button" class="${cls.join(' ')} w-hit ${n.off ? 'off' : ''}" ${style} ${data} ${n.off ? 'aria-disabled="true"' : ''} ${n.clicks.includes('right') ? 'data-right' : ''} ${n.text ? '' : `aria-label="${escapeHtml(n.key.split('/').pop().replace(/_/g, ' '))}"`}>${inner}</button>`;
+  }
+
+  // `acted`: the player has just done something. A window that this opened is shown at once.
+  function drawScreens(acted = false) {
+    const { game } = play;
+    if (!game || !game.hasWindows) { $('play-screens').hidden = true; playScreen.classList.add('hidden'); return; }
+    const now = new Map(game.windows().map(w => [w.id, w])), fresh = play.screens ? [...now.keys()].filter(id => !play.screens.has(id)) : [];
+    play.screens = now;
+    $('play-screens').hidden = false;
+    put($('play-screens').lastChild, String(now.size || ''));
+    if (fresh.length && acted) play.screen = fresh[0];
+    else if (fresh.length && !play.screen) toast(T('Yeni ekran açıldı: {0}', now.get(fresh[0]).name));
+    if (play.screen && !now.has(play.screen)) play.screen = playScreen.classList.contains('hidden') || !now.size ? '' : [...now.keys()][0];
+    const shown = play.screen && game.window(play.screen), box = playScreen.querySelector('.screen-stage > div');
+    const wasHidden = playScreen.classList.contains('hidden');
+    playScreen.classList.toggle('hidden', !shown);
+    press($('play-screens'), Boolean(shown));
+    if (!shown) { box.shown = ''; tipFor(null); return; }
+    const tabs = [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join(''), row = playScreen.querySelector('.screen-tabs');
+    if (row.shown !== tabs) { row.shown = tabs; row.innerHTML = tabs; }
+    put(playScreen.querySelector('.screen-note'), shown.skipped.length ? T('Bu ekrandaki şu parçalar çizilemiyor: {0}', shown.skipped.join(', ')) : '');
+    const html = partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
+    if (box.shown !== html) {
+      const held = box.contains(document.activeElement) ? document.activeElement.dataset.w : '';
+      box.shown = html;
+      box.innerHTML = html;
+      if (held) { const again = [...box.querySelectorAll('button[data-w]')].find(b => b.dataset.w === held); if (again) again.focus({ preventScroll: true }); }
+    }
+    if (wasHidden || box.owner !== play.screen) { box.owner = play.screen; tipFor(null); if (isSheet()) hidePanel(); fitScreen(); }
+  }
+  // Shows the whole window, as large as it fits.
+  function fitScreen() {
+    const stage = playScreen.querySelector('.screen-stage'), box = stage.firstElementChild, root = box.firstElementChild;
+    if (!root) return;
+    box.style.transform = 'none';
+    const at = box.getBoundingClientRect();
+    let [x0, y0, x1, y1] = [0, 0, root.offsetWidth, root.offsetHeight];
+    if (x1 < 40 || y1 < 40) {
+      const all = [...root.querySelectorAll('*')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+      if (all.length) [x0, y0, x1, y1] = [Math.min(...all.map(r => r.left)) - at.left, Math.min(...all.map(r => r.top)) - at.top, Math.max(...all.map(r => r.right)) - at.left, Math.max(...all.map(r => r.bottom)) - at.top];
+    }
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), k = Math.min(1.35, (stage.clientWidth - 16) / w, (stage.clientHeight - 12) / h);
+    box.style.transform = `translate(${(stage.clientWidth - w * k) / 2 - x0 * k}px,${Math.max(4, (stage.clientHeight - h * k) / 2) - y0 * k}px) scale(${k})`;
+  }
+  new ResizeObserver(() => { if (!playScreen.classList.contains('hidden')) fitScreen(); }).observe(playScreen);
+
+  function tipFor(el) {
+    const tip = playScreen.querySelector('.screen-tip'), stage = tip.parentNode;
+    if (!el || !play.game) { tip.innerHTML = ''; return; }
+    tip.innerHTML = play.game.windowTip(play.screen, el.dataset.w).map(x => `${x.ok === undefined ? '' : x.ok === false ? '\u2717 ' : x.ok ? '\u2713 ' : '? '}${paint(x.t)}`).join('\n');
+    const a = el.getBoundingClientRect(), b = stage.getBoundingClientRect(), left = Math.max(8, Math.min(b.width - tip.offsetWidth - 8, a.left - b.left)), under = a.bottom - b.top + 6;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${under + tip.offsetHeight > b.height ? Math.max(4, a.top - b.top - tip.offsetHeight - 6) : under}px`;
+  }
+  for (const type of ['pointerover', 'focusin']) playScreen.addEventListener(type, (e) => tipFor(e.target.closest('[data-tip]')));
+  playScreen.addEventListener('pointerleave', () => tipFor(null));
+  const noHover = matchMedia('(hover: none)');
+  function useScreen(el, how) {
+    if (el.classList.contains('off')) { tipFor(el.closest('[data-tip]')); return; }
+    const { w } = el.dataset, id = play.screen;
+    act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how));
+    if (noHover.matches) tipFor(null);
+  }
+  playScreen.addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) useScreen(b, e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'control' : e.altKey ? 'alt' : 'left'); });
+  playScreen.addEventListener('contextmenu', (e) => { const b = e.target.closest('button[data-w]'); if (!b) return; e.preventDefault(); if (noHover.matches && !b.dataset.right) tipFor(b.closest('[data-tip]')); else useScreen(b, 'right'); });  // a long press on a phone tells what a button does
+  function closeScreen() { play.screen = ''; drawScreens(); }
 
   function openPanel(name) {
     if (!play.game) return;
@@ -4761,10 +5021,23 @@
       const day = FocusSim.dayOf($('play-jump').value.split('-').map(Number).join('.'));
       if (Number.isFinite(day)) goToDay(Math.max(day, play.game.world.start));
     },
+    go(v) { play.panel = ''; openPanel(v); drawerBody.scrollTop = 0; },
+    hire: (v) => act(play.game.plain(play.game.ideaName(v)), g => g.appoint(v)),
+    dismiss: (v) => act(T('Görevden al: {0}', play.game.plain(play.game.ideaName(v))), g => g.dismiss(v)),
+    build(v) {
+      const b = drawerBody.querySelector('[data-keep="building"]').value, s = Number(drawerBody.querySelector('[data-keep="site"]').value);
+      act(T('İnşaat'), g => g.order(b, s, Number(v)));
+    },
+    hurry: (v) => act(T('İnşaat'), g => g.hurry(Number(v))),
+    unorder: (v) => act(T('İnşaat'), g => g.unorder(Number(v))),
+    learn(v) { const at = Number((/^slot:(\d+)$/.exec(play.open) || [0, 0])[1]); play.open = ''; act(T('Araştırma: {0}', play.game.plain(play.game.text(v) || v)), g => g.startResearch(v, at)); },
+    unresearch: (v) => act(T('Araştırmayı bırak'), g => g.stopResearch(Number(v))),
+    screen(v) { play.screen = v; drawScreens(); },
+    'screen-close': closeScreen,
     study: startStudy,
     unstudy() { stopStudy(); drawPlay(true); },
   };
-  for (const el of [hud, playNow, playEvent, $('play-dock'), drawer]) {
+  for (const el of [hud, playNow, playEvent, playScreen, $('play-dock'), drawer]) {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-p], [data-jump]');
       if (!b || !play.game || state.tab !== 'play') return;
@@ -4776,6 +5049,13 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
+    if (e.target.dataset.auto) { act('', g => g.setAuto(e.target.dataset.auto, e.target.checked)); return; }
+    if (e.target.hasAttribute('data-redraw')) {
+      const { keep: name } = e.target.dataset;
+      drawPanel(true);
+      const again = drawerBody.querySelector(`[data-keep="${name}"]`);
+      if (again && document.activeElement !== again) { again.focus({ preventScroll: true }); if (again.type === 'search') again.setSelectionRange(again.value.length, again.value.length); }
+    }
     if (e.target.id === 'play-range') {
       const i = Number(e.target.value);
       if (i < play.points.length) goTo(i);
@@ -4801,7 +5081,14 @@
     if (world.ai) startClock();
     drawPlay(true);
   });
-  for (const name of ['decisions', 'world', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
+  $('play-screens').addEventListener('click', () => {
+    if (play.screen) { closeScreen(); return; }
+    const first = play.screens && [...play.screens.keys()][0];
+    if (first) { play.screen = first; drawScreens(); return; }
+    const lost = play.game.lostWindows;
+    toast(lost.length ? T('Bu pencerelerin .gui dosyası bulunamadı: {0}', lost.slice(0, 4).join(', ')) : T('Şu an açık bir mod ekranı yok. Odaklar, kararlar veya eventler açar.'));
+  });
+  for (const name of ['decisions', 'gov', 'economy', 'world', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
   for (const src of ['draft', 'mod']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
   $('play-new').addEventListener('click', async () => {
     const dates = new Map([['1936.1.1', ''], ...play.data.play.bookmarks.map(([name, date]) => [date.split('.').slice(0, 3).map(Number).join('.'), play.game.plain(play.game.text(name) || '')])]);
@@ -5371,6 +5658,7 @@
     if (gesture && gesture.mode === 'drag') { renderTree(); return; }
     if (closeModals()) return;
     if (state.pickingIconFor) { leavePicking(); return; }
+    if (state.tab === 'play' && play.screen) { closeScreen(); return; }
     if (onTree()) {
       if (state.tool !== 'select') setTool('select');
       else if (state.multiIds.size) { state.multiIds = new Set(); renderCardsHighlight(); }

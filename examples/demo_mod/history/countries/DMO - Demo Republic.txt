@@ -12,6 +12,7 @@ add_ideas = {
 	DMO_divided_parliament
 	DMO_civilian_economy
 	DMO_volunteer_only
+	DMO_open_harbours
 }
 
 set_politics = {
@@ -29,6 +30,14 @@ set_popularities = {
 
 recruit_character = DMO_elin_arda
 recruit_character = DMO_viktor_sand
+recruit_character = DMO_selin_moor
+recruit_character = DMO_oskar_brandt
+recruit_character = DMO_ingrid_falk
+recruit_character = DMO_theo_lind
+
+set_power_balance = { id = DMO_power_balance }
+set_variable = { DMO_treasury = 160 }
+DMO_weigh_treasury = yes
 
 1939.1.1 = {
 	add_political_power = 150

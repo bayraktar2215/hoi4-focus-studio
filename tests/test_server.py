@@ -274,6 +274,35 @@ class GameFolderTest(unittest.TestCase):
             play = self.play()
             self.assertEqual((play["hasGame"], list(play["ideas"]), play["events"], play["start"]), (False, ["shared_spirit"], [], ""))
 
+    def test_advisors_laws_technologies_and_windows_are_read(self):
+        self.write(self.mod, {
+            "common/ideas/laws.txt": "ideas = { economy = { law = yes calm_economy = { default = yes } } country = { hidden_spirit = { } } "
+                                     "industrial_concern = { designer = yes other_works = { allowed = { tag = OTH } } our_works = { allowed = { tag = TST } } } }",
+            "common/characters/t.txt": "characters = { TST_ann = { name = TST_ann portraits = { civilian = { small = GFX_ann } } "
+                                       "advisor = { slot = political_advisor idea_token = ann_token cost = 100 } } }",
+            "common/technologies/t.txt": "technologies = { @1936 = 0 first_tech = { research_cost = 2 start_year = 1937 path = { leads_to_tech = second_tech } "
+                                         "folder = { name = industry_folder } categories = { industry } research_speed_factor = 0.1 } second_tech = { research_cost = 1 } }",
+            "common/bop/t.txt": "TST_scale = { initial_value = 0.1 left_side = TST_l right_side = TST_r }",
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = player_context window_name = "TST_bank_window" '
+                                          'dynamic_lists = { bills = { array = bills entry_container = "TST_bill" } } } }',
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" iconType = { name = "coin" spriteType = "GFX_coin" } } '
+                               'containerWindowType = { name = "TST_bill" } containerWindowType = { name = "not_ours" } }',
+            "interface/t.gfx": 'spriteTypes = { spriteType = { name = "GFX_coin" texturefile = "gfx/coin.dds" noOfFrames = 2 } spriteType = { name = "GFX_none" texturefile = "gfx/none.dds" } }',
+        })
+        (self.mod / "gfx").mkdir()
+        (self.mod / "gfx/coin.dds").write_bytes(dds(bytes(4 * 8 * 4), size=(8, 4)))
+        self.write(self.mod, {"history/countries/TST - Test.txt": "capital = 1\nrecruit_character = TST_ann\nset_power_balance = { id = TST_scale }\n"})
+        play = self.play()
+        self.assertTrue(play["ideas"]["calm_economy"]["law"])
+        self.assertIn("our_works", play["ideas"])
+        self.assertNotIn("other_works", play["ideas"])  # another country's
+        self.assertIn("ann_token", play["characters"]["TST_ann"])
+        self.assertEqual({k: play["techs"]["first_tech"][k] for k in ("cost", "year", "folder", "to")},
+                         {"cost": 2, "year": 1937, "folder": "industry_folder", "to": ["second_tech"]})
+        self.assertIn("research_speed_factor", play["techs"]["first_tech"]["mods"])
+        self.assertEqual((list(play["bops"]), list(play["guis"]), sorted(play["windows"])), (["TST_scale"], ["TST_bank"], ["TST_bank_window", "TST_bill"]))
+        self.assertEqual(play["pictures"], {"GFX_coin": {"file": "gfx/coin.dds", "frames": 2, "w": 8, "h": 4}})
+
     def test_a_changed_file_is_seen(self):
         self.assertIn("0.5", self.play()["ideas"]["shared_spirit"]["body"])
         self.write(self.mod, {"common/ideas/a.txt": "ideas = { country = { shared_spirit = { modifier = { stability_factor = 0.75 } } } }"})

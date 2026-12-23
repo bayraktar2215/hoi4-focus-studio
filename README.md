@@ -5,7 +5,7 @@
 A focus tree and event editor for Hearts of Iron IV mods that runs in your browser. It starts a small server on your computer; you can also connect from a phone or tablet and design the tree by dragging.
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
-- **Play** tab: play your tree, its events and decisions day by day without opening the game
+- **Play** tab: play your tree, its events, decisions, advisors, economy and the mod's own windows day by day without opening the game
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -36,12 +36,16 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
+- **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
+- **Economy**: consumer goods, the construction queue, resources and research with its bonuses.
+- **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
+- Appointments, construction and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
 - **World** lets you run any script or fire any event to test it.
 
-Not simulated: the map, combat, production, research and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. Effects such as units or equipment are written to the log only. The report lists every command the studio does not know, so nothing is skipped silently.
+Not simulated: the map, combat, equipment production, trade, supply, doctrines, special projects, military industrial organizations, faction goals and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. Effects such as units or equipment are written to the log only. The report lists every command the studio does not know, so nothing is skipped silently.
 
-The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, ideologies, texts and icons. Without them the studio only knows what your mod contains.
+The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, ideologies, texts and icons. Without them the studio only knows what your mod contains.
 
 <details>
 <summary>Rules used</summary>
@@ -51,7 +55,11 @@ The game's own files are read as well when the game is found (see `gamePath`): s
 - The ruling party's support adds up to 15% stability. War takes 20%.
 - `bypass` completes a focus without its reward. `cancel_if_invalid`, `continue_if_invalid` and `allow_branch` are followed.
 - The AI multiplies each focus's `ai_will_do` by a random number and takes the highest; a focus right after the last one counts 1.5 times.
-- Taken from memory, not checked against the current game version: events with `mean_time_to_happen` are drawn every 20 days.
+- Taken from memory, not checked against the current game version:
+  - A civilian factory gives 5 production a day, at most 15 work on one building, and each level of infrastructure makes construction 20% faster. Without the game's files, the building costs are from memory too.
+  - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower.
+  - Scripted windows for the player's country, a decision category or the focus screen are drawn. Animations and the `ai_` blocks are left out.
+  - Events with `mean_time_to_happen` are drawn every 20 days.
 
 The rules are in `sim.js`. If something runs differently in the game, trust the game and open an issue.
 

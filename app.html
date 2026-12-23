@@ -435,6 +435,7 @@
       display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 2px 9px; border: 1px solid transparent; border-radius: 8px;
       background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
     }
+    .hud-item[hidden] { display: none; }
     .hud-item:hover, .hud-idea:hover { background: rgba(216,177,90,.12); border-color: #54472a; }
     .hud-item > .ic { color: var(--gold); width: 18px; height: 18px; }
     .hud-item b { display: block; font-size: 13.5px; line-height: 1.2; } .hud-item small { display: block; font-size: 10.5px; line-height: 1.2; color: var(--muted); }
@@ -526,8 +527,13 @@
     .play-card .face { width: 42px; height: 44px; }
     .offers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(216,177,90,.06); }
     .meter { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: var(--field); } .meter i { display: block; height: 100%; background: var(--gold); }
-    .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; } .figures .stat { padding: 7px 5px; font-size: 11.5px; } .figures .stat b { font-size: 16px; }
-    .tabs2 { display: flex; width: 100%; } .tabs2 .btn { flex: 1; }
+    .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; } .figures .stat { padding: 7px 4px; font-size: 11.5px; } .figures .stat b { font-size: 16px; }
+    .tabs2 { display: flex; flex-wrap: wrap; width: 100%; } .tabs2 .btn { flex: 1 1 auto; } .tabs2.six { display: grid; grid-template-columns: repeat(3, 1fr); }
+    @media (hover: none) { .seg .btn:not(.on):hover { background: none; border-color: transparent; } }
+    .lead { position: relative; display: block; grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--field) calc(50% - 1px), var(--line-2) calc(50% - 1px) calc(50% + 1px), var(--field) calc(50% + 1px)); overflow: hidden; }
+    .lead i { position: absolute; top: 0; bottom: 0; background: var(--gold); } .lead.good i { background: var(--green); } .lead.bad i { background: var(--red); }
+    .zone { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; font-size: 12.5px; } .zone .owner-go { text-align: left; } .zone > .muted, .zone > .seg { grid-column: 1 / -1; } .zone > .seg .btn { flex: 1; } small.late { color: var(--amber); }
+    .step { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; } .step > span { flex: 1; min-width: 0; } .step > .ic { width: 15px; height: 15px; margin-top: 2px; color: var(--muted); } .step.has > .ic { color: var(--green); } .step.off { opacity: .62; } .step .fx { color: var(--soft); }
     .switch { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; } .switch input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
     .tech { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #1b2129; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
     .tech:hover { border-color: var(--gold); } .tech small { color: var(--muted); } .tech small.late { color: var(--amber); }
@@ -987,7 +993,8 @@
       <p>Takvim gün gün ilerler. Seçtiğin odağın ödülü, eventler, kararlar ve milli ruhlar ülkenin değerlerini oyundaki gibi değiştirir. Stüdyonun hesaplayamadığı koşulların cevabını sen seçersin; eksikler Rapor düğmesinde listelenir.</p>
       <p>Hükümet düğmesi danışmanları ve yasaları, Ekonomi düğmesi inşaatı, üretimi, orduyu ve araştırmayı açar. Haritada (M) eyaletlere dokunup sahibini, yapılarını ve kaynaklarını görür, oraya bina dikersin. Modun kendi pencereleri Ekranlar düğmesindedir. Bütün bu işleri bilgisayara da bırakabilirsin.</p>
       <p>Savaşlar eyalet eyalet hesaplanır: tümenler haritada durur, ikmal alır, saldırır ve geri çekilir. Teslim olan ülkenin topraklarını barış masasında paylaşırsın. Haritanın Savaş görünümünde önce tümenine, sonra Emir ver düğmesine ve hedefe dokunursun ya da işi generallere bırakırsın. Cepheler ve diplomasi Dünya düğmesindedir.</p>
-      <p>Öteki ülkeler de ittifak kurar ve savaşır, ama kendi odak ağaçlarını oynamaz. Deniz ve hava savaşı yalnızca güç dengesi olarak hesaplanır.</p>
+      <p>Öteki ülkeler de ittifak kurar ve savaşır, ama kendi odak ağaçlarını oynamaz. Uçaklar ve gemiler tek tek değil, bölge bölge hesaplanır.</p>
+      <p>Dünya düğmesinde Hava, Deniz ve Komutanlar sayfaları da vardır: uçakları ve filoyu bölgelere kendin dağıtabilir, komutan atayabilirsin. Doktrinler Ekonomi düğmesindedir; savaşta ve tatbikatta kazandığın tecrübeyle alınır. Tanklar, gemiler ve uçaklar yakıt harcar, yakıt petrolden üretilir.</p>
       <table class="keys"><tbody>
         <tr><td><kbd>Boşluk</kbd></td><td>Zamanı başlat, durdur</td></tr>
         <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>Sonraki olaya atla, son hamleden önceye dön</td></tr>
@@ -4632,17 +4639,17 @@
 
   const HUD_ITEMS = [
     ['pp', 'star', T('Politik Güç')], ['stability', 'scale', T('İstikrar')], ['war', 'flag', T('Savaş Desteği')], ['manpower', 'people', T('İnsan Gücü')],
-    ['civ', 'factory', T('Sivil fabrika')], ['mil', 'gear', T('Askeri fabrika')], ['nav', 'anchor', T('Tersane')], ['slots', 'flask', T('Araştırma Slotu')], ['army', 'swords', T('Tümen')], ['threat', 'globe', T('Dünya gerginliği')],
+    ['civ', 'factory', T('Sivil fabrika')], ['mil', 'gear', T('Askeri fabrika')], ['nav', 'anchor', T('Tersane')], ['fuel', 'oil', T('Yakıt')], ['slots', 'flask', T('Araştırma Slotu')], ['army', 'swords', T('Tümen')], ['threat', 'globe', T('Dünya gerginliği')],
   ];
   let hudParts = null;
   function forcesNow() {
-    const { game } = play, w = game.warKnown && game.country(game.tag).wars.length ? game.warView() : null, bad = w ? w.battles.filter(b => (b.mine === 'a' ? b.p : 1 - b.p) < 0.45).length : 0;
-    return [number.format(w ? w.divisions : game.army().divisions), w && w.battles.length ? T('{0} muharebe', w.battles.length) : '', w && bad > w.battles.length / 2 ? 'down' : 'up'];
+    const { game } = play, f = game.fuelView(), fuel = f && [short(Math.round(f.have)), f.dry > 0.01 ? T('Yetmiyor') : f.days !== null && f.days < 1000 ? T('{0} gün yeter', f.days) : '', 'down'], w = game.warKnown && game.country(game.tag).wars.length ? game.warView() : null, bad = w ? w.battles.filter(b => (b.mine === 'a' ? b.p : 1 - b.p) < 0.45).length : 0;
+    return { fuel, army: [number.format(w ? w.divisions : game.army().divisions), w && w.battles.length ? T('{0} muharebe', w.battles.length) : '', w && bad > w.battles.length / 2 ? 'down' : 'up'] };
   }
   function drawHud(v) {
     if (!hudParts || hudParts.key !== playKey()) {
       hud.innerHTML = `<button class="hud-item" type="button" data-p="panel" data-v="country" title="${T('Ülke, lider ve milli ruhlar')}"><span class="hud-who"></span><span><b></b><small></small></span></button>`
-        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${{ threat: 'front', army: 'front', civ: 'economy', mil: 'economy', nav: 'economy', slots: 'research' }[id] || 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
+        + HUD_ITEMS.map(([id, icon, name]) => `<button class="hud-item" type="button" data-p="panel" data-v="${{ threat: 'front', army: 'front', civ: 'economy', mil: 'economy', nav: 'economy', fuel: 'production', slots: 'research' }[id] || 'country'}" title="${name}" aria-label="${name}">${ic(icon)}<span><b></b><small></small></span></button>`).join('')
         + '<div class="hud-ideas"></div>';
       const items = [...hud.children];
       hudParts = { key: playKey(), flag: items[0].firstChild, name: items[0].querySelector('b'), gov: items[0].querySelector('small'), ideas: items[items.length - 1], ideasKey: '', flagKey: '' };
@@ -4660,7 +4667,10 @@
     set('mil', String(v.factories.mil));
     set('nav', String(v.factories.nav));
     set('slots', String(v.slots), v.idle.lab ? T('{0} boşta', v.idle.lab) : '', 'down');
-    set('army', ...play.forces);
+    set('army', ...play.forces.army);
+    const { fuel } = play.forces, box = p.fuel[0].closest('.hud-item');
+    if (box.hidden === Boolean(fuel)) box.hidden = !fuel;
+    if (fuel) set('fuel', ...fuel);
     set('threat', T('%{0}', number.format(v.threat)), v.wars.length ? T('Savaşta') : '', 'down');
     const spirits = v.ideas.filter(i => !i.job), key = spirits.map(i => i.id).join();
     if (p.ideasKey !== key) {
@@ -4866,15 +4876,35 @@
       ${i.lines.length ? effectsHtml(i.lines) : ''}${i.desc ? `<small style="white-space:pre-line;">${paint(i.desc)}</small>` : ''}${needs.length ? block(T('Koşullar'), needsHtml(needs)) : ''}<div>${main}</div></div>`;
   }
 
-  // Two panels that belong together, with a row of tabs.
-  const economyTabs = (now) => `<div class="seg tabs2">${[['economy', T('İnşaat')], ['production', T('Üretim')], ['army', T('Ordu')], ['research', T('Araştırma')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
-
-  const worldTabs = (now) => `<div class="seg tabs2">${[['war', T('Savaş')], ['world', T('Ülkeler')], ['tools', T('Deneme')]].map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+  // Panels that belong together, with a row of tabs.
+  const tabsHtml = (now, list) => `<div class="seg tabs2 ${list.filter(Boolean).length === 6 ? 'six' : ''}">${list.filter(Boolean).map(([id, label]) => `<button class="btn btn-sm ${id === now ? 'on' : ''}" type="button" aria-pressed="${id === now}" data-p="go" data-v="${id}">${label}</button>`).join('')}</div>`;
+  const economyTabs = (now) => tabsHtml(now, [['economy', T('İnşaat')], ['production', T('Üretim')], ['army', T('Ordu')], ['research', T('Araştırma')], play.game.hasDoctrines && ['doctrines', T('Doktrinler')]]);
+  const WAR_TABS = ['war', 'air', 'sea', 'commanders', 'world', 'tools'];
+  const worldTabs = (now) => { const { game } = play, forces = game.warKnown && game.hasArmy; return tabsHtml(now, [['war', T('Savaş')], forces && ['air', T('Hava')], forces && ['sea', T('Deniz')], forces && ['commanders', T('Komutanlar')], ['world', T('Ülkeler')], ['tools', T('Deneme')]]); };
   const nationHtml = (tag, name) => `<span class="owner"><i style="background:${cssColour(tag)}"></i>${escapeHtml(name)}</span>`;
   const TERRAIN_TEXT = { plains: T('Ova'), forest: T('Orman'), hills: T('Tepelik'), mountain: T('Dağ'), urban: T('Şehir'), jungle: T('Cengel'), marsh: T('Bataklık'), desert: T('Çöl') };
   // How an attack stands, from what both sides can bring up.
   const oddsText = (n) => (n >= 1.6 ? T('Kolay') : n >= 1.15 ? T('Kazanılabilir') : n >= 0.85 ? T('Başa baş') : T('Zor'));
   const oddsHtml = (n) => `<span class="${n >= 1.15 ? 'up' : n >= 0.85 ? '' : 'late'}">${oddsText(n)} <small>${fine.format(Math.round(n * 10) / 10)} : 1</small></span>`;
+
+  // Who is ahead somewhere, from -1 (the enemy) to 1: in words, and as a bar that grows from the middle.
+  const leadText = (v) => (v === null ? T('Kimse yok') : v > 0.15 ? T('Üstünsün') : v < -0.15 ? T('Düşman üstün') : T('Dengede'));
+  const leadHtml = (v) => `<span class="lead ${v < -0.15 ? 'bad' : v > 0.15 ? 'good' : ''}" role="img" aria-label="${leadText(v)}"><i style="left:${(50 + Math.min(0, v) * 50).toFixed(0)}%;width:${(Math.abs(v) * 50).toFixed(0)}%"></i></span>`;
+  const countText = (names, list) => names.map((name, k) => (list[k] ? `${name} ${number.format(list[k])}` : '')).filter(Boolean).join(' · ');
+  const versusHtml = (list, names) => `<div class="stock">${list.map(e => `<span>${nationHtml(e.tag, e.name)}</span><b>${countText(names, e.n)}</b>`).join('')}</div>`;
+  // One region or sea: who is ahead there, what is there, and how much of the own forces should go.
+  const zoneHtml = (what, z, note, byHand) => `<div class="zone"><button class="owner-go" type="button" data-p="zone" data-v="${what}:${z.at}" title="${T('Haritada göster')}"><b>${escapeHtml(play.game.plain(z.name))}</b></button><small class="${z.up < -0.15 ? 'late' : ''}">${leadText(z.up)}</small>${leadHtml(z.up)}<small class="muted">${note}</small>
+      ${byHand ? `<div class="seg" role="group" aria-label="${T('Buraya ne kadar güç gitsin?')}">${[T('Yok'), T('Az'), T('Orta'), T('Çok')].map((name, n) => `<button class="btn btn-sm ${z.wish === n ? 'on' : ''}" type="button" aria-pressed="${z.wish === n}" data-p="weigh" data-v="${what}:${z.z}:${n}">${name}</button>`).join('')}</div>` : ''}</div>`;
+  const drillHtml = (k) => { const { game } = play, x = game.hasDoctrines && game.doctrinesView().xp[k]; return x ? autoHtml(`drill:${k}`, x.drill, `${T('Tatbikat yap')} <small class="muted">${game.fuelView() ? T('tecrübe kazandırır, yakıt harcar') : T('tecrübe kazandırır')}</small>`) : ''; };
+
+  function fuelHtml() {
+    const f = play.game.fuelView();
+    if (!f) return '';
+    const net = f.made - f.used, part = Math.min(1, f.have / Math.max(1, f.room)), n = (x) => number.format(Math.round(x));
+    return block(T('Yakıt'), `<div><small>${n(f.have)} / ${n(f.room)} · <span class="${net < 0 ? 'down' : 'up'}">${T('{0} / gün', signed(Math.round(net)))}</span></small><span class="meter ${part < 0.2 ? 'red' : 'amber'}"><i style="width:${Math.round(part * 100)}%"></i></span></div>
+      <small class="muted">${T('Günde {0} üretilir. Ordu {1}, donanma {2}, uçaklar {3} harcar.', n(f.made), n(f.parts.army), n(f.parts.sea), n(f.parts.air))}</small>
+      ${f.dry > 0.01 ? `<small class="late">${T('Yakıt yetmiyor. Tanklar, gemiler ve uçaklar güç kaybediyor. Petrol satın al veya tatbikatları durdur.')}</small>` : f.days !== null && f.days < 180 ? `<small class="late">${T('Depo bu hızla {0} gün yeter.', f.days)}</small>` : ''}`);
+  }
 
   // Who holds a state, who stands there, and what the player can order.
   function groundHtml(s, g) {
@@ -4978,8 +5008,7 @@
         ${block(T('İnşaat sırası'), `<div class="col">${autoHtml('build', e.auto, T('Ne yapılacağını bilgisayar seçsin'))}${e.queue.map(row).join('') || `<span class="muted">${T('Sırada bir şey yok.')}</span>`}</div>`)}
         ${game.statesKnown ? block(T('Yeni yapı'), `<div class="col"><div class="row">${choice('building', pick, kinds.map(k => [k.id, k.name]), T('Yapı'))}${sites.length ? choice('site', site, sites.map(s => [s.id, `${game.plain(s.name)} · ${s.days ? T('{0} yer, {1} gün', s.room, number.format(s.days)) : T('{0} yer var', s.room)}`]), T('Eyalet')) : ''}</div>
           ${sites.length ? `<div class="row">${[1, 3].map(n => button('build', n, T('{0} tane yap', n), { icon: 'plus', cls: n === 1 ? 'btn-primary' : '' })).join('')}</div>` : `<span class="muted">${T('Bu yapı için boş yeri olan eyalet yok.')}</span>`}</div>`) : `<div class="note-box">${T('Modda bu ülkenin eyaletleri bulunamadı, inşaat yapılamaz.')}</div>`}
-        ${e.resources.length ? block(T('Kaynaklar'), `${resourcesHtml(e.resources)}${e.exported ? ` <small class="muted">${T('Ticaret yasası kendi kaynağının {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}
-        <p class="muted" style="margin:0;">${T('Yakıt ve ikmal hesaplanmaz.')}</p>`, ''];
+        ${e.resources.length ? block(T('Kaynaklar'), `${resourcesHtml(e.resources)}${e.exported ? ` <small class="muted">${T('Ticaret yasası kendi kaynağının {0} kadarını pazara çıkarır.', percent(e.exported))}</small>` : ''}`) : ''}`, ''];
     },
 
     production() {
@@ -4999,6 +5028,7 @@
         ${autoHtml('arms', p.auto, T('Üretilecekleri bilgisayar seçsin'))}
         ${block(T('Üretim hatları'), `<div class="col">${p.lines.map(line).join('')}<button class="tech" type="button" data-p="unfold" data-v="gear" aria-expanded="${on}" style="border-style:dashed;"><span>${T('Yeni üretim hattı')}</span>${ic(on ? 'up' : 'plus')}</button>${on ? offers() : ''}</div>`)}
         ${p.resources.length ? block(T('Kaynaklar'), resourcesHtml(p.resources)) : ''}
+        ${fuelHtml()}
         ${block(T('Stok'), few.length ? `<div class="stock">${few.map(s => `<span>${escapeHtml(s.name)}</span><b>${number.format(Math.floor(s.n))}</b>`).join('')}</div>` : `<span class="muted">${T('Depo boş.')}</span>`)}`, ''];
     },
 
@@ -5016,8 +5046,8 @@
         ${a.training.length ? block(T('Eğitimdekiler'), `<div class="col">${a.training.map(row).join('')}</div>`) : ''}
         ${block(T('Tümen şablonları'), a.templates.length ? `<div class="col">${a.templates.map(card).join('')}</div>` : `<span class="muted">${T('Bu ülkenin tümen şablonu yok.')}</span>`)}
         ${a.others.length ? block(T('Diğer birlikler'), `<div class="stock">${a.others.map(o => `<span>${escapeHtml(o.name)}</span><b>${o.n}</b>`).join('')}</div>`) : ''}
-        ${button('go', 'war', T('Cephelere bak'), { icon: 'swords' })}
-        <p class="muted" style="margin:0;">${T('Komutanlar ve doktrinler hesaplanmaz.')}</p>`, ''];
+        ${drillHtml(0)}
+        <div class="row">${button('go', 'war', T('Cephelere bak'), { icon: 'swords' })}${game.warKnown ? button('go', 'commanders', T('Komutanlar'), { icon: 'star' }) : ''}</div>`, ''];
     },
 
     // The war as a whole: the own army, each enemy, who helps, where is fought.
@@ -5031,7 +5061,6 @@
         <small>${T('{0} eyaletini aldın · {1} cephe eyaleti, {2} tümenin karşısında', e.taken, e.front, e.facing)}</small>
         <div class="seg" role="group" aria-label="${T('Cephe emri')}">${stances.map(([v, name]) => `<button class="btn btn-sm ${e.stance === v ? 'on' : ''}" type="button" aria-pressed="${e.stance === v}" data-p="stance" data-v="${escapeHtml(e.tag)}:${v}">${name}</button>`).join('')}</div></div>`;
       const battle = (b) => { const good = b.mine === 'a' ? b.p : 1 - b.p; return `<button class="tech" type="button" data-p="spot" data-v="${b.id}"><b>${escapeHtml(game.plain(b.name))}</b><span class="${good < 0.45 ? 'late' : 'up'}">${percent(good)}</span><small>${b.mine === 'a' ? T('Saldırıyorsun') : T('Savunuyorsun')}</small></button>`; };
-      const edge = (v) => (v > 0.15 ? T('Üstünsün') : v < -0.15 ? T('Düşman üstün') : T('Dengede'));
       const army = `${figuresHtml([[T('Tümen'), number.format(w.divisions)], [T('Örgütlenme'), percent(w.org)], [T('Mevcut'), percent(w.strength)], [T('Kayıp'), short(w.dead)]])}
         ${w.divisions ? '' : `<div class="note-box" style="padding:14px;">${T('Hiç tümenin yok. Ekonomi düğmesindeki Ordu sayfasından eğit.')}</div>`}
         ${autoHtml('generals', !w.hand, T('Orduyu generaller yönetsin'))}`;
@@ -5047,8 +5076,85 @@
         ${block(T('Düşmanlar'), `<div class="col">${w.enemies.map(enemy).join('')}</div>`)}
         ${w.battles.length ? block(T('Muharebeler'), `<div class="col">${w.battles.slice(0, 40).map(battle).join('')}</div>`) : ''}
         ${w.friends.length ? block(T('Yanında savaşanlar'), `<div class="stock">${w.friends.map(x => `<span>${nationHtml(x.tag, x.name)}</span><b>${T('{0} tümen', x.divisions)}</b>`).join('')}</div>`) : ''}
-        ${block(T('Deniz ve hava'), `<div class="stock"><span>${T('Deniz')}</span><b>${edge(w.sea)}</b><span>${T('Hava')}</span><b>${edge(w.air)}</b></div><small class="muted">${T('Deniz ve hava savaşı yalnızca güç dengesi olarak hesaplanır. Denizde üstün olmayan karşı kıyıya çıkamaz.')}</small>`)}
+        ${block(T('Deniz ve hava'), `<div class="col">${[['air', 'plane', T('Hava'), w.air], ['sea', 'anchor', T('Deniz'), w.sea]].map(([id, icon, name, v]) => `<button class="tech" type="button" data-p="go" data-v="${id}"><span>${ic(icon)} <b>${name}</b></span><span class="${v < -0.15 ? 'late' : v > 0.15 ? 'up' : ''}">${leadText(v)}</span>${leadHtml(v)}</button>`).join('')}</div>`)}
+        ${fuelHtml()}
         ${autoHtml('live', w.live, T('Öteki ülkeler kendi başına davransın'))}`, ''];
+    },
+
+    // The planes: how many, over which regions, and what the bombers are for.
+    air() {
+      const { game } = play, a = game.airView(), names = [T('Avcı'), T('Yakın destek'), T('Bombardıman')], total = a.wing.reduce((x, y) => x + y, 0);
+      const zone = (z) => zoneHtml('sky', z, [`${number.format(z.ours[0])} : ${number.format(z.theirs[0])} ${T('avcı')}`, z.ours[1] + z.theirs[1] ? `${number.format(z.ours[1])} : ${number.format(z.theirs[1])} ${T('destek')}` : '', z.fights ? T('{0} muharebe', z.fights) : ''].filter(Boolean).join(' · '), a.byHand);
+      const orders = [['', T('Duruma göre')], ['front', T('Cepheye')], ['raid', T('Fabrikalara')]];
+      return [T('Hava'), `${worldTabs('air')}
+        ${figuresHtml([...names.map((n, k) => [n, number.format(a.wing[k])]), [T('Uçakların yılı'), total ? a.year : '-']])}
+        ${total ? '' : `<div class="note-box" style="padding:14px;">${T('Hiç uçağın yok. Üretim sayfasından avcı ve yakın destek uçağı üret.')}</div>`}
+        ${a.war ? `${autoHtml('share:air', !a.byHand, T('Uçakları bilgisayar paylaştırsın'))}
+        ${a.regions.length ? block(T('Bölgeler'), `<div class="col">${a.regions.map(zone).join('')}</div>`) : ''}
+        ${a.wing[2] ? block(T('Bombardıman uçakları'), `<div class="seg" role="group" aria-label="${T('Bombardıman uçakları')}">${orders.map(([v, name]) => `<button class="btn btn-sm ${a.order === v ? 'on' : ''}" type="button" aria-pressed="${a.order === v}" data-p="raid" data-v="${v}">${name}</button>`).join('')}</div><small class="muted">${a.raid ? T('Şu an düşmanın fabrikalarını vuruyorlar.') : T('Şu an cephedeki birliklere yardım ediyorlar.')}</small>`) : ''}
+        ${a.enemies.length ? block(T('Düşmanın uçakları'), versusHtml(a.enemies, names)) : ''}
+        ${block(T('Savaşın bilançosu'), `<div class="stock"><span>${T('Kaybettiğin uçak')}</span><b>${number.format(a.lost)}</b><span>${T('Düşürdüğün uçak')}</span><b>${number.format(a.shot)}</b>${a.hurt > 0.005 ? `<span>${T('Bombalanan fabrikalar yüzünden üretim')}</span><b class="short">${share(-a.hurt)}</b>` : ''}</div>`)}` : `<div class="play-card"><b>${T('Uçaklar üslerinde.')}</b><span class="muted">${T('Savaş başlayınca bölgelere dağılırlar: avcılar gökyüzünü tutar, yakın destek uçakları muharebelere yardım eder, bombardıman uçakları cepheyi veya fabrikaları vurur.')}</span></div>${drillHtml(2)}`}
+        ${fuelHtml()}
+        ${button('go', 'production', T('Uçak üret'), { icon: 'gear' })}`, ''];
+    },
+
+    // The ships: how many, on which seas, and whether the convoys get through.
+    sea() {
+      const { game } = play, a = game.seaView(), names = [T('Büyük gemi'), T('Refakat'), T('Denizaltı')], sorts = ['', ...names, T('Konvoy')];
+      if (!a.map) return [T('Deniz'), `${worldTabs('sea')}<div class="note-box">${T('Deniz savaşı için modun veya oyunun haritası gerekir.')}</div>`, ''];
+      // The seas that matter now; the others, and there are many on a map of the world, wait behind a fold.
+      const zone = (z) => zoneHtml('wet', z, [z.ours[0] + z.theirs[0] ? `${T('Güç')} ${number.format(z.ours[0])} : ${number.format(z.theirs[0])}` : '', countText(names, a.count.map((n, k) => Math.round(n * z.share[k === 2 ? 1 : 0]))) || T('Gemin yok'), z.theirs[2] ? `${T('Düşman denizaltısı')} ${number.format(z.theirs[2])}` : ''].filter(Boolean).join(' · '), a.byHand);
+      const live = (z) => z.share.some(Boolean) || z.theirs.some(Boolean) || z.wish, now = a.seas.filter(live), rest = a.seas.filter(z => !live(z));
+      return [T('Deniz'), `${worldTabs('sea')}
+        ${figuresHtml([...names.map((n, k) => [n, number.format(a.count[k])]), [T('Konvoy'), a.need ? `${number.format(a.boats)}/${number.format(a.need)}` : number.format(a.boats)]])}
+        ${a.war ? `<div><small class="${a.carried < 0.8 ? 'late' : 'muted'}">${T('Denizden gelenlerin ulaşan payı')} · ${percent(a.carried)}</small><span class="meter ${a.carried < 0.6 ? 'red' : 'green'}"><i style="width:${Math.round(a.carried * 100)}%"></i></span></div>
+        ${a.boats < a.need ? `<small class="late">${T('Konvoy yetmiyor. Tersanede konvoy üret, yoksa kaynaklar ve denizaşırı birliklerin ikmali eksik kalır.')}</small>` : ''}
+        ${autoHtml('share:sea', !a.byHand, T('Filoyu bilgisayar paylaştırsın'))}
+        ${a.goal ? `<small class="muted">${T('Çıkarma için hazırlanan deniz: {0}', escapeHtml(game.plain(a.goal)))}</small>` : ''}
+        ${a.seas.length ? block(T('Denizler'), `<div class="col">${now.map(zone).join('') || `<span class="muted">${T('Hiçbir denizde gemin yok.')}</span>`}</div>${rest.length ? `<button class="btn btn-sm" type="button" data-p="unfold" data-v="seas" aria-expanded="${play.open === 'seas'}">${T('Limanın olan öteki denizler ({0})', rest.length)}</button>${play.open === 'seas' ? `<div class="col">${rest.map(zone).join('')}</div>` : ''}` : ''}`) : ''}
+        ${a.enemies.length ? block(T('Düşmanın donanması'), versusHtml(a.enemies, names)) : ''}
+        ${block(T('Savaşın bilançosu'), `<div class="stock"><span>${T('Kaybettiğin gemi')}</span><b>${number.format(a.lost)}</b><span>${T('Batırdığın gemi')}</span><b>${number.format(a.won)}</b><span>${T('Batırdığın konvoy')}</span><b>${number.format(a.ships)}</b></div>`)}` : `<div class="play-card"><b>${T('Donanma limanlarda.')}</b><span class="muted">${T('Savaşta filo kıyılarını ve konvoyları korur, denizaltılar düşmanın konvoylarını avlar. Karşı kıyıya çıkmak için o denizde üstün olman gerekir.')}</span></div>${drillHtml(1)}`}
+        ${fuelHtml()}
+        ${a.list.length ? block(T('Gemiler'), `<div class="stock">${a.list.slice(0, 40).map(x => `<span>${escapeHtml(x.name)} <small class="muted">${sorts[x.sort] || ''}</small></span><b>${number.format(Math.floor(x.n))}</b>`).join('')}</div>`) : ''}
+        ${button('go', 'production', T('Gemi üret'), { icon: 'anchor' })}`, ''];
+    },
+
+    commanders() {
+      const { game } = play, v = game.commandersView();
+      const place = (g) => {
+        const list = [['', T('Görevsiz')], ...(g.kind === 'sea' ? [['*', T('Bütün donanma')]] : [...(g.marshal ? [['*', T('Bütün cepheler')]] : []), ...v.enemies.map(e => [e.tag, T('{0} cephesi', e.name)])])];
+        return `<select class="select" data-assign="${escapeHtml(g.id)}" aria-label="${T('{0} için görev', escapeHtml(g.name))}" ${v.auto ? 'disabled' : ''}>${list.map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === g.at ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+      };
+      const card = (g) => `<div class="play-card ${g.at ? 'can' : ''}"><div class="top">${ic(g.kind === 'sea' ? 'anchor' : g.marshal ? 'star' : 'helmet')}<span><b>${escapeHtml(g.name)}</b><small>${g.kind === 'sea' ? T('Amiral') : g.marshal ? T('Mareşal') : T('General')}</small></span><span class="count" title="${T('Beceri')}"><b>${g.skill}</b></span></div>
+        <span class="meter" title="${T('Sonraki beceriye kadar: {0}', percent(g.share))}"><i style="width:${Math.round(g.share * 100)}%"></i></span>
+        ${g.traits.length ? `<div class="row" style="gap:5px;">${g.traits.map(t => `<span class="pill" title="${escapeHtml(t.says)}">${escapeHtml(game.plain(t.name))}${t.says ? ` <small class="muted">${escapeHtml(t.says)}</small>` : ''}</span>`).join('')}</div>` : ''}
+        <div class="row" style="flex-wrap:nowrap;">${place(g)}${g.can.promote ? button('promote', g.id, T('Mareşal yap ({0})', v.promotion), { icon: 'star', off: v.cp < v.promotion, title: v.cp < v.promotion ? T('Komuta gücü yetmiyor') : '' }) : ''}</div></div>`;
+      const part = (kind, name) => { const list = v.list.filter(g => g.kind === kind); return list.length ? block(name, `<div class="col">${list.map(card).join('')}</div>`) : ''; };
+      const hire = (role, name, icon) => button('enlist', role, `${name} (${v.price})`, { icon, off: v.cp < v.price, title: v.cp < v.price ? T('Komuta gücü yetmiyor') : '' });
+      return [T('Komutanlar'), `${worldTabs('commanders')}
+        ${figuresHtml([[T('Komuta gücü'), number.format(Math.floor(v.cp))], [T('Günlük kazanç'), signed(Math.round(v.gain * 100) / 100)], [T('Komutan'), v.list.length]])}
+        ${autoHtml('generals', v.auto, T('Orduyu generaller yönetsin'))}
+        <small class="muted">${v.auto ? T('Generaller görevleri her hafta kendileri paylaşır. Komutan atamak için bunu kapat.') : T('Bir general seçtiğin düşmana karşı savaşan birliklere, bir mareşal bütün cephelere, bir amiral donanmaya bonus verir. Savaştıkça beceri kazanırlar.')}</small>
+        ${v.list.length ? '' : `<div class="note-box" style="padding:14px;">${T('Bu ülkenin henüz komutanı yok.')}</div>`}
+        ${part('land', T('Kara komutanları'))}${part('sea', T('Amiraller'))}
+        ${block(T('Yeni komutan'), `<div class="row">${hire('corps_commander', T('General'), 'helmet')}${hire('navy_leader', T('Amiral'), 'anchor')}</div><small class="muted">${T('Parantez içindeki sayı komuta gücü bedelidir.')}</small>`)}`, ''];
+    },
+
+    // Doctrines: bought with experience, one way after another.
+    doctrines() {
+      const { game } = play, d = game.doctrinesView(), kinds = { army: [T('Kara'), 'shield'], navy: [T('Deniz'), 'anchor'], air: [T('Hava'), 'plane'] }, now = kinds[play.inputs.branch] ? play.inputs.branch : 'army', at = d.xp.findIndex(x => x.kind === now), { n } = d.xp[at];
+      const step = (s) => `<div class="step ${s.has ? 'has' : s.open ? '' : 'off'}">${ic(s.has ? 'check' : s.open ? 'plus' : 'lock')}<span><b>${paint(s.name)}</b>${effectsHtml(game.doctrineLines(s.id))}</span>${s.open ? button('adopt', s.id, number.format(s.price), { icon: 'star', cls: s.can ? 'btn-primary' : '', off: !s.can, title: s.can ? T('Bu adımı benimse') : T('Tecrübe yetmiyor') }) : ''}</div>`;
+      const way = (w) => {
+        const has = w.steps.filter(s => s.has).length, open = play.open ? play.open === `way:${w.id}` : w.begun;
+        return `<div class="play-card ${w.begun ? 'hot' : w.steps.some(s => s.can) ? 'can' : ''}"><button class="top" type="button" data-p="unfold" data-v="way:${escapeHtml(w.id)}" aria-expanded="${open}">${ic(w.shut ? 'lock' : kinds[now][1])}<span><b>${paint(w.name)}</b><small>${w.shut ? T('Başka bir yol seçtin') : T('{0} / {1} adım', has, w.steps.length)}</small></span>${ic(open ? 'up' : 'down')}</button>
+          ${has ? `<span class="meter"><i style="width:${Math.round(has / w.steps.length * 100)}%"></i></span>` : ''}${open ? `<div class="col">${w.steps.map(step).join('')}</div>` : ''}</div>`;
+      };
+      return [T('Doktrinler'), `${economyTabs('doctrines')}
+        <div class="seg tabs2" role="group" aria-label="${T('Doktrin türü')}">${d.xp.map(x => `<button class="btn btn-sm ${x.kind === now ? 'on' : ''}" type="button" aria-pressed="${x.kind === now}" data-p="branch" data-v="${x.kind}">${kinds[x.kind][0]} · ${number.format(Math.floor(x.n))}</button>`).join('')}</div>
+        ${autoHtml('doctrine', d.auto, T('Doktrinleri bilgisayar seçsin'))}
+        ${drillHtml(at)}
+        <div class="col">${d.ways.filter(w => w.kind === now).map(way).join('') || `<span class="muted">${T('Bu türde doktrin yok.')}</span>`}</div>
+        <small class="muted">${T('Tecrübe savaşta ve tatbikatta kazanılır. Bir yola girince ötekiler kapanır.')}</small>`, ''];
     },
 
     // Every country there is, the ones that matter to the player first.
@@ -5146,7 +5252,7 @@
         ${autoHtml('tech', r.auto, T('Araştırılacakları bilgisayar seçsin'))}
         <div class="col">${r.slots.map(slot).join('')}</div>
         ${r.bonuses.length ? block(T('Araştırma bonusları'), effectsHtml(r.bonuses.map(b => ({ t: `${b.name}: ${b.share ? share(b.share) : ''}${b.ahead ? ` ${T('{0} yıl erken', fine.format(b.ahead))}` : ''} ×${b.n}`, tone: 'good' })))) : ''}
-        <p class="muted" style="margin:0;">${T('Doktrinler ve özel projeler hesaplanmaz.')}</p>`, ''];
+        <p class="muted" style="margin:0;">${T('Özel projeler hesaplanmaz.')}</p>`, ''];
     },
 
     decisions() {
@@ -5355,8 +5461,10 @@
   const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), [mapGl, mapCanvas] = mapStage.children, mapCtx = mapCanvas.getContext('2d'), mapTip = mapView.querySelector('.map-tip'), mapNote = mapView.querySelector('.map-note'), mapFind = $('map-find');
   const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, colours: {}, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
   const CELL = 0x7fff, VOID = '#121a23';  // the lower bits of a point are its state
-  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
+  const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), sky: T('Hava'), sea: T('Deniz'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
   const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
+  const LEAD_COLOURS = [[190, 70, 62], [150, 132, 92], [70, 140, 190]], EMPTY_COLOUR = [58, 65, 75];  // the enemy ahead, even, we ahead; nobody
+  const leadColour = (v) => (v === null ? EMPTY_COLOUR : v < 0 ? blend(LEAD_COLOURS[1], LEAD_COLOURS[0], Math.min(1, -v * 1.4)) : blend(LEAD_COLOURS[1], LEAD_COLOURS[2], Math.min(1, v * 1.4)));
   const RELATIONS = { mine: [[84, 150, 92], T('Senin')], subject: [[132, 176, 98], T('Kuklan')], ally: [[72, 122, 186], T('Müttefikin')], lord: [[150, 112, 190], T('Bağlı olduğun')], enemy: [[186, 66, 58], T('Savaşta')], other: [[66, 73, 84], T('Diğer')] };
   const RAMP = [[45, 54, 65], [240, 200, 104]], NOBODY = [62, 66, 71];
   const pack = ([r, g, b]) => (0xff000000 | b << 16 | g << 8 | r) >>> 0;
@@ -5418,7 +5526,7 @@
       const ids = info.states.map(s => s[0]), { n } = read;
       if (atlas.reading && atlas.reading.key === key) atlas.colours = info.colours;  // the panels show them before the map is open
       return {
-        ...read, ids, at: new Map(ids.map((id, i) => [id, i + 1])), colours: info.colours, fill: new Uint32Array(n + 2), own: new Uint16Array(n + 2), numbers: new Map([['', 1]]), names: [], said: '', widths: new Map(), ground: FocusSim.groundOf(ids, read),
+        ...read, ids, at: new Map(ids.map((id, i) => [id, i + 1])), colours: info.colours, fill: new Uint32Array(n + 2), own: new Uint16Array(n + 2), numbers: new Map([['', 1]]), names: [], said: '', widths: new Map(), ground: FocusSim.groundOf(ids, read, info.seas),
         towns: info.towns.map(([p, worth, name], i) => (read.towns[i] ? { x: read.towns[i][0], y: read.towns[i][1], worth, name: name || '', p } : null)).filter(Boolean).sort((a, b) => b.worth - a.worth),
       };
     })();
@@ -5478,10 +5586,11 @@
     resources: (s) => Object.values(s.r || {}).reduce((a, n) => a + n, 0),
     people: (s) => s.mp || 0,
   };
+  const LEAD_MODES = { sky: 'sky', sea: 'wet' };
   function tintMap() {
     const m = atlas.data, { game } = play;
     if (!m || !game || !atlas.open) return;
-    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, war = mode === 'war', table = game.world.deal && play.panel === 'peace' ? game.world.deal.l : null, wanted = table ? new Set(Object.values(play.terms).flatMap(t => t.take)) : null, value = stateValue[mode], { tag } = game, { numbers, fill, own } = m, colours = new Map();
+    const { mode } = atlas, marks = atlas.focus ? new Set(game.statesOf(atlas.focus)) : null, war = mode === 'war', table = game.world.deal && play.panel === 'peace' ? game.world.deal.l : null, wanted = table ? new Set(Object.values(play.terms).flatMap(t => t.take)) : null, value = stateValue[mode], { tag } = game, lead = LEAD_MODES[mode] ? game.whose(LEAD_MODES[mode]) : null, { numbers, fill, own } = m, colours = new Map();
     const all = m.ids.map(id => game.stateOf(id)), top = value ? Math.max(1, ...all.map(s => (s ? value(s) : 0))) : 1;
     const ofOwner = (owner) => { let c = colours.get(owner); if (!c) colours.set(owner, c = !owner ? NOBODY : mode === 'relation' || war ? RELATIONS[game.relationTo(owner)][0] : mode === 'ideology' ? game.ideologyColour(game.rulerOf(owner)) : countryColour(owner)); return c; };
     let changed = !m.dressed;
@@ -5493,6 +5602,7 @@
       if (!numbers.has(owner)) numbers.set(owner, numbers.size + 1);
       let c;
       if (table) c = wanted.has(m.ids[i - 1]) ? [226, 184, 92] : blend(ofOwner(real), [24, 30, 37], table.includes(real) ? 0.15 : 0.7);
+      else if (lead) c = leadColour(lead(m.ids[i - 1]));
       else if (mode === 'core') { const core = Boolean(s) && s.cores.includes(tag); c = CORE_COLOURS[core ? (owner === tag ? 'both' : 'lost') : owner === tag ? 'held' : 'other']; }
       else c = value ? blend(...RAMP, s ? Math.sqrt(value(s) / top) : 0) : ofOwner(owner);
       // Occupied land: the colour of who holds it, mixed with that of who it belongs to.
@@ -5943,7 +6053,7 @@
     mapStage.classList.toggle('aim', atlas.aim);
     if (!id || !game) { if (mapTip.shown) mapTip.innerHTML = ''; mapTip.shown = 0; return; }
     if (mapTip.shown !== id) {
-      const s = game.stateOf(id), value = stateValue[atlas.mode], more = atlas.mode === 'war' ? troopsText(id) : atlas.mode === 'ideology' && s && s.owner ? game.ideologyName(game.rulerOf(s.owner)) : value && s ? `${MAP_MODES[atlas.mode]}: ${short(value(s))}` : '';
+      const s = game.stateOf(id), value = stateValue[atlas.mode], more = atlas.mode === 'war' ? troopsText(id) : LEAD_MODES[atlas.mode] ? [game.placeName(LEAD_MODES[atlas.mode], id), leadText(game.whose(LEAD_MODES[atlas.mode])(id))].filter(Boolean).join(': ') : atlas.mode === 'ideology' && s && s.owner ? game.ideologyName(game.rulerOf(s.owner)) : value && s ? `${MAP_MODES[atlas.mode]}: ${short(value(s))}` : '';
       mapTip.shown = id;
       mapTip.innerHTML = `<b>${escapeHtml(game.plain(game.nameOfState(id)))}</b>${s && s.owner ? `<small>${escapeHtml(game.countryName(s.owner))}</small>` : ''}${more ? `<small>${escapeHtml(more)}</small>` : ''}`;
     }
@@ -6010,6 +6120,7 @@
     const legend = !atlas.data ? '' : game && game.world.deal && play.panel === 'peace' ? swatch([226, 184, 92], T('Alacakların')) + game.world.deal.l.map(t => swatch(countryColour(t), escapeHtml(game.countryName(t)))).join('')
       : atlas.mode === 'core' ? [['both', T('Senin, çekirdeğin')], ['lost', T('Çekirdeğin, başkasında')], ['held', T('Senin, çekirdeğin değil')]].map(([k, text]) => swatch(CORE_COLOURS[k], text)).join('')
       : atlas.mode === 'relation' || atlas.mode === 'war' ? Object.values(RELATIONS).map(r => swatch(...r)).join('')
+      : LEAD_MODES[atlas.mode] ? (game && game.country(game.tag).wars.length ? [[1, leadText(1)], [0, leadText(0)], [-1, leadText(-1)], [null, leadText(null)]].map(([v, text]) => swatch(leadColour(v), text)).join('') : `<span>${T('Savaş başlayınca dolar')}</span>`)
       : atlas.mode === 'ideology' ? game.ideologies.map(g => swatch(game.ideologyColour(g), escapeHtml(game.ideologyName(g)))).join('')
       : atlas.mode === 'owner' ? '' : `<span>0<i class="ramp" style="background:linear-gradient(90deg,rgb(${RAMP[0].join(',')}),rgb(${blend(...RAMP, 0.5).join(',')}) 25%,rgb(${RAMP[1].join(',')}))"></i>${short(atlas.top || 0)}</span>`;
     const html = `${atlas.focus && game ? `<button type="button" data-p="map-unmark" title="${T('İşareti kaldır')}">${ic('flag')}${escapeHtml(game.plain(game.focusName(atlas.focus)))}${ic('close')}</button>` : ''}${legend}`;
@@ -6229,7 +6340,14 @@
       play.waiting ? play.waiting.then(showFront) : loadedMap().then(showFront);
     },
     land(v) { const go = () => goOnMap(`c:${v}`); if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else go(); },
-    spot(v) { const go = () => showStates([Number(v)], true, 6); atlas.mode = 'war'; atlas.chosen = true; if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else { tintMap(); go(); } },
+    spot(v, el, mode = 'war') { const go = () => showStates([Number(v)], true, mode === 'war' ? 6 : 3); atlas.mode = mode; atlas.chosen = true; if (isSheet()) hidePanel(); if (!atlas.open) { openMap(); loadedMap().then(go); } else { tintMap(); go(); } },
+    zone(v) { const [what, id] = v.split(':'); PLAY_ACTIONS.spot(id, null, what === 'sky' ? 'sky' : 'sea'); },
+    weigh(v) { const [what, z, n] = v.split(':'); act('', g => g.wish(what === 'sky' ? 'air' : 'sea', Number(z), Number(n))); },
+    raid: (v) => act('', g => g.wishRaid(v)),
+    enlist: (v) => act(T('Yeni komutan'), g => g.hireCommander(v)),
+    promote: (v) => act(T('Yeni mareşal'), g => g.promote(v)),
+    branch(v) { play.inputs.branch = v; play.open = ''; drawPlay(true); },
+    adopt: (v) => act(T('Doktrin: {0}', play.game.plain(play.game.text(v) || v)), g => g.adoptDoctrine(v)),
     stance(v) { const [t, what] = v.split(':'); act('', g => g.setStance(t, what)); },
     aim(v) { const on = !atlas.aim; if (!atlas.troops.size) atlas.troops.add(Number(v)); atlas.aim = on; if (on && isSheet()) { const { troops } = atlas; atlas.troops = new Set(); hidePanel(); Object.assign(atlas, { troops, aim: true }); toast(T('Haritada hedefi seç')); } drawPlay(true); },
     half() { atlas.half = !atlas.half; drawPlay(true); },
@@ -6290,9 +6408,10 @@
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
     if (e.target.dataset.auto) {
       const { auto } = e.target.dataset, on = e.target.checked;
-      act('', g => { if (auto === 'live') g.setLive(on); else if (auto === 'history') g.setHistory(on); else if (auto === 'generals') g.setHand(!on); else g.setAuto(auto, on); });
+      act('', g => { if (auto === 'live') g.setLive(on); else if (auto === 'history') g.setHistory(on); else if (auto === 'generals') g.setHand(!on); else if (auto.startsWith('drill:')) g.setDrill(Number(auto.slice(6)), on); else if (auto.startsWith('share:')) { if (on) g.leaveTo(auto.slice(6)); else g.takeOver(auto.slice(6)); } else g.setAuto(auto, on); });
       return;
     }
+    if (e.target.dataset.assign) { const { assign } = e.target.dataset, { value } = e.target; act('', g => g.assign(assign, value)); return; }
     if (e.target.hasAttribute('data-redraw')) {
       const { keep: name } = e.target.dataset;
       drawPanel(true);
@@ -6332,7 +6451,7 @@
     const lost = play.game.lostWindows;
     toast(lost.length ? T('Bu pencerelerin .gui dosyası bulunamadı: {0}', lost.slice(0, 4).join(', ')) : T('Şu an açık bir mod ekranı yok. Odaklar, kararlar veya eventler açar.'));
   });
-  $('play-world').addEventListener('click', () => { const { game } = play; openPanel(['war', 'world', 'tools'].includes(play.panel) || play.panel.startsWith('nation:') ? play.panel : game.country(game.tag).wars.length ? 'war' : 'world'); });
+  $('play-world').addEventListener('click', () => { const { game } = play; openPanel(WAR_TABS.includes(play.panel) || play.panel.startsWith('nation:') ? play.panel : game.country(game.tag).wars.length ? 'war' : 'world'); });
   for (const name of ['decisions', 'gov', 'economy', 'log', 'report']) $(`play-${name}`).addEventListener('click', () => openPanel(name));
   for (const src of ['draft', 'mod', 'world']) $(`play-src-${src}`).addEventListener('click', () => { choosePlay(src, play.tag); switchTab('play'); });
   function restart({ start, history = true }) {

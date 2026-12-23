@@ -839,6 +839,66 @@ check('without a mod: a game that was left can be continued or begun again', asy
   }
 });
 
+// Germany in 1939, at war with Poland, with the ground known.
+const atWar = async (p) => {
+  await p.waitForSelector('.pick-card');
+  await p.click('[data-date^="1939"]');
+  await chosen(p, 'GER');
+  await p.evaluate(() => { play.game.setHistory(false); play.game.setWar('POL', true); for (let i = 0; i < 12; i++) { play.game.day(); while (play.game.pending) play.game.answer(0); } play.game.takeStops(); drawPlay(true); });
+};
+const openPage = async (p, button, page) => { if (await p.evaluate((b) => !$('drawer').querySelector(`[data-p="go"][data-v="${b}"]`), page)) await p.click(button); await p.click(`#drawer [data-p="go"][data-v="${page}"]`); };
+
+check('without a mod: planes and ships are spread by hand, and given back', async (p) => {
+  await atWar(p);
+  await openPage(p, '#play-world', 'air');
+  eq(await p.evaluate(() => [play.game.airView().byHand, document.querySelectorAll('#drawer .zone').length > 0]), [false, true]);
+  await p.click('#drawer [data-auto="share:air"]');
+  await p.click('#drawer .zone:first-child [data-p="weigh"][data-v$=":3"]');
+  eq(await p.evaluate(() => [play.game.airView().byHand, document.querySelector('#drawer .zone [data-p="weigh"][data-v$=":3"]').getAttribute('aria-pressed')]), [true, 'true']);
+  await p.click('#drawer [data-p="raid"][data-v="raid"]');
+  eq(await p.evaluate(() => play.game.airView().order), 'raid');
+  await openPage(p, '#play-world', 'sea');
+  await p.click('#drawer [data-auto="share:sea"]');
+  for (let n = 0; n < 20 && await p.$('#drawer [data-p="weigh"][data-v$=":0"][aria-pressed="false"]'); n++) await p.click('#drawer [data-p="weigh"][data-v$=":0"][aria-pressed="false"]');
+  eq(await p.evaluate(() => [play.game.seaView().byHand, play.game.seaView().seas.some(s => s.share[0])]), [true, false], 'all ships in port');
+  await p.click('#drawer [data-auto="share:sea"]');
+  eq(await p.evaluate(() => [play.game.seaView().byHand, play.game.seaView().seas.some(s => s.share[0])]), [false, true]);
+});
+
+check('without a mod: a commander gets a front, a doctrine is adopted', async (p) => {
+  await atWar(p);
+  await openPage(p, '#play-world', 'commanders');
+  eq(await p.evaluate(() => [...document.querySelectorAll('#drawer [data-assign]')].every(s => s.disabled)), true, 'the generals choose');
+  await p.click('#drawer [data-auto="generals"]');
+  const id = await p.evaluate(() => play.game.commandersView().list.find(g => g.kind === 'land' && !g.marshal).id);
+  await p.selectOption(`#drawer [data-assign="${id}"]`, 'POL');
+  eq(await p.evaluate((id) => play.game.commandersView().list.find(g => g.id === id).at, id), 'POL');
+  await openPage(p, '#play-economy', 'doctrines');
+  await p.evaluate(() => { play.game.world.c.GER.xp[0] = 400; drawPlay(true); });
+  await p.click('#drawer .play-card .top');
+  await p.click('#drawer [data-p="adopt"]');
+  eq(await p.evaluate(() => [play.game.doctrinesView().ways.filter(w => w.begun).length, play.game.world.c.GER.xp[0] < 400]), [1, true]);
+});
+
+check('without a mod: the map shows who rules the sky and the sea', async (p) => {
+  await atWar(p);
+  await p.click('#play-map');
+  await p.waitForFunction(() => atlas.data && atlas.data.ids.length > 800);
+  for (const mode of ['sky', 'sea']) {
+    await p.click(`[data-p="map-mode"][data-v="${mode}"]`);
+    eq(await p.evaluate((what) => { const at = play.game.whose(what); return play.game.world.s && [...atlas.data.ids].some(id => at(id) > 0.15); }, mode === 'sky' ? 'sky' : 'wet'), true, mode);
+  }
+});
+
+check('a phone fits every page of the war and the economy', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => play.game.setWar('DMN', true));
+  for (const [button, pages] of [['#play-world', ['war', 'air', 'sea', 'commanders', 'world']], ['#play-economy', ['economy', 'production', 'army', 'research', 'doctrines']]]) for (const page of pages) {
+    await p.evaluate(([b, v]) => PLAY_ACTIONS.go(v), [button, page]);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [play.panel, b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 20]; }), [page, true, true], page);
+  }
+});
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Each check gets its own browser profile, so that they can run side by side.

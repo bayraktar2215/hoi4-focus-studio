@@ -1,0 +1,39 @@
+# The commanders of the ready-made world. The people are historical; how good they are is the studio's own guess.
+#
+#   country: name | l (corps), m (field marshal), s (admiral) | skill | traits
+#
+# Traits: infantry_leader, panzer_leader, offensive_doctrine, defensive_doctrine, logistics_wizard, fortress_buster,
+#   trait_mountaineer, desert_fox, winter_specialist, jungle_rat, trickster, old_guard, organisational_leader |
+#   seawolf, ironside, blockade_runner, superior_tactician, old_guard_navy
+
+GER: Gerd von Rundstedt | m | 4 | offensive_doctrine; Erwin Rommel | l | 4 | panzer_leader desert_fox; Heinz Guderian | l | 4 | panzer_leader; Erich von Manstein | l | 5 | trickster panzer_leader; Fedor von Bock | m | 3 | offensive_doctrine; Walter Model | l | 3 | defensive_doctrine; Karl Dönitz | s | 4 | seawolf; Erich Raeder | s | 3 | superior_tactician
+ITA: Pietro Badoglio | m | 2 | old_guard; Rodolfo Graziani | l | 2 | desert_fox; Giovanni Messe | l | 3 | infantry_leader; Ettore Bastico | l | 2 | ; Italo Gariboldi | l | 2 | ; Inigo Campioni | s | 2 | 
+JAP: Hajime Sugiyama | m | 3 | offensive_doctrine; Tomoyuki Yamashita | l | 4 | jungle_rat trickster; Yasuji Okamura | l | 3 | infantry_leader; Hisaichi Terauchi | m | 2 | ; Isoroku Yamamoto | s | 4 | superior_tactician; Chūichi Nagumo | s | 3 | 
+SOV: Georgy Zhukov | m | 4 | offensive_doctrine; Konstantin Rokossovsky | l | 4 | panzer_leader; Ivan Konev | l | 3 | infantry_leader winter_specialist; Semyon Timoshenko | m | 2 | defensive_doctrine; Aleksandr Vasilevsky | l | 4 | organisational_leader; Vasily Chuikov | l | 3 | defensive_doctrine; Nikolai Kuznetsov | s | 2 | 
+ENG: Alan Brooke | m | 3 | organisational_leader; Bernard Montgomery | l | 4 | infantry_leader desert_fox; Archibald Wavell | l | 3 | desert_fox; William Slim | l | 4 | jungle_rat logistics_wizard; Harold Alexander | m | 3 | defensive_doctrine; Andrew Cunningham | s | 4 | superior_tactician; John Tovey | s | 3 | ironside
+FRA: Maurice Gamelin | m | 2 | defensive_doctrine; Maxime Weygand | l | 2 | old_guard; Charles de Gaulle | l | 3 | panzer_leader; Alphonse Juin | l | 3 | trait_mountaineer; Henri Giraud | l | 2 | infantry_leader; François Darlan | s | 3 | 
+USA: George Marshall | m | 3 | organisational_leader; Dwight D. Eisenhower | m | 4 | logistics_wizard; George S. Patton | l | 4 | panzer_leader; Omar Bradley | l | 3 | infantry_leader; Douglas MacArthur | l | 3 | jungle_rat; Chester Nimitz | s | 4 | superior_tactician; Ernest King | s | 3 | ironside
+TUR: Fevzi Çakmak | m | 3 | defensive_doctrine old_guard; Kâzım Orbay | l | 2 | trait_mountaineer; Fahrettin Altay | l | 3 | offensive_doctrine; Asım Gündüz | l | 2 | organisational_leader; Mehmet Ali Ülgen | s | 2 | 
+POL: Edward Rydz-Śmigły | m | 2 | defensive_doctrine; Władysław Sikorski | l | 3 | organisational_leader; Władysław Anders | l | 3 | infantry_leader; Stanisław Maczek | l | 3 | panzer_leader; Józef Unrug | s | 2 | 
+CHI: Bai Chongxi | l | 3 | trickster; Chen Cheng | l | 2 | infantry_leader; Xue Yue | l | 3 | defensive_doctrine; Du Yuming | l | 2 | panzer_leader; He Yingqin | m | 2 | 
+PRC: Zhu De | m | 3 | offensive_doctrine; Peng Dehuai | l | 3 | infantry_leader; Lin Biao | l | 4 | trickster
+GXC: Li Zongren | l | 3 | defensive_doctrine
+FIN: Carl Gustaf Mannerheim | m | 4 | winter_specialist defensive_doctrine; Paavo Talvela | l | 3 | winter_specialist
+YUG: Dušan Simović | l | 2 | ; Danilo Kalafatović | l | 2 | 
+GRE: Alexandros Papagos | m | 3 | trait_mountaineer defensive_doctrine
+ROM: Ion Antonescu | m | 2 | ; Petre Dumitrescu | l | 2 | infantry_leader
+HUN: Gusztáv Jány | l | 2 | 
+BUL: Nikola Mihov | l | 2 | 
+CZE: Ludvík Krejčí | l | 2 | defensive_doctrine
+SPR: José Miaja | l | 2 | defensive_doctrine; Vicente Rojo | l | 3 | organisational_leader
+SWE: Olof Thörnell | l | 2 | defensive_doctrine
+NOR: Otto Ruge | l | 2 | trait_mountaineer
+HOL: Henri Winkelman | l | 2 | defensive_doctrine; Conrad Helfrich | s | 2 | 
+BEL: Raoul Van Overstraeten | l | 2 | defensive_doctrine
+SWI: Henri Guisan | l | 3 | trait_mountaineer defensive_doctrine
+CAN: Harry Crerar | l | 2 | infantry_leader
+AST: Thomas Blamey | l | 2 | jungle_rat; Leslie Morshead | l | 3 | desert_fox
+NZL: Bernard Freyberg | l | 3 | infantry_leader
+SAF: George Brink | l | 2 | desert_fox
+BRA: Mascarenhas de Morais | l | 2 | infantry_leader
+SIA: Plaek Phibunsongkhram | l | 2 | jungle_rat

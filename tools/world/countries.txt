@@ -7,13 +7,13 @@
 # more: `lord = TAG autonomy`, `faction = name`, `war = TAG`, `guard = TAG`, `at = city number, ...` (divisions abroad).
 # Names without the rest are countries that do not exist yet: they can be freed.
 
-GER | Almanya | Germany | 84 88 84 | Berlin | fascism | 2 4 88 6 | Adolf Hitler | nazism | 65 50 | limited partial export | 4 | 36 3 3 3 | 620 6 22 28 |
+GER | Almanya | Germany | 84 88 84 | Berlin | fascism | 2 4 88 6 | Adolf Hitler | nazism | 65 50 | limited partial export | 4 | 36 3 3 3 | 620 6 22 28 | cas = 0.05
 ITA | İtalya | Italy | 62 122 66 | Rome | fascism | 5 6 76 13 | Benito Mussolini | fascism_ideology | 60 45 | extensive partial export | 3 | 34 3 3 2 | 580 6 62 50 | war = ETH, at = Asmara 13, Mogadishu 6, Tripoli 4
-JAP | Japonya | Japan | 196 160 96 | Tokyo | fascism | 14 2 56 28 | Hirohito | fascism_ideology | 65 55 | extensive partial export | 4 | 28 3 1 1 | 640 14 88 52 | at = Harbin 4, Shenyang 4, Seoul 2, Tianjin 1
-SOV | Sovyetler Birliği | Soviet Union | 128 26 22 | Moscow | communism | 2 86 1 11 | Joseph Stalin | stalinism | 50 40 | limited partial closed | 4 | 88 15 5 6 | 2400 4 26 80 | at = Khabarovsk 6, Vladivostok 6, Chita 4, Tbilisi 4
+JAP | Japonya | Japan | 196 160 96 | Tokyo | fascism | 14 2 56 28 | Hirohito | fascism_ideology | 65 55 | extensive partial export | 4 | 28 3 1 1 | 640 14 88 52 | at = Harbin 4, Shenyang 4, Seoul 2, Tianjin 1, cas = 0.08
+SOV | Sovyetler Birliği | Soviet Union | 128 26 22 | Moscow | communism | 2 86 1 11 | Joseph Stalin | stalinism | 50 40 | limited partial closed | 4 | 88 15 5 6 | 2400 4 26 80 | at = Khabarovsk 6, Vladivostok 6, Chita 4, Tbilisi 4, cas = 0.04
 ENG | Birleşik Krallık | United Kingdom | 178 62 74 | London | democratic | 92 1 4 3 | Stanley Baldwin | conservatism | 70 15 | volunteer civilian export | 4 | 16 1 2 1 | 940 21 170 50 | faction = Allies, at = Cairo 2, Jerusalem 1, Singapore 1, Hong Kong 1, Delhi 2, Valletta 1, Gibraltar 1
 FRA | Fransa | France | 58 86 152 | Paris | democratic | 66 18 8 8 | Albert Lebrun | liberalism | 45 15 | limited civilian export | 4 | 44 4 3 3 | 980 9 78 76 | faction = Allies, at = Algiers 4, Casablanca 3, Tunis 2, Damascus 2, Hanoi 2
-USA | Amerika Birleşik Devletleri | United States | 60 108 190 | Maryland | democratic | 94 1 2 3 | Franklin D. Roosevelt | liberalism | 60 5 | disarmed undisturbed export | 4 | 12 2 1 1 | 1100 19 190 82 | at = Manila 1, Hawaii 1
+USA | Amerika Birleşik Devletleri | United States | 60 108 190 | Maryland | democratic | 94 1 2 3 | Franklin D. Roosevelt | liberalism | 60 5 | disarmed undisturbed export | 4 | 12 2 1 1 | 1100 19 190 82 | at = Manila 1, Hawaii 1, cas = 0.08
 
 AUS | Avusturya | Austria | 220 220 214 | Vienna | neutrality | 30 4 28 38 | Kurt Schuschnigg | despotism | 40 15 | volunteer civilian export | 2 | 7 1 1 0 | 40 0 0 0 |
 CZE | Çekoslovakya | Czechoslovakia | 54 146 156 | Prague | democratic | 74 10 12 4 | Edvard Beneš | liberalism | 60 35 | limited civilian export | 3 | 17 3 0 1 | 380 0 0 0 | guard = none

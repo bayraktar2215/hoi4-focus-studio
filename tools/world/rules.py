@@ -8,7 +8,9 @@ The files are called !studio because the studio reads a folder in the order of t
 under the same name comes later and counts."""
 from __future__ import annotations
 
+import math
 import re
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,6 +51,12 @@ CATEGORIES = {  # research categories, as the bonuses name them
 def table(name: str, split: str = "|") -> list[list[str]]:
     lines = (HERE / name).read_text(encoding="utf-8").splitlines()
     return [[p.strip() for p in line.split(split)] for line in lines if line.strip() and not line.startswith("#")]
+
+
+def on_map(lon: float, lat: float) -> tuple[float, float]:
+    """Where a point of the earth lies on the map, as parts of its width. geography.py draws it like this."""
+    miller = lambda v: 1.25 * math.log(math.tan(math.pi / 4 + 0.4 * math.radians(v)))
+    return (lon + 169.6) % 360 / 360, (miller(77.9) - miller(lat)) / (2 * math.pi)
 
 
 def write(rel: str, text: str) -> None:
@@ -96,7 +104,40 @@ def main() -> None:
             lines += [f" enable_equipments = {{ {' '.join(gives)} }}"] if gives else []
             lines += [f" enable_building = {{ building = {g} level = 1 }}" for g in t["gives"] if g in buildings]
             lines.append(" }\n")
+    # Doctrines are technologies that experience buys. Of the first steps of one kind only one can be taken.
+    ways, steps = [], []
+    for r in table("doctrines.txt"):
+        if r[0].startswith("= "):
+            ways.append((r[0][2:], r[1]))
+            names[r[0][2:]] = (r[2], r[3])
+            continue
+        name, after, price, mods, tr, en = r
+        steps.append((name, after, price, mods, *ways[-1]))
+        names[name] = (tr, en)
+    for name, after, price, mods, way, kind in steps:
+        rivals = [s[0] for s in steps if not s[1] and s[5] == kind and s[0] != name] if not after else []
+        lines.append(f"\t{name} = {{ doctrine = yes xp_research_type = {kind} xp_unlock_cost = {price} folder = {{ name = {way} position = {{ x = 0 y = 0 }} }} categories = {{ {'land' if kind == 'army' else 'naval' if kind == 'navy' else 'air'}_doctrine {way} }} {mods}"
+                     + "".join(f" path = {{ leads_to_tech = {s[0]} research_cost_coeff = 1 }}" for s in steps if s[1] == name)
+                     + (f" xor = {{ {' '.join(rivals)} }}" if rivals else "") + " }\n")
     write("common/technologies/!studio.txt", "".join(lines) + "}\n")
+
+    # The seas, as points on the map's picture
+    seas = []
+    for name, points, tr, en in table("seas.txt"):
+        names[f"WORLD_SEA_{name}"] = (tr, en)
+        seas.append(f"\t{name} = {{ {' '.join('{:.4f} {:.4f}'.format(*on_map(*map(float, p.split()))) for p in points.split(';'))} }}\n")
+    write("map/seas.txt", NOTE + "seas = {\n" + "".join(seas) + "}\n")
+
+    # Commanders
+    lines = [NOTE, "characters = {\n"]
+    for r in table("commanders.txt", "\n"):
+        tag, people = r[0].split(":", 1)
+        for text in people.split(";"):
+            name, role, skill, traits = (p.strip() for p in text.split("|"))
+            plain = unicodedata.normalize("NFKD", name.replace("ı", "i").replace("Ł", "L").replace("ł", "l")).encode("ascii", "ignore").decode()
+            kind = {"l": "corps_commander", "m": "field_marshal", "s": "navy_leader"}[role]
+            lines.append(f"\t{tag}_cmd_{re.sub(r'[^a-z]+', '_', plain.lower()).strip('_')} = {{ name = \"{name}\" {kind} = {{ skill = {skill} traits = {{ {traits} }} }} }}\n")
+    write("common/characters/!studio_commanders.txt", "".join(lines) + "}\n")
 
     # Weapons and battalions
     weapons, units, archetype, before, kind = ["equipments = {\n"], ["sub_units = {\n"], "", "", ""

@@ -43,15 +43,17 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - **Üretim**: verimi ve eksik kaynaklarıyla üretim hatları, stok ve pazardan alınan kaynaklar.
 - **Ordu**: tümen şablonları, insan ve teçhizatla eğitim, eldeki tümenler. Teçhizat ve birlik veren ya da alan etkiler buraya işler, bunları soran koşullar da buradan cevaplanır.
 - **Savaş**: tümenler haritadaki eyaletlerde durur, ikmal alır, savaşır, geri çekilir ve toprak alır. Savaş görünümünde tümenlerine dokun, sonra **Emir ver** düğmesine ve hedefe bas (sağ tık da olur). İstersen işi generallere bırakıp yalnızca her cephenin nasıl davranacağını seç. Arazi, tahkimat, ikmal, teçhizat ve denizden çıkarma hesaba katılır. Çok toprak kaybeden ülke teslim olur, topraklarını barış masasında paylaşırsın.
+- **Hava ve deniz**: uçaklar bölgelerde uçar, gemiler denizlerde dolaşır. Orada kimin güçlü olduğu muharebelerin gidişini, konvoyların ulaşmasını ve çıkarma yapılıp yapılamayacağını belirler. Bombardıman uçakları fabrikaları vurur, denizaltılar konvoy avlar. Gücünü bilgisayar paylaştırır, istersen nereye ne kadar gideceğini sen söylersin. İki harita görünümü kimin üstün olduğunu gösterir.
+- **Yakıt, komutanlar, doktrinler**: tanklar, gemiler ve uçaklar petrolden üretilen yakıtı harcar. Generaller, mareşaller ve amiraller bir cepheyi veya donanmayı yönetir, savaştıkça beceri kazanır. Doktrinler savaşta ve tatbikatta kazanılan tecrübeyle alınır.
 - **Diplomasi**: her ülkenin gücünü, savaşlarını ve sana bakışını gösteren bir sayfası var. Savaş gerekçesi hazırla, savaş ilan et, ittifak kur veya katıl, garanti ver, pakt veya barış öner; yapılamayan şeyin nedeni yanında yazar. Öteki ülkeler de ittifak kurup savaşır ve sana mektup yazar. Bunu kapatabilirsin.
 - **Ekranlar**: modun kendi eklediği pencereler (`common/scripted_guis` ile `.gui` ve `.gfx` dosyaları) çizilir, düğmeleri çalışır. Güç dengeleri de gösterilir.
 - Atamaları, inşaatı, üretimi, eğitimi ve araştırmayı ayrı ayrı bilgisayara bırakabilirsin.
 - Rapordaki **Yapay zeka denemesi** ağacı AI ağırlıklarıyla yüzlerce kez oynar; her odağın ne sıklıkta ve ne zaman alındığını gösterir. Hiç ulaşılamayan odakları bulur.
 - **Dünya** düğmesinin **Deneme** sayfasında istediğin kodu çalıştırıp istediğin eventi tetikleyebilirsin.
 
-Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Deniz ve hava savaşı yalnızca güç dengesi olarak sayılır. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
+Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Öteki ülkeler başlangıç durumlarına, fabrikalarına ve ordularına göre davranır, odak ağaçlarını oynamaz. Yapay zeka denemesi savaşları yapmaz.
 
-Hesaplanmayanlar: yakıt, komutanlar, doktrinler, özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Hesaplanmayanlar: özel projeler, askeri sanayi kuruluşları (MIO) ve ittifak hedefleri. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
 ### Hazır dünya
 

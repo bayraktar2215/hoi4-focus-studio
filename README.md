@@ -43,15 +43,17 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - **Production**: lines with their efficiency and missing resources, the stockpile, and resources bought on the market.
 - **Army**: division templates, training with men and equipment, and the divisions you have. Effects that give or take equipment and units count here, and so do conditions that ask about them.
 - **War**: divisions stand in the states of the map, get their supplies, fight, fall back and take ground. In the war view, pick your troops, then **Give an order** and the target (or right-click it), or leave it to the generals and only choose how each front behaves. Terrain, forts, supply, equipment and sea landings count. A country that has lost too much gives up, and you divide its land at the peace table.
+- **Air and sea**: planes fly over regions and ships sail on seas. Who is stronger there decides how battles go, whether convoys arrive and whether a landing is possible. Bombers hit factories, submarines hunt convoys. The computer spreads your forces, or you say how much goes where. Two map views show who is ahead.
+- **Fuel, commanders, doctrines**: tanks, ships and planes burn fuel, which is made from oil. Generals, field marshals and admirals lead a front or the fleet and learn as they fight. Doctrines are bought with the experience of wars and exercises.
 - **Diplomacy**: a page for every country with its strength, wars and opinion of you. Justify and declare wars, form or join factions, guarantee, offer pacts and peace; what cannot be done says why. Other countries form factions and fight each other too, and write you letters. This can be switched off.
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
 - **World**, page **Testing**, lets you run any script or fire any event to test it.
 
-Simplified: fights are computed for whole states, not for provinces. Sea and air war only count as a balance of power. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
+Simplified: fights are computed for whole states, not for provinces. Planes and ships are counted by region and sea, not as wings and task forces, and commanders have no special abilities to trigger. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
 
-Not simulated: fuel, commanders, doctrines, special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+Not simulated: special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
 ### The ready-made world
 

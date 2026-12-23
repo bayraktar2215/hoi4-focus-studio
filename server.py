@@ -1574,18 +1574,22 @@ def parse_ideas(text: str, _rel: str) -> dict[str, dict]:
 
 
 def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
-    """What the research screen needs of each technology. Doctrines cost experience and are left out."""
+    """What the research screen needs of each technology. A doctrine (`doc`: army, navy or air) costs experience instead."""
     constants = dict(re.findall(r"^\s*(@\w+)\s*=\s*([-\d.]+)", text, re.M))
     techs = {}
     for name, body in blocks_in(text, "technologies"):
         tech: dict = {"cost": 1, "year": 0, "folder": "", "cats": [], "to": [], "needs": [], "xor": [], "gives": [], "mods": ""}
-        numbers, doctrine = [], False
+        numbers, doctrine, troops = [], "", {}
         for key, op, value, is_block in iter_entries(body):
             low = key.lower()
             if not is_block:
                 value = constants.get(value, value)
                 if low == "doctrine":
-                    doctrine = value == "yes"
+                    doctrine = doctrine or ("army" if value == "yes" else "")
+                elif low == "xp_research_type":
+                    doctrine = value.strip('"')
+                elif low in ("xp_unlock_cost", "xp_research_cost"):
+                    tech["xp"] = script_number(value, 100)
                 elif low in ("research_cost", "start_year"):
                     tech["cost" if low == "research_cost" else "year"] = script_number(value, 0)
                 elif re.fullmatch(r"-?[\d.]+", value) and low not in ("xp_unlock_cost", "xp_boost_cost", "force_use_small_tech_layout"):
@@ -1602,10 +1606,24 @@ def parse_technologies(text: str, _rel: str) -> dict[str, dict]:
                 tech["gives"] += [v for k, _o, v, sub in iter_entries(value) if k == "building" and not sub]
             elif low in ("allow", "allow_branch", "on_research_complete"):
                 tech[low] = squeeze(value)
+            elif re.search(r"infantry|army|armou?r|tank|mobile|motor|mech|artill|cavalry", low):
+                for key2, _o, number, sub in iter_entries(value):
+                    if not sub and key2 in TROOP_VALUES:
+                        kind = "armor" if re.search(r"armou?r|tank|mobile|mech", low) else "infantry"
+                        name2 = TROOP_VALUES[key2].format(kind)
+                        # Several kinds of troops share a name here, and the best of them counts.
+                        troops[name2] = max(troops.get(name2, 0), script_number(constants.get(number, number), 0) / (60 if key2 == "max_organisation" else 1))
+        if doctrine:  # these say what they change for each kind of troops
+            numbers += [f"{k} = {v:g}" for k, v in troops.items() if v]
+            tech["doc"], tech["xp"] = doctrine, tech.get("xp") or 100
         tech["mods"] = " ".join(numbers)
-        if not doctrine:
-            techs[name] = {k: v for k, v in tech.items() if v}
+        techs[name] = {k: v for k, v in tech.items() if v}
     return techs
+
+
+# What a doctrine changes for a kind of troops -> the modifier of the whole army that comes nearest.
+TROOP_VALUES = {"soft_attack": "army_{}_attack_factor", "defense": "army_{}_defence_factor", "breakthrough": "army_{}_attack_factor",
+                "max_organisation": "army_org_factor", "default_morale": "army_morale_factor", "supply_consumption": "supply_consumption_factor"}
 
 
 NAVAL = re.compile(r"ship|submarine|carrier|convoy|naval|harbou?r")
@@ -1652,7 +1670,6 @@ def add_copies(equipment: dict[str, dict]) -> dict[str, dict]:
 FIGHT_VALUES = {"soft_attack": "sa", "hard_attack": "ha", "defense": "de", "breakthrough": "br", "ap_attack": "ap", "armor_value": "ar", "hardness": "hd", "maximum_speed": "sp"}
 UNIT_VALUES = {**FIGHT_VALUES, "max_strength": "hp", "max_organisation": "og", "default_morale": "mo", "combat_width": "wd"}
 TERRAINS = {"plains", "forest", "hills", "mountain", "marsh", "jungle", "desert", "urban", "amphibious", "river"}
-SHIPS = {"battleship": 8, "battlecruiser": 7, "battle_cruiser": 7, "carrier": 9, "heavy_cruiser": 4, "light_cruiser": 3, "destroyer": 1, "submarine": 1}
 
 
 def parse_units(text: str, _rel: str) -> dict[str, dict]:
@@ -1677,15 +1694,21 @@ def parse_units(text: str, _rel: str) -> dict[str, dict]:
 _DIVISION_RE = re.compile(r"\bdivision\s*=\s*\{")
 _DIVISION_NAME_RE = re.compile(r'\bdivision_template\s*=\s*"([^"]+)"')
 _DIVISION_PLACE_RE = re.compile(r"\blocation\s*=\s*(\d+)")
+_SHIP_RE = re.compile(r'\bship\s*=\s*\{[^{}]*?\bdefinition\s*=\s*"?(\w+)"?(?:[^{}]*?\bequipment\s*=\s*\{\s*"?(\w+))?')
+_WING_RE = re.compile(r'(\w+)"?\s*=\s*\{[^{}]*?\bamount\s*=\s*(\d+)')
 
 
 def parse_orders(text: str, _rel: str) -> dict:
     """The armies of a file in history/units: templates, how many divisions use each, and what it runs at once."""
     orders: dict = {"templates": [], "divisions": {}, "run": "", "at": {}}
     blocks = blocks_in(text)
-    fleet = sum(SHIPS.get(kind, 2) for kind in re.findall(r"\bship\s*=\s*\{[^{}]*?\bdefinition\s*=\s*\"?(\w+)", text))
-    planes = sum(int(n) for key, body in blocks if key == "air_wings" for n in re.findall(r"\bamount\s*=\s*(\d+)", body))
-    orders.update({k: n for k, n in (("ships", fleet), ("planes", planes)) if n})
+    ships, planes = {}, {}  # "destroyer destroyer_1": how many; the model of a plane: how many
+    for kind, model in _SHIP_RE.findall(text):
+        ships[f"{kind} {model}".strip()] = ships.get(f"{kind} {model}".strip(), 0) + 1
+    for key, body in blocks:
+        for model, n in _WING_RE.findall(body) if key == "air_wings" else ():
+            planes[model] = planes.get(model, 0) + int(n)
+    orders.update({k: n for k, n in (("ships", ships), ("planes", planes)) if n})
     for key, body in blocks:
         if key == "division_template":
             orders["templates"].append(squeeze(body))
@@ -2044,7 +2067,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "effects": blocks("common/scripted_effects"),
         "triggers": blocks("common/scripted_triggers"),
         "characters": blocks("common/characters", "characters"),
-        "traits": blocks("common/country_leader", "leader_traits"),
+        "traits": {**blocks("common/unit_leader", "leader_traits"), **blocks("common/country_leader", "leader_traits")},
         "opinions": blocks("common/opinion_modifiers", "opinion_modifiers"),
         "dynamic": blocks("common/dynamic_modifiers"),
         "ideologies": blocks("common/ideologies", "ideologies"),
@@ -2175,6 +2198,8 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en") -> dict:
     start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
     if all(v == FROM_GAME for _rel, v in own):
         start = renumber(start, library["numbers"])
+    if READY_MADE and not any(re.search(r"\b(corps_commander|field_marshal|navy_leader)\b", library["characters"].get(w, "")) for w in set(_WORD_RE.findall(start))):
+        start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
     decisions = [d for d in library["decisions"]
                  if meant_for(tag, d[2]) and meant_for(tag, library["categories"].get(d[0], ""))]
     repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
@@ -2352,6 +2377,12 @@ def map_parts(ref: str, bundle: dict) -> list[tuple[str, str]] | None:
 READY_MAP = "map/provinces.gz"  # the ready-made world's: packed already, with the list of provinces in it
 
 
+def ready_seas(names: dict[str, str]) -> list[list]:
+    """The seas of the ready-made map: [name, x, y, x, y, ...], in parts of the picture's width."""
+    table = next((body for _k, _op, body, _s in iter_entries(strip_comments((read_game_bytes("map/seas.txt") or b"").decode("utf-8")))), "")
+    return [[names.get(f"WORLD_SEA_{name}", name), *(float(n) for n in points.split())] for name, _op, points, _s in iter_entries(table)]
+
+
 def map_info(ref: str, bundle: dict, lang: str = "en") -> dict:
     """What the browser needs beside the picture: provinces of each state, colours of the countries, towns.
     `v` changes with all of it, `picture` with the picture alone; both are empty without a map."""
@@ -2359,7 +2390,8 @@ def map_info(ref: str, bundle: dict, lang: str = "en") -> dict:
     maps = bundle.setdefault("maps", {})
     if lang not in maps:
         library, parts = play_library(ref, bundle), map_parts(ref, bundle)
-        if not parts and READY_MADE:
+        ready = not parts and READY_MADE
+        if ready:
             parts = [(READY_MAP, FROM_GAME)]
         info = {"v": "", "picture": ""}
         if parts and library["ground"]:
@@ -2373,6 +2405,7 @@ def map_info(ref: str, bundle: dict, lang: str = "en") -> dict:
                 "towns": [[int(p), worth, names.get(f"VICTORY_POINTS_{p}") or more.get(f"VICTORY_POINTS_{p}") or ""]
                           for _sid, _provinces, towns in library["ground"] for p, worth in towns if p.isascii() and p.isdigit()],
                 "colours": country_colours(ref, bundle["files"], library["tags"]),
+                **({"seas": ready_seas({**more, **names})} if ready else {}),
             }
             info["v"] = digest(info)
         maps[lang] = info

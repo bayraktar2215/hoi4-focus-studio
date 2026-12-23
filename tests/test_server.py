@@ -536,6 +536,24 @@ class ReadyWorldTest(unittest.TestCase):
         states = {str(s["id"]) for s in play["states"]}
         self.assertEqual(states, {str(s[0]) for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]})
 
+    def test_doctrines_commanders_ships_planes_and_seas_are_there(self):
+        play = self.play("GER")
+        doctrines = {k: t for k, t in play["techs"].items() if t.get("doc")}
+        self.assertEqual({t["doc"] for t in doctrines.values()}, {"army", "navy", "air"})
+        self.assertTrue(all(t["xp"] > 0 and play["loc"].get(k) for k, t in doctrines.items()))
+        roles = " ".join(play["characters"].values())
+        for role in ("corps_commander", "field_marshal", "navy_leader"):
+            self.assertIn(role, roles)
+        army = play["orders"]["GER_1936"]
+        for kind in ("ships", "planes"):
+            self.assertTrue(sum(army[kind].values()) > 20 and all(word in play["equipment"] for key in army[kind] for word in key.split()[-1:]), kind)
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        self.assertGreater(len(info["seas"]), 40)
+        self.assertTrue(all(name and len(points) >= 2 and len(points) % 2 == 0 and all(-0.01 < x < 1.01 for x in points) for name, *points in info["seas"]))
+        names = [name for name, *_points in server.map_info("WORKTREE", self.bundle(), "en")["seas"]]
+        self.assertFalse([n for n in names if n.startswith("WORLD_")])
+        self.assertEqual(len(names), len(set(names)))
+
     def test_the_names_follow_the_language(self):
         names = [next(c["name"] for c in server.ready_countries("WORKTREE", self.bundle(), lang)["countries"] if c["tag"] == "GER") for lang in ("tr", "en")]
         self.assertEqual(names, ["Almanya", "Germany"])

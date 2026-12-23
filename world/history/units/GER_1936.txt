@@ -56,7 +56,7 @@ units = {
 		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
 	} }
 }
-air_wings = { 64 = { fighter_equipment_0 = { owner = GER amount = 372 } tac_bomber_equipment_0 = { owner = GER amount = 248 } } }
+air_wings = { 64 = { fighter_equipment_0 = { owner = GER amount = 372 } CAS_equipment_1 = { owner = GER amount = 31 } tac_bomber_equipment_0 = { owner = GER amount = 217 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 4050 producer = GER }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 135 producer = GER }

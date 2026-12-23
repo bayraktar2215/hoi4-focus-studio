@@ -6,7 +6,7 @@ const Sim = require('../sim.js'), data = JSON.parse(fs.readFileSync(process.argv
 
 // Which states touch and which lie at the sea: the page's worker reads it from the picture.
 const readGround = () => new Promise((done, fail) => {
-  const self = { postMessage: ({ answer, error }) => (error ? fail(new Error(error)) : done(Sim.groundOf(data.map.states.map(s => s[0]), answer))) };
+  const self = { postMessage: ({ answer, error }) => (error ? fail(new Error(error)) : done(Sim.groundOf(data.map.states.map(s => s[0]), answer, data.map.seas))) };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../map.js'), 'utf8'),
     { self, setTimeout, performance, Response, DecompressionStream, TextDecoder, ImageData: class {}, fetch: async () => new Response(fs.readFileSync(process.argv[3])) });
   self.onmessage({ data: { job: 'read', no: 1, url: 'x', states: data.map.states, towns: data.map.towns } });
@@ -49,7 +49,7 @@ check('every country has a government, a capital and people at both start dates'
 check('history takes its course, and only while it is on', () => {
   const on = until(game('SWE'), '1939.12.1');
   yes(news(on) > 15, `only ${news(on)} headlines`);
-  yes(on.countryView('POL').wars.length || !on.countryView('POL').states || on.world.c.POL.out, 'Poland is at peace');
+  yes(on.countryView('POL').wars.length || !on.countryView('POL').states || on.world.c.POL.out || on.world.c.POL.lord, 'Poland is free and at peace');
   const off = game('SWE');
   off.setHistory(false);
   eq(news(until(off, '1939.12.1')), 0, 'headlines without history');
@@ -107,6 +107,86 @@ check('no order, war or peace leaves troops with the enemy or battles without si
     if (f) throw new Error(`step ${n}: ${f}`);
     day(12);
   }
+});
+
+// Two countries at war with each other alone, without history: what the player's own orders do can be seen.
+const atWar = (tag, foe, start = '1939.8.14', days = 20) => { const g = game(tag, start, 3, { ai: false, live: false }); g.setHistory(false); g.setWar(foe, true); pass(g, days); return g; };
+const pass = (g, days) => { for (let i = 0; i < days; i++) { g.day(); while (g.pending) g.answer(0); } return g; };
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+
+check('planes and ships are spread by the computer, or where the player wants them', () => {
+  const g = atWar('GER', 'POL'), air = g.airView(), sea = g.seaView();
+  yes(sum(air.wing) > 500 && air.regions.length && sum(sea.count) > 50 && sea.seas.length, `${air.wing} planes, ${sea.count} ships`);
+  yes(sea.seas.every(s => s.name && !/WORLD_|^STATE_/.test(s.name)), 'a sea without a name');
+  eq([air.byHand, sea.byHand], [false, false], 'by hand at first');
+  const at = sea.seas[sea.seas.length - 1].z;
+  for (const s of sea.seas) g.wish('sea', s.z, 0);
+  eq([g.seaView().byHand, sum(g.seaView().seas.map(s => s.share[0]))], [true, 0], 'all ships in port');
+  g.wish('sea', at, 3);
+  const mine = g.seaView().seas.find(s => s.z === at);
+  eq([g.seaView().byHand, mine.wish], [true, 3]);
+  yes(mine.share[0] > 0.9, `only ${mine.share[0]} of the fleet went there`);
+  g.wishRaid('raid');
+  eq(g.airView().order, 'raid');
+  g.leaveTo('sea');
+  eq(g.seaView().byHand, false, 'left to the computer again');
+});
+
+check('a war in the air and at sea costs planes, ships and convoys', () => {
+  const g = atWar('GER', 'ENG', '1939.8.14', 200), a = g.airView(), s = g.seaView();
+  yes(a.lost + a.shot > 0, 'no plane was lost');
+  yes(s.lost + s.won + s.ships > 0, 'nothing was sunk');
+  yes(s.count.every(n => n >= 0) && a.wing.every(n => n >= 0), 'less than nothing is left');
+});
+
+check('fuel is made, kept and burnt', () => {
+  const g = atWar('GER', 'POL'), f = g.fuelView();
+  yes(f.made > 0 && f.used > 0 && f.have >= 0 && f.have <= f.room, JSON.stringify(f));
+  g.world.c.GER.fu[0] = 0;
+  pass(g, 2);
+  yes(g.fuelView().have <= f.room && g.fuelView().dry >= 0, 'the store after it ran dry');
+  if (f.used > f.made) yes(g.fuelView().dry > 0, 'nobody notices that the fuel is gone');
+});
+
+check('commanders are posted, promoted and hired', () => {
+  const g = atWar('GER', 'POL');
+  g.setHand(true);
+  const land = () => g.commandersView().list.filter(x => x.kind === 'land'), [marshal, general] = [land().find(x => x.marshal), land().find(x => !x.marshal && x.skill >= 3)];
+  eq([g.assign(marshal.id, '*'), g.assign(general.id, 'POL'), g.assign(general.id, '*')], [true, true, false], 'a general leads one front');
+  eq(land().filter(x => x.at === '*' || x.at === 'POL').map(x => x.id).sort(), [marshal.id, general.id].sort());
+  g.world.c.GER.cp = 0;
+  eq([g.promote(general.id), g.hireCommander('navy_leader')], [false, ''], 'without command power');
+  g.world.c.GER.cp = 200;
+  const before = g.commandersView().list.length;
+  eq(g.promote(general.id), true);
+  yes(land().find(x => x.id === general.id).marshal && g.hireCommander('navy_leader') && g.commandersView().list.length === before + 1, 'the newcomer');
+});
+
+check('a doctrine is bought with experience and closes the other paths', () => {
+  const g = game('GER', '1936.1.1', 3, { ai: false, live: false }), ways = () => g.doctrinesView().ways.filter(w => w.kind === 'army'), [one] = ways(), first = one.steps.find(s => s.open);
+  g.world.c.GER.xp[0] = 0;
+  g.adoptDoctrine(first.id);
+  eq(ways()[0].begun, false, 'without experience');
+  g.world.c.GER.xp[0] = 300;
+  g.adoptDoctrine(first.id);
+  eq([ways()[0].begun, ways().slice(1).every(w => w.shut), g.world.c.GER.xp[0]], [true, true, 300 - first.price]);
+  yes(g.doctrineLines(first.id).length > 0, 'nothing says what it does');
+});
+
+check('a big country arms itself: more divisions, and the weapons they need', () => {
+  const g = game('GER'), many = () => g.countryView('GER').divisions, was = many();
+  until(g, '1939.6.1');
+  const now = many();
+  yes(now > was * 1.4, `from ${was} to ${now} divisions`);
+});
+
+check('colonies weigh less than the homeland when a country gives up', () => {
+  const g = atWar('GER', 'FRA', '1939.8.14', 0), lost = () => g.warView().enemies.find(e => e.tag === 'FRA').lost, all = data.GER.play.states.map(s => s.id).filter(id => g.ownerOf(id) === 'FRA'), far = all.filter(id => !g.stateOf(id).cores.includes('FRA'));
+  yes(far.length > 5 && far.length < all.length, `${far.length} colonies`);
+  for (const id of far) g.run(`${id} = { set_state_controller_to = GER }`);
+  yes(lost() > 0 && lost() < 0.35, `all colonies count ${lost()}`);
+  for (const id of all) g.run(`${id} = { set_state_controller_to = GER }`);
+  eq(lost(), 1, 'everything');
 });
 
 (async () => {

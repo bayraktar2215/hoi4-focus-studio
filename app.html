@@ -5210,7 +5210,7 @@
   /* ----- the map: states coloured by who owns them. map.js reads and draws it, this part says what it shows. */
 
   const mapView = $('map-view'), mapStage = mapView.querySelector('.map-stage'), [mapGl, mapCanvas] = mapStage.children, mapCtx = mapCanvas.getContext('2d'), mapTip = mapView.querySelector('.map-tip'), mapNote = mapView.querySelector('.map-note'), mapFind = $('map-find');
-  const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
+  const atlas = { troops: new Set(), aim: false, half: false, army: null, chosen: false, open: false, key: '', data: null, colours: {}, mode: 'owner', focus: '', pick: 0, over: 0, k: 1, x: 0, y: 0, dpr: 1, fly: null, asked: 0, painter: null, worker: null, jobs: new Map(), no: 0, sprites: new Map() };
   const CELL = 0x7fff, VOID = '#121a23';  // the lower bits of a point are its state
   const MAP_MODES = { owner: T('Ülkeler'), war: T('Savaş'), relation: T('İlişkiler'), ideology: T('Yönetim'), core: T('Çekirdekler'), industry: T('Sanayi'), resources: T('Kaynaklar'), people: T('Nüfus') };
   const CORE_COLOURS = { both: [80, 158, 104], lost: [217, 150, 62], held: [98, 122, 158], other: [58, 65, 75] };
@@ -5220,7 +5220,7 @@
   const blend = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
   function countryColour(tag) {
-    const own = atlas.data && atlas.data.colours[tag];
+    const own = atlas.colours[tag];
     if (own) return own;
     let h = 7;
     for (const c of tag) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -5273,6 +5273,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const info = await res.json(), read = await askWorker('read', { url: `/api/map/picture?ref=${ref}&v=${info.picture}`, states: info.states, towns: info.towns });
       const ids = info.states.map(s => s[0]), { n } = read;
+      if (atlas.reading && atlas.reading.key === key) atlas.colours = info.colours;  // the panels show them before the map is open
       return {
         ...read, ids, at: new Map(ids.map((id, i) => [id, i + 1])), colours: info.colours, fill: new Uint32Array(n + 2), own: new Uint16Array(n + 2), numbers: new Map([['', 1]]), names: [], said: '', widths: new Map(), ground: FocusSim.groundOf(ids, read),
         towns: info.towns.map(([p, worth, name], i) => (read.towns[i] ? { x: read.towns[i][0], y: read.towns[i][1], worth, name: name || '', p } : null)).filter(Boolean).sort((a, b) => b.worth - a.worth),

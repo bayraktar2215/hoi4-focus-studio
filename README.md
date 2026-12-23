@@ -5,7 +5,7 @@
 A focus tree and event editor for Hearts of Iron IV mods that runs in your browser. It starts a small server on your computer; you can also connect from a phone or tablet and design the tree by dragging.
 
 - Reads your mod folder and its git branches live: focuses, events, `.dds` icons and leader portraits
-- **Play** tab: play your tree, its events, decisions, advisors, economy and the mod's own windows day by day without opening the game
+- **Play** tab: play your tree, its events, decisions, advisors, economy, wars, diplomacy and the mod's own windows day by day without opening the game
 - Keeps drafts in a separate `drafts/` folder and **never writes to your mod's files**
 - AND/OR prerequisites, mutually exclusive focuses, conditions, rewards, AI priority and search filters
 - **Quick Find** (`Ctrl+K`), ready-made effects and conditions, **Auto Arrange**, undo, and it reopens where you left off
@@ -37,16 +37,20 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
-- **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show relations, ideologies, cores, industry, resources and population. Towns appear as you zoom in. `Ctrl+F` finds a state, country or town, `W` `A` `S` `D` move about. Pick a state to see and build in it; a focus shows the states it speaks of. The server only packs the picture once; the browser keeps it and draws the map on the graphics card, or without one in the background.
+- **Map** (`M`): the states with their owners, drawn from the mod's or the game's `map/provinces.bmp`. It follows the game as states change hands, and can show the war, relations, ideologies, cores, industry, resources and population. Towns appear as you zoom in. `Ctrl+F` finds a state, country or town, `W` `A` `S` `D` move about. Pick a state to see and build in it; a focus shows the states it speaks of. The server only packs the picture once; the browser keeps it and draws the map on the graphics card, or without one in the background.
 - **Economy**: consumer goods, the construction queue, resources and research with its bonuses.
 - **Production**: lines with their efficiency and missing resources, the stockpile, and resources bought on the market.
 - **Army**: division templates, training with men and equipment, and the divisions you have. Effects that give or take equipment and units count here, and so do conditions that ask about them.
+- **War**: divisions stand in the states of the map, get their supplies, fight, fall back and take ground. In the war view, pick your troops, then **Give an order** and the target (or right-click it), or leave it to the generals and only choose how each front behaves. Terrain, forts, supply, equipment and sea landings count. A country that has lost too much gives up, and you divide its land at the peace table.
+- **Diplomacy**: a page for every country with its strength, wars and opinion of you. Justify and declare wars, form or join factions, guarantee, offer pacts and peace; what cannot be done says why. Other countries form factions and fight each other too, and write you letters. This can be switched off.
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
-- **World** lets you run any script or fire any event to test it.
+- **World**, page **Testing**, lets you run any script or fire any event to test it.
 
-Not simulated: combat, supply, fuel, commanders, doctrines, special projects, military industrial organizations, faction goals and other countries' own play. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
+Simplified: fights are computed for whole states, not for provinces. Sea and air war only count as a balance of power. Other countries act from their starting situation, factories and armies; they do not play their focus trees. The AI trial does not fight wars.
+
+Not simulated: fuel, commanders, doctrines, special projects, military industrial organizations and faction goals. A condition that depends on them is shown as unknown and you choose its answer. The report lists every command the studio does not know, so nothing is skipped silently.
 
 The game's own files are read as well when the game is found (see `gamePath`): starting values, spirits, laws, advisors, technologies, buildings, equipment, armies, the map, ideologies, texts and icons. Without them the studio only knows what your mod contains.
 
@@ -64,6 +68,8 @@ The game's own files are read as well when the game is found (see `gamePath`): s
   - A military factory gives 4.5 production a day times the efficiency of its line, which starts at 10% and grows to 50%. A dockyard gives 2.5; each missing unit of a resource takes 5%.
   - One civilian factory buys 8 units of a resource. Other countries offer half of what they have.
   - A division joins when its days of training are over and all of its equipment is there.
+  - A battle is lost by the side whose organisation is used up first; attack, defense, breakthrough, organisation and strength come from the battalions and their equipment. A state counts as several provinces deep, so it falls slower than a single province.
+  - A country gives up when it has lost 80% of its victory points, earlier when its war support is below 50%. How countries judge each other, form factions and choose wars is the studio's own estimate, not the game's AI.
   - A technology takes 100 days × `research_cost`. Every year ahead of its time makes it 200% slower. Sub-technologies are researched after their parent.
   - Scripted windows for the player's country, a decision category or the focus screen are drawn. Animations and the `ai_` blocks are left out.
   - Events with `mean_time_to_happen` are drawn every 20 days.

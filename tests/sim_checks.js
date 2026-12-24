@@ -151,6 +151,8 @@ check('events: delay, immediate, options with a condition, and what they do', ()
 check('a condition that is computed does not count among those that the player answers', () => {
   const g = start([]);
   eq(['has_attache_from', 'num_volunteers', 'is_fully_decrypted', 'network_strength', 'has_naval_control', 'no_such_word'].map(k => g.grade('trigger', k)), ['full', 'full', 'full', 'full', 'asked', 'unknown']);
+  g.run('add_history_entry = { key = done } ai_message = hello add_ace = { name = X }');
+  eq([[...g.missing.keys()].join(' '), g.problems.size], ['add_ace', 0], 'what only concerns the display is no gap');
 });
 
 check('what is within reach holds the trees that a script here can load, not those of other countries', () => {

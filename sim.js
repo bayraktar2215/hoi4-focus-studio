@@ -1711,6 +1711,8 @@
       // Names of places, sounds and figures on the map: nothing here depends on them.
       'set_province_name', 'reset_province_name', 'sound_effect', 'scoped_sound_effect', 'scoped_play_song', 'event_option_tooltip', 'news_event_tooltip',
       'show_unit_leaders_tooltip', 'unlock_mio_policy_tooltip', 'unlock_military_industrial_organization_tooltip', 'activate_shine_on_focus', 'deactivate_shine_on_focus', 'print_variables',
+      'add_history_entry', 'add_raid_history_entry', 'add_unit_medal_to_latest_entry', 'force_update_map_mode', 'mark_technology_tree_layout_dirty', 'set_power_balance_gfx', 'select_tech_tree_icon_origin',
+      'activate_mission_tooltip', 'character_list_tooltip', 'unlock_mio_trait_tooltip', 'ai_message', 'career_profile_step_missiolini',
       'create_entity', 'destroy_entity', 'set_entity_animation', 'set_entity_movement', 'set_entity_position', 'set_entity_rotation', 'set_entity_scale']);
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_mines',

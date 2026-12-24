@@ -482,13 +482,91 @@ class GameFolderTest(unittest.TestCase):
         self.write(self.mod, {"common/ideas/new.txt": "ideas = { country = { old_spirit = { } } }"})
         self.assertIn("old_spirit", self.play()["ideas"])
 
+    def test_a_tree_takes_in_shared_focuses_of_another_file_and_a_file_can_hold_many_trees(self):
+        focus = lambda name, more="", kind="focus": f"{kind} = {{ id = {name} x = 1 y = 1 cost = 1 {more} }}\n"
+        tree = lambda name, country, body: f"focus_tree = {{\nid = {name}\ncountry = {{ factor = 0 modifier = {{ add = 10 {country} }} }}\n{body}}}\n"
+        folder = self.mod / "common/national_focus"
+        (folder / "a_shared.txt").write_text(
+            focus("SH_root", kind="shared_focus") + focus("SH_next", "prerequisite = { focus = SH_root } relative_position_id = SH_root", "shared_focus")
+            + focus("SH_other", kind="shared_focus") + focus("JO_root", kind="joint_focus"), encoding="utf-8")
+        (folder / "many.txt").write_text(
+            tree("one", "tag = AAA", focus("AAA_x", "relative_position_id = SH_root") + "shared_focus = SH_root\njoint_focus = JO_root\n")
+            + tree("two", "OR = { tag = BBB original_tag = CCC }", focus("BBB_x")) + tree("later", "tag = BBB has_country_flag = turned", focus("BBB_y")), encoding="utf-8")
+        trees = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]
+        ids = {k: [f["id"] for f in t["focuses"]] for k, t in trees.items()}
+        self.assertEqual(ids["AAA"], ["AAA_x", "SH_root", "JO_root", "SH_next"])
+        self.assertEqual({f["id"]: (f["x"], f["y"], f.get("kind", "")) for f in trees["AAA"]["focuses"]},
+                         {"AAA_x": (2, 2, ""), "SH_root": (1, 1, "shared_focus"), "JO_root": (1, 1, "joint_focus"), "SH_next": (2, 2, "shared_focus")})
+        self.assertEqual((ids["BBB"], ids["CCC"], trees["CCC"]["like"], trees["BBB"]["tag"]), (["BBB_x"], ["BBB_x"], "BBB", "BBB"))
+        self.assertEqual([f.get("from", "") for f in trees["AAA"]["focuses"]], ["", *["common/national_focus/a_shared.txt"] * 3])
+        self.assertIn(["BBB_y"], ids.values())
+        self.assertIn(["SH_other"], ids.values())  # nobody takes it in: shown by itself
+        self.assertIn("TST_a", ids["TST"])
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        issues = server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]
+        self.assertEqual([i[2:] for i in issues if i[1] == "no-tree"], [["common/national_focus/a_shared.txt", 3, "SH_other"]])
+
+    def test_a_tree_goes_back_to_its_place_when_shared_focuses_stay_behind(self):
+        self.write(self.mod, {
+            "common/national_focus/a_shared.txt": "shared_focus = { id = SH_1 x = 4 y = 0 }\nshared_focus = { id = SH_2 x = -11 y = 1 relative_position_id = SH_1 prerequisite = { focus = SH_1 } }\n",
+            "common/national_focus/AAA_focus.txt": "focus_tree = { id = AAA_tree country = { factor = 0 modifier = { add = 10 tag = AAA } } shared_focus = SH_1\n focus = { id = AAA_1 x = 0 y = 0 } focus = { id = AAA_2 x = 4 y = 0 } }\n",
+        })
+        tree = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]["AAA"]
+        self.assertEqual({f["id"]: f["x"] for f in tree["focuses"]}, {"AAA_1": 7, "AAA_2": 11, "SH_1": 11, "SH_2": 0})
+        self.assertEqual(tree["shift"], [7, 0])
+
+    def test_a_country_gets_the_tree_that_is_meant_most_for_it(self):
+        tree = lambda name, country: f"focus_tree = {{ id = {name} country = {{ factor = 0 {country} }} focus = {{ id = {name}_f x = 0 y = 0 }} }}\n"
+        self.write(self.mod, {
+            "common/national_focus/BBB_focus.txt": tree("own", "modifier = { add = 5 tag = BBB }"), "common/national_focus/CCC_focus.txt": tree("small", "modifier = { add = 5 tag = CCC }"),
+            "common/national_focus/ZZZ_focus.txt": tree("large", "modifier = { add = 20 OR = { tag = ZZZ tag = BBB } } modifier = { add = 5 tag = CCC }"),
+        })
+        trees = server.build_ref_bundle("WORKTREE", "WORKTREE")["trees"]
+        self.assertEqual([(server.tree_id(trees[t]["head"]), trees[t].get("like", "")) for t in ("ZZZ", "BBB", "CCC")], [("large", ""), ("large", "ZZZ"), ("small", "")])
+        self.assertIn("own", [server.tree_id(t["head"]) for t in trees.values()])  # still there, under another name
+
+    def test_the_checker_knows_people_tags_with_a_dot_and_capitals_and_reads_histories(self):
+        self.write(self.mod, {
+            "common/characters/c.txt": "characters = { AAA_dude = { name = AAA_dude } }\n",
+            "common/ideas/caps.txt": "ideas = { country = { loud = { modifier = { STABILITY_FACTOR = 0.1 MONTHLY_POPULATION = 0.1 no_such_thing = 1 } } } }\n",
+            "history/countries/AAA - A.txt": "country_event = q.22\n",
+            "events/q.txt": "add_namespace = q\n" + "".join(f"country_event = {{ id = q.{n} is_triggered_only = yes title = a option = {{ name = a }} }}\n" for n in (22, 23, 24, 25)),
+            "common/scripted_effects/e.txt": """try_all = {
+\tAAA_dude = { add_trait = { trait = x } no_such_command = yes }
+\tAAA_nobody = { set_country_flag = x }
+\tGER.overlord = { add_political_power = 1 }
+\tevery_country_with_original_tag = { original_tag_to_check = GER add_political_power = 1 }
+\tstart_border_war = { attacker = { state = 1 on_win = q.23 on_lose = q.24 } defender = { state = 2 on_win = q.99 on_cancel = q.24 } }
+}
+""",
+        })
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        issues = [i for i in server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]]
+        self.assertEqual(sorted((i[1], i[3], i[4]) for i in issues if i[2].endswith("effects/e.txt")), [("no-command", 2, "no_such_command"), ("no-command", 3, "AAA_nobody"), ("unknown", 6, "event")])
+        self.assertEqual([i[4] for i in issues if i[1] == "no-modifier"], ["no_such_thing"])
+        self.assertEqual([i[4] for i in issues if i[1] == "not-called" and i[4].startswith("q.")], ["q.25"])
+
+    def test_the_continuous_focuses_of_a_country_reach_the_page(self):
+        self.write(self.mod, {"common/continuous_focus/c.txt": """continuous_focus_palette = {
+\tid = ours country = { factor = 0 modifier = { add = 5 original_tag = TST } }
+\tfocus = { id = TST_drill daily_cost = 1 modifier = { army_attack_factor = 0.1 no_such_thing = 1 } select_effect = { no_such_command = yes } }
+}
+continuous_focus_palette = { id = theirs country = { factor = 0 modifier = { add = 5 original_tag = AAA } } focus = { id = AAA_drill } }
+"""})
+        bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
+        found = server.build_play_data("WORKTREE", bundle, "TST", "en")["palettes"]
+        self.assertEqual([p.split()[2] for p in found], ["ours"])
+        issues = server.check_mod("WORKTREE", bundle, server.file_versions("WORKTREE", server.CHECKED_FOLDERS))["issues"]
+        self.assertEqual({(i[1], i[3], i[4]) for i in issues if i[2].endswith("continuous_focus/c.txt")},
+                         {("no-modifier", 3, "no_such_thing"), ("no-command", 3, "no_such_command"), ("no-text", 3, "TST_drill"), ("no-text", 5, "AAA_drill")})
+
     def test_a_file_saved_during_a_build_is_not_missed(self):
-        parse, path = server.parse_focus_tree_text, self.mod / "common/national_focus/t.txt"
+        parse, path = server.read_focus_file, self.mod / "common/national_focus/t.txt"
 
         def saved_meanwhile(*args):
             path.write_text(path.read_text(encoding="utf-8").replace("cost = 1 ", "cost = 22 "), encoding="utf-8")
             return parse(*args)
-        with mock.patch.object(server, "parse_focus_tree_text", saved_meanwhile):
+        with mock.patch.object(server, "read_focus_file", saved_meanwhile):
             first = server.build_ref_bundle("WORKTREE", "WORKTREE")
         self.assertEqual(str(first["trees"]["TST"]["focuses"][0]["cost"]), "1")
         again = server.build_ref_bundle("WORKTREE", "WORKTREE")
@@ -750,6 +828,48 @@ TST_more = {
             ("no-trait", 5, "TST_second", "TST_frist", "TST_first"), ("no-trait", 7, "TST_second", "TST_nowhere", ""), ("trait-twice", 9, "TST_second"),
             ("unknown", 3, "project", "TST_boat", ""), ("unknown", 4, "spec", "TST_seas", "TST_sea"), ("unknown", 2, "goal", "TST_goal", ""),
             ("unknown", 3, "project", "TST_shipp", "TST_ship")})
+
+    def test_the_code_itself_is_read_with_its_scope_and_the_kind_of_its_block(self):
+        effects = """TST_do = {
+	add_politcal_power = 10
+	has_war = yes
+	every_owned_state = {
+		limit = { is_core_of = ROOT add_stability = 0.1 }
+		add_stability = 0.1
+		add_extra_state_shared_building_slots = 1
+		owner = { add_stability = 0.1 }
+	}
+	random_list = {
+		50 = { modifier = { factor = 2 has_war = yes } TST_other = yes }
+		50 = { nothing_like_it = yes }
+	}
+	if = { limit = { TST_asked = yes democratic > 0.5 industrial_complex > 2 } } else = { TST_other = yes }
+}
+TST_other = { }
+"""
+        actions = "on_actions = {\n\ton_startup = {\n\t\teffect = {\n\t\t\tadd_stability = 0.1\n\t\t\tTST = { add_stability = 0.1 }\n\t\t}\n\t}\n\ton_daily_TST = { effect = { add_stability = 0.1 } }\n\ton_dayly = { effect = { } }\n\ton_war = { random_events = { 100 = tst.2 100 = 0 } }\n}\n"
+        ideas = "ideas = {\n\tcountry = {\n\t\tTST_calm = {\n\t\t\tmodifier = {\n\t\t\t\tstability_factr = 0.1\n\t\t\t\tstability_factor = 0.1\n\t\t\t\tproduction_speed_dockyard_factor = 0.1\n\t\t\t\tTST_own_modifier = 1\n\t\t\t}\n\t\t}\n\t}\n}\n"
+        events = self.EVENTS + "country_event = {\n\tid = tst.3\n\thidden = yes\n\tis_triggered_only = yes\n\tmean_time_to_happen = { days = 5 }\n}\n"
+        focus = self.FOCUS.replace("onee", "one").replace("id = TST_one\n", "id = TST_one\n\t\tmutually_exclusive = { focus = TST_two }\n", 1)
+        got = self.check(("common/scripted_effects/e.txt", effects), ("common/scripted_triggers/t.txt", "TST_asked = { has_war = yes }\n"), ("common/on_actions/a.txt", actions),
+                         ("common/ideas/i.txt", ideas), ("common/modifier_definitions/m.txt", "TST_own_modifier = { color_type = good value_type = number }\n"), events=events, focus=focus)
+        kinds = {"no-command", "misplaced", "scope", "no-moment", "no-modifier", "one-sided", "not-called", "mtth-idle"}
+        self.assertEqual({(i[1], i[3], *i[4:6]) for i in got if i[1] in kinds} - {("not-called", 3, "tst.1")}, {
+            ("no-command", 2, "add_politcal_power", "effect"), ("misplaced", 3, "has_war", "effect"), ("misplaced", 5, "add_stability", "trigger"), ("scope", 6, "add_stability", "effect"),
+            ("no-command", 12, "nothing_like_it", "effect"), ("scope", 4, "add_stability", "effect"), ("no-moment", 9, "on_dayly", "on_daily"), ("no-modifier", 5, "stability_factr", "stability_factor"),
+            ("one-sided", 5, "TST_one", "TST_two"), ("not-called", 10, "tst.3"), ("mtth-idle", 13, "tst.3")})
+        self.assertIn(("unknown", 10, "event", "tst.2"), {(i[1], i[3], *i[4:6]) for i in got})
+        self.assertIn("add_political_power", next(i for i in got if i[1] == "no-command" and i[3] == 2))
+
+    def test_the_moments_the_server_keeps_are_those_the_engine_calls(self):
+        source = (ROOT / "sim.js").read_text(encoding="utf-8")
+        heard = re.search(r"const HEARD = new Set\(`([^`]*)`", source)[1].split()
+        self.assertEqual({f"on_{name}" for name in server.MOMENTS}, set(heard))
+
+    def test_every_rule_the_engine_asks_for_is_read_from_the_defines(self):
+        asked = set(re.findall(r"RULE\('([A-Z_0-9]+)'", (ROOT / "sim.js").read_text(encoding="utf-8")))
+        self.assertEqual(asked - server.DEFINES, set())
+        self.assertEqual(server.parse_defines("NDefines.NCountry.BASE_STABILITY_WAR_FACTOR = -0.4\n-- MAX_SHARED_SLOTS = 3\n", ""), {"BASE_STABILITY_WAR_FACTOR": -0.4})
 
     def test_a_bracket_in_a_comment_or_a_text_counts_for_nothing(self):
         got = self.check(events=self.EVENTS + "# } } {\n", focus=self.FOCUS.replace("onee", "one"))

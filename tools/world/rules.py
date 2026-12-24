@@ -236,6 +236,14 @@ def main() -> None:
                          + f"\t\tcompletion_reward = {{ {reward} }}\n\t}}\n")
         write(f"common/national_focus/{'world' if tag == '*' else tag}.txt", "".join(lines) + "}\n")
 
+    # The focuses that go on and on
+    lines = [NOTE, "continuous_focus_palette = {\n\tid = world_steady\n\tdefault = yes\n"]
+    for name, available, cost, ai, change, tr, en in table("steady.txt"):
+        names[name] = (tr, en)
+        lines.append(f"\tfocus = {{\n\t\tid = {name}\n\t\tdaily_cost = {cost}\n" + (f"\t\tavailable = {{ {script(available)} }}\n" if available else "")
+                     + f"\t\tmodifier = {{ {change} }}\n\t\tai_will_do = {{ {ai} }}\n\t}}\n")
+    write("common/continuous_focus/!studio.txt", "".join(lines) + "}\n")
+
     # History of the others
     days, last = ["timeline = {\n"], 0
     for i, r in enumerate(table("timeline.txt")):

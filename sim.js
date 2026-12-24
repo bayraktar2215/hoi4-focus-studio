@@ -71,51 +71,86 @@
   }
 
   // Commands of the script language that are not simulated here. What is in no list is most likely misspelt.
-  const OTHER_EFFECTS = new Set(`add_ace add_autonomy_ratio add_autonomy_score add_cic add_collaboration add_compliance add_contested_owner add_corps_commander_trait
-    add_design_template_bonus add_divisional_commander_xp add_doctrine_cost_reduction add_equipment_bonus add_equipment_subsidy add_extra_shared_building_slots add_hanger_bays add_history_entry
-    add_legitimacy add_mines add_max_trait add_nationalism add_nuclear_bombs add_operation_token add_province_modifier add_random_trait add_random_valid_trait add_relation_rule_override
-    add_resistance add_resistance_target add_scientist_level add_scientist_role add_scientist_trait add_scientist_xp add_skill_level add_special_project_prototype_reward_progress add_state_modifier add_temporary_buff_to_units add_timed_unit_leader_trait
-    add_unit_bonus add_unit_leader_trait add_units_to_division_template add_logistics add_maneuver add_coordination add_attack add_defense add_planning become_exiled_in boost_planning break_embargo
-    build_railway cancel_border_war cancel_resistance capture_operative change_division_template change_tag_from clear_rule complete_mio_trait complete_special_project controlled_sideeffect country_lock_all_division_template
-    create_entity create_equipment_design create_import create_intelligence_agency create_operative_leader create_production_license create_railway_gun create_ship create_dynamic_country damage_building damage_units
-    delete_division_template delete_unit_template destroy_entity destroy_ships destroy_unit deactivate_shine_on_focus activate_shine_on_focus division_template_lock end_exile event_option_tooltip execute_operation_coordinated_strike finalize_border_war force_disable_resistance force_enable_resistance
-    force_operative_leader_into_hiding free_operative free_random_operative gain_xp generate_scientist_character give_market_access give_military_access give_resource_rights goto_province goto_state harm_operative_leader
-    inherit_technology kill_ideology_leader kill_operative launch_nuke load_focus_tree_keep_progress modify_building_resources modify_tech_sharing_bonus modify_timed_idea_days news_event_tooltip pop_scope print_variables
-    promote_leader raid_add_unit_experience raid_damage_units raid_reduce_project_progress_ratio random_events recall_attache recall_volunteers_from release_autonomy release_on_controlled remove_exile_tag remove_from_tech_sharing_group add_to_tech_sharing_group
-    remove_mines remove_province_modifier remove_relation_rule_override remove_scientist_role remove_state_modifier remove_trait remove_unit_leader remove_unit_leader_role remove_unit_leader_trait replace_unit_leader_trait
-    reseed_division_commander reserve_dynamic_country reset_province_name reset_state_name retire retire_ideology_leader retire_scientist reverse_add_opinion reverse_diplomatic_relation save_event_target scoped_play_song scoped_sound_effect
-    send_embargo send_equipment_fraction set_agency_upgrade set_border_war set_border_war_data set_building_level set_can_be_fired_in_advisor_role set_capital_state set_character_flag clr_character_flag modify_character_flag set_character_name set_collaboration
-    set_compliance set_country_leader_description set_country_leader_name set_country_leader_portrait set_convoys set_demilitarized_zone set_division_force_allow_recruiting set_division_template_cap set_division_template_lock set_entity_animation
-    set_entity_movement set_entity_position set_entity_rotation set_entity_scale set_equipment_fraction set_equipment_version_number set_faction_leader set_faction_name set_faction_research_unlocked set_faction_spymaster set_garrison_strength set_keyed_oob set_legitimacy set_leader_description
-    set_leader_name set_leader_portrait set_mio_flag clr_mio_flag modify_mio_flag set_mio_funds set_mio_funds_gain_factor set_mio_icon set_mio_name_key set_mio_research_bonus set_mio_size_up_requirement_factor add_mio_funds add_mio_size add_mio_task_capacity add_mio_research_bonus add_mio_policy_cost add_mio_policy_cooldown
-    set_nationality set_occupation_law set_occupation_law_where_available set_only_owner_can_build set_party_name set_political_party set_portraits set_project_flag clr_project_flag set_province_controller set_province_name set_railway_level set_relation_rule set_resistance set_rule
-    set_state_province_controller set_support_attack set_truce set_unit_leader_flag clr_unit_leader_flag modify_unit_leader_flag set_unit_organization set_victory_points show_mio_tooltip show_unit_leaders_tooltip sound_effect start_border_war start_civil_war start_peace_conference
-    start_resistance steal_random_tech_bonus supply_units swap_ruler_traits teleport_armies teleport_railway_guns_to_deploy_province transfer_navy transfer_ship transfer_units_fraction turn_operative_leader unit_leader_event operative_leader_event unlock_mio_policy_tooltip
-    unlock_military_industrial_organization_tooltip unlock_tactic add_tactic uncomplete_mission unload_entity upgrade_economy_law upgrade_intelligence_agency add_intel add_decryption add_party_popularity add_ideology_popularity add_relation_modifier remove_relation_modifier add_trait add_breakthrough_progress add_breakthrough_points
-    add_mastery add_daily_mastery add_mastery_bonus add_faction_initiative add_faction_influence_score add_faction_influence_ratio add_faction_goal_slot faction_add_goal faction_remove_goal complete_faction_goal set_faction_member_upgrade_max set_nuclear_bombs set_grid cancel_purchase_contract create_purchase_contract
-    set_variable_to_random set_temp_variable_to_random find_highest_in_array find_lowest_in_array every_character random_character trigger_dynamic_country_event country_leader_event custom_effect_tooltip if else else_if limit`.split(/\s+/));
-  const OTHER_TRIGGERS = new Set(`additional_supplies agency_upgrade_number air_group_air_battle_count any_war_score arrested_operatives_percentage average_stats bombing_targets_level building_level can_be_country_leader can_build_railway can_declare_war_on can_select_trait can_research can_be_fired
-    can_use_occupation_law career_profile_check_medal casualties casualties_inflicted_by casualties_k collaboration compare_autonomy_progress_ratio compare_autonomy_state compare_intel_with compliance compliance_speed controls_province convoy_threat core_compliance core_resistance command_ratio
-    days_since_capitulated days_since_last_strategic_bombing decryption_progress defense_level_against_operations difficulty distance_to division_has_battalion_in_template division_has_majority_template divisions_in_border_state doctrine_level enemies_naval_strength_ratio enemies_strength_ratio estimated_intel_max_armor
-    estimated_intel_max_piercing exists faction_influence_rank faction_influence_ratio faction_influence_score faction_manifest_fulfillment faction_power_projection fastest_unit fighting_army_strength_ratio foreign_manpower friendly_unit fuel_ratio garrison_manpower_need gives_military_access_to
-    has_ability has_active_resistance has_active_rule has_added_tension_amount has_agency has_air_volunteers_amount_from has_allowed_idea_with_traits has_annex_war_goal has_annex_war_goal_against has_any_custom_difficulty_setting has_any_grand_doctrine has_any_license has_any_power_balance has_army_leader has_attache has_attache_from
-    has_autonomy_state has_background_ideology has_battle_plan has_better_than_max_autonomy has_better_ideology has_border_war has_border_war_between has_border_war_with has_built has_bombardment has_captured_operative has_carrier_airwings_in_own_combat has_carrier_airwings_on_mission has_carrier_size has_casualties_war_support has_collaboration has_collected_reward has_completed_subdoctrine
-    has_completed_track has_completed_trait_tree has_contested_owner has_convoys_war_support has_core_occupation_modifier has_country_custom_difficulty_setting has_country_leader_ideology has_custom_difficulty_setting has_damaged_buildings has_defensive_war_with has_deployed_air_force_size has_design_based_on has_designer
-    has_doctrine has_done_agency_upgrade has_embargo has_enemy_fraction has_enemy_in_range has_enthusiasm has_equipment_variant has_event_target has_faction_goal has_faction_template has_finished_collecting_for_operation has_fuel has_grand_doctrine has_high_piercing has_id has_ideology has_ideology_group
-    has_intelligence_agency has_legitimacy has_license has_mastery has_mastery_level has_max_planning has_mined has_mines has_mio_equipment_type has_mio_flag has_mio_name has_mio_number_of_completed_traits has_mio_policy has_mio_policy_active has_mio_research_category has_mio_size has_mio_trait
-    has_nationality has_naval_control has_navy_size has_nuclear_strike has_nudged has_occupation_law has_occupation_modifier has_offensive_war_with has_operation_token has_over_extended_supply has_preparations_for_operation has_project_flag has_province_controller has_province_flag has_railway_connection has_railway_level has_relation_modifier has_relation_with has_resistance
-    has_retained_garrison has_rule has_scientist_level has_scientist_specialization has_scripted_gui_open has_ship_size has_ship_type has_skill_level has_same_ideology has_specialization has_spotted has_state_category has_state_dynamic_modifier has_subdoctrine has_submarines has_supply has_tactic has_tech_bonus has_tech_sharing_group has_template has_template_ai_majority_unit has_template_containing_unit
-    has_template_majority_unit has_terrain has_terrain_modifier has_trait has_transport has_truce_with has_unit_leader_flag has_unit_type has_volunteers_amount_from has_war_goal_against has_war_together has_wounded hardness hidden_ideas has_character_flag has_unique_ideology impassable intel_level_over intel_network_strength is_active_decryption_bonuses_enabled
-    is_amphibious_invading is_army_chief is_assigned is_attacker is_attacking is_attacking_in_terrain is_air_chief is_ally_with is_being_harmed is_border_conflict_defender is_character is_character_slot is_controlled_by_or_ally is_corps_commander is_cryptology_department_active is_defender is_defending is_defender_state is_decrypting is_demilitarized_zone is_embargoed_by
-    is_embargoing is_exiled_in is_exiled_leader is_exiled_leader_from is_faction_goal_fulfilled is_fighting is_fighting_air_units is_fighting_in_terrain is_fighting_in_weather is_field_marshal is_female is_fully_decrypted is_fully_encircled is_giving_guarantee_to is_guaranteed_by is_having_lend_lease_with is_high_command is_hosting_exile is_hq is_in_array is_in_home_area is_in_peace_conference is_in_tech_sharing_group
-    is_invasion_hq is_island_state is_leading_army is_leading_army_group is_leading_volunteer_group is_leading_volunteer_group_with_original_country is_lend_leasing is_licensing_any_to is_licensing_to is_lost is_major_operation is_mio_assigned_to_task is_mio_available is_mio_visible is_navy_leader is_navy_chief is_occupied is_occupied_state is_on_same_continent_as is_one_state_island is_operating_in is_operative
-    is_operative_captured is_owner_neighbor_of is_political_advisor is_preparing_operation is_primary_active_party is_running_operation is_shine_effect_active is_special_project_being_researched is_special_project_completed is_spymaster is_staging_coup is_target_of_coup is_target is_theorist is_unit is_unit_leader is_unit_template_reinforced is_using_equipment_type is_winning
-    keyword land_doctrine_level less_combat_width_than_opponent lend_leasing licensing_subject longest_war_length min_planning mine_threat max_available_volunteers naval_strength_comparison naval_strength_ratio network_national_coverage network_strength night non_damaged_building_level not
-    num_border_conflicts num_claimable_states num_divisions_in_states num_fake_intel_divisions num_finished_operations num_free_operative_slots num_guests num_occupied_states num_of_captured_operatives num_of_nukes num_of_operatives num_of_supply_nodes num_operative_slots num_planes_stationed_in_regions num_researched_technologies num_tech_sharing_groups num_target_equipment_in_enemy_army num_units num_units_in_states num_volunteers
-    num_battalions num_battalions_in_states num_battalions_with_type num_equipment num_equipment_in_armies num_equipment_in_armies_k occupied_country_tag only_owner_can_build operation_risk operative_leader_mission operative_leader_operation original_research_slots party_popularity party_leader_popularity pc_does_state_stack_demilitarized pc_does_state_stack_dismantled pc_is_forced_government_by pc_is_liberated pc_is_loser pc_is_on_losing_side
-    pc_is_on_same_side_as pc_is_on_winning_side pc_is_puppeted pc_is_state_claimed pc_is_state_claimed_and_taken_by pc_is_state_claimed_by pc_is_untouched_loser pc_is_winner pc_total_score pc_turn phase planning power_balance_daily_change power_balance_weekly_change print_variables ratio_progress received_expeditionary_forces reserves resistance resistance_speed resistance_target resource_count_trigger
-    ships_in_area ships_in_state_ports skill skill_advantage state_and_terrain_strategic_value state_population state_population_k state_strategic_value stockpile_ratio strength_ratio target_conscription_amount temperature terrain time train_ratio unit_organization unit_strength volunteers war_length_with war_support_daily weather days_mission_timeout advisor_can_be_fired has_reached_max_level has_max_level
-    has_unlocked_all_faction_goals faction_has_goal any_character all_character base amount amount_available else else_if limit`.split(/\s+/));
+  // Modifiers that the engine reads somewhere, and moments (on_actions) that it calls. A test compares both with the code.
+  const ACTING = new Set(`air_accidents_factor air_attack_factor air_cas_efficiency air_defence_factor air_fuel_consumption_factor air_mission_efficiency air_strategic_bomber_bombing_factor air_strategic_bomber_defence_factor
+    air_superiority_efficiency army_attack_against_major_factor army_attack_against_minor_factor army_attack_factor army_bonus_air_superiority_factor army_breakthrough_against_major_factor
+    army_breakthrough_against_minor_factor army_claim_attack_factor army_claim_defence_factor army_core_attack_factor army_core_defence_factor army_defence_against_major_factor army_defence_against_minor_factor
+    army_defence_factor army_fuel_consumption_factor army_morale army_morale_factor army_non_core_attack_factor army_non_core_defence_factor army_org army_org_factor army_org_regain army_speed_factor
+    army_speed_factor_for_controller army_strength_factor attack_bonus_against attack_bonus_against_cores attrition attrition_for_controller autonomy_manpower_share base_fuel_gain base_fuel_gain_factor
+    breakthrough_bonus_against breakthrough_factor can_guarantee_other_ideologies cas_damage_reduction cic_to_overlord_factor cic_to_target_factor civilian_factory_use combat_width_factor command_power_gain
+    command_power_gain_mult compliance_gain compliance_growth compliance_growth_on_our_occupied_states conscription conscription_factor consumer_goods_expected_value consumer_goods_factor
+    conversion_cost_civ_to_mil_factor conversion_cost_mil_to_civ_factor convoy_escort_efficiency convoy_raiding_efficiency_factor defence defense_bonus_against defensive_war_stability_factor dig_in_speed
+    dig_in_speed_factor enemy_army_bonus_air_superiority_factor enemy_attrition enemy_justify_war_goal_time equipment_capture equipment_capture_factor exiled_government_weekly_manpower forced_surrender_limit
+    fuel_cost fuel_gain fuel_gain_factor generate_wargoal_tension global_building_slots global_building_slots_factor guarantee_cost guarantee_tension heat_attrition heat_attrition_factor
+    industrial_capacity_dockyard industrial_capacity_factory industry_air_damage_factor industry_free_repair_factor industry_repair_factor join_faction_tension justify_war_goal_time
+    justify_war_goal_when_in_major_war_time land_night_attack legitimacy_daily legitimacy_gain_factor local_building_slots local_building_slots_factor local_factories local_manpower local_non_core_manpower
+    local_resources_factor max_command_power max_command_power_mult max_dig_in max_dig_in_factor max_fuel max_fuel_factor max_planning max_planning_factor max_surrender_limit_offset mic_to_overlord_factor
+    mic_to_target_factor min_export naval_coordination naval_damage_factor naval_defense_factor naval_hit_chance navy_capital_ship_attack_factor navy_capital_ship_defence_factor navy_fuel_consumption_factor
+    navy_screen_attack_factor navy_screen_defence_factor navy_submarine_attack_factor navy_submarine_defence_factor no_compliance_gain non_core_manpower offence offensive_war_stability_factor
+    out_of_supply_factor party_popularity_stability_factor planning_speed political_power_cost political_power_factor political_power_gain power_balance_daily power_balance_weekly
+    production_factory_efficiency_gain_factor production_factory_max_efficiency_factor production_factory_start_efficiency_factor production_lack_of_resource_penalty_factor production_speed_buildings_factor
+    recruitable_population recruitable_population_factor research_speed_factor resistance_growth resistance_growth_on_our_occupied_states resistance_target resistance_target_on_our_occupied_states
+    special_forces_cap special_forces_cap_flat special_forces_min special_forces_training_time_factor special_project_speed_factor stability_factor stability_weekly stability_weekly_factor starting_compliance
+    state_production_speed_buildings_factor state_resources_factor supply_combat_penalties_on_core_factor supply_consumption_factor supply_factor surrender_limit terrain_penalty_reduction
+    training_time_army_factor training_time_factor war_stability_factor war_support_factor war_support_weekly war_support_weekly_factor weekly_manpower winter_attrition winter_attrition_factor`.split(/\s+/));
+  const ACTING_KINDS = /^(?:\w+_cost_factor|\w+_drift|(?:state_)?(?:repair|production)_speed_\w+_factor|(?:state_|local_)resources_\w+_factor|state_resource_(?:cost_)?\w+|\w+_doctrine_cost_factor|experience_gain_\w+?(?:_factor)?|special_project_\w*speed_factor|modifier_army_sub_unit_\w+_(?:attack|defence|max_org)_factor|army_(?:infantry|armor|artillery)_(?:attack|defence)_factor|(?:cavalry|motorized|mechanized|rocket|special_forces)_(?:attack|defence)_factor)$/;
+  // Wars are fought by states and not by provinces, so what acts in them is close to the game and not the same.
+  const ROUGHLY = /^(?:army_|navy_|naval_|air_|land_night|attack_bonus|defense_bonus|breakthrough|offence|defence|cas_|combat_|dig_in|max_dig|max_plan|planning|attrition|enemy_a|heat_|winter_|out_of_supply|supply_|terrain_|special_forces|modifier_army|cavalry|motorized|mechanized|rocket|convoy_|fuel_|max_fuel|base_fuel|surrender_|max_surrender|resistance|compliance|industry_air)/;
+  const HEARD = new Set(`on_annex on_army_leader_lost_combat on_army_leader_won_combat on_assume_faction_leadership on_before_peace_conference_start on_border_war_lost on_capitulation on_capitulation_immediate on_civil_war_end
+    on_civil_war_end_before_annexation on_create_faction on_daily on_declare_war on_exile_government_reinstated on_faction_formed on_force_government on_generate_wargoal on_government_change
+    on_government_exiled on_guarantee on_join_faction on_justifying_wargoal_pulse on_leave_faction on_monthly on_naval_invasion on_new_term_election on_nuke_drop on_offer_join_faction on_peace
+    on_peaceconference_ended on_peaceconference_started on_puppet on_release_as_free on_release_as_puppet on_ruling_party_change on_ruling_party_change_immediate on_startup on_state_control_changed
+    on_subject_annexed on_subject_autonomy_level_change on_subject_free on_uncapitulation on_unit_leader_created on_unit_leader_level_up on_war on_war_relation_added on_wargoal_expire on_weekly`.split(/\s+/));
+
+  const OTHER_EFFECTS = new Set(`activate_mission_tooltip add_ace add_civil_war_target add_decryption add_design_template_bonus add_divisional_commander_xp add_equipment_subsidy add_extra_shared_building_slots add_hanger_bays
+    add_history_entry add_ideology_popularity add_mastery add_nationalism add_nationality add_party_popularity add_raid_history_entry add_random_valid_trait add_random_valid_trait_from_unit
+    add_region_efficiency add_relation_rule_override add_scaled_political_power add_special_project_prototype_reward_progress add_state_resistance_compliance_modifier add_temporary_buff_to_units
+    add_unit_medal_to_latest_entry ai_message boost_planning build_railway cancel_purchase_contract capture_by capture_operative career_profile_step_missiolini change_division_template change_tag_from
+    character_list_tooltip clear_division_template_cap controlled_sideeffect country_leader_event country_lock_all_division_template create_colonial_division_template create_equipment_design
+    create_operative_leader create_purchase_contract create_railway_gun delete_division_template delete_unit_template destroy_unit division_template_lock every_country_division every_operative
+    every_purchase_contract every_state_division execute_operation_coordinated_strike force_operative_leader_into_hiding force_update_map_mode free_operative free_random_operative harm_operative_leader
+    kill_operative load_focus_tree_keep_progress mark_technology_tree_layout_dirty modify_timed_idea_days operative_leader_event pop_scope promote_officer_to_general raid_add_unit_experience raid_damage_units
+    raid_reduce_project_progress_ratio random_country_division random_events random_operative random_purchase_contract random_state_division randomize_weather recall_attache recall_volunteers_from
+    release_captured_generals_from release_from_captivity remove_civil_war_target remove_exile_tag remove_mines remove_operation_token remove_relation_rule_override remove_state_modifier
+    remove_state_resistance_compliance_modifier reseed_division_commander reserve_dynamic_country reverse_add_opinion reverse_diplomatic_relation save_event_target select_tech_tree_icon_origin set_border_war
+    set_border_war_data set_division_force_allow_recruiting set_division_template_cap set_division_template_lock set_equipment_version_number set_faction_member_upgrade_max set_faction_military_unlocked
+    set_faction_research_unlocked set_faction_spymaster set_grid set_only_owner_can_build set_power_balance_gfx set_railway_level set_relation_rule set_support_attack set_unit_organization
+    steal_random_tech_bonus store_ref strategic_province_location strategic_state_location teleport_railway_guns_to_deploy_province trigger_dynamic_country_event turn_operative turn_operative_leader
+    uncomplete_mission unload_entity unlock_mio_trait_tooltip upgrade_economy_law`.split(/\s+/));
+  const OTHER_TRIGGERS = new Set(`additional_supplies ai_has_role_division ai_has_role_template ai_irrationality ai_liberate_desire ai_wants_divisions air_group_air_battle_count all_operative_leader all_purchase_contracts amount
+    amount_available any_country_division any_operative_leader any_purchase_contract any_state_division area armor arrested_operatives_percentage attack_skill_level average_stats base bombing_targets_level
+    building_level buyer can_assign_supportive_scientist_to_faction can_be_captured can_be_fired can_build_railway can_select_trait can_use_occupation_law career_profile_check_medal
+    career_profile_check_playthrough_ratio career_profile_check_playthrough_value career_profile_check_points career_profile_check_ratio career_profile_check_ribbon career_profile_check_value
+    career_profile_has_player_flag career_profile_set_temp_playthrough_variable career_profile_set_temp_variable casualties_inflicted_by collaboration command_ratio compare_intel_with
+    contract_contains_equipment days_mission_timeout days_since_last_strategic_bombing deal_completion debug_math_expr decryption_progress defense_level_against_operations defense_skill_level dig_in
+    division_has_battalion_in_template division_has_majority_template divisions_in_border_state doctrine_level else else_if energy_ratio equipment_cost estimated_intel_max_armor estimated_intel_max_piercing
+    faction_has_goal faction_upgrade_level fastest_unit friendly_unit frontage_full garrison_manpower_need hardness has_ability has_agency has_air_ledger has_air_volunteers_amount_from
+    has_annex_war_goal_against has_any_captured_general has_any_custom_difficulty_setting has_any_general_captured_by has_any_grand_doctrine has_army_leader has_army_ledger has_artillery_ratio has_attache
+    has_attache_from has_background_ideology has_battle_plan has_better_ideology has_better_than_max_autonomy has_bombardment has_bombing_war_support has_built has_captured_operative
+    has_carrier_airwings_in_own_combat has_carrier_airwings_on_mission has_carrier_size has_casualties_war_support has_cavalry_ratio has_collected_reward has_combat_modifier has_completed_custom_achievement
+    has_completed_subdoctrine has_completed_track has_completed_trait_tree has_convoys_war_support has_core_occupation_modifier has_country_custom_difficulty_setting has_custom_difficulty_setting
+    has_design_based_on has_designer has_embargo has_enemy_fraction has_enemy_in_range has_enemy_naval_control has_enough_influence_for_leadership has_enthusiasm has_equipment_variant
+    has_faction_military_unlocked has_faction_research_unlocked has_finished_collecting_for_operation has_flanked_opponent has_grand_doctrine has_high_piercing has_industry_to_become_leader
+    has_manpower_for_recruit_change_to has_manpower_to_become_leader has_mastery has_mastery_level has_max_level has_max_planning has_mined has_mines has_mio_name has_nationality has_naval_control
+    has_naval_invasion_against_state has_navy_ledger has_nuclear_strike has_nudged has_occupation_law has_occupation_modifier has_officer_name has_operation_token has_over_extended_supply
+    has_preparations_for_operation has_province_flag has_railway_connection has_railway_level has_reached_max_level has_relation_with has_reserves has_retained_garrison has_same_ideology has_scripted_gui_open
+    has_shine_effect_on_focus has_ship_size has_ship_type has_specialization has_spotted has_state_dynamic_modifier has_subdoctrine has_subdoctrine_in_track has_submarines has_supply has_tactic
+    has_tech_sharing_group has_template_ai_majority_unit has_template_majority_unit has_terrain has_terrain_modifier has_transport has_unique_ideology has_unit_type has_unlocked_all_faction_goals has_volunteers
+    has_volunteers_amount_from has_war_goal_against has_war_together has_wounded hidden_ideas intel_level_over intel_network_strength is_active_decryption_bonuses_enabled is_amphibious_invading
+    is_amphibious_invasion is_assigned is_attacker is_attacking is_attacking_in_terrain is_being_harmed is_border_conflict is_border_conflict_defender is_cryptology_department_active is_decrypting is_defender
+    is_defender_state is_defending is_deployed is_exiled_leader is_exiled_leader_from is_faction_goal_fulfilled is_fighting is_fighting_air_units is_fighting_in_strategic_region is_fighting_in_terrain
+    is_fighting_in_weather is_fully_decrypted is_fully_encircled is_general_captured is_giving_guarantee_to is_having_lend_lease_with is_hq is_in_state is_invasion_hq is_leader_visible is_leading_army
+    is_leading_army_group is_leading_army_in_province is_leading_volunteer_group is_leading_volunteer_group_with_original_country is_lend_leasing is_lost is_major_operation is_operating_in is_operation_type
+    is_operative is_operative_captured is_preparing_operation is_primary_active_party is_promoted_from_unit is_running_operation is_shine_effect_active is_spymaster is_staging_coup is_target is_target_of_coup
+    is_unit is_unit_template_reinforced is_unit_template_reserves is_using_equipment_type is_winning keyword lend_leasing less_combat_width_than_opponent licensing_subject limit logistics_skill_level
+    max_available_volunteers min_planning mine_threat network_national_coverage network_strength night num_battalions num_battalions_with_type num_border_conflicts num_claimable_states num_equipment
+    num_equipment_in_armies num_equipment_in_armies_k num_fake_intel_divisions num_finished_operations num_free_operative_slots num_guests num_nukes_being_dropped num_nukes_left_to_drop
+    num_of_captured_operatives num_of_career_profile_points num_of_operatives num_operative_slots num_planes_stationed_in_regions num_target_equipment_in_enemy_army num_units num_units_in_states num_volunteers
+    only_owner_can_build operation_risk operative_leader_mission operative_leader_operation party_leader_popularity party_popularity pc_current_score pc_does_state_stack_demilitarized
+    pc_does_state_stack_dismantled pc_is_forced_government pc_is_forced_government_by pc_is_forced_government_to pc_is_liberated pc_is_on_losing_side pc_is_on_same_side_as pc_is_on_winning_side pc_is_puppeted
+    pc_is_puppeted_by pc_is_state_claimed pc_is_state_claimed_and_taken_by pc_is_state_claimed_by pc_is_state_outside_influence_for_winner pc_is_untouched_loser pc_total_score pc_turn phase planning
+    planning_skill_level province_vp ratio_progress received_expeditionary_forces recon_advantage reserves seller ships_in_area ships_in_state_ports skill_advantage state_and_terrain_strategic_value
+    state_strategic_value temperature terrain time train_ratio unit_organization unit_strength volunteers war_support_daily weather`.split(/\s+/));
   // How many letters two names are apart, as far as `most` is of interest.
   function lettersApart(a, b, most) {
     if (Math.abs(a.length - b.length) > most) return most + 1;
@@ -164,6 +199,8 @@
   const yes = () => true, no = () => false, never = () => null, nothing = () => {}, NOTHING = Object.freeze({});
 
   const NONE = [];
+  const hashOf = (text) => { let n = 7; for (let i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) % 9973; return n; };
+
   class Ctx {
     // s: THIS, r: ROOT, f: FROM, p: the context PREV leads to, more: FROM.FROM and further, t: temporary variables,
     // o: the outermost context, which keeps tg: the event targets that were saved on the way
@@ -296,7 +333,8 @@
       for (const g in known) leads[g] = { ...known[g], traits: [...known[g].traits] };
       return { men: Object.fromEntries(men.map(id => [id, 1])), leads };
     }
-    const country = (t) => W.c[t] || (W.c[t] = blank(t));
+    const country = (t) => W.c[t] || born(t);
+    function born(t) { W.c[t] = blank(t); if (pledges) { loose.add(t); factories.delete(t); } return W.c[t]; }
     const peek = (t) => W.c[t];
     const stateOf = (id) => W.s[id] || baseStates.get(id);
     function writeState(id) {
@@ -308,12 +346,12 @@
       }
       sums.delete(id); spare[0].delete(id);
       // Only who owns it and who holds it count it. When it changes hands, `moves` empties the rest.
-      factories.delete(s.owner); riches.delete(s.owner);
-      if (s.con) { factories.delete(s.con); riches.delete(s.con); }
+      respent(s.owner);
+      if (s.con) respent(s.con);
       return s;
     }
     let countedAt = -1;
-    const uncount = () => { factories.clear(); riches.clear(); spare[1].clear(); spare[2].clear(); };
+    const uncount = () => { factories.clear(); bare.clear(); funders = null; riches.clear(); spare[1].clear(); spare[2].clear(); };
     const recount = () => { countedAt = moves; uncount(); };
     function ownedBy(t) {
       if (!owned) {
@@ -340,7 +378,9 @@
       if (stirring === null) { stirring = false; for (const id of baseStates.keys()) for (const x in stateOf(id).dyn || NOTHING) if (restless(x)) stirring = true; }
       if (stirring) { unsum(); uncount(); }
     };
-    const touch = (t) => { modifiers.delete(t); riches.delete(t); };
+    const touch = (t) => { modifiers.delete(t); riches.delete(t); if (pledges) loose.add(t); };
+    // The factories of a country are no longer the same, nor are those of whoever gets a part of them.
+    function respent(t) { riches.delete(t); if (funders && funders.has(t)) { factories.clear(); bare.clear(); } else { factories.delete(t); bare.delete(t); } }
     const OCCUPIED = 0.25;  // what an occupied state gives, before its people have settled down or risen up
     // Land that was taken and whose people belong to somebody else has cmp, how far they go along, and rst, how far they resist.
     const taken = (s) => s.cmp !== undefined || s.rst !== undefined;
@@ -384,6 +424,7 @@
 
     function factoriesOf(t) {
       if (countedAt !== moves) recount();
+      if (pledges && !asking && (!funders || loose.size)) seeFunders();
       let f = factories.get(t);
       if (f) return f;
       f = { civ: 0, mil: 0, nav: 0 };
@@ -406,14 +447,64 @@
       const c = peek(t);
       // What a script or a hand from outside took away may be more than what is left after a defeat.
       if (c) for (const k in WORKS) if (c.offs[k]) f[WORKS[k]] = Math.max(0, f[WORKS[k]] + c.offs[k]);
+      if (pledges && c && !asking) pledged(t, f);
       f.all = f.civ + f.mil + f.nav;
       factories.set(t, f);
       return f;
     }
 
+    // Factories that work for somebody else: those of a subject for its overlord, and what a spirit gives to another country.
+    const pledges = [play.autonomy, play.ideas, play.traits].some(x => /(?:cic|mic)_to_(?:overlord|target)_factor/.test(JSON.stringify(x || {})));
+    const bare = new Map();  // what everybody has before anything is sent
+    const sends = (t, to, civ, own) => { const m = modifiersOf(t), k = civ ? 'cic' : 'mic'; return Math.floor(own[civ ? 'civ' : 'mil'] * clamp((country(t).lord === to ? m[`${k}_to_overlord_factor`] || 0 : 0) + (m[`${k}_to_target_factor@${to}`] || 0), 0, 1) + 1e-9); };
+    let funders = null;           // who gives factories away, and to whom how many, as text; null: to be looked up
+    const loose = new Set();     // whose modifiers have changed since then
+    function gives(t) {
+      const c = W.c[t], m = c && !c.gone ? modifiersOf(t) : NOTHING;
+      let said = c && c.lord && (m.cic_to_overlord_factor || m.mic_to_overlord_factor) ? `${c.lord} ${m.cic_to_overlord_factor} ${m.mic_to_overlord_factor}` : '';
+      for (const k in m) if (m[k] && (k.startsWith('cic_to_target_factor@') || k.startsWith('mic_to_target_factor@'))) said += ` ${k} ${m[k]}`;
+      return said;
+    }
+    // Only when such a gift has changed is everything counted again.
+    function seeFunders() {
+      const list = funders ? [...loose] : Object.keys(W.c);
+      let same = funders !== null;
+      if (!funders) funders = new Map();
+      loose.clear();
+      for (const t of list) { const now = gives(t); if (now !== (funders.get(t) || '')) { same = false; if (now) funders.set(t, now); else funders.delete(t); } }
+      if (!same) { factories.clear(); bare.clear(); }
+    }
+    const bareOf = (t) => { if (!bare.has(t)) { factories.delete(t); factoriesOf(t); } return bare.get(t); };
+    function pledged(t, f) {
+      const own = { civ: f.civ, mil: f.mil };
+      bare.set(t, own);
+      if (funders.has(t)) for (const x in W.c) if (x !== t && !W.c[x].gone) { f.civ -= sends(t, x, true, own); f.mil -= sends(t, x, false, own); }
+      for (const x of funders.keys()) {
+        if (x === t || !funders.get(x).includes(t)) continue;
+        const theirs = bareOf(x);
+        f.civ += sends(x, t, true, theirs); f.mil += sends(x, t, false, theirs);
+      }
+      f.civ = Math.max(0, f.civ); f.mil = Math.max(0, f.mil);
+    }
+
     const numbers = (body) => (isList(body) ? body : []).filter(e => !isList(e.v) && Number.isFinite(Number(e.v))).map(e => [e.k, Number(e.v)]);
-    const inBlocks = (ast) => [...all(ast, 'modifier').flatMap(e => numbers(e.v)), ...all(ast, 'research_bonus').flatMap(e => numbers(e.v).map(([k, n]) => [`research@${k}`, n]))];
+    // Those against or towards one country are kept with its name: attack_bonus_against@GER.
+    const inBlocks = (ast) => [...all(ast, 'modifier').flatMap(e => numbers(e.v)), ...all(ast, 'research_bonus').flatMap(e => numbers(e.v).map(([k, n]) => [`research@${k}`, n])),
+      ...all(ast, 'targeted_modifier').flatMap(e => numbers(e.v).map(([k, n]) => [`${k}@${get(e.v, 'tag', '')}`, n]))];
     const once = (read) => { const known = new Map(); return (id) => { let v = known.get(id); if (!v) known.set(id, v = read(id)); return v; }; };
+    // What an ideology and a degree of dependence bring along, numbers and rules.
+    const creed = once(g => { const ast = parse((play.ideologies || {})[g]); return { nums: all(ast, 'modifiers').flatMap(e => numbers(e.v)), rules: rulesIn(ast, 'rules') }; });
+    const bonds = once(id => { const key = (play.autonomy || NOTHING)[id] !== undefined ? id : `autonomy_${id}`, ast = parse((play.autonomy || NOTHING)[key]); return { nums: all(ast, 'modifier').flatMap(e => numbers(e.v)), rules: rulesIn(ast, 'rule') }; });
+    const rulesIn = (ast, key) => { const out = {}; for (const b of all(ast, key)) for (const e of isList(b.v) ? b.v : NONE) if (e.v === 'yes' || e.v === 'no') out[e.k] = e.v === 'yes'; return out; };
+    // What a country is allowed to do: by script, by its spirits and laws, by its overlord, by its ideology. null: nothing says so.
+    function mayDo(t, rule) {
+      const c = country(t);
+      if (c.rul && rule in c.rul) return c.rul[rule];
+      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.rules && rule in i.rules) return i.rules[rule]; }
+      if (c.lord && rule in bonds(c.aut).rules) return bonds(c.aut).rules[rule];
+      const own = creed(c.gov).rules;
+      return rule in own ? own[rule] : null;
+    }
     const traitNumbers = once(id => numbers(parse(play.traits[id])));
     const techNumbers = once(id => { const t = techs.get(id) || docs.get(id); return t ? numbers(parse(t.mods)) : []; });
     // Some dynamic modifiers take their numbers from variables: then a change of a variable changes the modifiers.
@@ -424,68 +515,112 @@
     const applies = (id, c) => { const { on } = terms(id); return !on || on(c) !== false; };
     const dynamicNumbers = once(id => parse(play.dynamic[id]).filter(e => !isList(e.v) && e.v !== 'yes' && e.v !== 'no' && !['icon', 'name', 'desc'].includes(e.k)).map(e => [e.k, number(e.v)]));
 
+    // Everything that gives a country modifiers: calls add(list, kind, id) for each. `apart`: every technology by itself.
+    function eachSource(t, add, apart = false) {
+      const c = country(t);
+      for (const id in c.ideas) { const idea = ideaOf(id); if (idea && (!idea.when || idea.when(self(t)) !== false)) add(idea.numbers, 'idea', id); }
+      add(creed(c.gov).nums, 'creed', c.gov);
+      if (c.lord) add(bonds(c.aut).nums, 'word', c.aut);
+      if (apart) for (const id in c.tech) add(techNumbers(id), 'word', id);
+      else { const known = techSum(t); add(known.goods); add(known.sum); }
+      for (const id in c.bop) {
+        const b = c.bop[id], range = rangeOf(id, b.v);
+        if (range) add(range.numbers, 'word', id);
+        for (const m in b.m) add(staticNumbers(m), 'word', m);
+      }
+      for (const id of (leaderOf(t) || {}).traits || []) add(traitNumbers(id), 'word', id);
+      for (const id in c.dyn) if (applies(id, self(t))) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]), 'word', id);
+      for (const [b, y] of grants) for (const id of heldBy(t)) { const s = stateOf(id); if (s.b[b] && (!y.for.length || y.for.includes(t))) add(y.land.map(([k, n]) => [k, n * sound(s, b)]), 'yard', b); }
+      const m = mindOf(t);
+      for (const id in m.dec) { const d = decisionOf(id); if (d) add(d.numbers, 'word', id); }
+      if (m.steady && steadies.has(m.steady)) add(steadies.get(m.steady).mods, 'word', m.steady);
+      if (c.spy) { for (const id in c.spy.up) for (const l of ((upgradesKnown.get(id) || NOTHING).levels || NONE).slice(0, c.spy.up[id])) add(l.mods, 'word', id); add(spyWorks(t), 'word', c.spy.job ? c.spy.job.id : ''); }
+      if (c.fac && W.fac[c.fac] && W.fac[c.fac].r) for (const r of Object.values(W.fac[c.fac].r)) if (pactRules.has(r)) add(pactRules.get(r).mods, 'word', r);
+    }
+    const moods = new Map();  // which conditional spirits each sum counts, see freshen
     function modifiersOf(t) {
       let sum = modifiers.get(t);
       if (sum) return sum;
       sum = {};
       let goods = 1;
-      const add = (list) => { for (const [k, n] of list) { sum[k] = (sum[k] || 0) + n; if (k === 'consumer_goods_factor') goods *= 1 + n; } };
-      const c = country(t);
       modifiers.set(t, sum);  // now already: a value may be a variable that asks for a modifier
-      for (const id in c.ideas) { const idea = ideaOf(id); if (idea) add(idea.numbers); }
-      const known = techSum(t);
-      add(known.goods); add(known.sum);
-      for (const id in c.bop) {
-        const b = c.bop[id], range = rangeOf(id, b.v);
-        if (range) add(range.numbers);
-        for (const m in b.m) add(staticNumbers(m));
-      }
-      for (const id of (leaderOf(t) || {}).traits || []) add(traitNumbers(id));
-      for (const id in c.dyn) if (applies(id, self(t))) add(dynamicNumbers(id).map(([k, n]) => [k, typeof n === 'function' ? Number(n(self(t))) || 0 : n]));
-      for (const [b, y] of grants) for (const id of heldBy(t)) { const s = stateOf(id); if (s.b[b] && (!y.for.length || y.for.includes(t))) add(y.land.map(([k, n]) => [k, n * sound(s, b)])); }
-      for (const id in mindOf(t).dec) { const d = decisions.get(id); if (d) add(d.numbers); }
-      if (c.spy) { for (const id in c.spy.up) for (const l of ((upgradesKnown.get(id) || NOTHING).levels || NONE).slice(0, c.spy.up[id])) add(l.mods); add(spyWorks(t)); }
-      if (c.fac && W.fac[c.fac] && W.fac[c.fac].r) for (const r of Object.values(W.fac[c.fac].r)) if (pactRules.has(r)) add(pactRules.get(r).mods);
+      eachSource(t, (list) => { for (const [k, n] of list) { sum[k] = (sum[k] || 0) + n; if (k === 'consumer_goods_factor') goods *= 1 + n; } });
       sum.goods = goods;  // the factors of consumer goods multiply
+      if (moody) moods.set(t, spiritsHold(t));
       return sum;
     }
     const mod = (t, key) => modifiersOf(t)[key] || 0;
-    // The same, one by one: [{ name, n }]. What is left over comes from places that are not told apart.
-    function partsOf(t, key) {
-      const whole = mod(t, key), out = [], c = country(t);
-      if (!whole) return out;
-      const add = (name, list) => { let n = 0; for (const [k, v] of list || NONE) if (k === key) n += typeof v === 'function' ? Number(v(self(t))) || 0 : v; if (n) out.push({ name, n }); };
-      for (const id in c.ideas) { const i = ideaOf(id); if (i) add(ideaName(id), i.numbers); }
-      for (const id in c.tech) add(text(id) || id, numbers(parse((techs.get(id) || NOTHING).mods || '')));
-      for (const id in c.dyn) if (applies(id, self(t))) add(text(id) || id, dynamicNumbers(id));
-      for (const id of (leaderOf(t) || NOTHING).traits || NONE) add(text(id) || id, traitNumbers(id));
-      const rest = whole - out.reduce((n, x) => n + x.n, 0);
-      if (Math.abs(rest) > 1e-9) out.push({ name: T('Diğer'), n: rest });
+    // The same with names: modifier -> [{ name, n }], for one modifier or for all.
+    function namedSources(t, only = '') {
+      const out = new Map();
+      eachSource(t, (list, kind, id) => {
+        let name;
+        for (const [k, n] of list) {
+          if (!n || (only && k !== only)) continue;
+          if (name === undefined) name = kind === 'idea' ? ideaName(id) : kind === 'creed' ? ideologyName(id) : kind === 'yard' ? buildingName(id) : plain(localOf(t, id));
+          let parts = out.get(k);
+          if (!parts) out.set(k, parts = []);
+          const same = parts.find(x => x.name === name);
+          if (same) same.n += n; else parts.push({ name, n });
+        }
+      }, true);
       return out;
+    }
+    const partsOf = (t, key) => namedSources(t, key).get(key) || [];
+    // Every modifier of a country as a line, with its sources and how far it is simulated.
+    function ledger(t = tag) {
+      const out = [];
+      for (const [key, parts] of namedSources(t)) {
+        const all = parts.reduce((n, x) => n + x.n, 0), said = describeModifiers([{ k: key, v: String(Math.round(all * 1e6) / 1e6) }])[0];
+        if (said) out.push({ key, ...said, grade: grade('modifier', key), parts: parts.map(x => ({ name: x.name, ...describeModifiers([{ k: key, v: String(Math.round(x.n * 1e6) / 1e6) }])[0] })) });
+      }
+      return out.sort((a, b) => a.t.localeCompare(b.t));
     }
     const leaderOf = (t) => { const c = country(t); return c.leads[c.gov] || null; };
 
-    const stability = (t) => {
-      const c = country(t);
-      return clamp(c.st + mod(t, 'stability_factor') + (c.pop[c.gov] || 0) * 0.0015 - (c.wars.length ? 0.2 : 0), 0, 1);
-    };
-    const warSupport = (t) => clamp(country(t).ws + mod(t, 'war_support_factor'), 0, 1);
+    // Being at war unsettles a country; whoever was attacked rallies, whoever attacked does not.
+    const AT_WAR = RULE('BASE_STABILITY_WAR_FACTOR', -0.2), BY_PARTY = RULE('BASE_STABILITY_PARTY_POPULARITY_FACTOR', 0.15), ATTACKER = RULE('WAR_SUPPORT_OFFNSIVE_WAR', -0.2), ATTACKED = RULE('WAR_SUPPORT_DEFENSIVE_WAR', 0.2), BY_TENSION = RULE('WAR_SUPPORT_TENSION_IMPACT', 0.4);
+    const wagesWar = (c, began) => { for (const x of c.wars) if (Boolean(c.agg[x]) === began) return true; return false; };
+    function stabilityParts(t) {
+      const c = country(t), m = modifiersOf(t), out = [[T('Temel'), c.st], ...partsOf(t, 'stability_factor').map(x => [x.name, x.n]), [T('İktidar partisinin desteği'), (c.pop[c.gov] || 0) / 100 * Math.max(0, BY_PARTY + (m.party_popularity_stability_factor || 0))]];
+      if (c.wars.length) out.push([T('Savaş'), Math.min(0, AT_WAR + (m.war_stability_factor || 0) + (m.offensive_war_stability_factor && wagesWar(c, true) ? m.offensive_war_stability_factor : 0) + (m.defensive_war_stability_factor && wagesWar(c, false) ? m.defensive_war_stability_factor : 0))]);
+      return out;
+    }
+    function supportParts(t) {
+      const c = country(t), out = [[T('Temel'), c.ws], ...partsOf(t, 'war_support_factor').map(x => [x.name, x.n]), [T('Dünya gerginliği'), W.threat / 100 * BY_TENSION]];
+      if (c.wars.length) { if (wagesWar(c, true)) out.push([T('Saldırı savaşı'), ATTACKER]); if (wagesWar(c, false)) out.push([T('Savunma savaşı'), ATTACKED]); }
+      return out;
+    }
+    // The same sums without the names: asked for thousands of times a year.
+    function stability(t) {
+      const c = country(t), m = modifiersOf(t), n = c.st + (m.stability_factor || 0) + (c.pop[c.gov] || 0) / 100 * Math.max(0, BY_PARTY + (m.party_popularity_stability_factor || 0));
+      if (!c.wars.length) return clamp(n, 0, 1);
+      return clamp(n + Math.min(0, AT_WAR + (m.war_stability_factor || 0) + (m.offensive_war_stability_factor && wagesWar(c, true) ? m.offensive_war_stability_factor : 0) + (m.defensive_war_stability_factor && wagesWar(c, false) ? m.defensive_war_stability_factor : 0)), 0, 1);
+    }
+    function warSupport(t) {
+      const c = country(t), n = c.ws + mod(t, 'war_support_factor') + W.threat / 100 * BY_TENSION;
+      return clamp(c.wars.length ? n + (wagesWar(c, true) ? ATTACKER : 0) + (wagesWar(c, false) ? ATTACKED : 0) : n, 0, 1);
+    }
     function politicalPower(t) {
       const s = stability(t), effect = s < 0.5 ? (s - 0.5) : (s - 0.5) * 0.4;
       const gain = DAILY_POWER + mod(t, 'political_power_gain'), factor = mod(t, 'political_power_factor');
-      const focus = mindOf(t).focus ? FOCUS_POWER : 0;
+      const focus = mindOf(t).focus ? FOCUS_POWER : palettes.length ? steadyCost(t) : 0;
       const orgs = t === tag && haveOrgs ? orgCosts(country(t)) : 0;  // what designers and makers cost a day
-      return { gain, factor, stability: effect, focus, orgs, daily: gain * Math.max(0, 1 + factor + effect) - focus - orgs };
+      const upkeep = mod(t, 'political_power_cost');
+      return { gain, factor, stability: effect, focus, orgs, upkeep, daily: gain * Math.max(0, 1 + factor + effect) - focus - orgs - upkeep };
     }
     // How many of its people a state sends: from land that was taken few come.
     function willing(s, t) {
       const n = taken(s) && !s.cores.includes(t) ? 0.1 + (s.cmp || 0) / 200 : 1, m = stateMods(s);
       return m === NOTHING ? n : Math.max(0, n + (s.cores.includes(t) ? 0 : (m.local_non_core_manpower || 0) + (m.non_core_manpower || 0))) * Math.max(0, 1 + (m.local_manpower || 0) + (m.recruitable_population_factor || 0));
     }
-    function manpower(t) {
+    // The part of the men that a subject keeps ready for its overlord.
+    const menFor = (t) => { let n = 0; for (const x in W.c) if (W.c[x].lord === t && !W.c[x].gone) { const share = mod(x, 'autonomy_manpower_share'); if (share > 0) n += share * raised(x); } return n; };
+    const manpower = (t) => Math.max(0, Math.round(raised(t) * (country(t).lord ? 1 - clamp(mod(t, 'autonomy_manpower_share'), 0, 1) : 1) + menFor(t) + country(t).mp));
+    function raised(t) {
       let people = 0;
       for (const id of ownedBy(t)) { const s = stateOf(id); if (!s.con) people += (s.mp || 0) * willing(s, t); }
-      return Math.max(0, Math.round(people * mod(t, 'conscription') * (1 + mod(t, 'conscription_factor')) + country(t).mp));
+      return people * Math.max(0, mod(t, 'conscription') + mod(t, 'recruitable_population')) * Math.max(0, 1 + mod(t, 'conscription_factor') + mod(t, 'recruitable_population_factor'));
     }
 
     /* ----- names and texts */
@@ -666,15 +801,63 @@
         },
       };
     }
+    /* Sums written out: { value = x multiply = 2 if = { limit = { value = y greater_than = 4 } add = 1 } }.
+       Every word works on what has been counted so far; what cannot be known makes the whole sum unknown. */
+    const bit = (x) => (x ? 1 : 0);
+    const MATH = {
+      value: (a, b) => b, add: (a, b) => a + b, subtract: (a, b) => a - b, multiply: (a, b) => a * b, divide: (a, b) => (b ? a / b : 0), mod: (a, b) => (b ? a % b : 0), modulo: (a, b) => (b ? a % b : 0),
+      pow: (a, b) => a ** b, root: (a, b) => (b ? a ** (1 / b) : 0), min: Math.min, max: Math.max, log: (a, b) => (a > 0 && b > 0 && b !== 1 ? Math.log(a) / Math.log(b) : 0), atan2: Math.atan2,
+      less_than: (a, b) => bit(a < b), greater_than: (a, b) => bit(a > b), less_than_or_equals: (a, b) => bit(a <= b), greater_than_or_equals: (a, b) => bit(a >= b), equals: (a, b) => bit(a === b), not_equals: (a, b) => bit(a !== b),
+      and: (a, b) => bit(a && b), or: (a, b) => bit(a || b), xor: (a, b) => bit(!a !== !b),
+    };
+    const MATH_ALONE = { round: Math.round, sin: Math.sin, cos: Math.cos, tan: Math.tan, atan: Math.atan, abs: Math.abs, floor: Math.floor, ceil: Math.ceil, not: a => bit(!a) };
+    function sumOf(ast) {
+      const steps = [];
+      for (const { k, v } of ast) {
+        if (k === 'tooltip') continue;
+        if (MATH_ALONE[k]) steps.push(MATH_ALONE[k]);
+        else if (MATH[k]) { const n = number(v), f = MATH[k]; steps.push((a, c) => { const b = Number(valueOf(n, c) ?? NaN); return Number.isNaN(b) ? null : f(a, b); }); }
+        else if (k === 'clamp') { const lo = number(get(v, 'min', '-2147483')), hi = number(get(v, 'max', '2147483')); steps.push((a, c) => clamp(a, valueOf(lo, c), valueOf(hi, c))); }
+        else if (k === 'lerp') { const to = number(get(v, 'to', '0')), by = number(get(v, 'alpha', '0')); steps.push((a, c) => a + (valueOf(to, c) - a) * clamp(valueOf(by, c), 0, 1)); }
+        else if (k === 'if') {
+          // `else` stands inside its `if` once it is read.
+          const own = [[number(get(v, 'limit', '1')), number(without(v, 'limit', 'else_if', 'else'))], ...v.filter(e => e.k === 'else_if' || e.k === 'else').map(e => [e.k === 'else' ? 1 : number(get(e.v, 'limit', '1')), number(without(e.v, 'limit'))])];
+          steps.push((a, c) => { for (const [when, then] of own) { const x = typeof when === 'function' ? when(c, a) : when; if (x === null) return null; if (x) return typeof then === 'function' ? then(c, a) : then; } return a; });
+        } else if (k === 'every_collection') {
+          const list = collection(find(v, 'input') ? get(v, 'input') : `collection:${get(v, 'named_collection', '')}`), body = number(without(v, 'named_collection', 'input'));
+          steps.push((a, c) => { const all = list(c); if (!all) return null; let n = a; for (const s of all) { const x = into(c, s); x.t.element_value = s; n = body(x, n); if (n === null) return null; } return n; });
+        } else { problem(T('Sayı hesabında bilinmeyen sözcük: {0}', k)); return never; }
+      }
+      return (c, start = 0) => { let a = start; for (const s of steps) { a = s(a, c); if (a === null) return null; } return a; };
+    }
+    // A list of a script, or one that the game keeps under that name.
+    const listOf = (at, c) => {
+      const k = `${at.key}^`, own = (!at.at && !at.world && k in c.t ? c.t : at.read(c))[k];
+      if (own) return own;
+      const kept = (at.world ? WORLD_ARRAYS : GAME_ARRAYS)[at.key];
+      return (kept && kept(at.context(c))) || NONE;
+    };
+    const opened = new Set();
+    function saidBy(v) {
+      if (v.startsWith('constant:')) { const x = (play.constants || NOTHING)[v.slice(9)]; if (x === undefined) problem(T('Modda böyle bir sabit yok: {0}', v)); return x === undefined ? never : number(x); }
+      if (v.startsWith('mtth:')) { const x = (play.chances || NOTHING)[v.slice(5)]; if (x === undefined) problem(T('Modda böyle bir olasılık yok: {0}', v)); return x === undefined ? never : compiled(v, () => weight(parse(x), 1)); }
+      return never;
+    }
     // A constant stays a number; a name becomes a function that reads it.
     function number(v) {
       if (typeof v === 'number') return v;
       if (isNumber(v)) return Number(v);
-      if (isList(v)) return never;
+      if (isList(v)) return v.length && v.every(e => e.k) ? sumOf(v) : never;
+      if (v.startsWith('token:')) { const name = v.slice(6); return () => name; }  // the name of an idea, a focus or an ideology as a value
+      if (/^(?:constant|mtth):/.test(v)) {  // one that is made of itself has no value
+        if (opened.has(v)) { problem(T('Kendi kendini soran değer: {0}', v)); return never; }
+        opened.add(v);
+        try { return saidBy(v); } finally { opened.delete(v); }
+      }
       const cut = v.indexOf('^');
       if (cut > 0) {  // an element of a list, or its length
         const list = place(v.slice(0, cut)), index = v.slice(cut + 1), n = index === 'num' ? null : number(index);
-        return (c) => { const items = list.read(c)[`${list.key}^`] || NONE; return n === null ? items.length : items[valueOf(n, c)] ?? 0; };
+        return (c) => { const items = listOf(list, c); return n === null ? items.length : items[valueOf(n, c)] ?? 0; };
       }
       const { key, at, world, read: box, context } = place(v), or = /\?(-?[\d.]+)$/.exec(v), read = READ[key], sign = key.indexOf('@');
       const special = sign > 0 ? READ_AT[key.slice(0, sign)] : null, part = key.slice(sign + 1);
@@ -685,10 +868,13 @@
         if (key in b) return b[key];
         if (special) return special(x, part);
         if (read && !world) return read(x);
+        if (world && READ_WORLD[key]) return READ_WORLD[key]();
         return world ? Number(or ? or[1] : 0) : mod(landlord(x), key) || Number(or ? or[1] : 0);
       };
     }
     const valueOf = (n, c) => (typeof n === 'function' ? n(c) : n);
+    // The name of something: as it stands, or the value of a variable that holds one.
+    const spelled = (v) => { if (typeof v !== 'string' || !v.startsWith('var:')) return () => v; const n = number(v.slice(4)); return c => String(valueOf(n, c) || ''); };
     const check = (op, read, v) => {
       const f = COMPARE[op] || COMPARE['='], n = number(v);
       return (c) => { const a = read(c), b = valueOf(n, c); return a === null || a === undefined || b === null ? null : f(a, b); };
@@ -716,7 +902,7 @@
     const atWar = (a, b) => { const x = peek(a), y = peek(b); return Boolean((x && x.wars.includes(b)) || (y && y.wars.includes(a))); };
     const wars = (c) => { const t = landlord(c), x = peek(t); return x && x.wars.length ? true : sure(t) ? false : null; };
     const inFaction = (c) => { const t = landlord(c), x = peek(t); return x && x.fac ? true : sure(t) ? false : null; };
-    const subject = (c) => { const t = landlord(c), x = peek(t); return x && x.lord ? true : sure(t) ? false : null; };
+    const subject = (c) => { const t = landlord(c), x = peek(t); return x && x.lord ? true : sure(t) || (x && x.aut === 'autonomy_free') ? false : null; };
     // Whether a war was begun or suffered; null where no war is known of.
     const warKind = (c, began) => { const x = here(c), any = wars(c); return any ? x.wars.some(t => Boolean(x.agg[t]) === began) : any; };
     const losing = (c) => { const t = landlord(c); return warKnown && (sure(t) || country(t).wars.length) ? clamp(country(t).out ? 1 : lostShare(t) / limitOf(t), 0, 1) : t === tag ? 0 : null; };
@@ -754,12 +940,77 @@
       state: () => (statesKnown ? [...baseStates.keys()] : null), neighbor_state: c => (ground && nearTo.get(c.s)) || null,
       occupied_state: c => heldBy(landlord(c)).filter(id => stateOf(id).owner !== landlord(c)),
     };
+    Object.assign(COUNTRY_LISTS, {
+      guaranteed_country: c => Object.keys(here(c).v).filter(k => k.startsWith('guarantee@')).map(k => k.slice(10)), subject_countries: c => COUNTRY_LISTS.subject_country(c),
+      claimant: c => (stateOf(c.s) || NOTHING).clm || NONE, country_with_core: c => (stateOf(c.s) || { cores: NONE }).cores,
+      home_area_neighbor_country: (c) => { if (!ground) return null; const t = landlord(c), out = new Set(); for (const id of homeArea(t)) for (const x of nearTo.get(id) || NONE) if (stateOf(x).owner !== t) out.add(stateOf(x).owner); out.delete(''); return [...out]; },
+    });
     const LISTS = { ...COUNTRY_LISTS, ...STATE_LISTS };
     const everyCountry = () => { ownedBy(tag); const out = new Set(owned.keys()); for (const t in W.c) if (exists(t) === true) out.add(t); out.delete(''); return [...out]; };
-    const listKey = (key, starts) => {
-      for (const s of starts) if (key.startsWith(s)) { const list = LISTS[key.slice(s.length)]; if (list) return [s, list]; }
+    // [how it begins, the list, words that belong to the list and not to what is asked of it]
+    const listKey = (key, starts, v) => {
+      for (const s of starts) if (key.startsWith(s)) { const name = key.slice(s.length), list = LISTS[name], made = v && MADE_LISTS[name]; if (list) return [s, list, NONE]; if (made) return [s, made[1](v), made[0]]; }
       return null;
     };
+    // Places as the map files tell them: which continent or strategic region a state lies in. '' for none, null without a map.
+    const placesIn = {};
+    function lies(kind, id) {
+      let m = placesIn[kind];
+      if (!m) { m = placesIn[kind] = new Map(); for (const [name, ids] of Object.entries((play.places || NOTHING)[kind] || NOTHING)) for (const x of ids) m.set(x, name); }
+      return m.size ? m.get(id) ?? '' : null;
+    }
+    let provinceHomes = null;
+    const stateWith = (p) => { if (!provinceHomes) { provinceHomes = new Map(); for (const s of baseStates.values()) { for (const x of s.p ? splitOnce(s.p) : NONE) provinceHomes.set(Number(x), s.id); for (const [x] of s.tw || NONE) if (!provinceHomes.has(Number(x))) provinceHomes.set(Number(x), s.id); } } return provinceHomes.get(Number(p)) || 0; };
+    // What a battalion is called: its own name, its group, its categories.
+    const unitWords = once(id => new Set([id, ...(((play.units || NOTHING)[id] || NOTHING).cat || NONE)]));
+    const homeTag = (t) => (peek(t) || NOTHING).was || t;  // the original tag
+    const kin = (t) => everyCountry().filter(x => homeTag(x) === homeTag(t));
+    const seatOf = (t) => { const { cap } = country(t); return stateOf(cap) ? cap : ownedBy(t)[0]; };
+    // The states that hang together with the capital.
+    const homeArea = (t) => { const first = seatOf(t), seen = new Set(first ? [first] : NONE); for (const id of seen) for (const x of nearTo.get(id) || NONE) if (stateOf(x).owner === t) seen.add(x); return seen; };
+    // Lists that take words of their own: any_country_of = { target = { SWE NOR } ... }
+    const namedUnder = (v, key) => { const e = find(v, key), list = e ? words(e.v).map(scoped) : NONE; return c => list.map(x => valueOf(x, c)).filter(x => x !== undefined && x !== null && x !== ''); };
+    const kinOf = (v) => { const list = namedUnder(v, 'target'); return c => [...new Set(list(c).flatMap(kin))]; };
+    const others = (list) => (c) => list(c).filter(t => t !== landlord(c));
+    const MADE_LISTS = {
+      country_with_original_tag: [['original_tag_to_check'], v => { const t = toTag(get(v, 'original_tag_to_check', 'THIS')); return c => (t(c) ? kin(t(c)) : NONE); }],
+      country_of: [['target'], v => namedUnder(v, 'target')], other_country_of: [['target'], v => others(namedUnder(v, 'target'))], state_of: [['target'], v => namedUnder(v, 'target')],
+      country_with_original_tag_of: [['target'], kinOf], other_country_with_original_tag_of: [['target'], v => others(kinOf(v))],
+      state_in: [['array', 'continent', 'ai_area', 'strategic_region'], (v) => {
+        const at = find(v, 'array') ? place(get(v, 'array')) : null, kind = find(v, 'continent') ? 'continent' : find(v, 'strategic_region') ? 'region' : '', n = number(get(v, 'strategic_region', '0')), name = get(v, 'continent', '');
+        return (c) => { if (at) return items(at, c); const all = (play.places || NOTHING)[kind]; return all && Object.keys(all).length ? all[kind === 'region' ? valueOf(n, c) : name] || NONE : null; };
+      }],
+      collection_element: [['input', 'collection', 'count'], v => collection(get(v, 'input', get(v, 'collection', 'game:scope')))],
+    };
+    /* A collection: where it begins, and what is done with every part of it in turn. Null where a word is not known. */
+    const GATHER = {
+      faction_members: c => { const f = W.fac[here(c).fac]; return f ? f.in : [landlord(c)]; }, owned_states: c => ownedBy(landlord(c)), controlled_states: c => heldBy(landlord(c)), core_states: c => STATE_LISTS.core_state(c),
+      country_and_all_subjects: c => { const out = [landlord(c)]; for (const t of out) for (const x in W.c) if (W.c[x].lord === t && !out.includes(x)) out.push(x); return out; }, subjects: c => COUNTRY_LISTS.subject_country(c),
+    };
+    const ALL_OF = { scope: c => [c.s], all_countries: () => everyCountry(), all_states: () => (statesKnown ? [...baseStates.keys()] : null), all_majors: () => greatOnes(), all_possible_countries: () => play.tags || everyCountry() };
+    function collection(v, level = 0) {
+      const from = isList(v) ? get(v, 'input', 'game:scope') : v, name = isList(from) ? '' : String(from), known = (play.collections || NOTHING)[name.replace(/^collection:/, '')], short = name.replace(/^(game|country|state):/, '');
+      const to = name && !ALL_OF[short] && !GATHER[short] && known === undefined ? scopeKey(name) : null;
+      const first = isList(from) && level < 9 ? collection(from, level + 1) : ALL_OF[short] || GATHER[short] || (known !== undefined && level < 9 ? collection(parse(known), level + 1) : to ? c => [to(c)].filter(x => x !== undefined && x !== null) : never);
+      const steps = (isList(v) ? [...get(v, 'operators', NONE), ...all(v, 'limit')] : NONE).map((e) => {
+        const word = e.k || e.v;
+        if (word === 'limit') { const when = conditions(e.v); return c => (when(c) === true ? [c.s] : NONE); }
+        if (word === 'is_core_of' || word === 'is_not_core_of') { const t = toTag(e.v), want = word === 'is_core_of'; return c => ((stateOf(c.s) || { cores: NONE }).cores.includes(t(c)) === want ? [c.s] : NONE); }
+        return GATHER[word] || never;
+      });
+      return (c) => { let list = first(c); for (const s of steps) { if (!list) return null; const next = []; for (const x of list) { const more = s(into(c, x)); if (!more) return null; next.push(...more); } list = next; } return list; };
+    }
+    // The lists that the game itself keeps: `array = owned_states`, `global.majors^num`.
+    const greatOnes = () => everyCountry().filter(t => { const f = country(t).v.major; return f === undefined ? isGreat(t) : Boolean(f); });
+    const GAME_ARRAYS = {
+      owned_states: GATHER.owned_states, controlled_states: GATHER.controlled_states, core_states: GATHER.core_states, owned_controlled_states: c => STATE_LISTS.owned_controlled_state(c),
+      faction_members: c => COUNTRY_LISTS.faction_member(c), allies: c => COUNTRY_LISTS.faction_member(c), subjects: c => COUNTRY_LISTS.subject_country(c), enemies: c => here(c).wars, neighbors: c => bordersOf(landlord(c)).land,
+      neighbors_owned: c => [...new Set(ownedBy(landlord(c)).flatMap(id => nearTo.get(id) || NONE).map(id => stateOf(id).owner))].filter(t => t && t !== landlord(c)),
+      occupied_countries: c => COUNTRY_LISTS.occupied_country(c) || NONE, enemies_of_allies: c => [...new Set(COUNTRY_LISTS.allied_country(c).flatMap(t => country(t).wars))], potential_and_current_enemies: c => [...new Set([...here(c).wars, ...(W.just[landlord(c)] ? [W.just[landlord(c)].on] : NONE)])],
+      core_countries: c => (stateOf(c.s) || { cores: NONE }).cores, researched_techs: c => Object.keys(here(c).tech), exiles: c => Object.keys(W.c).filter(t => W.c[t].host === landlord(c)),
+      ...Object.fromEntries([['army_leaders', 'land'], ['navy_leaders', 'sea']].map(([k, kind]) => [k, (c) => { const t = landlord(c), { gen } = country(t); return Object.keys(gen).filter(id => gen[id].k === kind).map(id => thing('man', t, id)); }])),
+    };
+    const WORLD_ARRAYS = { countries: () => everyCountry(), states: () => [...baseStates.keys()].filter(Boolean), majors: () => greatOnes(), ideology_groups: () => ideologies };
 
     const resourceNames = [...new Set([...(play.resources || []), ...(play.states || []).flatMap(s => Object.keys(s.r || {}))])];
     const BUILDING_KEYS = new Set([...Object.keys(BUILDINGS), ...Object.keys(play.buildings || {})]);
@@ -787,9 +1038,9 @@
       threat: (v, op) => check(op, () => W.threat / 100, v),
       has_completed_focus: v => c => (landlord(c) === tag ? Boolean(country(tag).done[v]) : peek(landlord(c)) && peek(landlord(c)).done[v] ? true : full ? false : null),
       has_focus_tree: v => c => { const t = landlord(c); if (t !== tag && !full) return null; const { id } = groveOf(t); return !id || id === v; },
-      focus_progress: v => { const p = find(v, 'progress') || { op: '>', v: '0' }, id = get(v, 'focus'); return c => minded(c, (x, t) => (x.done[id] ? COMPARE[p.op](1, Number(p.v)) : COMPARE[p.op](((mindOf(t).focus || NO_MIND).id === id ? mindOf(t).focus.p / mindOf(t).focus.need : 0), Number(p.v)))); },
+      focus_progress: v => { const p = find(v, 'progress') || { op: '>', v: '0' }, id = get(v, 'focus'); return c => minded(c, (x, t) => (x.done[id] ? COMPARE[p.op](1, Number(p.v)) : COMPARE[p.op]((mindOf(t).focus && mindOf(t).focus.id === id ? mindOf(t).focus.p / mindOf(t).focus.need : 0), Number(p.v)))); },
       has_government: v => { const g = groupOf(v), t = isTag(v) || scopeKey(v) ? toTag(v) : null; return (c) => { const a = here(c).gov; if (!a) return null; return t ? a === country(t(c)).gov : a === g; }; },
-      has_idea: v => { const list = words(v); return c => { const x = here(c).ideas; const r = list.every(i => i in x); return r || full || landlord(c) === tag ? r : null; }; },
+      has_idea: v => { const list = words(v).map(spelled); return c => { const x = here(c).ideas; const r = list.every(i => i(c) in x); return r || full || landlord(c) === tag ? r : null; }; },
       has_country_flag: v => flagOn(c => here(c).fl, v), has_global_flag: v => flagOn(() => W.gf, v), has_state_flag: v => flagOn(stateBox, v),
       has_war: v => yesNo(v, wars), has_offensive_war: v => yesNo(v, c => warKind(c, true)), has_defensive_war: v => yesNo(v, c => warKind(c, false)),
       has_offensive_war_with: v => { const t = toTag(v); return c => { const x = t(c); return atWar(landlord(c), x) ? Boolean(here(c).agg[x]) : sure(landlord(c)) ? false : null; }; }, has_defensive_war_with: v => { const t = toTag(v); return c => { const x = t(c); return atWar(landlord(c), x) ? !here(c).agg[x] : sure(landlord(c)) ? false : null; }; },
@@ -809,8 +1060,8 @@
       has_manpower: (v, op) => check(op, READ.manpower, v),
       has_army_experience: (v, op) => check(op, c => minded(c, x => x.xp[0]), v), has_navy_experience: (v, op) => check(op, c => minded(c, x => x.xp[1]), v), has_air_experience: (v, op) => check(op, c => minded(c, x => x.xp[2]), v),
       has_equipment: v => { const list = (v || []).filter(e => e.k).map(e => check(e.op, c => (kinds.has(e.k) ? mine(c, x => inStock(x, e.k)) : null), e.v)); return c => { let sure = true; for (const f of list) { const r = f(c); if (r === false) return false; if (r === null) sure = false; } return sure ? true : null; }; },
-      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, armySize, e.v); },
-      divisions_in_state: (v) => { const id = find(v, 'state') ? who(get(v, 'state')) : null, e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => { const at = id ? id(c) : c.s; return warKnown && typeof at === 'number' ? postedAt(at).reduce((n, [t, a]) => n + (t === landlord(id ? c : c.p || c) ? sizeOf(a) : 0), 0) : null; }, e.v); },
+      has_army_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }, type = get(v, 'type', ''); return check(e.op, type ? c => { const n = armySize(c); return n ? armyOfType(landlord(c), type) : n; } : armySize, e.v); },
+      divisions_in_state: (v) => { const id = find(v, 'state') ? who(get(v, 'state')) : null, type = get(v, 'type', get(v, 'unit', '')), e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => { const at = id ? id(c) : c.s; return warKnown && typeof at === 'number' ? postedAt(at).reduce((n, [t, a]) => n + (t === landlord(id ? c : c.p || c) ? countOf(t, a.d, type ? [type] : NONE) : 0), 0) : null; }, e.v); },
       fighting_army_strength_ratio: v => { const t = toTag(get(v, 'tag', '')), e = find(v, 'ratio') || { op: '>', v: '1' }; return check(e.op, (c) => { const a = landlord(c), b = t(c); return sure(a) && sure(b) ? powerOf(a) / Math.max(0.1, powerOf(b)) : null; }, e.v); },
       alliance_strength_ratio: (v, op) => check(op, (c) => { const t = landlord(c), foe = here(c).wars[0]; return foe && sure(t) ? strengthWith(t, foe) / Math.max(0.1, strengthWith(foe, t)) : null; }, v),
       num_divisions: (v, op) => check(op, armySize, v),
@@ -841,7 +1092,7 @@
       num_researched_technologies: (v, op) => check(op, c => Object.keys(here(c).tech).length, v), can_research: v => c => (landlord(c) === tag ? researchable().includes(v) : null),
       has_doctrine: v => c => Boolean(here(c).tech[v]),
       has_capitulated: v => yesNo(v, gaveUp), surrender_progress: (v, op) => check(op, losing, v),
-      is_dynamic_country: v => yesNo(v, c => Boolean(here(c).was)), is_exiled: v => yesNo(v, gaveUp), is_government_in_exile: v => yesNo(v, gaveUp),
+      is_dynamic_country: v => yesNo(v, c => Boolean(here(c).was)), is_exiled: v => yesNo(v, c => (here(c).host ? true : gaveUp(c))), is_government_in_exile: v => yesNo(v, c => (here(c).host ? true : gaveUp(c))),
       has_civil_war: v => yesNo(v, c => Boolean(rivalOf(landlord(c)))), is_justifying_wargoal_against: v => { const t = toTag(v); return c => Boolean(W.just[landlord(c)]) && W.just[landlord(c)].on === t(c); },
       has_country_leader: (v) => {
         const wants = (isList(v) ? v : [{ k: 'character', v }]).filter(e => ['name', 'character', 'ideology', 'id'].includes(e.k));
@@ -854,7 +1105,7 @@
       controls_state: v => { const id = who(v); return c => (statesKnown ? holder(id(c)) === landlord(c) : null); }, has_full_control_of_state: v => TRIGGERS.controls_state(v),
       is_owned_by: v => { const t = toTag(v); return c => ((stateOf(c.s) || {}).made ? null : (stateOf(c.s) || {}).owner === t(c)); },
       is_controlled_by: v => { const t = toTag(v); return c => ((stateOf(c.s) || {}).made ? null : holder(c.s) === t(c)); }, is_fully_controlled_by: v => TRIGGERS.is_controlled_by(v),
-      is_owned_and_controlled_by: v => { const own = TRIGGERS.is_owned_by(v); return (c) => { const r = own(c); return r ? !stateOf(c.s).con : r; }; },
+      is_owned_and_controlled_by: v => { const own = TRIGGERS.is_owned_by(v); return (c) => { const r = own(c), s = stateOf(c.s); return !s ? null : r ? !s.con : r; }; },
       is_claimed_by: v => { const t = toTag(v); return c => Boolean(stateOf(c.s)) && (stateOf(c.s).clm || NONE).includes(t(c)); }, is_neighbor_of: v => { const t = toTag(v); return c => (ground ? bordersOf(landlord(c)).land.includes(t(c)) : null); },
       is_embargoing: v => { const t = toTag(v); return c => t(c) in (here(c).emb || NOTHING); }, is_embargoed_by: v => { const t = toTag(v); return c => landlord(c) in ((peek(t(c)) || NOTHING).emb || NOTHING); },
       has_legitimacy: (v, op) => check(op, c => here(c).leg || 0, v),
@@ -887,7 +1138,7 @@
       building_count_trigger: v => conditions(v),
       has_opinion: v => { const t = toTag(get(v, 'target', '')), e = find(v, 'value') || { op: '>', v: '0' }; return (c) => { const o = here(c).op[t(c)]; return o === undefined ? null : COMPARE[e.op](o.n, Number(e.v)); }; },
       has_opinion_modifier: v => c => Object.values(here(c).op).some(o => o.by.includes(v)),
-      has_wargoal_against: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return c => (here(c).v[`wargoal@${t(c)}`] ? true : sure(landlord(c)) ? false : null); },
+      has_wargoal_against: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v), what = isList(v) ? get(v, 'type', '') : ''; return c => (here(c).v[`wargoal@${t(c)}`] && (!what || ((here(c).wg || NOTHING)[t(c)] || NONE).some(g => g.t === what)) ? true : sure(landlord(c)) ? false : null); },
       check_variable: v => variableTest(v), has_variable: v => { const at = place(isList(v) ? get(v, 'which', '') : v); return c => at.key in at.read(c); },
       has_decision: v => c => Object.keys(mindOf(actor(c)).dec).some(id => id.split('@')[0] === v), has_active_mission: v => c => Object.keys(mindOf(actor(c)).mis).some(id => id.split('@')[0] === v),
       has_cosmetic_tag: v => c => here(c).cos === v,
@@ -900,8 +1151,8 @@
       is_major: v => yesNo(v, c => { const f = here(c).v.major; return f === undefined ? (full || play.readyMade ? isGreat(landlord(c)) : null) : Boolean(f); }),
       num_faction_members: (v, op) => check(op, c => { const f = W.fac[here(c).fac]; return f ? f.in.length : known(c, () => 0); }, v),
       num_subjects: (v, op) => check(op, c => COUNTRY_LISTS.subject_country(c).length, v),
-      has_autonomy_state: v => c => (here(c).lord ? here(c).aut === v : full || landlord(c) === tag ? false : null),
-      has_rule: v => { const id = isList(v) ? get(v, 'rule', '') : v; return c => { const r = here(c).rul; return r && id in r ? r[id] : null; }; },
+      has_autonomy_state: v => c => (here(c).lord ? here(c).aut === v : full || landlord(c) === tag || here(c).aut ? v === 'autonomy_free' : null),
+      has_rule: v => { const id = isList(v) ? get(v, 'rule', '') : v; return c => minded(c, (x, t) => mayDo(t, id)); },
       has_relation_modifier: v => { const t = toTag(get(v, 'target', '')), m = get(v, 'modifier', ''); return c => Boolean((here(c).rel || {})[`${t(c)}|${m}`]); },
       has_annex_war_goal: v => TRIGGERS.has_wargoal_against(v), has_truce_with: v => { const t = toTag(v); return c => known(c, (x, me) => truce(me, t(c))); },
       is_guaranteed_by: v => { const t = toTag(v); return c => { const y = t(c); return Boolean((peek(y) || { v: {} }).v[`guarantee@${landlord(c)}`]) || (sure(y) ? false : null); }; },
@@ -914,14 +1165,14 @@
         return check(e.op, (c) => { const a = landlord(c), b = t(c); return b && warKnown && sure(a) && sure(b) ? size(a) / Math.max(0.1, size(b)) : null; }, e.v);
       }])),
       enemies_strength_ratio: (v, op) => check(op, c => known(c, (x, me) => (warKnown ? x.wars.reduce((n, w) => n + powerOf(w), 0) / Math.max(0.1, powerOf(me)) : null)), v),
-      has_navy_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') || find(v, 'archetype') ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? Math.round(total(shipsOf(me))) : null)), e.v); },
-      has_deployed_air_force_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return find(v, 'type') ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? total(wingOf(me)) : null)), e.v); },
+      has_navy_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; const type = get(v, 'type', get(v, 'archetype', '')), k = type ? { capital_ship: 0, screen_ship: 1, submarine: 2 }[type] : -1; return k === undefined ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? Math.round(k < 0 ? total(shipsOf(me)) : shipsOf(me)[k]) : null)), e.v); },  // of single classes nothing is known
+      has_deployed_air_force_size: v => { const e = find(v, 'size') || { op: '>', v: '0' }; const type = get(v, 'type', ''), k = type ? planeSort(type) - 1 : -1; return type && k < 0 ? () => null : check(e.op, c => known(c, (x, me) => (warKnown ? (type ? wingOf(me)[k] : total(wingOf(me))) : null)), e.v); },
       has_army_manpower: v => { const e = find(v, 'size') || { op: '>', v: '0' }; return check(e.op, c => known(c, (x, me) => (warKnown ? menOf(me) : null)), e.v); },
       casualties: (v, op) => check(op, c => known(c, x => x.dead), v), casualties_k: (v, op) => check(op, c => known(c, x => x.dead / 1000), v),
       has_fuel: (v, op) => check(op, c => (fuelKnown ? mine(c, () => tank(tag)[0] * 40) : null), v), fuel_ratio: (v, op) => check(op, c => (fuelKnown ? mine(c, () => { const fu = tank(tag); return fu[3] ? fu[0] / fu[3] : 0; }) : null), v),
       num_of_nukes: (v, op) => check(op, c => here(c).nuk || 0, v),
       has_tech_bonus: v => { const wants = [...all(v, 'technology'), ...all(v, 'category')].flatMap(e => words(e.v)); return c => minded(c, x => x.bon.some(b => wants.some(w => b.cats.includes(w) || b.techs.includes(w)))); },
-      num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(Number); return find(v, 'types') ? () => null : check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id).reduce((m, [t, a]) => m + (t === landlord(c) ? sizeOf(a) : 0), 0), 0) : null), e.v); },
+      num_divisions_in_states: (v) => { const e = find(v, 'count') || { op: '>', v: '0' }, ids = words(get(v, 'states', [])).map(who), only = words(get(v, 'types', NONE)).filter(Boolean), not = words(get(v, 'exclude', NONE)).filter(Boolean); return check(e.op, c => (warKnown ? ids.reduce((n, id) => n + postedAt(id(c)).reduce((m, [t, a]) => m + (t === landlord(c) ? countOf(t, a.d, only, not) : 0), 0), 0) : null), e.v); },
       // Of a state. How far a colony of the first day goes along is known once a script has said so.
       state_population: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? s.mp || 0 : null; }, v), state_population_k: (v, op) => check(op, c => { const s = stateOf(c.s); return s && !s.made ? (s.mp || 0) / 1000 : null; }, v),
       has_state_category: v => (c) => { const s = stateOf(c.s); return s && s.cat ? s.cat === v : null; },
@@ -939,6 +1190,148 @@
       log: () => yes,
     };
     for (const g of ideologies) TRIGGERS[g] = (v, op) => check(op, (c) => { const x = here(c); return Object.keys(x.pop).length ? (x.pop[g] || 0) / 100 : null; }, v);
+
+    /* ----- more conditions: what the game documents and the table above leaves out */
+    // `{ target = GER value > 5 }`: the comparison that stands under `key`.
+    const sized = (v, key, read, usual = '0') => { const e = find(v, key) || { op: '>', v: usual }; return check(e.op, read, e.v); };
+    const tagUnder = (v, ...keys) => toTag(isList(v) ? keys.map(k => get(v, k)).find(x => x !== undefined) || '' : v);
+    // Collections compare with the bound included, whatever sign is written.
+    const INCLUSIVE = { '>': '>=', '<': '<=' };
+    const bounds = (list, read) => { const tests = list.map(e => check(INCLUSIVE[e.op] || e.op, read, e.v)); return (c) => { let r = true; for (const t of tests) { const x = t(c); if (x === false) return false; if (x === null) r = null; } return r; }; };
+    const factoriesIn = (ids) => ids.reduce((n, id) => { const { b } = stateOf(id); return n + (b.industrial_complex || 0) + (b.arms_factory || 0) + (b.dockyard || 0); }, 0);
+    // What a country takes from another one: the states of its people that it holds.
+    const takenFrom = (h, t) => heldBy(h).filter(id => { const s = stateOf(id); return h !== t && (s.owner === t || s.cores.includes(t)) && !s.cores.includes(h); });
+    const average = (ids, key) => (ids.length ? ids.reduce((n, id) => n + (temper(id, key) || 0), 0) / ids.length : 0);
+    const monthsOf = (t, x) => (W.day - begun(t, x)) / 30;
+    const warShare = (c, t) => { const all = [t, ...Object.keys(W.c).filter(x => x !== t && friends(x, t) && W.c[x].wars.some(w => c.wars.includes(w)))].reduce((n, x) => n + country(x).sc, 0); return all ? c.sc / all : 0; };
+    const shipsLike = (t, kind) => { const c = country(t); let n = 0; for (const id in c.stock) { const g = gearOf(id); if (g && g.kind === 'nav' && (isA(id, kind) || shipKind(g.base || id) === kind)) n += c.stock[id]; } return n; };
+    const shipKind = (id) => ['', 'capital', 'screen', 'submarine', 'convoy'][shipSort(id)];
+    const planesLike = (t, kind) => { const c = country(t); let n = 0; for (const id in c.stock) { const g = gearOf(id); if (g && isPlane(g.base || id) && isA(id, kind)) n += c.stock[id]; } return n; };
+    // What the divisions of the played country carry, or should carry.
+    const gearInUse = (kind) => { const c = country(tag); let n = 0; for (const k in c.div) { const { gear: need } = needOf(k); for (const g in need) if (isKind(g, kind) || g === kind) n += need[g] * c.div[k]; } return n; };
+    const unitsIn = (t, k) => (country(t).tpl[k] || (t === tag ? null : country(tag).tpl[k]) || NOTHING);
+    const holdsUnit = (t, k, kinds2) => { const x = unitsIn(t, k), all = [...Object.keys(x.r || NOTHING), ...Object.keys(x.s || NOTHING)]; return all.some(id => kinds2.some(u => unitWords(id).has(u))); };
+    const FREEDOM = ['autonomy_integrated_puppet', 'autonomy_puppet', 'autonomy_colony', 'autonomy_dominion', 'autonomy_free'];
+    // How free a kind of dependency is, from 0 to 1: as its file says, else by the usual order of their names.
+    const freedomOf = once((id) => {
+      if (!id || id === 'free') return 1;
+      const key = (play.autonomy || NOTHING)[id] !== undefined || id.startsWith('autonomy_') ? id : `autonomy_${id}`, body = (play.autonomy || NOTHING)[key], i = FREEDOM.indexOf(key);
+      return body !== undefined && find(parse(body), 'min_freedom_level') ? Number(get(parse(body), 'min_freedom_level')) || 0 : i < 0 ? 0.5 : i / (FREEDOM.length - 1);
+    });
+    const freeNow = (c) => c.free ?? freedomOf(c.aut);
+    const levelsOfFreedom = () => { const own = Object.keys(play.autonomy || NOTHING); return (own.length ? own : FREEDOM).map(id => [id, freedomOf(id)]).sort((a, b) => a[1] - b[1]); };
+    const nextFreedom = (c) => levelsOfFreedom().find(([, n]) => n > freedomOf(c.aut) + 1e-9) || ['autonomy_free', 1];
+    // Simple numbers of a country or a state, for conditions and as variables alike.
+    const MEASURES = {
+      political_power_growth: c => minded(c, (x, t) => politicalPower(t).daily), command_power_daily: c => minded(c, (x, t) => commandGain(t)),
+      num_of_available_military_factories: c => (statesKnown ? mine(c, () => Math.max(0, factoriesOf(tag).mil - busyLines('mil'))) : null), num_of_available_naval_factories: c => (statesKnown ? mine(c, () => Math.max(0, factoriesOf(tag).nav - busyLines('nav'))) : null),
+      num_of_owned_factories: c => (statesKnown ? factoriesIn(ownedBy(landlord(c))) : null), num_of_controlled_factories: c => (statesKnown ? factoriesIn(heldBy(landlord(c))) : null),
+      manpower_per_military_factory: c => known(c, (x, t) => menOf(t) / Math.max(1, factoriesOf(t).mil)), longest_war_length: c => known(c, (x, t) => x.wars.reduce((n, w) => Math.max(n, monthsOf(t, w)), 0)),
+      original_research_slots: c => minded(c, (x, t) => (t === tag ? W.slot0 ?? x.slots : 2)), has_added_tension_amount: c => known(c, x => x.ten || 0), convoy_threat: c => (warKnown ? known(c, x => clamp(x.sunk || 0, 0, 1)) : null),
+      any_war_score: c => (warKnown ? known(c, x => (x.wars.length ? x.sc : 0)) : null), any_war_participation: c => (warKnown ? known(c, (x, t) => (x.wars.length ? warShare(x, t) : 0)) : null),
+      enemies_naval_strength_ratio: c => (warKnown ? known(c, (x, t) => x.wars.reduce((n, w) => n + total(navyOf(w)), 0) / Math.max(0.1, total(navyOf(t)))) : null),
+      alliance_naval_strength_ratio: c => (warKnown ? known(c, (x, t) => [t, ...COUNTRY_LISTS.allied_country(c)].reduce((n, w) => n + total(navyOf(w)), 0) / Math.max(0.1, x.wars.reduce((n, w) => n + total(navyOf(w)), 0))) : null),
+      num_of_supply_nodes: c => (statesKnown ? known(c, (x, t) => builtBy(t, 'supply_node')) : null), land_doctrine_level: c => minded(c, x => Object.keys(x.tech).filter(id => (docs.get(id) || NOTHING).doc === 'army').length),
+      current_conscription_amount: c => (statesKnown ? known(c, (x, t) => menOf(t)) : null), target_conscription_amount: c => (statesKnown ? known(c, (x, t) => menOf(t)) : null), conscription_ratio: c => (statesKnown ? known(c, () => 1) : null), foreign_manpower: c => known(c, () => 0),
+      compare_autonomy_progress_ratio: c => { const x = here(c); return x.lord ? clamp((freeNow(x) - freedomOf(x.aut)) / Math.max(0.01, nextFreedom(x)[1] - freedomOf(x.aut)), 0, 1) : known(c, () => 0); },
+      amount_manpower_in_training: c => minded(c, x => x.trn.reduce((n, k) => n + needOf(k.t, x).mp * k.n, 0)), amount_manpower_in_deployment_queue: c => minded(c, () => 0),
+      resistance_target: c => (stateOf(c.s) && !stateOf(c.s).made ? moodOf(c.s).goal : null), resistance_speed: c => (stateOf(c.s) && !stateOf(c.s).made ? moodOf(c.s).rise / 28 : null), compliance_speed: c => (stateOf(c.s) && !stateOf(c.s).made ? moodOf(c.s).gain / 28 : null),
+      num_faction_goals: c => { const f = W.fac[here(c).fac]; return f ? Object.keys(f.g || NOTHING).length : 0; },
+    };
+    for (const k in MEASURES) if (!TRIGGERS[k]) TRIGGERS[k] = (v, op) => check(op, MEASURES[k], v);
+    Object.assign(TRIGGERS, {
+      and: v => TRIGGERS.AND(v), or: v => TRIGGERS.OR(v), not: v => TRIGGERS.NOT(v),
+      has_game_rule: v => { const id = get(v, 'rule', ''), want = get(v, 'option', ''); return () => { const now = (W.gr || NOTHING)[id] ?? (play.gameRules || NOTHING)[id]; return now === undefined ? null : now === want; }; },
+      scope_exists: v => yesNo(v, c => c.s !== undefined && c.s !== null), check_expr: v => { const f = number(v); return (c) => { const n = valueOf(f, c); return n === null ? null : n !== 0; }; },
+      owns_any_state_of: v => { const list = words(v).map(who); return c => (statesKnown ? list.some(id => (stateOf(id(c)) || NOTHING).owner === landlord(c)) : null); },
+      any_claim: v => yesNo(v, c => { const t = landlord(c); return [...baseStates.keys()].some(id => { const s = stateOf(id); return (s.clm || NONE).includes(t) || (s.owner === t && (s.clm || NONE).length > 0); }); }),
+      is_on_continent: v => c => { const at = typeof c.s === 'number' ? lies('continent', c.s) : lies('continent', seatOf(landlord(c))); return at === null ? null : at === v; }, region: v => c => { const at = lies('region', c.s); return at === null ? null : String(at) === v; },
+      is_on_same_continent_as: v => { const to = who(v), seat = s => (typeof s === 'number' ? s : seatOf(s)); return (c) => { const s = to(c), at = s === undefined ? null : lies('continent', seat(s)); return at === null ? null : at === lies('continent', seat(typeof c.s === 'number' ? c.s : landlord(c))); }; },
+      is_in_home_area: v => yesNo(v, c => (ground && stateOf(c.s) ? homeArea(stateOf(c.s).owner).has(c.s) : null)), is_owner_neighbor_of: v => { const t = toTag(v); return c => (ground ? GAME_ARRAYS.neighbors_owned(c).includes(t(c)) : null); },
+      is_ally_with: v => { const t = toTag(v); return c => known(c, (x, me) => me === t(c) || allied(me, t(c))); }, has_military_access_to: v => { const t = toTag(v); return c => { const a = t(c), b = landlord(c); return (peek(a) || { v: NOTHING }).v[`access@${b}`] || allied(a, b) ? true : sure(a) ? false : null; }; },
+      has_market_access_with: v => { const t = toTag(v); return c => { const a = landlord(c), b = t(c); return country(a).v[`market@${b}`] || (peek(b) || { v: NOTHING }).v[`market@${a}`] ? true : allied(a, b) || a === b ? true : null; }; },
+      has_war_with_major: v => yesNo(v, c => known(c, x => x.wars.some(isGreat))), civilwar_target: v => { const t = toTag(v); return c => rivalOf(landlord(c)) === t(c) && Boolean(t(c)); },
+      has_war_with_wargoal_against: v => { const t = tagUnder(v, 'target'), type = isList(v) ? get(v, 'type') : undefined; return c => { const x = here(c), y = t(c), g = (x.wg || NOTHING)[y]; return atWar(landlord(c), y) ? Boolean(x.agg[y]) && (!type || !g || g.some(k => k.t === type)) : sure(landlord(c)) ? false : null; }; },
+      has_offensive_war_without_friend: v => { const t = toTag(v); return c => { const x = here(c), y = peek(t(c)); return !x.wars.length ? (sure(landlord(c)) ? false : null) : x.wars.some(w => x.agg[w] && !(y && y.wars.includes(w))); }; },
+      war_length_with: v => { const t = tagUnder(v, 'tag'); return sized(v, 'months', c => (atWar(landlord(c), t(c)) ? monthsOf(landlord(c), t(c)) : 0)); },
+      compare_autonomy_state: (v, op) => c => { const x = here(c), f = COMPARE[op] || COMPARE['>']; return x.lord || sure(landlord(c)) ? f(x.lord ? freedomOf(x.aut) : 1, isList(v) ? 0 : freedomOf(v)) : null; },
+      compare_ideology_with_faction: v => { const t = toTag(get(v, 'leader', 'FROM')); return sized(v, 'value', c => { const lead = peek(t(c)); return lead && Object.keys(here(c).pop).length ? (here(c).pop[lead.gov] || 0) / 100 : null; }); },
+      ideology_support_trigger: v => conditions(v), has_country_leader_ideology: v => c => { const l = leaderOf(landlord(c)); return l ? l.ideology === v : null; },
+      naval_strength_comparison: v => { const t = toTag(get(v, 'other', 'FROM')); return sized(v, 'ratio', c => (warKnown && sure(landlord(c)) && sure(t(c)) ? total(navyOf(landlord(c))) / Math.max(0.1, total(navyOf(t(c)))) : null), '1'); },
+      stockpile_ratio: v => { const kind = get(v, 'archetype', ''); return sized(v, 'ratio', c => mine(c, x => inStock(x, kind) / Math.max(1, gearInUse(kind)))); },
+      controls_province: v => { const p = Number(v); return c => { const id = stateWith(p); return id ? holder(id) === landlord(c) : null; }; }, has_province_controller: v => TRIGGERS.controls_province(v),
+      has_template: v => c => minded(c, x => x.tpl[v] !== undefined), has_template_containing_unit: v => c => minded(c, (x, t) => Object.keys(x.tpl).some(k => holdsUnit(t, k, words(v)))),
+      power_balance_daily_change: v => sized(v, 'value', c => minded(c, (x, t) => { const m = modifiersOf(t); return x.bop[get(v, 'id', '')] ? (m.power_balance_daily || 0) + (m.power_balance_weekly || 0) / 7 : 0; })),
+      power_balance_weekly_change: v => sized(v, 'value', c => minded(c, (x, t) => { const m = modifiersOf(t); return x.bop[get(v, 'id', '')] ? (m.power_balance_daily || 0) * 7 + (m.power_balance_weekly || 0) : 0; })),
+      has_any_power_balance: v => yesNo(v, c => minded(c, x => Object.keys(x.bop).length > 0)),
+      has_contested_owner: v => { const to = who(v); return c => { const x = to(c), [id, t] = typeof c.s === 'number' ? [c.s, x] : [x, landlord(c)]; return ((stateOf(id) || NOTHING).cto || NONE).includes(t); }; },
+      core_compliance: v => { const t = tagUnder(v, 'occupied_country_tag'); return sized(v, 'value', c => average(takenFrom(landlord(c), t(c)), 'cmp')); }, core_resistance: v => { const t = tagUnder(v, 'occupied_country_tag'); return sized(v, 'value', c => average(takenFrom(landlord(c), t(c)), 'rst')); },
+      distance_to: v => { const to = who(get(v, 'target', get(v, 'state', ''))); return sized(v, 'value', (c) => { const s = to(c), a = typeof s === 'string' ? seatOf(s) : s, b = typeof c.s === 'number' ? c.s : seatOf(landlord(c)); return ground && a && b ? apart(a, b) / step * 100 : null; }); },
+      has_resources_rights: v => {
+        const at = isList(v) && find(v, 'state') ? who(get(v, 'state')) : null, to = isList(v) && find(v, 'receiver') ? toTag(get(v, 'receiver')) : null, only = isList(v) ? words(get(v, 'resources', NONE)).filter(Boolean) : NONE;
+        return (c) => { const s = stateOf(at ? at(c) : c.s), t = to ? to(c) : typeof c.s === 'string' ? landlord(c) : landlord(c.p || c), have = s ? Object.keys(s.r || NOTHING).filter(r => s.r[r] > 0) : NONE; return have.length > 0 && (only.length ? only : have).every(r => { const g = (s.rg || NOTHING)[r] || (s.rg || NOTHING)['*']; return (g || holder(s.id)) === t; }); };
+      },
+      is_exiled_in: v => { const t = toTag(v); return c => Boolean(here(c).host) && here(c).host === t(c); }, is_hosting_exile: v => { const t = toTag(v); return c => Boolean(peek(t(c))) && peek(t(c)).host === landlord(c); }, is_exile_host: v => yesNo(v, c => GAME_ARRAYS.exiles(c).length > 0),
+      is_in_peace_conference: v => yesNo(v, c => Boolean(W.deal) && (W.deal.l.includes(landlord(c)) || W.deal.w.some(([t]) => t === landlord(c)))), pc_is_winner: v => yesNo(v, c => Boolean(W.deal) && W.deal.w.some(([t]) => t === landlord(c))), pc_is_loser: v => yesNo(v, c => Boolean(W.deal) && W.deal.l.includes(landlord(c))),
+      has_border_war: v => yesNo(v, c => (W.bw || NONE).some(b => (typeof c.s === 'number' ? b.a.s === c.s || b.d.s === c.s : [b.a.t, b.d.t].includes(landlord(c))))), is_border_war: v => TRIGGERS.has_border_war(v),
+      has_border_war_with: v => { const to = who(v); return c => { const x = to(c), fits = (b, s) => (typeof s === 'number' ? b.s === s : b.t === s), me = typeof c.s === 'number' ? c.s : landlord(c); return (W.bw || NONE).some(b => (fits(b.a, me) && fits(b.d, x)) || (fits(b.d, me) && fits(b.a, x))); }; },
+      has_border_war_between: v => { const [a, b] = ['attacker', 'defender'].map(k => who(get(v, k, get(v, 'state', '')))); return c => (W.bw || NONE).some(w => (w.a.s === a(c) && w.d.s === b(c)) || (w.a.s === b(c) && w.d.s === a(c))); },
+      has_available_idea_with_traits: v => ideasWithTraits(v, (i, c) => ['open', 'unsure', 'poor'].includes(jobState(i, c))), has_allowed_idea_with_traits: v => ideasWithTraits(v, () => true),
+      army_manpower_in_state: v => { const at = who(get(v, 'state', 'THIS')); return sized(v, 'amount', c => { const id = at(c), t = landlord(c), type = get(v, 'type', ''); return warKnown && typeof id === 'number' ? postedAt(id).reduce((n, [x, a]) => n + (x === t ? Object.keys(a.d).reduce((m, k) => m + (!type || isOfType(t, k, type) ? mightOf(t, k).mp * a.d[k] : 0), 0) : 0), 0) : null; }); },
+      num_battalions_in_states: v => { const ids = words(get(v, 'states', NONE)).map(who), only = words(get(v, 'types', NONE)).filter(Boolean), not = words(get(v, 'exclude', NONE)).filter(Boolean); return sized(v, 'count', c => (warKnown ? ids.reduce((n, id) => n + postedAt(id(c)).reduce((m, [t, a]) => m + (t === landlord(c) ? Object.keys(a.d).reduce((s, k) => { const r = unitsIn(t, k).r || NOTHING; return s + a.d[k] * Object.keys(r).reduce((q, u) => q + ((only.length && !only.includes(u)) || not.includes(u) ? 0 : r[u]), 0); }, 0) : 0), 0), 0) : null)); },
+      collection_size: v => { const list = collection(v); return bounds(all(v, 'value'), c => { const x = list(c); return x ? x.length : null; }); },
+      collection_contains: v => { const list = collection(get(v, 'collection', '')), want = [...words(get(v, 'countries', NONE)), ...words(get(v, 'country', NONE))].map(scoped); return c => { const x = list(c); return x ? want.every(t => x.includes(valueOf(t, c))) : null; }; },
+      any_collection_element: v => { const list = collection(get(v, 'collection', get(v, 'input', 'game:scope'))), test = conditions(without(v, 'collection', 'input', 'count', 'tooltip')), need = number(get(v, 'count', '1')); return (c) => { const x = list(c); if (!x) return null; let n = 0, maybe = 0; for (const s of x) { const r = test(into(c, s)); if (r) n++; else if (r === null) maybe++; } const least = valueOf(need, c); return n >= least ? true : n + maybe >= least ? null : false; }; },
+      all_collection_elements: v => { const list = collection(get(v, 'collection', get(v, 'input', 'game:scope'))), test = conditions(without(v, 'collection', 'input', 'tooltip')); return (c) => { const x = list(c); if (!x) return null; let r = true; for (const s of x) { const y = test(into(c, s)); if (y === false) return false; if (y === null) r = null; } return r; }; },
+      count_in_collection: v => {
+        const list = collection(get(v, 'collection', get(v, 'input', 'game:scope'))), house = words(get(v, 'buildings', NONE)).filter(Boolean), men = get(v, 'manpower') === 'yes', other = find(v, 'unit') || find(v, 'unit_category') || find(v, 'equipment_ratio'), stock = get(v, 'stockpile');
+        return sized(v, 'size', (c) => { const x = list(c); if (!x || other) return null; const each2 = s => (house.length ? (typeof s === 'number' ? house.reduce((n, b) => n + storeys(stateOf(s), b), 0) : house.reduce((n, b) => n + builtBy(s, b), 0)) : men ? (typeof s === 'string' ? menOf(s) : 0) : stock ? (typeof s === 'string' ? inStock(country(s), stock) : 0) : 1); return x.reduce((n, s) => n + each2(s), 0); });
+      },
+      has_resources_in_collection: v => { const list = collection(get(v, 'collection', 'game:scope')), r = get(v, 'resource', ''); return sized(v, 'amount', (c) => { const x = list(c); return x && statesKnown ? x.reduce((n, s) => n + (typeof s === 'string' ? (get(v, 'extracted') === 'yes' || get(v, 'buildings') === 'yes' ? dugBy(s, r) : resourcesOf(s)[r] || 0) : depositOf(stateOf(s), r).all), 0) : null; }); },
+    });
+    const dugBy = (t, r) => heldBy(t).reduce((n, id) => n + depositOf(stateOf(id), r).all, 0);
+    const ideasWithTraits = (v, fits) => {
+      const traits = words(get(v, 'idea', get(v, 'traits', NONE))), skip = words(get(v, 'ignore', NONE)), people2 = get(v, 'characters') === 'yes', least = number(get(v, 'limit', '0'));
+      return c => minded(c, (x, t) => { const me = self(t); let n = 0; for (const cat of seats.keys()) for (const i of candidates(cat, t)) if ((!people2 || i.role) && !skip.includes(i.id) && !(i.id in x.ideas) && i.traits.some(k => traits.includes(k)) && fits(i, me)) n++; return n > valueOf(least, c); });
+    };
+    // Commands that may stand among conditions: they count something out for the condition behind them.
+    for (const k of ['add_to_temp_array', 'add_to_temp_variable', 'clamp_temp_variable', 'clear_temp_array', 'divide_temp_variable', 'find_highest_in_array', 'find_lowest_in_array', 'get_highest_scored_country_temp', 'get_sorted_scored_countries_temp', 'get_supply_vehicles_temp',
+      'modulo_temp_variable', 'multiply_temp_variable', 'print_variables', 'remove_from_temp_array', 'resize_temp_array', 'round_temp_variable', 'subtract_from_temp_variable']) TRIGGERS[k] = (v) => { const f = effect({ k, op: '=', v }); return (c) => { f(c); return true; }; };
+    // A condition is also asked by whoever only looks. So its dice fall the same way all day long.
+    TRIGGERS.set_temp_variable_to_random = (v) => { const roll = effect({ k: 'set_temp_variable_to_random', op: '=', v }), by = hashOf(JSON.stringify(v)); return (c) => { const { seed } = W; W.seed = (Math.imul(W.day + by, 0x9E3779B1) ^ hashOf(String(c.s))) | 0; try { roll(c); } finally { W.seed = seed; } return true; }; };
+    /* What the game counts by itself, for scripts to read: `num_core_states`, `opinion@GER`. Numbers with an unknown answer are null. */
+    const leading = (c, but) => { const x = here(c); let best = ''; for (const g in x.pop) if (!(but === 'exclude_ruling_party' && g === x.gov) && (!best || x.pop[g] > x.pop[best])) best = g; return best; };
+    const inThousands = (read) => (c, k) => { const n = read(c, k); return n === null || n === undefined ? null : n / 1000; };
+    const recruits = (c) => (statesKnown ? known(c, (x, t) => manpower(t)) : null), inArmy = (c) => (warKnown ? known(c, (x, t) => { let n = 0; for (const id in x.arm) for (const k in x.arm[id].d) n += mightOf(t, k).mp * x.arm[id].d[k]; return n; }) : null);
+    const shipCount = (c) => (warKnown ? known(c, (x, t) => (t === tag ? Object.keys(x.stock).reduce((n, id) => n + ((gearOf(id) || NOTHING).kind === 'nav' ? x.stock[id] : 0), 0) : Math.round(total(shipsOf(t))))) : null);
+    const inCores = (kind) => (c, k) => { const t = toTag(k)(c), me = landlord(c); return statesKnown ? heldBy(t).filter(id => stateOf(id).cores.includes(me)).reduce((n, id) => n + (stateOf(id).b[kind] || 0), 0) : null; };
+    Object.assign(READ, MEASURES, {
+      autonomy_ratio: c => { const x = here(c); return x.lord ? freeNow(x) : -1; }, current_party_ideology_group: c => here(c).gov, highest_party_ideology: c => leading(c), highest_party_popularity: c => (here(c).pop[leading(c)] || 0) / 100,
+      days_until_next_election: c => minded(c, x => (x.elections && x.every ? Math.max(0, (x.voted || W.start) + x.every * 30 - W.day) : -1)), legitimacy: c => { const x = here(c); return x.host ? x.leg || 0 : -1; },
+      manpower_k: inThousands(READ.manpower), max_available_manpower: READ.manpower, max_available_manpower_k: inThousands(READ.manpower), max_manpower: recruits, max_manpower_k: inThousands(recruits), deployed_army_manpower_k: inThousands(inArmy), deployed_total_manpower_k: inThousands(inArmy),
+      num_armies: c => armySize(c), num_divisions: c => armySize(c), num_core_states: c => (statesKnown ? STATE_LISTS.core_state(c).length : null), num_owned_states: c => (statesKnown ? ownedBy(landlord(c)).length : null), num_ships: shipCount,
+      num_deployed_planes: c => (warKnown ? known(c, (x, t) => Math.round(total(wingOf(t)))) : null), faction_leader: c => (W.fac[here(c).fac] || NOTHING).lead || 0, overlord: c => here(c).lord || 0, original_tag: c => homeTag(landlord(c)), capital: c => seatOf(landlord(c)) || 0,
+      country_leader: c => { const l = leaderOf(landlord(c)); return l && l.id ? thing('man', landlord(c), l.id) : 0; }, host: c => here(c).host || 0, fuel_k: c => (fuelKnown ? mine(c, () => tank(tag)[0] * 0.04) : null), max_fuel_k: c => (fuelKnown ? mine(c, () => tank(tag)[3] * 0.04) : null),
+      army_experience: c => minded(c, x => x.xp[0]), navy_experience: c => minded(c, x => x.xp[1]), air_experience: c => minded(c, x => x.xp[2]), casualties: c => known(c, x => x.dead || 0), casualties_k: c => known(c, x => (x.dead || 0) / 1000),
+      num_subjects: c => COUNTRY_LISTS.subject_country(c).length, num_faction_members: c => COUNTRY_LISTS.faction_member(c).length, num_researched_technologies: c => Object.keys(here(c).tech).length, amount_research_slots: c => minded(c, x => x.slots),
+      num_occupied_states: c => (statesKnown ? STATE_LISTS.occupied_state(c).length : null), num_nukes: c => here(c).nuk || 0, num_of_nukes: c => here(c).nuk || 0, political_power_daily: c => minded(c, (x, t) => politicalPower(t).daily),
+      industrial_complex_level: c => READ_AT.building_level(c, 'industrial_complex'), arms_factory_level: c => READ_AT.building_level(c, 'arms_factory'), infrastructure_level: c => READ_AT.building_level(c, 'infrastructure'),
+      compliance: c => (typeof c.s === 'number' ? temper(c.s, 'cmp') : null), resistance: c => (typeof c.s === 'number' ? temper(c.s, 'rst') : null), state_population: c => (stateOf(c.s) ? stateOf(c.s).mp || 0 : null), state_population_k: c => (stateOf(c.s) ? (stateOf(c.s).mp || 0) / 1000 : null),
+      owner: c => landlord(c) || 0, controller: c => (typeof c.s === 'number' ? holder(c.s) || 0 : landlord(c)), id: c => c.s,
+    });
+    Object.assign(READ_AT, {
+      highest_party_ideology: leading, highest_party_popularity: (c, k) => (here(c).pop[leading(c, k)] || 0) / 100, party_popularity_100: (c, k) => here(c).pop[k === 'ruling_party' ? here(c).gov : groupOf(k)] || 0,
+      party_popularity: (c, k) => (here(c).pop[k === 'ruling_party' ? here(c).gov : groupOf(k)] || 0) / 100, opinion: (c, k) => { const o = here(c).op[toTag(k)(c)]; return o ? o.n : 0; },
+      num_equipment: (c, k) => (kinds.has(k) ? mine(c, x => inStock(x, k)) : null), num_equipment_in_armies: (c, k) => mine(c, () => gearInUse(k)), num_equipment_in_armies_k: (c, k) => mine(c, () => gearInUse(k) / 1000),
+      num_target_equipment_in_armies: (c, k) => mine(c, () => gearInUse(k)), num_target_equipment_in_armies_k: (c, k) => mine(c, () => gearInUse(k) / 1000),
+      num_armies_in_state: (c, k) => (warKnown ? postedAt(Number(valueOf(number(k), c))).reduce((n, [t, a]) => n + (t === landlord(c) ? sizeOf(a) : 0), 0) : null),
+      num_ships_with_type: (c, k) => (warKnown ? mine(c, (x, t) => shipsLike(t, k)) : null), num_deployed_planes_with_type: (c, k) => (warKnown ? mine(c, (x, t) => planesLike(t, k)) : null),
+      days_decision_timeout: (c, k) => { const until = mindOf(actor(c)).dec[k]; return until === undefined ? 0 : Math.max(0, until - W.day); }, days_mission_timeout: (c, k) => { const until = mindOf(actor(c)).mis[k]; return until === undefined ? 0 : Math.max(0, until - W.day); },
+      num_of_civilian_factories_in_cores: inCores('industrial_complex'), num_of_military_factories_in_cores: inCores('arms_factory'), num_of_naval_factories_in_cores: inCores('dockyard'),
+      resource_imported: (c, k) => mine(c, x => (x.imp[k] || 0) * PER_TRADE), faction_resource_extracted: (c, k) => (statesKnown ? GATHER.faction_members(c).reduce((n, t) => n + dugBy(t, k), 0) : null),
+      global_resource_extracted: (c, k) => (statesKnown ? everyCountry().reduce((n, t) => n + dugBy(t, k), 0) : null),
+    });
+    const READ_WORLD = { num_days: () => W.day, date: () => W.day, year: () => dateOf(W.day)[0], threat: () => W.threat / 100, difficulty: () => 1 };
 
     // The branches of an `if`: its own, then every else_if and else.
     const armsOf = (v, limit = get(v, 'limit', [])) => [{ limit, body: without(v, 'limit', 'else', 'else_if') },
@@ -958,14 +1351,14 @@
       if (known) return known;
       let f = null, asks = false;
       const { k, v, op } = e;
-      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { f = damaged(e); } asks = !['AND', 'OR', 'NOT', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
+      if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { f = damaged(e); } asks = !['AND', 'OR', 'NOT', 'and', 'or', 'not', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
       else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => builtBy(t, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
       else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => resourcesOf(t)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
       else {
-        const list = isList(v) && listKey(k, ['any_', 'all_']);
+        const list = isList(v) && listKey(k, ['any_', 'all_'], v);
         const to = isList(v) && scopeKey(k);
         if (list) {
-          const inner = conditions(v), any = list[0] === 'any_';
+          const inner = conditions(list[2].length ? without(v, ...list[2]) : v), any = list[0] === 'any_';
           f = (c) => {
             const items = list[1](c);
             if (!items) return null;
@@ -1014,12 +1407,11 @@
     // `ai_will_do`, `ai_chance` and mean times: a base and the changes whose conditions hold.
     function weight(ast, or = 1) {
       if (!isList(ast)) { const n = ast === undefined ? or : number(ast); return c => valueOf(n, c); }
-      const steps = [];
+      const steps = [], more = [];  // more: times in days, months and years, which add up
       let base = null;
       for (const e of ast) {
-        if ((e.k === 'base' || e.k === 'factor' || e.k === 'days') && base === null) base = number(e.v);
-        else if (e.k === 'months') base = Number(e.v) * 30;
-        else if (e.k === 'years') base = Number(e.v) * 365;
+        if ((e.k === 'base' || e.k === 'factor') && base === null && !more.length) base = number(e.v);
+        else if (e.k === 'days' || e.k === 'months' || e.k === 'years') more.push([number(e.v), DAYS_IN[e.k]]);
         else if (e.k === 'factor') { const n = number(e.v); steps.push((w, c) => w * valueOf(n, c)); }
         else if (e.k === 'add') { const n = number(e.v); steps.push((w, c) => w + valueOf(n, c)); }
         else if (e.k === 'modifier' && isList(e.v)) {
@@ -1029,7 +1421,7 @@
           steps.push((w, c) => (when(c) === true ? (w + (plus ? valueOf(a, c) || 0 : 0)) * (by ? valueOf(f, c) ?? 1 : 1) : w));
         }
       }
-      const start = base === null ? or : base;
+      const start = more.length ? c => more.reduce((n, [x, by]) => n + (valueOf(x, c) || 0) * by, 0) : base === null ? or : base;
       return (c) => { let w = valueOf(start, c) || 0; for (const s of steps) w = s(w, c); return w; };
     }
 
@@ -1084,22 +1476,36 @@
       if (idea && idea.gear) renew(t);
       if (idea) idea.end(self(t));
     }
+    const calls = new Map();
+    for (const [name, body] of play.onActions || []) { if (!calls.has(name)) calls.set(name, []); calls.get(name).push(body); }
+    /* What scripts can hear of. A moment in the middle of something bigger, such as a war that is just being declared,
+       waits until that is done: W.later = [[name, to, from, more, temporary variables]] */
+    function soon(name, to, from, more, vars) { if (W.running && calls.has(name)) (W.later || (W.later = [])).push([name, to, from, more, vars]); }
+    function heed() {
+      for (let n = 0; W.later && !settling && n < 50; n++) {
+        const list = W.later;
+        delete W.later;
+        for (const [name, to, from, more, vars] of list) if (name !== 'on_war' && name !== 'on_peace' ? true : Boolean((peek(to) || { wars: NONE }).wars.length) === (name === 'on_war') && exists(to) !== false) onAction(name, to, from, more, vars);
+      }
+    }
     function shiftSupport(c, group, points) {
       const now = c.pop[group] || 0, next = clamp(now + points, 0, 100), rest = 100 - now;
       for (const g of ideologies) if (g !== group && c.pop[g]) c.pop[g] = rest > 0 ? c.pop[g] * (100 - next) / rest : 0;
       if (rest <= 0 && next < 100) { const other = ideologies.find(g => g !== group); if (other) c.pop[other] = 100 - next; }
       c.pop[group] = next;
     }
-    function setRuler(t, group) {
-      const c = country(t);
-      if (c.gov === group) return;
+    function setRuler(t, group, forced = false) {  // forced: by an overlord
+      const c = country(t), old = c.gov;
+      if (old === group) return;
       c.gov = group;
       touch(t);
-      if (W.running && (t === tag || full)) { if (t === tag) note('gov', T('Yönetim değişti: {0}', ideologyName(group))); onAction('on_government_change', t); onAction('on_ruling_party_change', t); }
+      if (W.running && t === tag) note('gov', T('Yönetim değişti: {0}', ideologyName(group)));
+      if (W.running && (t === tag || full || calls.size)) for (const k of forced ? ['on_ruling_party_change_immediate', 'on_ruling_party_change'] : ['on_ruling_party_change_immediate', 'on_government_change', 'on_ruling_party_change']) if (calls.has(k)) { if (settling || forced) soon(k, t, t, undefined, { old_ideology_token: old }); else onAction(k, t, t, undefined, { old_ideology_token: old }); }
       if (isGreat(t) && !c.out && !settling) tell({ k: 'turn', a: t, g: group });
     }
     function war(a, b, silent = false) {
       if (!a || !b || a === b || atWar(a, b)) return;
+      for (const [x, y] of [[a, b], [b, a]]) if (!country(x).wars.length) soon('on_war', x, y);
       country(a).wars.push(b); country(b).wars.push(a);
       country(a).beg[b] = country(b).beg[a] = W.day;
       pacts++;
@@ -1109,7 +1515,7 @@
     const begun = (t, x) => Math.max(country(t).beg[x] ?? (country(t).at0 || W.start), W.start);
     const near = (t) => (watched ? isGreat(t) : t === tag || allied(t, tag));  // news of these is news for the player
     function peace(a, b) {
-      for (const [x, y] of [[a, b], [b, a]]) { const c = peek(x); if (c) { c.wars = c.wars.filter(t => t !== y); delete c.agg[y]; delete c.beg[y]; } }
+      for (const [x, y] of [[a, b], [b, a]]) { const c = peek(x); if (c) { if (c.wars.length === 1 && c.wars[0] === y) soon('on_peace', x, y); c.wars = c.wars.filter(t => t !== y); delete c.agg[y]; delete c.beg[y]; } }
       pacts++;
     }
     function join(t, name, lead) {
@@ -1123,17 +1529,20 @@
     }
     function leave(t) {
       const c = country(t), f = W.fac[c.fac];
-      if (f) { f.in = f.in.filter(x => x !== t); if (!f.in.length) delete W.fac[c.fac]; else if (f.lead === t) f.lead = f.in[0]; }
+      if (f) { f.in = f.in.filter(x => x !== t); if (!f.in.length) delete W.fac[c.fac]; else if (f.lead === t) { f.lead = f.in[0]; soon('on_assume_faction_leadership', f.lead, t); } }
       c.fac = '';
       pacts++;
       if (warKnown) goHome();  // nobody stays with a friend of yesterday
     }
+    function quit(t) { const c = country(t), f = W.fac[c.fac]; if (f) soon('on_leave_faction', t, f.lead); leave(t); }  // of its own will, or thrown out
+    function found(t, name) { join(t, name, t); soon('on_faction_formed', t, t); }
     function giveState(id, t) { const s = writeState(id); if (s && t && (s.owner !== t || s.con)) { if (holder(id) !== t) settleIn(s, id, t); s.owner = t; delete s.con; owned = heldLists = swaps = null; worked = null; moves++; } }
     // A state that a script gives away. Who is at war and has nothing left is gone, and no troops stay behind.
     function cede(id, t) {
-      const old = (stateOf(id) || {}).owner;
-      if (!t || (old === t && holder(id) === t)) return;
+      const old = (stateOf(id) || {}).owner, held = old && holder(id);
+      if (!t || (old === t && held === t)) return;
       giveState(id, t);
+      if (held !== t) soon('on_state_control_changed', t, held, [id]);
       if (!warKnown) return;
       if (old && old !== t && country(old).wars.length && !heldOrOwned(old)) vanish(old, t, T('Haritadan silindi: {0}', countryName(old)));
       goHome();
@@ -1211,10 +1620,10 @@
     const scoped = (value) => (!isList(value) && !isNumber(value) && scopeKey(value)) || number(value);
     // `{ array = x value = y }` or `{ x = y }`
     const listAndValue = (v) => (find(v, 'array') ? [get(v, 'array'), get(v, 'value')] : [(v[0] || {}).k || '', (v[0] || {}).v]);
-    const items = (at, c, write, temp) => { const box = temp || `${at.key}^` in c.t ? c.t : write ? at.write(c) : at.read(c); return box[`${at.key}^`] || (write ? (box[`${at.key}^`] = []) : NONE); };
+    const items = (at, c, write, temp) => { const box = temp || `${at.key}^` in c.t ? c.t : write ? at.write(c) : at.read(c); return box[`${at.key}^`] || (write ? (box[`${at.key}^`] = [...listOf(at, c)]) : listOf(at, c)); };
     const listEffect = (temp, change) => (v) => {
       const [name, value] = isList(v) ? listAndValue(v) : [v], at = place(name || ''), n = value === undefined ? c => c.s : scoped(value), index = isList(v) && find(v, 'index') ? number(get(v, 'index')) : null;
-      return (c) => change(items(at, c, true, temp), valueOf(n, c), index === null ? null : valueOf(index, c));
+      return (c) => { const x = valueOf(n, c); if (value === undefined || (x !== undefined && x !== null)) change(items(at, c, true, temp), x, index === null ? null : valueOf(index, c)); };  // nobody is not put on a list
     };
     const LIST_EFFECTS = {
       add_to: (list, x, i) => { if (i === null) list.push(x); else list.splice(i, 0, x); }, clear: (list) => { list.length = 0; },
@@ -1302,7 +1711,7 @@
       add_political_power: amount((x, n) => { x.pp += n; }), set_political_power: amount((x, n) => { x.pp = n; }),
       add_stability: amount((x, n) => { x.st = clamp(x.st + n, 0, 1); }), set_stability: amount((x, n) => { x.st = n; }),
       add_war_support: amount((x, n) => { x.ws = clamp(x.ws + n, 0, 1); }), set_war_support: amount((x, n) => { x.ws = n; }),
-      add_manpower: amount((x, n) => { x.mp += n; }), add_command_power: amount((x, n) => { x.cp = clamp(x.cp + n, 0, 200); }),
+      add_manpower: amount((x, n) => { x.mp += n; }), add_command_power: amount((x, n, t) => { x.cp = clamp(x.cp + n, 0, mostCommand(t)); }),
       army_experience: amount((x, n) => { x.xp[0] = clamp(x.xp[0] + n, 0, 500); }), navy_experience: amount((x, n) => { x.xp[1] = clamp(x.xp[1] + n, 0, 500); }), air_experience: amount((x, n) => { x.xp[2] = clamp(x.xp[2] + n, 0, 500); }),
       set_army_experience: amount((x, n) => { x.xp[0] = n; }), set_navy_experience: amount((x, n) => { x.xp[1] = n; }), set_air_experience: amount((x, n) => { x.xp[2] = n; }),
       // The game counts fuel in units forty times as small.
@@ -1320,11 +1729,11 @@
       add_research_slot: amount((x, n) => { x.slots += n; }), set_research_slots: amount((x, n) => { x.slots = n; }),
       add_threat: v => { const n = number(v); return (c) => { W.threat = clamp(W.threat + valueOf(n, c), 0, 100); }; },
       add_named_threat: v => EFFECTS.add_threat(get(v, 'threat', '0')),
-      add_ideas: v => { const list = words(v); return (c) => { for (const id of list) addIdea(landlord(c), id); }; },
+      add_ideas: v => { const list = words(v).map(spelled); return (c) => { for (const id of list) addIdea(landlord(c), id(c)); }; },
       add_idea: v => EFFECTS.add_ideas(v), remove_idea: v => EFFECTS.remove_ideas(v),
-      remove_ideas: v => { const list = words(v); return (c) => { for (const id of list) dropIdea(landlord(c), id); }; },
+      remove_ideas: v => { const list = words(v).map(spelled); return (c) => { for (const id of list) dropIdea(landlord(c), id(c)); }; },
       swap_ideas: v => { const a = get(v, 'remove_idea', ''), b = get(v, 'add_idea', ''); return (c) => { const t = landlord(c); if (a) dropIdea(t, a); if (b) addIdea(t, b); }; },
-      add_timed_idea: v => { const id = get(v, 'idea', ''), n = number(get(v, 'days', '0')); return (c) => addIdea(landlord(c), id, valueOf(n, c)); },
+      add_timed_idea: v => { const id = spelled(get(v, 'idea', '')), n = spanOf(v); return c => addIdea(landlord(c), id(c), n(c)); },
       // What another country may dig here: all of it, or the named resources.
       give_resource_rights: v => {
         const to = toTag(get(v, 'receiver', '')), at = who(get(v, 'state', 'THIS')), only = words(get(v, 'resources', []));
@@ -1336,7 +1745,7 @@
       add_legitimacy: amount((x, n) => { x.leg = clamp((x.leg || 0) + n, 0, 100); }), set_legitimacy: amount((x, n) => { x.leg = clamp(n, 0, 100); }),
       add_collaboration: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'value', '0')); return (c) => { const x = t(c), all = here(c).col || NOTHING; if (x) here(c).col = { ...all, [x]: clamp((all[x] || 0) + (valueOf(n, c) || 0), 0, 1) }; }; },
       set_collaboration: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'value', '0')); return (c) => { const x = t(c); if (x) here(c).col = { ...here(c).col, [x]: clamp(valueOf(n, c) || 0, 0, 1) }; }; },
-      modify_timed_idea: v => { const id = get(v, 'idea', ''), n = number(get(v, 'days', '0')); return (c) => { const x = here(c).ideas; if (x[id]) { x[id] += valueOf(n, c); W.due = 0; } }; },
+      modify_timed_idea: v => { const id = get(v, 'idea', ''), n = spanOf(v); return (c) => { const x = here(c).ideas; if (x[id]) { x[id] += n(c); W.due = 0; } }; },
       set_country_flag: v => setFlag(c => here(c).fl, v), clr_country_flag: v => clearFlag(c => here(c).fl, v), modify_country_flag: v => changeFlag(c => here(c).fl, v),
       set_global_flag: v => setFlag(() => W.gf, v), clr_global_flag: v => clearFlag(() => W.gf, v), modify_global_flag: v => changeFlag(() => W.gf, v),
       set_state_flag: v => setFlag(writable, v), clr_state_flag: v => clearFlag(writable, v), modify_state_flag: v => changeFlag(writable, v),
@@ -1350,7 +1759,7 @@
       set_politics: v => (c) => { const t = landlord(c), x = country(t), g = get(v, 'ruling_party'); if (g) setRuler(t, groupOf(g)); const e = get(v, 'elections_allowed'); if (e) x.elections = e === 'yes'; const f = get(v, 'election_frequency'); if (f) x.every = Number(f); const l = get(v, 'last_election'); if (l) x.voted = dayOf(l); },
       set_popularities: v => (c) => { const x = here(c); x.pop = {}; for (const e of v) if (e.k) x.pop[groupOf(e.k)] = Number(e.v) || 0; },
       add_popularity: v => { const g = get(v, 'ideology', ''), n = number(get(v, 'popularity', '0')); const s = scopeKey(g); return (c) => shiftSupport(here(c), s ? here(into(c, s(c))).gov : g === 'ROOT' ? country(c.r).gov : groupOf(g), (valueOf(n, c) || 0) * 100); },
-      hold_election: () => (c) => { const x = here(c); let best = x.gov; for (const g in x.pop) if (x.pop[g] > (x.pop[best] || 0)) best = g; setRuler(landlord(c), best); },
+      hold_election: () => (c) => { const x = here(c); let best = x.gov; for (const g in x.pop) if (x.pop[g] > (x.pop[best] || 0)) best = g; setRuler(landlord(c), best); onAction('on_new_term_election', landlord(c)); },
       set_party_rule: () => nothing,
       create_country_leader: v => (c) => { const x = here(c), ideology = get(v, 'ideology', ''), pic = get(v, 'picture', ''); x.leads[groupOf(ideology)] = { name: text(get(v, 'name', '')) || get(v, 'name', ''), ideology, pic: pic && !/[/\\]|^GFX_/.test(pic) ? `gfx/leaders/${landlord(c)}/${pic}` : pic, traits: words(get(v, 'traits', [])), desc: get(v, 'desc', '') }; touch(landlord(c)); },
       recruit_character: v => (c) => employ(landlord(c), v, false),
@@ -1358,8 +1767,8 @@
       add_country_leader_role: v => (c) => { const id = get(v, 'character', ''), role = get(v, 'country_leader', []); if (get(v, 'promote_leader') !== 'yes') return; here(c).leads[groupOf(get(role, 'ideology', ''))] = leaderFrom(id, role); touch(landlord(c)); },
       retire_country_leader: () => (c) => { const x = here(c); delete x.leads[x.gov]; touch(landlord(c)); }, kill_country_leader: v => EFFECTS.retire_country_leader(v),
       retire_character: v => (c) => { const t = landlord(c), x = here(c); delete x.men[v]; delete x.gen[v]; leads.clear(); for (const g in x.leads) if (x.leads[g].id === v) delete x.leads[g]; for (const id in x.ideas) if ((ideaOf(id) || {}).person === v) dropIdea(t, id); touch(t); },
-      add_country_leader_trait: v => (c) => { const l = leaderOf(landlord(c)), id = isList(v) ? get(v, 'trait', '') : v; if (l) { l.traits = [...(l.traits || []), id]; touch(landlord(c)); } },
-      remove_country_leader_trait: v => (c) => { const l = leaderOf(landlord(c)); if (l) { l.traits = (l.traits || []).filter(t => t !== v); touch(landlord(c)); } },
+      add_country_leader_trait: v => (c) => { const x = here(c), l = isList(v) && find(v, 'ideology') ? x.leads[groupOf(get(v, 'ideology'))] : leaderOf(landlord(c)), id = isList(v) ? get(v, 'trait', '') : v; if (l && !(l.traits || NONE).includes(id)) { l.traits = [...(l.traits || []), id]; touch(landlord(c)); } },
+      remove_country_leader_trait: v => (c) => { const x = here(c), l = isList(v) && find(v, 'ideology') ? x.leads[groupOf(get(v, 'ideology'))] : leaderOf(landlord(c)), id = isList(v) ? get(v, 'trait', '') : v; if (l) { l.traits = (l.traits || []).filter(t => t !== id); touch(landlord(c)); } },
       set_country_leader_ideology: v => (c) => { const l = leaderOf(landlord(c)); if (l) l.ideology = v; },
       set_cosmetic_tag: v => (c) => { here(c).cos = v; }, drop_cosmetic_tag: () => (c) => { here(c).cos = ''; },
       set_capital: v => (c) => { here(c).cap = Number(isList(v) ? get(v, 'state', '0') : v); pacts++; }, capital: v => EFFECTS.set_capital(v),
@@ -1398,7 +1807,7 @@
       set_garrison_strength: v => { const n = number(v); return (c) => { const s = writeState(c.s); if (s) s.gar = clamp(valueOf(n, c) || 0, 0, 1); }; },
       add_resistance_target: v => { const n = number(isList(v) ? get(v, 'amount', '0') : v); return (c) => { const s = writeState(c.s); if (s) { s.sm = [...(s.sm || NONE), [[['resistance_target', (valueOf(n, c) || 0) / 100]], untilOf(v, c), ...(isList(v) && find(v, 'id') ? [get(v, 'id')] : [])]]; changed(s); } }; },
       remove_resistance_target: v => (c) => { const s = writeState(c.s); if (s && s.sm) { s.sm = s.sm.filter(m => m[2] === undefined || m[2] !== (isList(v) ? get(v, 'id', '') : v)); changed(s); } },
-      add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); factories.clear(); },
+      add_offsite_building: v => (c) => { const x = here(c), type = get(v, 'type', ''); x.offs[type] = (x.offs[type] || 0) + Number(get(v, 'level', '1')); respent(landlord(c)); },
       add_extra_state_shared_building_slots: v => { const n = number(v); return (c) => { const s = writeState(typeof c.s === 'number' ? c.s : ownedBy(c.s)[0]); if (s) { s.slots += valueOf(n, c) || 0; works++; } }; },
       set_state_category: v => (c) => { const s = writeState(c.s); if (!s) return; if (kindKnown(v)) { s.slots += slotsOfKind(v) - slotsOfKind(s.cat); s.cat = v; changed(s); } else problem(T('Bilinmeyen eyalet kategorisi: {0}', v)); },
       set_state_name: v => (c) => { const s = writeState(c.s); if (s) s.label = text(isList(v) ? '' : v) || (isList(v) ? s.label : v); },
@@ -1418,24 +1827,37 @@
       add_victory_points: v => (c) => { const s = writeState(c.s), n = Number(get(v, 'value', '0')); if (s) { s.vp = Math.max(0, (s.vp || 0) + n); moves++; } }, buildings: v => (c) => { if (!stateOf(c.s)) return; for (const e of v) if (!isList(e.v)) setLevel(c.s, e.k, valueOf(number(e.v), c) || 0); else for (const x of e.v) if (!isList(x.v)) setLevel(c.s, x.k, valueOf(number(x.v), c) || 0, e.k); },
       transfer_state: v => { const id = who(v); return c => cede(id(c), landlord(c)); },
       transfer_state_to: v => { const t = toTag(v); return c => cede(c.s, t(c)); }, set_state_owner_to: v => EFFECTS.transfer_state_to(v), set_state_controller_to: v => EFFECTS.controller(v),
-      set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return c => setHolder(id(c), landlord(c)); },
+      set_state_owner: v => EFFECTS.transfer_state(v), set_state_controller: v => { const id = who(v); return (c) => { const at = id(c), old = stateOf(at) && holder(at); if (setHolder(at, landlord(c))) onAction('on_state_control_changed', landlord(c), old, [at]); }; },
       declare_war_on: v => { const t = toTag(get(v, 'target', '')); return c => startWar(landlord(c), t(c)); },
       white_peace: v => { const t = toTag(isList(v) ? get(v, 'tag', '') : v); return c => { if (atWar(landlord(c), t(c))) whitePeace(landlord(c), t(c)); }; },
-      create_wargoal: v => { const t = toTag(get(v, 'target', '')); return (c) => { here(c).v[`wargoal@${t(c)}`] = 1; }; },
-      remove_wargoal: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { delete here(c).v[`wargoal@${t(c)}`]; }; },
+      create_wargoal: v => {
+        const t = toTag(get(v, 'target', '')), what = get(v, 'type', ''), n = number(get(v, 'expire', '0')), states = isList(get(v, 'generator')) ? words(get(v, 'generator')).map(who) : NONE;
+        return (c) => { const days = valueOf(n, c) || 0; giveReason(landlord(c), t(c), what, states.map(s => s(c)).filter(id => stateOf(id)), days > 0 ? W.day + days : 0); };
+      },
+      remove_wargoal: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v), what = isList(v) ? get(v, 'type', '') : ''; return c => dropReason(landlord(c), t(c), what && what !== 'all' ? what : undefined); },
       annex_country: v => { const t = toTag(get(v, 'target', '')); return (c) => { const by = landlord(c), x = t(c); if (x && rivalOf(x) === by) reunite(by, x); else annex(by, x); }; },
-      puppet: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), by = landlord(c); if (!x || x === by) return; for (const w of [...country(x).wars]) if (w === by || allied(by, w)) peace(x, w); if (country(x).fac && country(x).fac !== country(by).fac) leave(x); setLord(x, by, 'autonomy_puppet'); goHome(); looseEnds(); onAction('on_puppet', x, by); }; },
-      set_autonomy: v => { const t = toTag(get(v, 'target', '')), a = get(v, 'autonomy_state', get(v, 'autonomous_state', '')); return (c) => { if (t(c)) setLord(t(c), a === 'autonomy_free' ? '' : landlord(c), a); }; },
-      end_puppet: v => { const t = toTag(v); return (c) => { if (t(c)) setLord(t(c), ''); }; },
-      release: v => { const t = toTag(v); return (c) => { const n = t(c); if (!n) return; const x = country(n); x.gone = 0; x.born = 1; for (const id of [...ownedBy(landlord(c))]) if (stateOf(id).cores.includes(n) && !stateOf(id).cores.includes(landlord(c))) giveState(id, n); note('map', T('Bağımsız oldu: {0}', countryName(n))); if (warKnown) goHome(); }; },
-      release_puppet: v => { const go = EFFECTS.release(v), sub = EFFECTS.puppet(v); return (c) => { go(c); sub(c); }; },
-      create_faction: v => { const name = isList(v) ? get(v, 'name', '') : v; return c => join(landlord(c), text(name, c) || name, landlord(c)); },
+      puppet: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return (c) => { const x = t(c), by = landlord(c); if (!x || x === by) return; for (const w of [...country(x).wars]) if (w === by || allied(by, w)) peace(x, w); if (country(x).fac && country(x).fac !== country(by).fac) leave(x); subdue(x, by, 'autonomy_puppet'); goHome(); looseEnds(); heed(); }; },
+      set_autonomy: v => { const t = toTag(get(v, 'target', '')), a = get(v, 'autonomy_state', get(v, 'autonomous_state', '')); const ends = get(v, 'end_wars', 'yes') !== 'no', n = find(v, 'freedom_level') ? number(get(v, 'freedom_level')) : null;
+        return (c) => {
+          const x = t(c), by = landlord(c), free = a === 'autonomy_free';
+          if (!x || x === by) return;
+          if (ends && !free) for (const w of [...country(x).wars]) if (w === by || allied(by, w)) peace(x, w);
+          subdue(x, free ? '' : by, a);
+          if (n && !free) country(x).free = clamp(valueOf(n, c) || 0, 0, 1);
+          if (ends && !free) { goHome(); looseEnds(); }
+          heed();
+        };
+      },
+      end_puppet: v => { const t = toTag(v); return (c) => { if (t(c)) setLord(t(c), ''); heed(); }; },
+      release: (v, bound) => { const t = toTag(v); return (c) => { const n = t(c); if (!n || n === landlord(c)) return; const x = country(n); x.gone = 0; x.born = 1; touch(n); for (const id of [...ownedBy(landlord(c))]) if (stateOf(id).cores.includes(n) && !stateOf(id).cores.includes(landlord(c))) giveState(id, n); note('map', T('Bağımsız oldu: {0}', countryName(n))); if (warKnown) goHome(); if (bound !== true) onAction('on_release_as_free', n, landlord(c)); }; },
+      release_puppet: v => { const t = toTag(v), go = EFFECTS.release(v, true), sub = EFFECTS.puppet(v); return (c) => { go(c); sub(c); if (t(c)) onAction('on_release_as_puppet', t(c), landlord(c)); }; },
+      create_faction: v => { const name = isList(v) ? get(v, 'name', '') : v; return (c) => { found(landlord(c), text(name, c) || name); heed(); }; },
       create_faction_from_template: v => EFFECTS.create_faction(isList(v) ? get(v, 'name', get(v, 'template', '')) : v),
-      add_to_faction: v => { const t = toTag(v); return (c) => { const x = here(c); if (!x.fac) join(landlord(c), T('{0} İttifakı', countryName(landlord(c)))); join(t(c), x.fac); }; },
-      remove_from_faction: v => { const t = toTag(v); return c => leave(t(c)); }, leave_faction: () => c => leave(landlord(c)),
-      dismantle_faction: () => (c) => { const f = W.fac[here(c).fac]; if (f) for (const t of [...f.in]) leave(t); },
+      add_to_faction: v => { const t = toTag(v); return (c) => { const x = here(c), n = t(c); if (!n) return; if (!x.fac) found(landlord(c), T('{0} İttifakı', countryName(landlord(c)))); if (country(n).fac === x.fac) return; join(n, x.fac); soon('on_offer_join_faction', W.fac[x.fac].lead, n); heed(); }; },
+      remove_from_faction: v => { const t = toTag(v); return (c) => { if (t(c)) quit(t(c)); heed(); }; }, leave_faction: () => (c) => { quit(landlord(c)); heed(); },
+      dismantle_faction: () => (c) => { const f = W.fac[here(c).fac]; if (f) for (const t of [...f.in]) quit(t); heed(); },
       start_civil_war: v => (c) => breakAway(landlord(c), v, c),
-      release_autonomy: v => { const t = get(v, 'target', ''), go = EFFECTS.release(t), sub = EFFECTS.set_autonomy([{ k: 'target', op: '=', v: t }, { k: 'autonomy_state', op: '=', v: get(v, 'autonomy_state', 'autonomy_puppet') }]); return (c) => { go(c); sub(c); }; },
+      release_autonomy: v => { const t = get(v, 'target', ''), go = EFFECTS.release(t, true), who2 = toTag(t), sub = EFFECTS.set_autonomy([{ k: 'target', op: '=', v: t }, { k: 'autonomy_state', op: '=', v: get(v, 'autonomy_state', 'autonomy_puppet') }, ...v.filter(e => ['freedom_level', 'end_wars'].includes(e.k))]); return (c) => { go(c); sub(c); if (who2(c)) onAction('on_release_as_puppet', who2(c), landlord(c)); }; },
       set_rule: v => (c) => { const x = here(c); x.rul = { ...x.rul }; for (const e of v) if (e.k && e.k !== 'desc') x.rul[e.k] = e.v === 'yes'; },
       clear_rule: v => (c) => { const x = here(c); for (const id of isList(v) ? v.map(e => e.k || e.v) : [v]) if (x.rul) delete x.rul[id]; },
       set_truce: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'days', '180')); return (c) => { const x = t(c); if (x) here(c).v[`truce@${x}`] = W.day + (valueOf(n, c) || 0); }; },
@@ -1443,13 +1865,13 @@
       add_relation_modifier: v => { const t = toTag(get(v, 'target', '')), m = get(v, 'modifier', ''); return (c) => { const x = here(c); (x.rel || (x.rel = {}))[`${t(c)}|${m}`] = 1; }; },
       remove_relation_modifier: v => { const t = toTag(get(v, 'target', '')), m = get(v, 'modifier', ''); return (c) => { const { rel } = here(c); if (rel) delete rel[`${t(c)}|${m}`]; }; },
       add_to_tech_sharing_group: v => (c) => { const x = here(c); x.grp = [...new Set([...(x.grp || NONE), v])]; }, remove_from_tech_sharing_group: v => (c) => { const x = here(c); x.grp = (x.grp || NONE).filter(g => g !== v); },
-      set_faction_leader: () => (c) => { const f = W.fac[here(c).fac]; if (f) { f.lead = landlord(c); pacts++; } },
+      set_faction_leader: () => (c) => { const f = W.fac[here(c).fac], t = landlord(c); if (f && f.lead !== t) { const old = f.lead; f.lead = t; pacts++; onAction('on_assume_faction_leadership', t, old); } },
       set_faction_name: v => (c) => { const old = here(c).fac, name = text(v) || v; if (!old || old === name || W.fac[name]) return; W.fac[name] = W.fac[old]; delete W.fac[old]; for (const t of W.fac[name].in) country(t).fac = name; pacts++; },
       set_political_party: v => (c) => { here(c).pop[groupOf(get(v, 'ideology', ''))] = Number(get(v, 'popularity', '0')) || 0; },
       set_fuel: amount((x, n) => { if (fuelKnown && x === country(tag)) { const fu = tank(tag, 0.5); fu[0] = clamp(n / 40, 0, fu[3]); } }),
       launch_nuke: v => { const id = number(get(v, 'state', '0')); return (c) => { const at = valueOf(id, c); if (at && stateOf(at)) { const x = here(c); if (get(v, 'use_nuke') === 'yes') x.nuk = Math.max(0, (x.nuk || 0) - 1); atomBomb(landlord(c), at); } }; },
       add_nuclear_bombs: amount((x, n) => { x.nuk = Math.max(0, (x.nuk || 0) + n); }), set_nuclear_bombs: amount((x, n) => { x.nuk = Math.max(0, n); }),
-      remove_targeted_decision: v => { const t = toTag(get(v, 'target', '')); return c => endDecision(`${get(v, 'decision', '')}@${t(c)}`, false, actor(c)); },
+      remove_targeted_decision: v => { const t = who(get(v, 'target', '')); return c => endDecision(`${get(v, 'decision', '')}@${t(c)}`, false, actor(c)); },
       set_capital_state: v => EFFECTS.set_capital(v),
       set_building_level: v => { const type = get(v, 'type', ''), n = number(get(v, 'level', '0')); return (c) => {
         const id = siteOf(v, c), s = id === null ? null : stateOf(id);
@@ -1457,12 +1879,12 @@
       }; },
       ...Object.fromEntries([['compliance', 'cmp'], ['resistance', 'rst']].flatMap(([k, at]) => [['add', 1], ['set', 0]].map(([how, more]) => [`${how}_${k}`, (v) => { const n = number(v); return (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) s[at] = clamp((more ? s[at] || 0 : 0) + (valueOf(n, c) || 0), 0, 100); }; }]))),
       set_demilitarized_zone: v => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) { if (v === 'no') delete s.dmz; else s.dmz = 1; } },
-      give_guarantee: v => { const t = toTag(v); return (c) => { here(c).v[`guarantee@${t(c)}`] = 1; }; },
+      give_guarantee: v => { const t = toTag(v); return (c) => { const x = t(c); if (!x) return; here(c).v[`guarantee@${x}`] = 1; onAction('on_guarantee', landlord(c), x); }; },
       // Of the plans for the computer only one counts here: whether it attacks a country on land.
       add_ai_strategy: v => { const t = toTag(get(v, 'id', get(v, 'tag', ''))), front = get(v, 'type', '') === 'front_control', order = get(v, 'execute_order', ''); return (c) => { const x = front && order ? t(c) : ''; if (!x) return; if (order === 'no') here(c).post[x] = 'hold'; else delete here(c).post[x]; }; },
       diplomatic_relation: v => {
         const t = toTag(get(v, 'country', '')), what = { non_aggression_pact: 'pact', guarantee: 'guarantee' }[get(v, 'relation', '')], on = get(v, 'active', 'yes') !== 'no';
-        return (c) => { const x = t(c); if (!what || !x) return; if (on) here(c).v[`${what}@${x}`] = 1; else { delete here(c).v[`${what}@${x}`]; if (what === 'pact') delete country(x).v[`pact@${landlord(c)}`]; } pacts++; };
+        return (c) => { const x = t(c); if (!what || !x) return; if (on) { here(c).v[`${what}@${x}`] = 1; if (what === 'guarantee') onAction('on_guarantee', landlord(c), x); } else { delete here(c).v[`${what}@${x}`]; if (what === 'pact') delete country(x).v[`pact@${landlord(c)}`]; } pacts++; };
       },
       add_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const n = Number(get(parse(play.opinions[id] || ''), 'value', '0')); return (c) => { const o = here(c).op, x = t(c); const r = o[x] || (o[x] = { n: 0, by: [] }); r.n += n; r.by.push(id); }; },
       remove_opinion_modifier: v => { const t = toTag(get(v, 'target', '')), id = get(v, 'modifier', ''); const n = Number(get(parse(play.opinions[id] || ''), 'value', '0')); return (c) => { const r = here(c).op[t(c)]; if (r && r.by.includes(id)) { r.n -= n; r.by.splice(r.by.indexOf(id), 1); } }; },
@@ -1471,6 +1893,7 @@
       unlock_national_focus: v => (c) => { const t = landlord(c), f = (t === tag || full) && groveOf(t).byId.get(v); if (f) { ownMind(t).open[f.id] = 1; frontiers.delete(t); } },
       uncomplete_national_focus: v => (c) => {
         const t = landlord(c), { done } = country(t), m = mindOf(t), first = isList(v) ? get(v, 'focus', '') : v, { byId } = groveOf(t), todo = [byId.get(first)].filter(Boolean);
+        if (first in done && isList(v) && get(v, 'refund_political_power') === 'yes' && byId.has(first)) country(t).pp += byId.get(first).cost * 7;
         delete done[first];
         // With the children goes what has none of its parents left.
         while (todo.length && isList(v) && get(v, 'uncomplete_children') === 'yes') for (const f of todo.pop().children) if (done[f.id] && !parentsDone(f, done, m)) { delete done[f.id]; todo.push(f); }
@@ -1484,7 +1907,7 @@
       inherit_technology: v => { const t = toTag(v); return (c) => { const x = t(c); if (x) { Object.assign(here(c).tech, country(x).tech); touchTech(landlord(c)); } }; },
       unit_leader_event: v => fireLater(v), set_occupation_law_where_available: v => effect({ k: 'set_occupation_law', op: '=', v }),
       activate_decision: v => c => takeDecision(v, true, actor(c)), remove_decision: v => c => endDecision(v, false, actor(c)), activate_mission: v => c => startMission(v, actor(c)),
-      remove_mission: v => c => { delete ownMind(actor(c)).mis[v]; touch(actor(c)); }, activate_targeted_decision: v => c => { const t = toTag(get(v, 'target', '')); takeDecision(`${get(v, 'decision', '')}@${t(c)}`, true, actor(c)); },
+      remove_mission: v => c => { delete ownMind(actor(c)).mis[v]; touch(actor(c)); }, activate_targeted_decision: v => c => { const t = who(get(v, 'target', '')); takeDecision(`${get(v, 'decision', '')}@${t(c)}`, true, actor(c)); },
       unlock_decision: () => nothing, activate_decision_category: () => nothing, unlock_decision_category: () => nothing,
       add_days_remove: v => c => { const id = get(v, 'decision', ''), { dec } = mindOf(actor(c)); if (dec[id]) dec[id] += Number(get(v, 'days', '0')); },
       add_days_mission_timeout: v => c => { const id = get(v, 'mission', ''), { mis } = mindOf(actor(c)); if (mis[id]) mis[id] += Number(get(v, 'days', '0')); },
@@ -1499,7 +1922,8 @@
       }; },
       force_update_dynamic_modifier: () => (c) => { touch(landlord(c)); unsum(); },
       remove_dynamic_modifier: v => (c) => {
-        const id = isList(v) ? get(v, 'modifier', '') : v, s = typeof c.s === 'number' ? writeState(c.s) : null;
+        const id = isList(v) ? get(v, 'modifier', '') : v, s = typeof c.s === 'number' ? writeState(c.s) : null, about = s && isList(v) && find(v, 'scope') ? toTag(get(v, 'scope'))(c) : '';
+        if (about && ((s.only || NOTHING)[id] || about) !== about) return;
         if (!s) { delete here(c).dyn[id]; touch(landlord(c)); } else if (s.dyn && id in s.dyn) { s.dyn = { ...s.dyn }; delete s.dyn[id]; if (s.only) { s.only = { ...s.only }; delete s.only[id]; } changed(s); }
       },
       save_event_target_as: v => (c) => { (c.o.tg || (c.o.tg = {}))[v] = c.s; }, save_global_event_target_as: v => (c) => { W.tgt[v] = c.s; }, clear_global_event_target: v => () => { delete W.tgt[v]; },
@@ -1523,6 +1947,306 @@
     for (const k of ['set', 'add_to', 'subtract_from', 'multiply', 'divide', 'modulo']) EFFECTS[`${k}_variable`] = setVariable(VARIABLE[k], false);
     for (const [k, change] of Object.entries(LIST_EFFECTS)) { EFFECTS[`${k}_array`] = listEffect(false, change); EFFECTS[`${k}_temp_array`] = listEffect(true, change); }
 
+    /* ----- more commands */
+    // A time in any of its units: { days = 10 months = 2 }
+    const DAYS_IN = { hours: 1 / 24, days: 1, weeks: 7, months: 30, years: 365 };
+    const spanOf = (v, usual = 0) => { const list = (isList(v) ? v : NONE).filter(e => DAYS_IN[e.k]).map(e => [number(e.v), DAYS_IN[e.k]]); return list.length ? c => list.reduce((n, [x, by]) => n + (valueOf(x, c) || 0) * by, 0) : () => usual; };
+    const putInto = (name, temp, end = '') => { const at = place(name); return (c, x) => { (temp ? c.t : at.write(c))[at.key + end] = x; }; };
+    const drawn = (v) => {
+      const lo = number(get(v, 'min', '0')), hi = number(get(v, 'max', '1')), whole = get(v, 'integer') === 'yes', twice = get(v, 'distribution') === 'binomial';
+      return (c) => { const a = valueOf(lo, c) || 0, b = valueOf(hi, c) ?? 1, x = a + (twice ? (random() + random()) / 2 : random()) * (b - a); return whole ? Math.floor(x) : x; };
+    };
+    const drawInto = (temp) => (v) => { const roll = drawn(isList(v) ? v : NONE), put = putInto(isList(v) ? get(v, 'var', '') : v, temp); return (c) => { put(c, roll(c)); }; };
+    const farthest = (sign) => (v) => {
+      const at = place(get(v, 'array', '')), value = get(v, 'value', 'v'), index = get(v, 'index', 'i');
+      return (c) => { const list = items(at, c); let best = -1; for (let i = 0; i < list.length; i++) if (best < 0 || (Number(list[i]) || 0) * sign > (Number(list[best]) || 0) * sign) best = i; c.t[value] = best < 0 ? 0 : list[best]; c.t[index] = Math.max(0, best); };
+    };
+    /* The files that rank countries: { id: [{ who: the countries looked at, root, fits: conditions, score }] }. FROM is the one that is looked at. */
+    const scorerOf = once((id) => {
+      const body = (play.scorers || NOTHING)[id];
+      if (body === undefined) return null;
+      return get(parse(body), 'targets', NONE).filter(e => isList(e.v)).map(e => ({ who: wantedIn(e.v), root: conditions(get(e.v, 'target_root_trigger', NONE)), fits: conditions(get(e.v, 'target_trigger', NONE)), score: weight(get(e.v, 'score', NONE), 0) }));
+    });
+    function ranked(id, c) {
+      const list = scorerOf(id), out = new Map(), me = landlord(c);
+      if (!list) { problem(T('Böyle bir puanlama yok: {0}', id)); return []; }
+      for (const g of list) {
+        if (g.root(self(me)) === false) continue;
+        for (const t of g.who ? g.who(self(me)) : everyCountry()) { const x = new Ctx(me, me, t, null); if (t !== me && g.fits(x) !== false) out.set(t, (out.get(t) || 0) + (g.score(x) || 0)); }
+      }
+      return [...out].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    }
+    // Whom a decision or a scorer is about: `targets = { ... }` or `target_array = GER.core_states`. Null: it does not say.
+    function wantedIn(ast) {
+      const named = find(ast, 'targets') ? words(get(ast, 'targets')).filter(x => x !== '').map(scoped) : null, list = find(ast, 'target_array') ? place(get(ast, 'target_array')) : null;
+      if (!named && !list) return null;
+      return (c) => { const out = new Set(); for (const x of named || NONE) { const s = valueOf(x, c); if (s) out.add(s); } for (const x of list ? items(list, c) : NONE) out.add(x); return [...out].filter(x => typeof x === 'number' || typeof x === 'string'); };
+    }
+    // Who follows when the leader of a party is gone: the next of its people who could.
+    function nextLeader(t, group, gone) {
+      const c = country(t);
+      delete c.leads[group];
+      for (const id of Object.keys(c.men)) {
+        if (!c.men[id] || id === gone || personOf(t, id).ex) continue;
+        const role = all(parse(play.characters[id] || ''), 'country_leader').find(r => groupOf(get(r.v, 'ideology', '')) === group);
+        if (role) { c.leads[group] = leaderFrom(id, role.v); break; }
+      }
+      touch(t);
+    }
+    const deposed = (v, out) => (c) => {
+      const t = landlord(c), group = isList(v) || v === 'yes' || !v ? country(t).gov : groupOf(v), l = country(t).leads[group];
+      if (l && l.id && out) { delete country(t).men[l.id]; }
+      if (l && l.id) writePerson(t, l.id).ex = 1;
+      nextLeader(t, group, l && l.id);
+    };
+    const leadsOf = (v, c) => { const x = here(c), g = isList(v) && find(v, 'ideology') ? groupOf(get(v, 'ideology')) : x.gov; return [x, g, x.leads[g]]; };
+    const relead = (v, key, read) => (c) => { const [x, g, l] = leadsOf(v, c); if (l) { x.leads[g] = { ...l, [key]: read(isList(v) ? get(v, key === 'pic' ? 'portrait' : key, '') : v) }; touch(landlord(c)); } };
+    const said = (x) => text(x) || x;
+    const swapTraits = (v) => (c) => { const p = partOf(c.s, 'man'), [x, g, l] = leadsOf(v, c); if (p) { takeTrait(c.s.slice(4, 7), p, get(v, 'remove', '')); giveTrait(c.s.slice(4, 7), p, get(v, 'add', '')); } else if (l) { x.leads[g] = { ...l, traits: [...(l.traits || NONE).filter(k => k !== get(v, 'remove')), get(v, 'add', '')].filter(Boolean) }; touch(landlord(c)); } };
+    // Somebody goes over to another country, with everything they are there.
+    function moveMan(from, id, to) {
+      if (!to || from === to) return;
+      const a = country(from), b = country(to);
+      for (const i of rolesOf(a, id)) dropIdea(from, i.id);
+      b.men[id] = 1; delete a.men[id];
+      if (a.chr && a.chr[id]) { (b.chr || (b.chr = {}))[id] = a.chr[id]; delete a.chr[id]; }
+      if (a.gen[id]) { b.gen[id] = { ...a.gen[id], at: '' }; delete a.gen[id]; leads.clear(); }
+      for (const k in a.roles) if (a.roles[k] && a.roles[k][0] === id) { b.roles[k] = a.roles[k]; delete a.roles[k]; }
+      for (const g in a.leads) if (a.leads[g].id === id) nextLeader(from, g, id);
+      held.clear(); touch(from); touch(to);
+    }
+    // More freedom for a dependency: who has enough of it for the next step takes it.
+    function freer(t, n) {
+      const c = country(t);
+      if (!c.lord) return;
+      c.free = clamp(freeNow(c) + n, 0, 1);
+      const [next, at] = nextFreedom(c), lord = c.lord;
+      if (c.free + 1e-9 < at) return;
+      const now = c.free;
+      setLord(t, at >= 1 || next === 'autonomy_free' ? '' : lord, next);
+      if (c.lord) c.free = now;
+      note('map', c.lord ? T('{0} daha özgür: {1}', countryName(t), text(next) || next) : T('Bağımsız oldu: {0}', countryName(t)));
+      heed();
+    }
+    // A dependency from now on: its overlord sees to it that the same people rule.
+    function subdue(t, lord, aut) {
+      const fresh = lord && country(t).lord !== lord;
+      setLord(t, lord, aut);
+      if (fresh && country(lord).gov && country(t).gov !== country(lord).gov) setRuler(t, country(lord).gov, true);
+    }
+    // Which reason for war: the kind, the states it is about, until when it holds.
+    function giveReason(t, x, type = '', states = NONE, until = 0) {
+      const c = country(t);
+      if (!x || x === t) return;
+      const had = c.v[`wargoal@${x}`];
+      c.v[`wargoal@${x}`] = 1;
+      // A plain reason, of no kind and without an end, is written down only beside another one.
+      const all = (c.wg || NOTHING)[x] || (had ? [{ t: '', g: [], u: 0 }] : NONE), old = all.find(g => g.t === type), list = all.filter(g => g !== old);
+      if (old) until = old.u && until ? Math.max(old.u, until) : 0;  // the longer one counts
+      if (type || until || states.length || list.length) { c.wg = { ...c.wg, [x]: [...list, { t: type, g: [...new Set([...(old ? old.g : NONE), ...states])], u: until }] }; if (until) W.due = Math.min(W.due, until); }
+      onAction('on_generate_wargoal', t, x);
+    }
+    function dropReason(t, x, type) {  // type undefined: all of them
+      const c = country(t), left = type !== undefined ? ((c.wg || NOTHING)[x] || NONE).filter(g => g.t !== type) : NONE;
+      if (c.wg) { c.wg = { ...c.wg, [x]: left }; if (!left.length) delete c.wg[x]; if (!Object.keys(c.wg).length) delete c.wg; }
+      if (!left.length) delete c.v[`wargoal@${x}`];
+    }
+    // Comes into a war that goes on already, at the side of a friend.
+    function enterWar(t, ally, foe, single) {
+      const list = single || !ally ? [foe] : [...new Set([foe, ...country(ally).wars])];
+      for (const x of list.filter(Boolean)) {
+        if (x === t || atWar(t, x) || !ownedBy(x).length) continue;
+        war(t, x); country(t).agg[x] = 1;
+        if (warKnown) for (const y of [t, x]) { country(y).at0 = W.day; if (y !== tag) raise(y); else muster(); }
+        onAction('on_war_relation_added', t, x);
+      }
+      heed();
+    }
+    const shareIn = (v, key, c) => clamp(valueOf(number(get(v, `${key}_ratio`, get(v, 'size', '0'))), c) || 0, 0, 1);
+    function handArmy(from, to, part) {
+      if (!warKnown || part <= 0) return;
+      if (from !== tag) raise(from); else muster();
+      let owed = 0;
+      for (const id of Object.keys(country(from).arm)) {
+        owed += sizeOf(country(from).arm[id]) * part;
+        const n = Math.floor(owed + 0.5), a = country(from).arm[id];
+        if (!n) continue;
+        owed -= n;
+        const { o, h } = a, d = split(from, id, n);
+        strike(from, d);
+        for (const k in d) if (!country(to).tpl[k]) country(to).tpl[k] = country(from).tpl[k];
+        if (to === tag) for (const k in d) country(tag).div[k] = (country(tag).div[k] || 0) + d[k];
+        const at = Number(id), home = holder(at) === to || friends(to, holder(at)) ? at : chief(to);
+        if (home) post(to, home, d, o, h);
+      }
+    }
+    // Ships and planes: those in stock one by one, the counted ones as a share.
+    function handFleet(from, to, part, k) {
+      if (part <= 0) return;
+      const a = country(from), b = country(to), sea = k === 'navy', old = sea ? navyOf(from) : wingOf(from), whole = sea ? navyOf(to) : wingOf(to);
+      if (from === tag || to === tag) for (const id of from === tag ? Object.keys(a.stock) : NONE) { const g = gearOf(id); if (g && (sea ? g.kind === 'nav' : isPlane(g.base || id))) { const n = takeStock(a, id, Math.round(a.stock[id] * part)); if (n && to === tag) putStock(b, id, n); } }
+      const own = from === tag ? a[k] : old;
+      if (own) a[k] = own.map(n => round2(n * (1 - part)));
+      if (to !== tag) b[k] = whole.map((n, i) => round2(n + old[i] * part)); else if (from !== tag) b[k] = (b[k] || [0, 0, 0]).map((n, i) => round2(n + old[i] * part));
+      fewer();
+    }
+    /* Border wars: W.bw = [{ a, d: { s: state, t: who holds it, w, l, c: events, m: combat modifier }, on: day, least, keep }] */
+    const borderSide = (v, c) => { const s = who(get(v, 'state', '0'))(c), h = stateOf(s) ? holder(s) : '', lord = h && get(v, 'overlord_fights') !== 'no' ? country(h).lord : ''; return { s, t: lord || h, w: get(v, 'on_win', ''), l: get(v, 'on_lose', ''), c: get(v, 'on_cancel', ''), m: Number(get(v, 'modifier', '0')) || 0 }; };
+    const strengthAt = (x) => { const own = (id) => (postedAt(id).filter(([t]) => t === x.t || friends(t, x.t)).reduce((n, [t, a]) => n + Object.keys(a.d).reduce((m, k) => m + mightOf(t, k).a * a.d[k], 0) * a.o, 0)); return (1 + own(x.s) + (nearTo.get(x.s) || NONE).reduce((n, id) => n + own(id) * 0.4, 0)) * Math.max(0.1, 1 + x.m); };
+    const sameBorder = (b, a, d) => (b.a.s === a && b.d.s === d) || (b.a.s === d && b.d.s === a);
+    function endBorderWar(b, how) {  // how: 'a' the attacker wins, 'd' the defender, '' it is called off
+      W.bw = W.bw.filter(x => x !== b);
+      const run = (x, id) => { if (id) fire({ id, to: x.t, from: x === b.a ? b.d.t : b.a.t }); };
+      if (!how) { run(b.a, b.a.c); run(b.d, b.d.c); return; }
+      const win = b[how], lose = b[how === 'a' ? 'd' : 'a'];
+      note(near(win.t) || near(lose.t) ? 'war' : 'world', T('Sınır çatışmasını kazandı: {0}', countryName(win.t)));
+      if (b.keep) cede(lose.s, win.t);
+      run(win, win.w); run(lose, lose.l);
+      onAction('on_border_war_lost', lose.s, win.s);
+    }
+    function borderWarDay() {
+      for (const b of [...W.bw]) {
+        if (atWar(b.a.t, b.d.t) || !stateOf(b.a.s) || !stateOf(b.d.s) || holder(b.a.s) === holder(b.d.s)) { endBorderWar(b, ''); continue; }
+        if (W.day - b.on < b.least) continue;
+        const a = strengthAt(b.a), d = strengthAt(b.d) * 1.15;
+        if (luck() < 0.25) endBorderWar(b, luck() < a / (a + d) ? 'a' : 'd');
+      }
+    }
+    const borderNamed = (v) => { const at = (k) => { const x = get(v, k); return who(isList(x) ? get(x, 'state', '0') : x || '0'); }, a = at('attacker'), d = at('defender'); return c => (W.bw || NONE).find(b => sameBorder(b, a(c), d(c))); };
+    // A person made by a script: they are kept with the country, what they serve as as text.
+    function makeMan(t, v) {
+      const id = get(v, 'token_base', '') || `made_${W.day}_${(W.made = (W.made || 0) + 1)}`, name = get(v, 'name', ''), x = country(t);
+      x.men[id] = 1;
+      writePerson(t, id).n = said(name) || personName(id);
+      for (const e of all(v, 'advisor')) { const token = `${id}_${get(e.v, 'idea_token', get(e.v, 'slot', ''))}`; x.roles[token] = [id, e.v.filter(y => y.k !== 'idea_token').map(source).join(' ')]; }
+      for (const e of all(v, 'country_leader')) x.leads[groupOf(get(e.v, 'ideology', ''))] = { ...leaderFrom(id, e.v), name: writePerson(t, id).n };
+      for (const role of Object.keys(ROLES)) for (const e of all(v, role)) x.gen[id] = { ...commander(ROLES[role], e.v), n: writePerson(t, id).n };
+      held.clear(); leads.clear(); touch(t);
+    }
+    function newDynamic(from) {
+      const root = homeTag(from);
+      for (let n = 1; n < 100; n++) {
+        const t = `D${String(n).padStart(2, '0')}`;
+        if (nations.has(t) || peek(t)) continue;
+        enroll(t, from);
+        const old = country(from), copy = (x) => JSON.parse(JSON.stringify(x));
+        W.c[t] = { ...blank(t), was: root, born: 1, gov: old.gov, pop: { ...old.pop }, tech: { ...old.tech }, tpl: copy(old.tpl), leads: copy(old.leads), cap: 0, wing: [0, 0, 0], navy: [0, 0, 0] };
+        for (const id in old.ideas) if ((ideaOf(id) || NOTHING).law) W.c[t].ideas[id] = 0;
+        return t;
+      }
+      return '';
+    }
+    const skillPoint = (k) => (v) => { const n = number(v); return toPerson(NONE, (t, id, c) => { const p = writePerson(t, id); p.sk = { ...p.sk, [k]: (p.sk ? p.sk[k] || 0 : 0) + (valueOf(n, c) || 0) }; leads.clear(); }); };
+    const trucks = (v) => get(v, 'type') === 'train' ? 'train_equipment' : 'motorized_equipment';
+    // Strikes the divisions in a place: organization and strength go down.
+    function wound(c, v) {
+      const at = find(v, 'state') ? [who(get(v, 'state'))(c)] : find(v, 'province') ? [stateWith(get(v, 'province'))] : find(v, 'region') ? ((play.places || NOTHING).region || NOTHING)[valueOf(number(get(v, 'region')), c)] || NONE : typeof c.s === 'number' ? [c.s] : heldBy(landlord(c));
+      const both = valueOf(number(get(v, 'damage', '0')), c) || 0, org = find(v, 'org_damage') ? valueOf(number(get(v, 'org_damage')), c) || 0 : both, str = find(v, 'str_damage') ? valueOf(number(get(v, 'str_damage')), c) || 0 : both, fits = conditions(get(v, 'limit', NONE)), name = get(v, 'template');
+      if (!warKnown || get(v, 'army') === 'no') return;
+      for (const id of at) for (const [t, a] of [...postedAt(id)]) {
+        if (fits(into(c, t)) === false || (name && !a.d[name])) continue;
+        const part = name ? a.d[name] / Math.max(1, sizeOf(a)) : 1;
+        a.o = round2(clamp(a.o - org * part, 0, 1)); a.h = round2(clamp(a.h - str * part, 0.05, 1));
+      }
+    }
+    Object.assign(EFFECTS, {
+      set_variable_to_random: drawInto(false), set_temp_variable_to_random: drawInto(true), randomize_temp_variable: drawInto(true), randomize_variable: drawInto(false), modulo_temp_variable: setVariable(VARIABLE.modulo, true),
+      find_highest_in_array: farthest(1), find_lowest_in_array: farthest(-1), clear_global_event_targets: () => () => { W.tgt = {}; },
+      ...Object.fromEntries([['', false], ['_temp', true]].flatMap(([end, temp]) => [
+        [`get_highest_scored_country${end}`, (v) => { const id = get(v, 'scorer', ''), put = putInto(get(v, 'var', 'highest_scored_country'), temp); return (c) => { const best = ranked(id, c)[0]; put(c, best ? best[0] : 0); }; }],
+        [`get_sorted_scored_countries${end}`, (v) => { const id = get(v, 'scorer', ''), a = putInto(get(v, 'array', 'sorted_country_list'), temp, '^'), b = putInto(get(v, 'scores', 'country_list_scores'), temp, '^'); return (c) => { const list = ranked(id, c); a(c, list.map(x => x[0])); b(c, list.map(x => x[1])); }; }],
+        [`get_supply_vehicles${end}`, (v) => { const put = putInto(get(v, 'var', ''), temp); return (c) => { put(c, get(v, 'need') === 'yes' ? 0 : inStock(here(c), trucks(v))); }; }],
+      ])),
+      every_collection_element: v => { const from = get(v, 'input', get(v, 'collection', 'game:scope')), list = collection(from), when = conditions(get(v, 'limit', NONE)), run = effects(without(v, 'input', 'collection', 'limit', 'tooltip')); return (c) => { for (const s of list(c) || NONE) { const x = into(c, s); if (when(x) !== false) run(x); } }; },
+      party_leader: v => { const when = conditions(get(v, 'limit', NONE)), run = effects(without(v, 'limit', 'tooltip')); return (c) => { const t = landlord(c), x = country(t); for (const g in x.leads) { const { id } = x.leads[g]; if (!id) continue; const y = into(c, thing('man', t, id)); if (when(y) !== false) { run(y); return; } } }; },
+      // leaders
+      kill_ideology_leader: v => deposed(v, false), retire_ideology_leader: v => deposed(v, true), retire_country_leader: () => deposed('yes', true), kill_country_leader: () => deposed('yes', true),
+      set_country_leader_name: v => relead(v, 'name', said), set_country_leader_description: v => relead(v, 'desc', said), set_country_leader_portrait: v => relead(v, 'pic', x => x), swap_country_leader_traits: swapTraits, swap_ruler_traits: swapTraits,
+      set_portraits: v => toPerson(v, (t, id) => { const set = get(v, 'civilian', get(v, 'army', NONE)), pic = get(set, 'large', ''), x = country(t); for (const g in x.leads) if (x.leads[g].id === id && pic) x.leads[g] = { ...x.leads[g], pic }; touch(t); }),
+      remove_country_leader_role: v => toPerson(v, (t, id) => { const x = country(t), g = groupOf(get(v, 'ideology', '')); writePerson(t, id).ex = 1; for (const k of Object.keys(x.leads)) if (x.leads[k].id === id && (!g || k === g)) nextLeader(t, k, id); }),
+      set_nationality: v => { const to = tagUnder(v, 'target_country'); return toPerson(isList(v) ? v : NONE, (t, id, c) => moveMan(t, id, to(c))); },
+      set_can_be_fired_in_advisor_role: v => toPerson(v, (t, id) => { const x = country(t); for (const i of rolesOf(x, id, get(v, 'slot', ''))) x.firm = { ...x.firm, [i.id]: get(v, 'value') === 'no' ? 1 : 0 }; }),
+      promote_leader: () => toPerson(NONE, (t, id) => { const g = country(t).gen[id]; if (g && g.k === 'land') { g.m = 1; leads.clear(); } }), demote_leader: () => toPerson(NONE, (t, id) => { const g = country(t).gen[id]; if (g) { g.m = 0; if (g.at === '*' && g.k === 'land') g.at = ''; leads.clear(); } }),
+      remove_unit_leader: v => (c) => { const p = partOf(c.s, 'man'), t = landlord(c); delete country(t).gen[p || v]; leads.clear(); }, remove_unit_leader_role: v => toPerson(isList(v) ? v : NONE, (t, id) => { delete country(t).gen[id]; leads.clear(); }),
+      set_leader_name: v => toPerson(NONE, (t, id) => { writePerson(t, id).n = said(v); const g = country(t).gen[id]; if (g) g.n = said(v); }), set_leader_description: () => nothing, set_leader_portrait: () => nothing,
+      ...Object.fromEntries(['attack', 'defense', 'planning', 'logistics', 'maneuver', 'coordination'].map(k => [`add_${k}`, skillPoint(k)])), add_max_trait: skillPoint('traits'),
+      generate_character: v => c => makeMan(landlord(c), v),
+      // countries
+      add_cic: amount((x, n) => { x.cic = Math.max(0, round2((x.cic || 0) + n)); }), remove_ideas_with_trait: v => (c) => { const t = landlord(c); for (const id of Object.keys(country(t).ideas)) if (((ideaOf(id) || NOTHING).traits || NONE).includes(v)) dropIdea(t, id); },
+      add_autonomy_ratio: v => { const n = amountIn2(v); return c => freer(landlord(c), n(c)); }, add_autonomy_score: v => { const n = amountIn2(v); return c => freer(landlord(c), n(c) / FREEDOM_POINTS); },
+      add_contested_owner: v => contest(v, true), remove_contested_owner: v => contest(v, false),
+      add_to_war: v => { const [ally, foe] = ['targeted_alliance', 'enemy'].map(k => toTag(get(v, k, ''))); return c => enterWar(landlord(c), ally(c), foe(c), get(v, 'single_target_only') === 'yes'); },
+      start_peace_conference: v => { const t = tagUnder(v, 'tag'), part = number(get(v, 'score_factor', '1')); return (c) => {
+        const me = landlord(c), x = t(c);
+        if (!atWar(me, x) || W.deal) return;
+        if (valueOf(part, c) === 0) { whitePeace(me, x); return; }
+        const lose = [x, ...Object.keys(W.c).filter(y => W.c[y].lord === x && atWar(y, me))], win = [me, ...Object.keys(W.c).filter(y => y !== me && !country(y).out && allied(me, y) && atWar(y, x))];
+        country(x).out = 1; pacts++;
+        conference(win, lose);
+      }; },
+      become_exiled_in: v => { const t = tagUnder(v, 'target'), n = isList(v) && find(v, 'legitimacy') ? number(get(v, 'legitimacy')) : null; return (c) => { const x = here(c); x.host = t(c) || ''; if (n !== null) x.leg = clamp(valueOf(n, c) || 0, 0, 100); if (x.host) onAction('on_government_exiled', landlord(c), x.host); }; },
+      end_exile: () => (c) => { const x = here(c), { host } = x; if (host) { delete x.host; onAction('on_exile_government_reinstated', landlord(c), host); } },
+      create_dynamic_country: v => { const a = tagUnder(v, 'copy_tag', 'original_tag'), run = effects(without(v, 'original_tag', 'copy_tag')); return (c) => { const t = a(c) && newDynamic(a(c)); if (t) run(into(c, t)); }; },
+      release_on_controlled: v => { const t = tagUnder(v, 'target'); return c => releaseOn(landlord(c), t(c), true); }, release_puppet_on_controlled: v => { const t = tagUnder(v, 'target'); return c => releaseOn(landlord(c), t(c), true); },
+      give_market_access: v => { const t = toTag(v); return (c) => { const x = t(c); if (x) { here(c).v[`market@${x}`] = 1; country(x).v[`market@${landlord(c)}`] = 1; } }; },
+      send_equipment_fraction: v => { const t = toTag(get(v, 'target', '')), n = number(get(v, 'value', '0')); return (c) => { const x = here(c), to = t(c), part = clamp(valueOf(n, c) || 0, 0, 1); if (to) for (const id of Object.keys(x.stock)) { const some = takeStock(x, id, Math.floor(x.stock[id] * part)); if (some) putStock(country(to), id, some); } }; },
+      set_equipment_fraction: v => { const n = number(v); return (c) => { const x = here(c); for (const id of Object.keys(x.stock)) x.stock[id] = Math.max(0, Math.round(x.stock[id] * (valueOf(n, c) ?? 1))); }; },
+      reduce_focus_completion_cost: v => { const n = number(get(v, 'cost', '0')), list = all(v, 'focus').flatMap(e => words(e.v)); return (c) => { const t = landlord(c), m = ownMind(t); m.cut = { ...m.cut }; for (const id of list) m.cut[id] = (m.cut[id] || 0) + (valueOf(n, c) || 0); if (m.focus && m.cut[m.focus.id]) m.focus.need = daysFor(groveOf(t).byId.get(m.focus.id) || { cost: 0, days: m.focus.need, id: '' }, t); }; },
+      remove_decision_on_cooldown: v => c => { delete ownMind(actor(c)).wait[v]; }, set_grand_doctrine: v => learnDoctrine(v), set_sub_doctrine: v => learnDoctrine(isList(v) ? get(v, 'sub_doctrine', '') : v), unlock_subunit: v => (c) => { const x = here(c); x.units = { ...x.units, [v]: 1 }; }, unlock_tactic: v => (c) => { const x = here(c); x.tac = { ...x.tac, [v]: 1 }; }, add_tactic: v => EFFECTS.unlock_tactic(v),
+      // armies and fleets
+      teleport_armies: v => { const to = find(v, 'to_state') ? who(get(v, 'to_state')) : find(v, 'to_province') ? () => stateWith(get(v, 'to_province')) : null, list = find(v, 'to_state_array') ? place(get(v, 'to_state_array')) : null, fits = conditions(get(v, 'limit', NONE)); return (c) => {
+        if (!warKnown || typeof c.s !== 'number') return;
+        for (const [t] of [...postedAt(c.s)]) { if (fits(into(c, t)) === false) continue; const from = list ? items(list, c) : NONE, at = to ? to(c) : from.length ? from[Math.floor(random() * from.length)] : chief(t), a = country(t).arm[c.s]; if (!at || at === c.s || !a) continue; dropStack(t, c.s); post(t, at, a.d, a.o, a.h, a.g); }
+        goHome();
+      }; },
+      transfer_navy: v => { const t = tagUnder(v, 'target'); return (c) => { const x = t(c); if (x) handFleet(landlord(c), x, 1, 'navy'); }; },
+      transfer_ship: v => { const t = toTag(get(v, 'target', '')), kind = get(v, 'type', ''); return (c) => { const x = here(c), to = t(c); if (!to) return; const id = Object.keys(x.stock).find(k => { const g = gearOf(k); return g && g.kind === 'nav' && x.stock[k] > 0 && (isA(k, kind) || shipKind(g.base || k) === kind); }); if (id) { takeStock(x, id, 1); putStock(country(to), id, 1); } else sail2(landlord(c), to, kind); fewer(); }; },
+      create_ship: v => { const id = get(v, 'type', ''), n = number(get(v, 'amount', '1')), name = get(v, 'equipment_variant', ''); return (c) => { const x = here(c), some = Math.max(1, Math.round(valueOf(n, c) || 1)), own = `${id}#${name}`; if (landlord(c) === tag) putStock(x, x.own[own] ? own : id, some); else { const t = landlord(c), k = Math.min(3, shipSort(id)) - 1; x.navy = navyOf(t).map((y, i) => round2(y + (i === k ? some * SHIP_SIZE[k] : 0))); } fewer(); }; },
+      destroy_ships: v => { const kind = get(v, 'type', ''), n = get(v, 'count', '1'); return (c) => { const x = here(c); let left = n === 'all' ? Infinity : valueOf(number(n), c) || 0; for (const id of Object.keys(x.stock)) { const g = gearOf(id); if (left > 0 && g && g.kind === 'nav' && (isA(id, kind) || shipKind(g.base || id) === kind)) left -= takeStock(x, id, Math.min(left, x.stock[id])); } if (left > 0 && landlord(c) !== tag) { const k = Math.min(3, shipSort(kind)) - 1; x.navy = navyOf(landlord(c)).map((y, i) => (i === k ? Math.max(0, round2(y - left * SHIP_SIZE[k])) : y)); } fewer(); }; },
+      transfer_units_fraction: v => { const t = toTag(get(v, 'target', '')); return (c) => {
+        const from = landlord(c), to = t(c);
+        if (!to || to === from) return;
+        handArmy(from, to, shareIn(v, 'army', c)); handFleet(from, to, shareIn(v, 'navy', c), 'navy'); handFleet(from, to, shareIn(v, 'air', c), 'wing');
+        const part = shareIn(v, 'stockpile', c), x = country(from);
+        for (const id of Object.keys(x.stock)) { const g = gearOf(id); if (g && g.kind !== 'nav' && !isPlane(g.base || id)) { const some = takeStock(x, id, Math.floor(x.stock[id] * part)); if (some) putStock(country(to), id, some); } }
+      }; },
+      damage_units: v => c => wound(c, v), supply_units: () => nothing,
+      add_units_to_division_template: v => (c) => { const x = here(c), name = get(v, 'template_name', ''), old = x.tpl[name]; if (!old) { problem(T('Tümen şablonu bulunamadı: {0}', name)); return; } const more = (list, from) => { const out = { ...from }; for (const e of list) if (e.k) out[e.k] = (out[e.k] || 0) + 1; return out; }; x.tpl[name] = { ...old, r: more(get(v, 'regiments', NONE), old.r), s: more([...get(v, 'support', NONE), ...get(v, 'regimental_support', NONE)], old.s) }; mights.clear(); },
+      start_border_war: v => (c) => { const a = borderSide(get(v, 'attacker', NONE), c), d = borderSide(get(v, 'defender', NONE), c); if (!a.t || !d.t || a.t === d.t || atWar(a.t, d.t)) return; W.bw = [...(W.bw || NONE).filter(b => !sameBorder(b, a.s, d.s)), { a, d, on: W.day, least: Number(get(v, 'minimum_duration_in_days', '14')) || 14, keep: get(v, 'change_state_after_war') !== 'no' }]; note(near(a.t) || near(d.t) ? 'war' : 'world', T('Sınır çatışması: {0} - {1}', countryName(a.t), countryName(d.t))); },
+      cancel_border_war: v => { const to = borderNamed(v); return (c) => { const b = to(c); if (b) endBorderWar(b, ''); }; }, finalize_border_war: v => { const to = borderNamed(v); return (c) => { const b = to(c), won = (k) => { const x = get(v, k); return (isList(x) && get(x, 'win') === 'yes') || get(v, `${k}_win`) === 'yes'; }; if (b) endBorderWar(b, won('attacker') ? 'a' : won('defender') ? 'd' : ''); }; },
+      // states
+      ...Object.fromEntries([['force_enable_resistance', 1], ['force_disable_resistance', -1]].map(([k, sign]) => [k, v => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (!s) return; if (isList(v) && get(v, 'clear') === 'yes') delete s.rsf; else s.rsf = sign; if (sign < 0 && s.rsf) s.rst = 0; }])),
+      start_resistance: () => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) { if (s.rsf === -1) delete s.rsf; s.rst = Math.max(s.rst || 0, 10); } }, cancel_resistance: () => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) s.rst = 0; },
+      set_province_controller: v => (c) => { const id = stateWith(isList(v) ? get(v, 'id', '') : v), t = landlord(c); if (id && t && provincesOf(stateOf(id)).length < 2) setHolder(id, t); else met.add('effect set_province_controller'); },
+      set_state_province_controller: v => { const t = toTag(get(v, 'controller', '')), fits = conditions(get(v, 'limit', NONE)); return (c) => { if (typeof c.s === 'number' && t(c) && fits(into(c, holder(c.s))) !== false) setHolder(c.s, t(c)); }; },
+      set_game_rule: v => () => { W.gr = { ...W.gr, [get(v, 'rule', '')]: get(v, 'option', '') }; },
+    });
+    const amountIn2 = (v) => { const n = number(isList(v) ? get(v, 'value', '0') : v); return c => valueOf(n, c) || 0; };
+    const FREEDOM_POINTS = 1000;  // an estimate: how many points of autonomy lead from no freedom to all of it
+    const contest = (v, on) => { const to = who(v); return (c) => { const x = to(c), [id, t] = typeof c.s === 'number' ? [c.s, x] : [x, landlord(c)], s = typeof id === 'number' ? writeState(id) : null; if (s && typeof t === 'string') s.cto = [...(s.cto || NONE).filter(k => k !== t), ...(on ? [t] : NONE)]; }; };
+    const learnDoctrine = (v) => (c) => { const x = here(c); x.tech[v] = 1; touchTech(landlord(c)); };
+    // A counted ship changes hands where the fleets are only numbers.
+    const sail2 = (from, to, kind) => { const k = Math.min(3, shipSort(kind)) - 1, a = country(from), b = country(to), n = Math.min(SHIP_SIZE[k], navyOf(from)[k]); if (!(n > 0)) return; a.navy = (from === tag && a.navy ? a.navy : navyOf(from)).map((x, i) => (i === k ? Math.max(0, round2(x - n)) : x)); b.navy = (to === tag ? b.navy || [0, 0, 0] : navyOf(to)).map((x, i) => (i === k ? round2(x + n) : x)); };
+    // Free, as a dependency, on all that the country owns or holds of it.
+    function releaseOn(by, n, held2) {
+      if (!n || n === by) return;
+      const x = country(n), mine2 = [...new Set([...ownedBy(by), ...(held2 ? heldBy(by) : NONE)])];
+      x.gone = 0; x.born = 1; touch(n);
+      for (const id of mine2) { const s = stateOf(id); if (s.cores.includes(n) && !s.cores.includes(by)) giveState(id, n); }
+      if (!ownedBy(n).length) return;
+      note('map', T('{0}, {1} ülkesinin kuklası oldu', countryName(n), countryName(by)));
+      subdue(n, by, 'autonomy_puppet');
+      if (warKnown) { goHome(); looseEnds(); }
+      heed();
+      onAction('on_release_as_puppet', n, by);
+    }
+
+    Object.assign(EFFECTS, {
+      // Whoever has a licence may build the model without knowing how.
+      create_production_license: v => { const t = toTag(get(v, 'target', '')), what = get(get(v, 'equipment', NONE), 'type', ''); return (c) => { const x = peek(t(c)) || (t(c) && country(t(c))); if (x && what) { x.lic = { ...x.lic, [what]: landlord(c) }; onOffer = null; } }; },
+      create_import: v => { const from = toTag(get(v, 'exporter', get(v, 'target', ''))), kind = get(v, 'resource', ''), n = number(get(v, 'factories', get(v, 'amount', '1'))), per = find(v, 'factories') ? 1 : PER_TRADE; return (c) => { const x = here(c); if (from(c) && kind) x.imp = { ...x.imp, [kind]: (x.imp[kind] || 0) + Math.max(1, Math.round((valueOf(n, c) || 0) / per)) }; riches.clear(); }; },
+    });
+
     const effectCache = new Map();
     function effect(e) {
       const known = effectCache.get(e);
@@ -1532,10 +2256,10 @@
       if (EFFECTS[k] && !(isList(v) && (k === 'owner' || k === 'controller'))) try { f = EFFECTS[k](v, e); } catch (_) { f = damaged(e); }
       else if (SILENT.has(k)) f = nothing;
       else {
-        const list = isList(v) && listKey(k, ['every_', 'random_']);
+        const list = isList(v) && listKey(k, ['every_', 'random_', 'global_every_'], v);
         const to = isList(v) && scopeKey(k);
         if (list) {
-          const when = conditions(get(v, 'limit', [])), run = effects(without(v, 'limit', 'prioritize', 'tooltip', 'random_select_amount', 'include_invisible')), one = list[0] === 'random_';
+          const when = conditions(get(v, 'limit', [])), run = effects(without(v, 'limit', 'prioritize', 'tooltip', 'random_select_amount', 'include_invisible', ...list[2])), one = list[0] === 'random_';
           const count = Number(get(v, 'random_select_amount', '1'));
           f = (c) => {
             let items = (list[1](c) || []).map(s => into(c, s)).filter(x => when(x) !== false);
@@ -2111,6 +2835,15 @@
       is_corps_commander: v => yesNo(v, ofPerson((t, id) => { const g = country(t).gen[id]; return Boolean(g) && g.k === 'land' && !g.m; })), is_field_marshal: v => yesNo(v, ofPerson((t, id) => { const g = country(t).gen[id]; return Boolean(g) && g.k === 'land' && g.m > 0; })),
       is_navy_leader: v => yesNo(v, ofPerson((t, id) => (country(t).gen[id] || NOTHING).k === 'sea')), is_army_leader: v => yesNo(v, ofPerson((t, id) => (country(t).gen[id] || NOTHING).k === 'land')), is_unit_leader: v => yesNo(v, ofPerson((t, id) => Boolean(country(t).gen[id]))),
       ...Object.fromEntries([['political_advisor'], ['theorist'], ['army_chief'], ['navy_chief'], ['air_chief'], ['high_command']].map(([k]) => [`is_${k}`, v => yesNo(v, servesAs(k))])),
+      has_id: v => ofPerson((t, id) => id === v), can_be_country_leader: v => (v === 'yes' || v === 'no' ? yesNo(v, ofPerson((t, id) => leadsFor(t, id).length > 0)) : c => leadsFor(landlord(c), v).length > 0),
+      has_ideology: v => ofPerson((t, id) => leadsFor(t, id).includes(v)), has_ideology_group: v => ofPerson((t, id) => leadsFor(t, id).some(g => groupOf(g) === v)),
+      has_advisor_role: v => ofPerson((t, id) => postsOf(id).some(i => i.cat === v)), is_character_slot: v => TRIGGERS.has_advisor_role(v), is_hired_as_advisor: v => TRIGGERS.is_advisor(v),
+      advisor_can_be_fired: v => { const slot = isList(v) ? get(v, 'slot', '') : '', r = ofPerson((t, id) => { const list = postsOf(id).filter(i => !slot || i.cat === slot); return list.length > 0 && list.every(i => i.removal >= 0 && !i.stays && !(country(t).firm || NOTHING)[i.id]); }); return v === 'no' ? yesNo(v, r) : r; },
+      has_unit_leader: v => c => minded(c, x => Boolean(x.gen[v]) || (Boolean(x.men[v]) && [...all(manAst(v), 'corps_commander'), ...all(manAst(v), 'field_marshal'), ...all(manAst(v), 'navy_leader')].length > 0)),
+      is_female: v => yesNo(v, c => (partOf(c.s, 'man') ? ofPerson((t, id) => get(manAst(id), 'gender') === 'female' || get(manAst(id), 'female') === 'yes')(c) : false)),
+      has_completed_goal: v => TRIGGERS.has_completed_faction_goal(v), has_license: v => { const from = isList(v) && find(v, 'from') ? toTag(get(v, 'from')) : null, kind = isList(v) ? get(v, 'archetype', get(v, 'equipment', '')) : ''; return c => minded(c, x => Object.keys(x.lic || NOTHING).some(id => (!from || x.lic[id] === from(c)) && (!kind || isKind(id, isList(kind) ? get(kind, 'type', '') : kind)))); },
+      has_any_license: v => yesNo(v, c => minded(c, x => Object.keys(x.lic || NOTHING).length > 0)), is_licensing_to: v => { const t = toTag(isList(v) ? get(v, 'target', '') : v); return c => Object.values((peek(t(c)) || NOTHING).lic || NOTHING).includes(landlord(c)); },
+      is_licensing_any_to: v => TRIGGERS.is_licensing_to(v),
       is_advisor: v => yesNo(v, ofPerson((t, id) => postsOf(id).some(i => i.id in country(t).ideas))), skill: (v, op) => check(op, ofPerson((t, id) => (country(t).gen[id] || { s: 0 }).s), v), has_skill_level: (v, op) => check(op, ofPerson((t, id) => (country(t).gen[id] || { s: 0 }).s), v),
       has_intelligence_agency: v => yesNo(v, c => Boolean((here(c).spy || NOTHING).d)), agency_upgrade_number: (v, op) => check(op, c => Object.values((here(c).spy || NOTHING).up || NOTHING).reduce((n, x) => n + x, 0), v), has_done_agency_upgrade: v => c => upgradeLevel(landlord(c), v) >= upgradeTop(v),
       has_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && (f.g || NOTHING)[v]); }, has_completed_faction_goal: v => c => { const f = pactOf(landlord(c)); return Boolean(f && ((f.g || NOTHING)[v] || NOTHING).ok); },
@@ -2120,6 +2853,9 @@
       faction_influence_rank: (v, op) => check(op, c => { const f = pactOf(landlord(c)), inf = (f || NOTHING).inf || NOTHING; return f ? 1 + f.in.filter(t => (inf[t] || 0) > (inf[landlord(c)] || 0)).length : 0; }, v),
       faction_influence_score: (v, op) => check(op, c => ((pactOf(landlord(c)) || NOTHING).inf || NOTHING)[landlord(c)] || 0, v), faction_power_projection: (v, op) => check(op, c => (pactOf(landlord(c)) || NOTHING).pow || 0, v), has_active_rule: v => c => Object.values((pactOf(landlord(c)) || NOTHING).r || NOTHING).includes(v),
     });
+    const manAst = (id) => parse(play.characters[id] || '');
+    // The ideologies that somebody can lead the country with.
+    const leadsFor = (t, id) => [...all(manAst(id), 'country_leader').map(e => get(e.v, 'ideology', '')), ...Object.values(country(t).leads).filter(l => l.id === id && l.ideology).map(l => l.ideology)];
     const amountOf = (v) => number(isList(v) ? get(v, 'value', '0') : v), amountIn = (n, c) => valueOf(n, c) || 0;
     const toFaction = (act) => (c) => { const f = pactOf(landlord(c)); if (f) act(f, c); else problem(T('Ülke bir ittifakta değil.')); };
     const learnField = (v, act) => { const n = number(get(v, 'level', get(v, 'experience', '1'))), spec = get(v, 'specialization', ''); return toPerson(v, (t, id, c) => { for (const k of fieldsOf(spec)) act(t, id, k, amountIn(n, c)); }); };
@@ -2199,7 +2935,7 @@
       e = {
         id, type: ev.type, title: ev.title || '', desc: ev.desc || '', picture: ev.picture || '', once: Boolean(ev.fireOnlyOnce),
         when: conditions(get(ast, 'trigger', [])), now: effects(get(ast, 'immediate', [])), after: effects(get(ast, 'after', [])),
-        hidden: get(ast, 'hidden') === 'yes', major: get(ast, 'major') === 'yes', super: SUPER.test(`${id} ${ev.picture || ''} ${ev.titleKey || ''}`),
+        hidden: get(ast, 'hidden') === 'yes', major: get(ast, 'major') === 'yes', toSender: get(ast, 'fire_for_sender') !== 'no', seenBy: find(ast, 'show_major') ? conditions(get(ast, 'show_major', [])) : null, super: SUPER.test(`${id} ${ev.picture || ''} ${ev.titleKey || ''}`),
         titles: all(ast, 'title'), descs: all(ast, 'desc'),
         mean: ev.isTriggeredOnly ? null : weight(get(ast, 'mean_time_to_happen', undefined), 1),
         options: (ev.options || []).map((o) => {
@@ -2259,7 +2995,9 @@
       nested(() => {
         e.now(c);
         if (e.hidden || !e.options.length) return;
-        const all = e.major && e.type === 'news_event';
+        // Great news go to every country: `show_major` says which, and `fire_for_sender = no` leaves out whoever sent it.
+        const all = e.major && e.type === 'news_event' && (to === tag || !e.seenBy || e.seenBy(new Ctx(tag, tag, to)) !== false);
+        if (to === tag && e.major && !e.toSender) return;
         if (e.super && (watched || (W.ai && (all || to === tag))) && firstToday(id)) tell({ k: 'mod', a: to, title: titleOf(e, c), text: plain(fill(variant(e.descs, e.desc, c), c)), pic: e.picture });
         if (to === tag || all) {
           if (watched) { const i = answer(e, c); if (!e.super) note('news', titleOf(e, c), { t: to }); if (i >= 0) e.options[i].run(c); e.after(c); }
@@ -2300,16 +3038,18 @@
     const focuses = list.map((f, n) => compiled(`focus:${f.id}`, () => {
       const i = from + n;
       const extra = parse((f.extra || []).join('\n'));
+      const jointly = f.kind === 'joint_focus' && find(extra, 'joint_trigger'), part = (k) => effects(get(extra, k, []));
       const allow = find(extra, 'allow_branch'), select = find(extra, 'select_effect'), skip = find(extra, 'bypass_effect');
       const item = {
         i, id: f.id, title: f.title || f.id, cost: Number(f.cost), days: Math.max(1, Math.floor(Number(f.cost ?? 10) * FOCUS_DAYS + 1e-6)),
         groups: (f.groups || []).map(g => [...g]), mutually: f.mutually || [],
         ready: (f.available || '').trim() ? conditions(parse(f.available)) : yes,
-        bypass: (f.bypass || '').trim() ? conditions(parse(f.bypass)) : null, autoBypass: get(extra, 'enable_automatic_bypass') !== 'no',
+        bypass: (f.bypass || '').trim() ? conditions(parse(f.bypass)) : null, anyway: get(extra, 'bypass_if_unavailable') === 'yes', exiled: get(extra, 'available_if_capitulated') === 'yes', stays: get(extra, 'cancelable') === 'no', autoBypass: get(extra, 'enable_automatic_bypass') !== 'no',
         allow: allow ? conditions(allow.v) : null,
         ai: (f.ai || '').trim() ? weight(parse(f.ai), 1) : weight(f.aiWillDo === undefined || f.aiWillDo === '' ? undefined : String(f.aiWillDo), 1),
         reward: effects(parse(f.reward)), select: select ? effects(select.v) : nothing, skipped: skip ? effects(skip.v) : nothing,
         children: [], cancels: get(extra, 'cancel_if_invalid') !== 'no', goesOn: get(extra, 'continue_if_invalid') === 'yes', source: f, extra,
+        ...(jointly ? { jointly: conditions(jointly.v), origin: part('completion_reward_joint_originator'), member: part('completion_reward_joint_member') } : {}),
       };
       if (!byId.has(f.id)) byId.set(f.id, item);
       return item;
@@ -2412,6 +3152,8 @@
     const parentsDone = (f, done, m) => f.parents.every(g => g.some(p => done[p.id])) || Boolean(m.open[f.id]);
     const excluded = (f, done) => f.rivals.some(r => done[r.id]);
 
+    const barred = (f, t) => !f.exiled && Boolean(country(t).out);  // who has surrendered chooses only what allows it
+    const skips = (f, c, t) => f.bypass(c) === true && (f.anyway || (!barred(f, t) && (f.ready === yes || f.ready(c) !== false)));
     // done, bypassed, active, open, unsure (a condition cannot be known), blocked, locked, excluded, hidden
     function status(f, c = self()) {
       const { done } = country(c.s), m = mindOf(c.s);
@@ -2420,7 +3162,7 @@
       if (m.hid[f.id]) return 'hidden';
       if (excluded(f, done)) return 'excluded';
       if (!parentsDone(f, done, m)) return 'locked';
-      const r = W.easy.checks && c.s === tag ? true : f.ready(c);
+      const r = W.easy.checks && c.s === tag ? true : barred(f, c.s) ? false : f.ready(c);
       return r === true ? 'open' : r === null ? 'unsure' : 'blocked';
     }
     function statuses(t = tag) {
@@ -2433,12 +3175,15 @@
       }
       return list.map(f => out[f.i]);
     }
+    // How long a focus takes: scripts can take something off its cost.
+    const daysFor = (f, t) => { const { cut } = mindOf(t); return cut && cut[f.id] ? Math.max(1, Math.floor((f.cost - cut[f.id]) * FOCUS_DAYS + 1e-6)) : f.days; };
     function begin(id, t = tag) {
       const f = groveOf(t).byId.get(id), m = ownMind(t), c = self(t);
       if (!f || m.focus) return false;
       const s = status(f, c);
       if (s !== 'open' && s !== 'unsure') return false;
-      m.focus = { id, p: 0, need: f.days };
+      if (m.steady) carryOn('', t);
+      m.focus = { id, p: 0, need: daysFor(f, t) };
       if (t === tag) {
         W.hist2.push([W.day, 'f', id]);
         note('start', T('Odak başladı: {0}', plain(f.title)), { id });
@@ -2446,19 +3191,71 @@
       f.select(c);
       return true;
     }
-    function abandon() { if (W.focus) { note('cancel', T('Odak bırakıldı: {0}', plain(focusName(W.focus.id)))); W.focus = null; } }
+    // Focuses may say that they cannot be given up.
+    const canAbandon = () => Boolean(W.focus) && !(grove().byId.get(W.focus.id) || NOTHING).stays;
+    function abandon() { if (canAbandon()) { note('cancel', T('Odak bırakıldı: {0}', plain(focusName(W.focus.id)))); W.focus = null; } }
+    // A joint focus is done for all that take part, and rewards whoever finished it and the others in their own ways.
+    function doneTogether(f, t) {
+      f.origin(self(t));
+      for (const x of everyCountry()) {
+        const c = new Ctx(x, x, t);
+        if (x === t || f.jointly(c) !== true) continue;
+        const own = groveOf(x).byId.get(f.id), m = own && ownMind(x);
+        if (m && m.focus && m.focus.id === f.id) m.focus = null;
+        f.reward(c); f.member(c);
+        if (!country(x).done[f.id]) { country(x).done[f.id] = W.day || 1; if (own) advanceFrontier(own, x); }
+        if (x === tag) note('done', T('{0} ortak odağı bitirdi: {1}', countryName(t), plain(f.title)), { id: f.id });
+      }
+    }
     function finish(f, how, t = tag) {
       const c = country(t);
       if (!f || c.done[f.id]) return;
       const m = ownMind(t);
       if (m.focus && m.focus.id === f.id) m.focus = null;
-      if (how === 'bypassed') { m.byp[f.id] = 1; f.skipped(self(t)); } else f.reward(self(t));
+      if (how === 'bypassed') { m.byp[f.id] = 1; f.skipped(self(t)); } else { f.reward(self(t)); if (f.jointly) doneTogether(f, t); }
       c.done[f.id] = W.day || 1;
       advanceFrontier(f, t);
       m.last = f.id;
       if (t !== tag) { if (how === 'done' && isGreat(t)) note('other', T('{0}, odağını bitirdi: {1}', countryName(t), plain(f.title)), { t, id: f.id }); return; }
       note(how, how === 'bypassed' ? T('Odak atlandı: {0}', plain(f.title)) : T('Odak bitti: {0}', plain(f.title)), { id: f.id });
       stops.push({ kind: 'focus', id: f.id, how });
+    }
+    /* focuses that go on and on: open once ten others are done, one at a time and none beside it, for Political Power every day */
+    const STEADY_AFTER = 10, steadies = new Map();
+    const palettes = (play.palettes || []).map((body) => {
+      const ast = parse(body), land = find(ast, 'country');
+      const list = all(ast, 'focus').filter(e => isList(e.v) && get(e.v, 'id')).map(({ v }) => ({
+        id: get(v, 'id'), icon: get(v, 'icon', ''), cost: number(get(v, 'daily_cost', '1')), ast: v, mods: numbers(get(v, 'modifier', [])), exiled: get(v, 'available_if_capitulated') === 'yes',
+        needs: [...get(v, 'enable', []), ...get(v, 'available', [])], ai: weight(get(v, 'ai_will_do', undefined), 1), select: effects(get(v, 'select_effect', [])), cancel: effects(get(v, 'cancel_effect', [])),
+      }));
+      for (const x of list) { x.ready = conditions(x.needs); if (!steadies.has(x.id)) steadies.set(x.id, x); }
+      return { usual: get(ast, 'default') === 'yes', fits: land ? weight(land.v, 1) : () => 0, list };
+    });
+    // The palette that is meant most for the country, or else the usual one.
+    function paletteOf(t) {
+      let best = null, top = 0;
+      const c = self(t);
+      for (const p of palettes) { const n = p.fits(c) || (p.usual ? 1e-6 : 0); if (n > 0 && n >= top) {  // of two alike the later file counts: the mod's lies over the ready-made one
+        top = n; best = p; } }
+      return best ? best.list : NONE;
+    }
+    const steadyCost = (t) => { const { steady } = mindOf(t), x = steady && steadies.get(steady); return x ? Number(valueOf(x.cost, self(t))) || 0 : 0; };
+    const steadyStop = (x, t) => (W.easy.checks && t === tag && !mindOf(t).focus ? '' : Object.keys(country(t).done).length < STEADY_AFTER ? T('Önce {0} odak bitir', STEADY_AFTER) : mindOf(t).focus ? T('Başka bir odak sürüyor.') : barred(x, t) || x.ready(self(t)) === false ? T('Koşulu sağlanmıyor') : '');
+    // Begins one of them; without a name the one under way ends.
+    function carryOn(id, t = tag) {
+      const m = ownMind(t), old = m.steady && steadies.get(m.steady), x = id ? paletteOf(t).find(y => y.id === id) : null;
+      if (id && (!x || steadyStop(x, t))) return false;
+      if (m.steady) { m.steady = ''; touch(t); if (old) old.cancel(self(t)); if (t === tag && !x) note('cancel', T('Sürekli odak bitti: {0}', plain(text(old ? old.id : '') || (old || NOTHING).id || ''))); }
+      if (!x) return true;
+      m.steady = id;
+      touch(t);
+      if (t === tag) { W.idle = 0; note('start', T('Sürekli odak başladı: {0}', plain(text(id) || id))); }
+      x.select(self(t));
+      return true;
+    }
+    function chooseSteady(t) {
+      const c = self(t), list = palettes.length ? paletteOf(t).filter(x => !steadyStop(x, t)) : NONE, i = list.length ? pick(list.map(x => Math.max(0, x.ai(c)))) : -1;
+      if (i >= 0) carryOn(list[i].id, t);
     }
     function chooseFocus(t = tag) {
       const c = self(t), { last } = mindOf(t);
@@ -2476,9 +3273,40 @@
     /* ----- decisions */
 
     const decisions = new Map();
+    /* Decisions that name no targets but say how to find them, in countries or in states: each target has an entry of its
+       own, `name@GER` or `name@64`, which is made when it is first asked for. */
+    const seekers = new Map(), aimed = new Map();
+    const decisionOf = (id) => {
+      const known = decisions.get(id) || aimed.get(id);
+      if (known) return known;
+      const cut = id.lastIndexOf('@'), base = cut > 0 ? seekers.get(id.slice(0, cut)) : undefined;
+      if (base) aimed.set(id, { ...base, id, target: id.slice(cut + 1) });
+      return base && aimed.get(id);
+    };
+    function seekerOf(ast) {
+      const list = wantedIn(ast), states = get(ast, 'state_target', '');
+      if (list) return list;
+      if (!states) return () => everyCountry();
+      if (/^any_(owned|controlled)_state$/.test(states)) return STATE_LISTS[states.slice(4)];
+      return states === 'yes' || states === 'any' ? () => [...baseStates.keys()].filter(Boolean) : () => ((play.places || NOTHING).continent || NOTHING)[states] || NONE;
+    }
+    // Looked for once a day, as in the game, and again when the player has done something.
+    const sought = new Map();
+    function targetsOf(d, t) {
+      const key = `${d.key}|${t}`, known = sought.get(key);
+      if (known && known.day === W.day) return known.list;
+      const list = [], c = self(t);
+      if (d.root(c) !== false) for (const s of new Set(d.who(c) || NONE)) {
+        if (s === t && typeof s === 'string' ? !d.ghosts && !find(d.ast, 'target_array') : typeof s === 'string' ? !d.ghosts && exists(s) === false : !stateOf(s)) continue;
+        const entry = decisionOf(`${d.key}@${s}`);
+        if (entry.targetReady(at(entry, t)) !== false) list.push(entry);
+      }
+      sought.set(key, { day: W.day, list });
+      return list;
+    }
     for (const [cat, id, body] of play.decisions || []) {
       const ast = parse(body), days = (k) => { const e = find(ast, k); return e ? number(e.v) : null; };
-      const targets = find(ast, 'targets'), part = parse((play.categories || {})[cat] || '');
+      const targets = find(ast, 'targets') && !find(ast, 'target_array'), part = parse((play.categories || {})[cat] || ''), seeks = !targets && ['target_array', 'state_target', 'target_trigger'].some(k => find(ast, k)) && get(ast, 'state_target') !== 'no';
       origin = `decision:${id}`;
       const base = {
         cat, ast, numbers: inBlocks(ast), allowed: conditions(get(ast, 'allowed', [])), shown: conditions(get(ast, 'visible', [])), ready: conditions(get(ast, 'available', [])), goal: Boolean(find(ast, 'available')),
@@ -2488,21 +3316,21 @@
         starts: find(ast, 'activation') ? conditions(get(ast, 'activation', [])) : null, selectable: get(ast, 'selectable_mission') === 'yes',
         run: effects(get(ast, 'complete_effect', [])), end: effects(get(ast, 'remove_effect', [])), fail: effects(get(ast, 'timeout_effect', [])), stop: effects(get(ast, 'cancel_effect', [])),
         endsWhen: find(ast, 'remove_trigger') ? conditions(get(ast, 'remove_trigger', [])) : null, cancelsWhen: find(ast, 'cancel_trigger') ? conditions(get(ast, 'cancel_trigger', [])) : null,
-        targetReady: conditions([...get(ast, 'target_trigger', []), ...get(ast, 'target_root_trigger', [])]),
+        targetReady: conditions([...get(ast, 'target_trigger', []), ...get(ast, 'target_root_trigger', [])]), ghosts: get(ast, 'target_non_existing') === 'yes', hides: get(ast, 'cancel_if_not_visible') === 'yes',
         ai: weight(get(ast, 'ai_will_do', undefined), 1), good: get(ast, 'is_good') === 'yes', icon: isList(get(ast, 'icon', '')) ? '' : get(ast, 'icon', ''),
       };
-      if (targets) for (const t of words(targets.v)) decisions.set(`${id}@${t}`, { ...base, id: `${id}@${t}`, key: id, target: t });
-      else if (find(ast, 'target_array') || find(ast, 'state_target')) flaw(missing, id, { key: id, sample: T('Hedefli karar'), count: 1 });
+      if (targets) for (const t of words(get(ast, 'targets'))) decisions.set(`${id}@${t}`, { ...base, id: `${id}@${t}`, key: id, target: t });
+      else if (seeks) seekers.set(id, { ...base, id, key: id, target: '', root: conditions(get(ast, 'target_root_trigger', [])), who: seekerOf(ast) });
       else decisions.set(id, { ...base, id, key: id, target: '' });
     }
     origin = '';
-    const starters = [...decisions.values()].filter(d => d.limit !== null && d.starts);
+    const starting = (d) => d.limit !== null && d.starts, starters = [...decisions.values()].filter(starting), seekingStarters = [...seekers.values()].some(starting);
     const at = (d, t = tag) => new Ctx(t, t, d.target ? (/^\d+$/.test(d.target) ? Number(d.target) : d.target) : t, null);
     const usables = new Map();  // of every country; `allowed` is read once, when the game starts
     function usableDecisions(t = tag) {
       let list = usables.get(t);
-      if (!list) usables.set(t, list = [...decisions.values()].filter(d => d.allowed(at(d, t)) !== false && d.catAllowed(at(d, t)) !== false));
-      return list;
+      if (!list) { const fits = d => d.allowed(at(d, t)) !== false && d.catAllowed(at(d, t)) !== false; usables.set(t, list = { fixed: [...decisions.values()].filter(fits), seek: [...seekers.values()].filter(fits) }); }
+      return list.seek.length ? [...list.fixed, ...list.seek.flatMap(d => targetsOf(d, t))] : list.fixed;
     }
     const isMission = (d) => d.limit !== null;
     function decisionState(d, t = tag) {
@@ -2519,7 +3347,7 @@
     }
     const affordable = (d, c) => (d.pays ? d.pays(c) !== false : country(c.s).pp >= (valueOf(d.cost, c) || 0));
     function takeDecision(id, free = false, t = tag) {
-      const d = decisions.get(id);
+      const d = decisionOf(id);
       if (!d) { if (free) problem(T('Karar bulunamadı: {0}', id)); return false; }
       const c = at(d, t), m = ownMind(t);
       if (!free) {
@@ -2536,11 +3364,12 @@
       if (d.lasts !== null) { m.dec[id] = days < 0 ? 1e9 : W.day + days; if (d.numbers.length) touch(t); }
       d.run(c);
       if (d.lasts === null) rest(d, t);
+      if (t === tag) sought.clear();
       return true;
     }
     function rest(d, t = tag) { const { wait } = ownMind(t); if (d.again !== null && !d.once) wait[d.id] = W.day + (valueOf(d.again, at(d, t)) || 0); else if (d.once) wait[d.id] = 1e9; }
     function endDecision(id, normally = true, t = tag) {
-      const d = decisions.get(id), m = mindOf(t);
+      const d = decisionOf(id), m = mindOf(t);
       if (!d || m.dec[id] === undefined) return;
       delete m.dec[id];
       if (d.numbers.length) touch(t);
@@ -2548,7 +3377,7 @@
       if (normally) { if (t === tag) note('decision', T('Karar bitti: {0}', plain(decisionName(d)))); d.end(at(d, t)); }
     }
     function startMission(id, t = tag) {
-      const d = decisions.get(id), m = ownMind(t);
+      const d = decisionOf(id), m = ownMind(t);
       if (!d || m.mis[id] !== undefined) return;
       m.mis[id] = W.day + (valueOf(d.limit, at(d, t)) || 0);
       if (t !== tag) return;
@@ -2560,13 +3389,13 @@
     function followUp(t) {
       const m = mindOf(t);
       for (const id in m.dec) {
-        const d = decisions.get(id), c = at(d, t);
-        if (d.cancelsWhen && d.cancelsWhen(c) === true) { endDecision(id, false, t); d.stop(c); }
+        const d = decisionOf(id), c = at(d, t);
+        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { endDecision(id, false, t); d.stop(c); }
         else if (W.day >= m.dec[id] || (d.endsWhen && d.endsWhen(c) === true)) endDecision(id, true, t);
       }
       for (const id in m.mis) {
-        const d = decisions.get(id), c = at(d, t), over = () => { delete m.mis[id]; };
-        if (d.cancelsWhen && d.cancelsWhen(c) === true) { over(); d.stop(c); }
+        const d = decisionOf(id), c = at(d, t), over = () => { delete m.mis[id]; };
+        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { over(); d.stop(c); }
         else if (!d.selectable && d.goal && d.ready(c) === true) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('mission', T('Görev tamamlandı: {0}', plain(decisionName(d)))); d.run(c); }
         else if (W.day >= m.mis[id]) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('fail', T('Görev başarısız: {0}', plain(decisionName(d)))); d.fail(c); if (t === tag) stops.push({ kind: 'fail', id }); }
       }
@@ -2617,6 +3446,7 @@
       if (job && !place) seat(cat, more.law ? 'laws' : 'research_production').n = 1;
       return {
         id, cat, ast, traits, job, law: false, person: '', ...more,
+        rules: find(ast, 'rule') ? rulesIn(ast, 'rule') : null, when: find(ast, 'do_effect') ? conditions(get(ast, 'do_effect', [])) : null,
         numbers: [...inBlocks(ast), ...traits.flatMap(t => (play.traits[t] === undefined ? [] : traitNumbers(t)))],
         gear: ((list) => (list.length ? list : null))([ast, ...traits.map(t => parse(play.traits[t]))].flatMap(x => boonLines(get(x, 'equipment_bonus')))),
         start: effects(get(ast, 'on_add', [])), end: effects(get(ast, 'on_remove', [])), leaves: find(ast, 'cancel') ? conditions(get(ast, 'cancel', [])) : null,
@@ -2694,7 +3524,7 @@
       note('hire', i.law ? T('Yasa değişti: {0}', plain(ideaName(id))) : T('Göreve geldi: {0}', plain(ideaName(id))), { idea: id });
       return true;
     }
-    const canLeave = (i) => !i.law && !i.stays && i.removal >= 0 && i.removal <= country(tag).pp;
+    const canLeave = (i) => !i.law && !i.stays && i.removal >= 0 && i.removal <= country(tag).pp && !(country(tag).firm || NOTHING)[i.id];
     function dismiss(id) {
       const i = ideaOf(id), c = country(tag);
       if (!i || !(id in c.ideas) || !canLeave(i)) return false;
@@ -2829,7 +3659,7 @@
         if (W.bat[id] || !t) continue;
         const list = Object.keys(old.dm), hands = clamp(factoriesOf(t).civ, 1, PER_PROJECT) * REPAIR * PER_FACTORY / list.length, m = stateMods(old);
         const left = list.map((k) => {
-          const b = k.split('@')[0], speed = 1 + mod(t, 'industry_repair_factor') + mod(t, `repair_speed_${b}_factor`) + (m[`state_repair_speed_${b}_factor`] || 0) + (old.dm[k][1] || 0);
+          const b = k.split('@')[0], speed = 1 + mod(t, 'industry_repair_factor') + mod(t, 'industry_free_repair_factor') + mod(t, `repair_speed_${b}_factor`) + (m[`state_repair_speed_${b}_factor`] || 0) + (old.dm[k][1] || 0);
           return old.dm[k][0] - hands * Math.max(0, speed) / ((yards.get(b) || NOTHING).cost || 7200);
         });
         const s = writeState(id);  // only now: it forgets what was counted before
@@ -3095,7 +3925,7 @@
     function makeable() {
       const { tech, own } = country(tag);
       if (!onOffer) {
-        const { eq } = labOf(tag), known = (g) => g.made && g.cost > 0 && (g.on || eq[g.id] || (givers.get(g.id) || givers.get(g.like) || NONE).some(t => tech[t]));
+        const { eq } = labOf(tag), { lic } = country(tag), known = (g) => g.made && g.cost > 0 && (g.on || eq[g.id] || (lic && Object.keys(lic).some(k => k === g.id || k === g.of)) || (givers.get(g.id) || givers.get(g.like) || NONE).some(t => tech[t]));
         const bases = new Set(Object.values(own).map(o => o.of));
         onOffer = [...gear.values()].filter(g => known(g) && !bases.has(g.id)).map(g => g.id);
         for (const id in own) if (gear.has(own[id].of) && own[id].cost > 0 && (own[id].free || known(gear.get(own[id].of)))) onOffer.push(id);
@@ -3248,17 +4078,27 @@
     const count = (list) => { const n = {}; for (const e of list || []) if (e.k) n[e.k] = (n[e.k] || 0) + 1; return n; };
     function template(v, x) { const name = get(v, 'name', ''); if (name) { here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; mights.clear(); } }
     function needOf(name, c = country(tag)) {
-      const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {} };
+      const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {}, size: 0, elite: 0 };
       for (const list of [t.r, t.s]) for (const id in list) {
         const u = units[id];
         if (!u) continue;
         out.mp += (u.mp || 0) * list[id];
         out.days = Math.max(out.days, u.days || 0);
+        if (list === t.r) { out.size += list[id]; if (sortsOf(id).includes('special_forces')) out.elite += list[id]; }
         for (const k in u.need) out.gear[k] = (out.gear[k] || 0) + u.need[k] * list[id];
       }
       return out;
     }
     const divisions = (c = country(tag)) => { let n = 0; for (const k in c.div) n += c.div[k]; return n; };
+    // A division is of a type if at least half of its battalions are: the game goes by the battalion that counts most, which its files do not say.
+    function isOfType(t, k, type) {
+      const { r = NOTHING } = unitsIn(t, k);
+      let all = 0, n = 0;
+      for (const u in r) { all += r[u]; if (inKind(u, type)) n += r[u]; }
+      return n > 0 && n * 2 >= all;
+    }
+    const countOf = (t, list, only, not = NONE) => { let n = 0; for (const k in list) if ((!only.length || only.some(x => isOfType(t, k, x))) && !not.some(x => isOfType(t, k, x))) n += list[k]; return n; };
+    const armyOfType = (t, type) => (t === tag ? countOf(t, country(tag).div, [type]) : Object.values(country(t).arm || NOTHING).reduce((n, a) => n + countOf(t, a.d, [type]), 0));
     const armySize = (c) => { const t = landlord(c); return t === tag ? (armyKnown && !country(tag).lost ? divisions() : null) : sure(t) && warKnown ? divisionsOf(t) : null; };
     function deploy(name) {  // the units of a file in history/units
       const o = orders[name];
@@ -3290,10 +4130,21 @@
       c.trn = c.trn.filter(t => name && t.t !== name);
       if (!name) delete c.lost;
     }
-    const trainingDays = (need) => Math.max(1, Math.round((need.days || 90) * Math.max(0.1, 1 + mod(tag, 'training_time_factor') + mod(tag, 'training_time_army_factor'))));
+    const trainingDays = (need) => Math.max(1, Math.round((need.days || 90) * Math.max(0.1, 1 + mod(tag, 'training_time_factor') + mod(tag, 'training_time_army_factor') + (need.elite ? mod(tag, 'special_forces_training_time_factor') : 0))));
+    // Only so many battalions may be special forces: a part of the army, and at least a few.
+    const ELITE_PART = RULE('SPECIAL_FORCES_CAP_BASE', 0.05), ELITE_LEAST = RULE('SPECIAL_FORCES_CAP_MIN', 24);
+    function eliteRoom(c = country(tag)) {
+      let all = 0, some = 0;
+      const count = (name, n) => { const x = needOf(name, c); all += x.size * n; some += x.elite * n; };
+      for (const k in c.div) count(k, c.div[k]);
+      for (const t of c.trn) count(t.t, t.n);
+      const cap = Math.floor(Math.max(ELITE_LEAST + mod(tag, 'special_forces_min'), all * ELITE_PART * Math.max(0, 1 + mod(tag, 'special_forces_cap'))) + mod(tag, 'special_forces_cap_flat') + 1e-9);
+      return { used: some, cap, left: Math.max(0, cap - some) };
+    }
     function train(name, n = 1) {
       const c = country(tag), need = needOf(name);
       if (!c.tpl[name] || n < 1 || manpower(tag) < need.mp * n) return false;
+      if (need.elite && need.elite * n > eliteRoom(c).left) return false;
       c.mp -= need.mp * n;
       const same = c.trn.find(t => t.t === name && !t.d);
       if (same) same.n += n; else c.trn.push({ t: name, n, d: 0, got: {} });
@@ -3337,7 +4188,7 @@
       if (!need.mp || most < 1) return;
       // As many as the store can arm, but not all of it: the front needs weapons too.
       const armed = Math.min(...Object.keys(need.gear).map(k => inStock(c, k) / need.gear[k])), n = Math.min(most, Math.ceil(mil / (c.wars.length ? 4 : 8)), Math.floor(manpower(tag) / need.mp / 2), Math.max(armed >= 0.5 ? 1 : 0, Math.floor(armed * 0.7)));
-      if (n > 0) train(name, n);
+      if (n > 0) train(name, need.elite ? Math.min(n, Math.floor(eliteRoom(c).left / need.elite)) : n);
     }
 
     /* ----- war: the ground, what a division is worth, supply, battles
@@ -3383,7 +4234,13 @@
       }
       for (const [t, n] of nations) for (const x of n.wars || NONE) if (isTag(x) && ownedBy(t).length) { war(t, x); country(t).agg[x] = 1; }
     }
-    function setLord(t, lord, aut = '') { const c = country(t), was = c.lord; c.lord = lord; c.aut = aut; pacts++; if (was !== lord && warKnown) goHome(); }
+    function setLord(t, lord, aut = '') {
+      const c = country(t), was = c.lord, old = c.aut;
+      c.lord = lord; c.aut = lord ? aut : 'autonomy_free'; pacts++; touch(t);
+      if (was !== lord || old !== c.aut) delete c.free;
+      if (was && !c.gone && (was !== lord || old !== c.aut)) { soon('on_subject_autonomy_level_change', t, was); if (!lord) soon('on_subject_free', t, was); }
+      if (was !== lord && warKnown) goHome();
+    }
 
     /* the ground: which states touch, how far they lie apart, which have a coast */
     let ground = null, step = 1, nearAt = [], coastAt = [];  // by the number of a state
@@ -3488,6 +4345,33 @@
       return list ? { r: tally(list[0]), s: tally(list[1]) } : null;
     };
     const tally = (list) => { const n = {}; for (const k of list) n[k] = (n[k] || 0) + 1; return n; };
+    // The kinds a battalion belongs to, as modifiers name them. Where the files give no categories its name has to do.
+    const FOOT = 'infantry', isRide = (id, word) => new RegExp(word, 'i').test(id);
+    const sortsOf = once((id) => {
+      const words = new Set(unitWords(id)), kind = kindOfUnit(id), given = ((units[id] || NOTHING).cat || NONE).length > 0, has = (...list) => list.some(w => words.has(w));
+      if (given ? has('category_all_infantry', 'category_light_infantry') || (has('infantry') && !has('category_all_armor')) : kind === 'foot' || kind === 'ride') words.add(FOOT);
+      if (given ? has('category_all_armor', 'category_tanks', 'armor') : kind === 'tank') words.add('armor');
+      if (given ? has('category_artillery', 'category_line_artillery', 'artillery') : /artill|howitz/i.test(id)) words.add('artillery');
+      if (isRide(id, 'rocket')) words.add('rocket');
+      if (has('category_cavalry', 'cavalry') || isRide(id, 'cavalry|horse|camel')) words.add('cavalry');
+      if (isRide(id, 'motor')) words.add('motorized');
+      if (isRide(id, 'mechani[sz]ed')) words.add('mechanized');
+      if (given ? has('category_special_forces') : isRide(id, 'marine|mountain|paratroop|ranger')) words.add('special_forces');
+      return [...words];
+    });
+    // Modifiers for some kinds of battalions only, sorted out once for each sum of modifiers: [kind, how much]
+    const KIND_MOD = /^(?:modifier_army_sub_unit_(\w+?)|army_(infantry|armor|artillery)|(cavalry|motorized|mechanized|rocket|special_forces))_(attack|defence|max_org)_factor$/;
+    const kindMod = once(k => { const x = KIND_MOD.exec(k); return x ? [x[1] || x[2] || x[3], x[4]] : null; }), sortedMods = new WeakMap();
+    function kindMods(m) {
+      let x = sortedMods.get(m);
+      if (!x) {
+        x = { attack: [], defence: [], max_org: [] };
+        for (const k in m) if (m[k]) { const [kind, what] = kindMod(k) || NONE; if (kind) x[what].push([kind, m[k]]); }
+        sortedMods.set(m, x);
+      }
+      return x;
+    }
+    const shared = (list, by, i) => { let n = 0; for (const [kind, x] of list) if (by[kind]) n += x * by[kind][i]; return n; };
     function mightOf(t, name) {
       const year = Math.floor(W.day / 365);
       if (year !== mightYear) { mights.clear(); mightYear = year; }
@@ -3495,7 +4379,7 @@
       if (!ours) mights.set(t, ours = new Map());
       let m = ours.get(name);
       if (m) return m;
-      m = { sa: 0, ha: 0, de: 0, br: 0, hp: 0, og: 0, mo: 0, wd: 0, ap: 0, ar: 0, hd: 0, sp: 99, mp: 0, cost: 0, n: 0, aa: 0, fu: 0, on: {} };
+      m = { sa: 0, ha: 0, de: 0, br: 0, hp: 0, og: 0, mo: 0, wd: 0, ap: 0, ar: 0, hd: 0, sp: 99, mp: 0, cost: 0, n: 0, aa: 0, fu: 0, on: {}, by: {} };
       let topAr = 0, topAp = 0;
       const body = bodyOf(t, name) || { r: { [NAMELESS]: 10 }, s: {} };
       for (const list of [body.r, body.s]) for (const id in list) {
@@ -3509,7 +4393,9 @@
         }
         const armed = sum.sa || sum.de || sum.br || sum.ha, more = { sa: 0, ha: 0, de: 0, br: 0 };
         for (const [kind, name, x] of country(t).ub || NONE) if (inKind(id, kind)) for (const v of VALUES) if (VALUE_NAMES[v] === name) more[v] += x;
+        const fights = m.sa + m.ha, stands = m.de;
         for (const v of VALUES) m[v] += (armed ? sum[v] * Math.max(0, 1 + (w[v] || 0) + more[v]) : usual[v] * Math.max(0, 1 + more[v])) * n;
+        for (const kind of sortsOf(id)) { const x = m.by[kind] || (m.by[kind] = [0, 0, 0]); x[0] += m.sa + m.ha - fights; x[1] += m.de - stands; x[2] += n; }
         if (/anti_?air/i.test(id)) m.aa += n;
         m.fu += (FUEL_OF[kindOfUnit(id)] || 0) * (/cav|horse/i.test(id) ? 0 : n);
         const ap = armed ? sum.ap : usual.ap, ar = armed ? sum.ar : usual.ar, sp = w.sp && w.sp > 1 ? w.sp : sum.sp || usual.sp;
@@ -3523,6 +4409,7 @@
       const n = Math.max(1, m.n);
       for (const k of ['ap', 'ar', 'hd', 'og', 'mo']) m[k] /= n;
       for (const g in m.on) { m.on[g][0] /= n; m.on[g][1] /= n; }
+      for (const kind in m.by) { const x = m.by[kind]; x[0] /= Math.max(1e-9, m.sa + m.ha); x[1] /= Math.max(1e-9, m.de); x[2] /= n; }
       m.ap = m.ap * 0.6 + topAp * 0.4; m.ar = m.ar * 0.7 + topAr * 0.3;
       m.hp = Math.max(1, m.hp); m.og = Math.max(5, m.og); m.mo = m.mo || 0.3; m.wd = Math.max(1, m.wd); if (m.sp > 90) m.sp = 4;
       m.cost = Math.max(120, m.cost); m.mp = Math.max(1000, m.mp);
@@ -3847,12 +4734,12 @@
     /* fuel: from oil and refineries, for tanks, planes and ships */
     const fuelKnown = resourceNames.includes('oil');
     const builtBy = (t, b) => { let n = 0; for (const id of heldBy(t)) n += stateOf(id).b[b] || 0; return n; };
-    const fuelRoom = (t) => Math.round((1000 + 10 * factoriesOf(t).all + 600 * builtBy(t, 'fuel_silo')) * Math.max(0.1, 1 + mod(t, 'max_fuel_factor')));
+    const fuelRoom = (t) => Math.round((1000 + mod(t, 'max_fuel') + 10 * factoriesOf(t).all + 600 * builtBy(t, 'fuel_silo')) * Math.max(0.1, 1 + mod(t, 'max_fuel_factor')));
     function fuelMade(t) {
       let oil;
       if (t === tag) { oil = supplies().oil || 0; for (const w of lineWork()) oil -= (w.g.res.oil || 0) * w.n; }
       else oil = (resourcesOf(t).oil || 0) + Math.min(16, factoriesOf(t).civ * 0.2) * PER_TRADE * 0.5;  // the others buy what they lack
-      return Math.max(0, 12 * (1 + mod(t, 'base_fuel_gain_factor')) + (Math.max(0, oil) * 1.5 + builtBy(t, 'synthetic_refinery') * 15) * (1 + mod(t, 'fuel_gain_factor')));
+      return Math.max(0, mod(t, 'fuel_gain') - mod(t, 'fuel_cost') + (12 + mod(t, 'base_fuel_gain')) * (1 + mod(t, 'base_fuel_gain_factor')) + (Math.max(0, oil) * 1.5 + builtBy(t, 'synthetic_refinery') * 15) * (1 + mod(t, 'fuel_gain_factor')));
     }
     function fuelUsed(t) {
       const c = country(t), m = modifiersOf(t);
@@ -3890,7 +4777,7 @@
         const c = country(x), w = wingOf(x);
         camp.air += total(w);
         if (!total(w)) continue;
-        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)), all = m.air_attack_factor;
+        const m = modifiersOf(x), fit = quality(x === tag ? ownForces().year : W.day / 365 - 2) * (1 - 0.8 * dryness(c)) * plus(m.air_mission_efficiency), all = m.air_attack_factor;
         const up = w[0] * fit * plus(all, m.air_superiority_efficiency), help = fit * plus(all, m.air_cas_efficiency), far = w[2] * fit * plus(m.air_strategic_bomber_bombing_factor);
         for (const z in c.fly) {
           const p = c.fly[z], s = camp.sky.get(+z) || camp.sky.set(+z, [0, 0, 0]).get(+z);
@@ -3909,7 +4796,7 @@
         const c = country(x), n = navyOf(x);
         camp.sea += total(n);
         if (!total(n)) continue;
-        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * plus(m.navy_capital_ship_attack_factor) + n[1] * 0.7 * plus(m.navy_screen_attack_factor)) * wet * plus((m.naval_coordination || 0) * 0.5);
+        const m = modifiersOf(x), wet = (1 - 0.7 * dryness(c)) * admiral(x), line = (n[0] * plus(m.navy_capital_ship_attack_factor) + n[1] * 0.7 * plus(m.navy_screen_attack_factor)) * wet * plus((m.naval_coordination || 0) * 0.5, m.naval_damage_factor, m.naval_hit_chance);
         const escort = n[1] * wet * plus(m.convoy_escort_efficiency), under = n[2] * wet * plus(m.navy_submarine_attack_factor, m.convoy_raiding_efficiency_factor);
         for (const z in c.sea) {
           const p = c.sea[z], s = camp.wet.get(+z) || camp.wet.set(+z, [0, 0, 0]).get(+z);
@@ -4009,7 +4896,7 @@
     }
     // Six days in the air: fighters meet, bombers find their targets, guns on the ground fire.
     function airWar(t, c, side) {
-      const w = wingOf(t), lost = [0, 0, 0], guards = Math.max(0.5, 1 + mod(t, 'air_defence_factor')), sky = skyOf(side), { camp } = side, against = camp.rivals || (camp.rivals = [...new Set(camp.foes.map(campOf))].map(x => x.all[0]));
+      const w = wingOf(t), lost = [0, 0, 0], guards = Math.max(0.5, 1 + mod(t, 'air_defence_factor')), firm = Math.max(0.5, 1 + mod(t, 'air_strategic_bomber_defence_factor')), mishap = 0.008 * Math.max(0, 1 + mod(t, 'air_accidents_factor')), sky = skyOf(side), { camp } = side, against = camp.rivals || (camp.rivals = [...new Set(camp.foes.map(campOf))].map(x => x.all[0]));
       let sum = 0;
       for (const key in c.fly) {
         const p = c.fly[key], z = Number(key), ours = (sky.get(z) || EMPTY)[0];
@@ -4018,12 +4905,12 @@
         const risk = foes / (foes + ours + 20), aim = c.raid && p[2] && w[2] ? aimsOf(side).get(z) : null;
         const heat = busyAt().at.has(z) || aim ? 1 : 0.25;  // where nobody fights on the ground there is little to fly for
         lost[0] += w[0] * p[0] * 0.05 * risk * heat;
-        lost[1] += w[1] * p[1] * (0.07 * risk + 0.008) * heat;
-        lost[2] += w[2] * p[2] * (0.07 * risk + 0.008) * heat;
+        lost[1] += w[1] * p[1] * (0.07 * risk + mishap) * heat;
+        lost[2] += w[2] * p[2] * (0.07 * risk / firm + mishap) * heat;
         sum += foes * risk;
         if (!aim) continue;
         const x = country(aim.t), shield = 1 - Math.min(0.6, plants(aim.t).guns * 0.02), power = w[2] * p[2] * (1 - 0.7 * risk) * plus(mod(t, 'air_strategic_bomber_bombing_factor')) * shield;
-        x.hurt = Math.round(Math.min(0.5, x.hurt + 0.0048 * power / Math.max(20, factoriesOf(aim.t).all)) * 1e4) / 1e4;
+        x.hurt = Math.round(Math.min(0.5, x.hurt + 0.0048 * power * Math.max(0, 1 + mod(aim.t, 'industry_air_damage_factor')) / Math.max(20, factoriesOf(aim.t).all)) * 1e4) / 1e4;
       }
       for (let k = 0; k < 3; k++) losePlanes(t, k, lost[k] / guards);
       c.toll[1] = round2(c.toll[1] + sum * 0.02);
@@ -4104,7 +4991,7 @@
       let sunk = 0;  // in ships
       const suffer = (list, part) => list.reduce((n, x) => {
         const before = country(x.t).toll[2];
-        const m = modifiersOf(x.t), big = x.big * part / Math.max(0.5, 1 + (m.navy_capital_ship_defence_factor || 0)), small = x.small * part * 1.3 / Math.max(0.5, 1 + (m.navy_screen_defence_factor || 0));
+        const m = modifiersOf(x.t), big = x.big * part / Math.max(0.5, 1 + (m.navy_capital_ship_defence_factor || 0) + (m.naval_defense_factor || 0)), small = x.small * part * 1.3 / Math.max(0.5, 1 + (m.navy_screen_defence_factor || 0) + (m.naval_defense_factor || 0));
         gone.push(...loseShips(x.t, 0, big), ...loseShips(x.t, 1, small));
         sunk += country(x.t).toll[2] - before;
         learnFrom(x.t, 1, 1.5);
@@ -4180,6 +5067,7 @@
       do nextCommander++; while (gen[`new_${nextCommander}`]);
       gen[`new_${nextCommander}`] = { k, m, s: 1 + (luck() < 0.35 ? 1 : 0), x: 0, t: luck() < 0.4 ? [LEARNED[k][Math.floor(luck() * LEARNED[k].length)]] : [], at: '', n: k === 'sea' ? T('{0}. Filo Komutanı', nextCommander) : T('{0}. Ordu Komutanı', nextCommander), ...more };
       leads.clear();
+      soon('on_unit_leader_created', thing('man', tag, `new_${nextCommander}`), tag);
       return `new_${nextCommander}`;
     }
     const leads = new Map();  // foe -> what the own commanders add there
@@ -4227,6 +5115,7 @@
         g.x = round2(g.x + n * (g.at === '*' ? 0.5 : 1) * (g.t.some(x => (TRAITS[x] || {}).slow) ? 0.5 : 1));
         if (g.x < nextSkill(g)) continue;
         g.x = 0; g.s++;
+        soon('on_unit_leader_level_up', thing('man', tag, id), tag);
         const open = LEARNED[k].filter(x => !g.t.includes(x)), fresh = g.s % 2 && open.length ? open[Math.floor(luck() * open.length)] : '';
         if (fresh) g.t.push(fresh);
         leads.clear();
@@ -4395,7 +5284,7 @@
     }
 
     /* supply: what a state can carry, and whether anything reaches it */
-    const carries = (id, t) => { const s = stateOf(id), b = s.b.infrastructure; return (6 + 4 * (b === undefined ? 1 : b) + worthOf(s) / 5) * (holder(id) === t || friends(t, holder(id)) ? (s.owner === holder(id) ? 1 : 0.7) : 0.6) * Math.max(0.2, 1 - mod(t, 'supply_consumption_factor')); };
+    const carries = (id, t) => { const s = stateOf(id), b = s.b.infrastructure; return (6 + 4 * (b === undefined ? 1 : b) + worthOf(s) / 5) * (holder(id) === t || friends(t, holder(id)) ? (s.owner === holder(id) ? 1 : 0.7) : 0.6) * Math.max(0.2, 1 - mod(t, 'supply_consumption_factor')) * Math.max(0.1, 1 + mod(t, 'supply_factor')); };
     function fed(t, id) {
       const side = sideOf(t), root = side.root[id];
       let n = 0;
@@ -4414,23 +5303,32 @@
     const PLACES = 3;  // a state is fought for in about so many places at once...
     const DEPTH = 0.45;  // ...and is several provinces deep, so that it does not fall with the first battle
 
+    // Whose land it is fought for, as the names of modifiers tell it apart.
+    const LANDS = { core: ['army_core_attack_factor', 'army_core_defence_factor'], claim: ['army_claim_attack_factor', 'army_claim_defence_factor'], other: ['army_non_core_attack_factor', 'army_non_core_defence_factor'] };
+    const landWord = (s, t, attacks) => LANDS[s.cores.includes(t) ? 'core' : s.clm && s.clm.includes(t) ? 'claim' : 'other'][attacks ? 0 : 1];
+    const against = (m, attacks, foe, great, s) => (attacks ? (m[great ? 'army_attack_against_major_factor' : 'army_attack_against_minor_factor'] || 0) + (m[`attack_bonus_against@${foe}`] || 0) + (s.cores.includes(foe) ? m[`attack_bonus_against_cores@${foe}`] || 0 : 0)
+      : (m[great ? 'army_defence_against_major_factor' : 'army_defence_against_minor_factor'] || 0) + (m[`defense_bonus_against@${foe}`] || 0));
+    let winterDay = -1, winterNow = false;
+    const isWinter = () => { if (winterDay !== W.day) { winterDay = W.day; winterNow = [12, 1, 2].includes(dateOf(W.day)[1]); } return winterNow; };
+
     // One side of a battle, added up. list: [{ t, id, a }]
     function force(list, target, attacks, foe) {
-      const f = { aa: 0, sa: 0, ha: 0, de: 0, br: 0, hp: 0, hpNow: 0, og: 0, ogNow: 0, wd: 0, hd: 0, ap: 0, ar: 0, n: 0 }, land = terrainOf(target), s = stateOf(target);
+      const f = { aa: 0, sa: 0, ha: 0, de: 0, br: 0, hp: 0, hpNow: 0, og: 0, ogNow: 0, wd: 0, hd: 0, ap: 0, ar: 0, n: 0 }, land = terrainOf(target), s = stateOf(target), great = Boolean(foe) && isGreat(foe);
       for (const x of list) {
-        const { t, id, a } = x, m = modifiersOf(t), lead = leadOf(t, foe), fed2 = foodOf(t, attacks ? id : target, a), food = 0.4 + 0.6 * (fed2 + (1 - fed2) * lead.food), dry = dryness(country(t)), core = s.cores.includes(t), sea = attacks && ground && !(nearTo.get(target) || NONE).includes(id);
-        const own = 1 + (attacks ? lead.a : lead.d) + (lead.on[land] || 0) + (attacks ? (m.army_attack_factor || 0) + (core ? m.army_core_attack_factor || 0 : 0) : (m.army_defence_factor || 0) + (core ? m.army_core_defence_factor || 0 : 0));
-        const ready = attacks ? Math.min(0.3 + (m.max_planning || 0), a.g * 0.02 * (1 + (m.planning_speed || 0))) : Math.min(5 + (m.max_dig_in || 0), a.g * (1 + (m.dig_in_speed_factor || 0))) * 0.02;
+        const { t, id, a } = x, m = modifiersOf(t), lead = leadOf(t, foe), fed2 = foodOf(t, attacks ? id : target, a), hungry = 0.6 * (1 - fed2) * (1 - lead.food), food = clamp(1 - (hungry && (m.out_of_supply_factor || m.supply_combat_penalties_on_core_factor) ? hungry * Math.max(0, 1 + (m.out_of_supply_factor || 0) + (s.cores.includes(t) ? m.supply_combat_penalties_on_core_factor || 0 : 0)) : hungry), 0.1, 1), dry = dryness(country(t)), core = s.cores.includes(t), sea = attacks && ground && !(nearTo.get(target) || NONE).includes(id);
+        const own = 1 + (attacks ? lead.a : lead.d) + (lead.on[land] || 0) + (attacks ? (m.army_attack_factor || 0) + (m.offence || 0) + (m.land_night_attack || 0) * 0.5 : (m.army_defence_factor || 0) + (m.defence || 0)) + (m[landWord(s, t, attacks)] || 0) + (foe ? against(m, attacks, foe, great, s) : 0);
+        const kinds = kindMods(m), piercing = attacks ? Math.max(0, 1 + (m.breakthrough_factor || 0) + (foe ? (m[great ? 'army_breakthrough_against_major_factor' : 'army_breakthrough_against_minor_factor'] || 0) + (m[`breakthrough_bonus_against@${foe}`] || 0) : 0)) : 1, hard = (HARD_GROUND[land] || 0) * Math.max(0, 1 - (m.terrain_penalty_reduction || 0));
+        const ready = attacks ? Math.min((0.3 + (m.max_planning || 0)) * Math.max(0, 1 + (m.max_planning_factor || 0)), a.g * 0.02 * (1 + (m.planning_speed || 0))) : Math.min((5 + (m.max_dig_in || 0)) * Math.max(0, 1 + (m.max_dig_in_factor || 0)), a.g * (1 + (m.dig_in_speed || 0)) * Math.max(0, 1 + (m.dig_in_speed_factor || 0))) * 0.02;
         for (const name in a.d) {
           const v = mightOf(t, name), n = a.d[name], extra = v.on[land] || NONE, wet = sea ? v.on.amphibious || NONE : NONE;
-          const type = v.hd > 0.4 ? (attacks ? m.army_armor_attack_factor : m.army_armor_defence_factor) || 0 : (attacks ? m.army_infantry_attack_factor : m.army_infantry_defence_factor) || 0;
+          const type = attacks ? shared(kinds.attack, v.by, 0) : shared(kinds.defence, v.by, 1);
           const led = v.hd > 0.4 ? lead.armor : lead.foot;
           let by = Math.max(0.1, own + type + led + ready + ((attacks ? extra[0] : extra[1]) || 0)) * food * a.h;
           if (dry && v.fu) by *= 1 - 0.5 * dry * Math.min(1, v.fu / 2);
-          if (attacks) by *= Math.max(0.1, 1 + (HARD_GROUND[land] || 0) - Math.min(0.75, (s.b.bunker || 0) * 0.08) * (1 - lead.fort)) * (sea ? Math.max(0.2, 0.4 + (wet[0] || 0) - Math.min(0.2, (s.b.coastal_bunker || 0) * 0.05)) : 1);
-          f.sa += v.sa * n * by; f.ha += v.ha * n * by; f.de += v.de * n * by; f.br += v.br * n * by;
-          const og = v.og * n * Math.max(0.2, 1 + (m.army_org_factor || 0));
-          f.og += og; f.ogNow += og * a.o; f.hp += v.hp * n; f.hpNow += v.hp * n * a.h; f.wd += v.wd * n; f.hd += v.hd * n; f.ap += v.ap * n; f.ar += v.ar * n; f.aa += v.aa * n; f.n += n;
+          if (attacks) by *= Math.max(0.1, 1 + hard - Math.min(0.75, (s.b.bunker || 0) * 0.08) * (1 - lead.fort)) * (sea ? Math.max(0.2, 0.4 + (wet[0] || 0) - Math.min(0.2, (s.b.coastal_bunker || 0) * 0.05)) : 1);
+          f.sa += v.sa * n * by; f.ha += v.ha * n * by; f.de += v.de * n * by; f.br += v.br * n * by * piercing;
+          const og = Math.max(1, v.og + (m.army_org || 0)) * n * Math.max(0.2, 1 + (m.army_org_factor || 0) + (kinds.max_org.length ? shared(kinds.max_org, v.by, 2) : 0)), hp = v.hp * Math.max(0.1, 1 + (m.army_strength_factor || 0));
+          f.og += og; f.ogNow += og * a.o; f.hp += hp * n; f.hpNow += hp * n * a.h; f.wd += v.wd * n * Math.max(0.3, 1 + (m.combat_width_factor || 0)); f.hd += v.hd * n; f.ap += v.ap * n; f.ar += v.ar * n; f.aa += v.aa * n; f.n += n;
         }
       }
       if (f.n) { f.hd /= f.n; f.ap /= f.n; f.ar /= f.n; f.aa /= f.n; }
@@ -4439,7 +5337,8 @@
     // What a day of fighting costs each side: shares of the organisation and of the strength of the whole force.
     function exchange(A, D, target) {
       const x = A.length ? A[0].t : '', y = D.length ? D[0].t : holder(target), a = force(A, target, true, y), d = force(D, target, false, x);
-      const sky = x && D.length ? airOver(x, y, target) : CLEAR, air = sky.up * 0.2, helpA = fromAbove(sky.mine, sky.up, d.aa, target), helpD = fromAbove(sky.theirs, -sky.up, a.aa, target);
+      const sky = x && D.length ? airOver(x, y, target) : CLEAR, [up, down] = sky.up >= 0 ? [x, y] : [y, x];
+      const air = sky.up * 0.2 * (sky.up ? Math.max(0, 1 + mod(up, 'army_bonus_air_superiority_factor')) * Math.max(0, 1 + mod(down, 'enemy_army_bonus_air_superiority_factor')) : 1), helpA = fromAbove(sky.mine, sky.up, d.aa, target) * (sky.mine ? Math.max(0, 1 - mod(y, 'cas_damage_reduction')) : 1), helpD = fromAbove(sky.theirs, -sky.up, a.aa, target) * (sky.theirs ? Math.max(0, 1 - mod(x, 'cas_damage_reduction')) : 1);
       const room = PLACES * ((WIDTH[terrainOf(target)] || 70) + 35 * (new Set(A.map(x => x.id)).size - 1)), inA = Math.min(1, room / a.wd), inD = Math.min(1, room / Math.max(1, d.wd));
       const blows = (by, inBy, to, guard, more) => { const n = (by.sa * (1 - to.hd) + by.ha * to.hd) * inBy * (1 + more) * (to.ar > by.ap ? 0.6 : 1), low = Math.min(n, guard); return (HIT_LOW * low + HIT_HIGH * (n - low)) / 10 * 24; };
       const onD = blows(a, inA, d, d.de * inD * (1 - Math.max(0, air)), air + helpA), onA = blows(d, inD, a, a.br * inA * (1 + Math.min(0, air)), helpD - air);
@@ -4466,7 +5365,7 @@
     // Somebody else moves in: it begins anew. Its own people and the country that had it on the first day are at home.
     function settleIn(s, id, t) {
       if (!W.running) return;
-      if (!s.cores.length || s.cores.includes(t) || firstOwner(id) === t) { delete s.cmp; delete s.rst; } else { s.cmp = 0; s.rst = 10; }
+      if (!s.cores.length || s.cores.includes(t) || firstOwner(id) === t) { delete s.cmp; delete s.rst; } else { s.cmp = clamp(100 * mod(t, 'starting_compliance'), 0, 100); s.rst = 10; }
     }
     // Who could free it: the country it belongs to while that fights, or a friend at its side.
     function hopeOf(s, h) {
@@ -4486,12 +5385,9 @@
       if (!list) return;
       const c = W.c[h], own = holdOf(h);
       for (const id of list) {
-        const s = W.s[id], hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h));
-        const cmp = s.cmp || 0, rst = s.rst || 0, most = s.owner === h ? 85 : 55, w = writeState(id);
-        const m = stateMods(s), gain = (most - cmp) * 0.045 * Math.max(0, own.pace + (m.compliance_growth || 0) + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + own.gain + 28 * (m.compliance_gain || 0);
-        const goal = clamp(own.goal + 100 * (m.resistance_target || 0) + (hope ? 30 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + (home ? 100 * mod(home, 'resistance_target_on_our_occupied_states') : 0), 0, 100);
+        const { hope, guarded, cmp, rst, gain, goal, up } = moodOf(id, h, own), s = W.s[id], w = writeState(id);
         w.cmp = round2(clamp(cmp + gain, 0, 100));
-        w.rst = round2(goal > rst ? Math.min(goal, rst + own.rise * Math.max(0, 1 + (m.resistance_growth || 0))) : Math.max(goal, rst - 5));
+        w.rst = round2(goal > rst ? Math.min(goal, rst + up) : Math.max(goal, rst - 5));
         if (w.rst > 25) {  // guards that do not come home
           const men = Math.round((w.rst - 25) * (s.mp || 0) / 1e6);
           if (h === tag) c.mp -= men;  // what the others have lost is taken off when their men are counted
@@ -4500,11 +5396,19 @@
         if (w.rst >= RESTLESS && hope && !guarded && warKnown && luck() < 0.25) rise(id, h, hope);
       }
     }
+    // Where compliance and resistance of a state go in four weeks. Scripts can switch the resistance on or off for good.
+    function moodOf(id, h = holder(id), own = holdOf(h)) {
+      const s = stateOf(id), hope = hopeOf(s, h), home = s.cores[0], guarded = warKnown && postedAt(id).some(([t]) => t === h || friends(t, h));
+      const cmp = s.cmp || 0, rst = s.rst || 0, most = s.owner === h ? 85 : 55, m = stateMods(s);
+      const gain = own.still || m.no_compliance_gain ? 0 : (most - cmp) * 0.045 * Math.max(0, own.pace + (m.compliance_growth || 0) + (home ? mod(home, 'compliance_growth_on_our_occupied_states') : 0)) + own.gain + 28 * (m.compliance_gain || 0);
+      const goal = s.rsf === -1 ? 0 : clamp(own.goal + 100 * (m.resistance_target || 0) + (hope ? 30 : 0) - cmp * 0.6 - (guarded ? 20 : 0) + (home ? 100 * mod(home, 'resistance_target_on_our_occupied_states') : 0), s.rsf ? 10 : 0, 100);
+      return { hope, guarded, cmp, rst, gain, goal, up: own.rise * Math.max(0, 1 + (m.resistance_growth || 0) + (home ? mod(home, 'resistance_growth_on_our_occupied_states') : 0)) };
+    }
     // What is the same in every state that a country holds.
     function holdOf(h) {
       const nature = natureOf(h);
       return {
-        pace: 1 + mod(h, 'compliance_growth'), gain: 28 * mod(h, 'compliance_gain'), rise: 6 * Math.max(0, 1 + mod(h, 'resistance_growth')),
+        still: mod(h, 'no_compliance_gain') > 0, pace: 1 + mod(h, 'compliance_growth'), gain: 28 * mod(h, 'compliance_gain'), rise: 6 * Math.max(0, 1 + mod(h, 'resistance_growth')),
         goal: 42 + (nature === 'f' || nature === 'c' ? 10 : 0) + (W.c[h].st < 0.4 ? 10 : 0) + 100 * mod(h, 'resistance_target'),
       };
     }
@@ -4539,7 +5443,7 @@
       for (const id of ready) { const old = attackOf(t, id); if (old && old !== target) callOff(old, `${t}@${id}`); at.from[`${t}@${id}`] = 1; }
       return true;
     }
-    const marchDays = (t, from, to, d) => { let sp = 99; for (const k in d) sp = Math.min(sp, mightOf(t, k).sp); return Math.max(1, Math.round(clamp(farOff(from, to), 0.5, 3) * 14 / Math.max(2, sp * (sp > 5 ? 1 - 0.5 * dryness(country(t)) : 1)) / Math.max(0.3, 1 + mod(t, 'army_speed_factor')))); };
+    const marchDays = (t, from, to, d) => { let sp = 99; for (const k in d) sp = Math.min(sp, mightOf(t, k).sp); return Math.max(1, Math.round(clamp(farOff(from, to), 0.5, 3) * 14 / Math.max(2, sp * (sp > 5 ? 1 - 0.5 * dryness(country(t)) : 1)) / Math.max(0.3, 1 + mod(t, 'army_speed_factor') + (holder(to) === t ? stateMods(stateOf(to)).army_speed_factor_for_controller || 0 : 0)))); };
     function march(t, from, to, n, take = 0) {
       const c = country(t), a = c.arm[from];
       if (!a) return 0;
@@ -4562,6 +5466,7 @@
       let dead = 0, fallen = 0;
       for (const { t, a } of D) { a.o = Math.max(0, a.o - x.orgD * dice); const lost = Math.min(a.h, x.strD * dice); a.h -= lost; dead += lose(t, a, lost); }
       for (const { t, a } of A) { a.o = Math.max(0, a.o - x.orgA * back); const lost = Math.min(a.h, x.strA * back); a.h -= lost; fallen += lose(t, a, lost); }
+      if (warKnown) { loot(A, D, x.strD * dice); loot(D, A, x.strA * back); }
       // Who has no strength left is gone.
       const spent = (list) => list.filter(({ t, id, a }) => {
         if (a.h > 0.02) return true;
@@ -4581,6 +5486,18 @@
       b.p = clamp(x.a.ogNow / x.a.og / Math.max(0.01, x.a.ogNow / x.a.og + spirit), 0, 1);
       if (spirit < 0.06 || left.every(y => y.a.h < 0.12)) win(target, b, fit, left);
     }
+    // Weapons picked up where the enemy lost them, for those who know how.
+    function loot(takers, losers, lost) {
+      for (const { t } of takers) {
+        const part = clamp((mod(t, 'equipment_capture') + mod(t, 'equipment_capture_factor')) / takers.length, 0, 1);
+        if (!part) continue;
+        for (const { t: from, a } of losers) for (const k in a.d) {
+          if (t !== tag || lumped()) { country(t).pot = Math.min((country(t).pot || 0) + mightOf(from, k).cost * a.d[k] * lost * part, 40000); continue; }
+          const need = needOf(k, country(from)).gear;
+          for (const kind in need) { const model = newestModel(from, kind); if (gearOf(model)) putStock(country(tag), model, Math.floor(need[kind] * a.d[k] * lost * part)); }
+        }
+      }
+    }
     // Men that a loss of strength costs; the weapons are lost with them.
     function lose(t, a, share) {
       let men = 0;
@@ -4588,8 +5505,16 @@
       country(t).dead += men;
       return men;
     }
+    // The commanders of the front hear how a battle went.
+    function heard(name, foe) {
+      if (!calls.has(name)) return;
+      const { gen } = country(tag);
+      for (const id in gen) if (gen[id].k === 'land' && gen[id].at === foe) soon(name, thing('man', tag, id), tag);
+    }
     function win(target, b, A, D) {
       const lead = A[0].t, ours = concerns(A), theirs = concerns(D);
+      if (ours && D.length) heard('on_army_leader_won_combat', D[0].t);
+      if (theirs) heard('on_army_leader_lost_combat', lead);
       delete W.bat[target];
       for (const { t, a } of D) giveWay(t, target, a);
       for (const { t, id, a } of A) {
@@ -4685,7 +5610,7 @@
       delete W.bat[id];
       if (t === tag || old === tag || s.owner === tag) note('map', T('{0} alındı: {1}', plain(stateName(id)), countryName(t)), t === tag || to === tag ? { good: 1 } : { bad: 1 });
       onAction('on_state_control_changed', to, old, [id]);
-      if (s.owner === to && owner.out && lostShare(to) < 0.4) { owner.out = 0; pacts++; note('world', T('Yeniden savaşta: {0}', countryName(to))); }
+      if (s.owner === to && owner.out && lostShare(to) < 0.4) { owner.out = 0; pacts++; note('world', T('Yeniden savaşta: {0}', countryName(to))); onAction('on_uncapitulation', to); }
       for (const x of new Set([old, s.owner])) if (x !== to && !country(x).out && country(x).wars.length && beaten(x)) capitulate(x, t);
       if (owner.cap === id && isGreat(home) && !owner.out && stateOf(id).owner === home && holder(id) === to && (to === home || old === home)) tell({ k: to === home ? 'freed' : 'capital', a: home, b: to === home ? old : to, id });
     }
@@ -4703,7 +5628,7 @@
       return total ? lost / total : 1;
     }
     // Four fifths of the victory points, less where the people do not stand behind the war.
-    const limitOf = (t) => clamp(0.8 - Math.max(0, 0.5 - warSupport(t)) * 0.6 + mod(t, 'surrender_limit') - 0.12 * country(t).hit, 0.1, 1);
+    const limitOf = (t) => (mod(t, 'forced_surrender_limit') > 0 ? clamp(mod(t, 'forced_surrender_limit'), 0.01, 1) : clamp(0.8 - Math.max(0, 0.5 - warSupport(t)) * 0.6 + mod(t, 'surrender_limit') - 0.12 * country(t).hit, 0.1, Math.max(0.1, 1 + mod(t, 'max_surrender_limit_offset'))));
     // In a civil war nobody gives up while an army still stands at the front.
     const holdsOut = (t) => { const r = rivalOf(t); return Boolean(r && ground) && Object.keys(country(t).arm).some(id => (nearTo.get(Number(id)) || NONE).some(n => holder(n) === r)); };
     // Nobody fights on from the last corner of the land.
@@ -4713,6 +5638,7 @@
       const c = country(t), rival = rivalOf(t);
       if (c.out) return;
       if (rival && !country(rival).out && heldBy(rival).length) { reunite(rival, t); return; }
+      onAction('on_capitulation_immediate', t, by);
       if (isGreat(t) || peoplesOf(t) > 12e6) tell({ k: 'fall', a: t, b: strongest(c.wars.filter(x => !country(x).out)) || by, id: chief(t), n: W.day - Math.min(...c.wars.map(x => begun(t, x)), W.day), dead: Math.round(c.dead) });
       c.out = 1; c.fell = W.day; pacts++;
       if (t === tag) c.div = {};
@@ -4744,6 +5670,7 @@
       if (t === tag) stops.push({ kind: 'warn', text: T('Ülken teslim oldu.') });
       onAction('on_capitulation', t, by);
       maybePeace(t, by);
+      heed();
     }
     /* civil war: a part of the country breaks away under a tag of its own, and whoever wins has the whole */
     function breakAway(t, v, c) {
@@ -4801,11 +5728,13 @@
       note(near(t) ? 'war' : 'world', T('İç savaş: {0} - {1}', countryName(t), countryName(r)), t === tag ? { bad: 1 } : {});
       if (isGreat(t) || peoplesOf(t) > 5e6) tell({ k: 'civil', a: t, b: r, id: x.cap });
       if (warKnown) { goHome(); if (t === tag) muster(); }
+      heed();
     }
     function reunite(winner, loser) {
       const a = country(winner), b = country(loser), took = countryName(winner), rebel = a.was === loser ? winner : loser;
       if (peoplesOf(winner) + peoplesOf(loser) > 5e6) tell({ k: 'whole', a: rebel === winner && loser !== tag ? loser : winner, title: T('İç savaş bitti: {0}', took), id: chief(winner) });
       note(near(winner) || near(loser) ? 'war' : 'world', T('İç savaş bitti, kazanan: {0}', took), winner === tag ? { good: 1 } : loser === tag ? { bad: 1 } : {});
+      onAction('on_civil_war_end_before_annexation', winner, loser);
       if (rebel === winner && loser !== tag) {  // the winners go on as the country itself
         for (const id of Object.keys(b.arm)) dropStack(loser, id);
         b.mov = []; b.out = 0;
@@ -4826,6 +5755,7 @@
       onAction('on_civil_war_end', rebel === winner && loser !== tag ? loser : winner, rebel === winner && loser !== tag ? winner : loser);
       goHome();
       looseEnds();
+      heed();
     }
     // A war is over when a whole side has given up.
     function maybePeace(t, by) {
@@ -4855,6 +5785,7 @@
         }
       }
       tying = false;
+      heed();
     }
     const heldOrOwned = (t) => heldBy(t).length > 0 || ownedBy(t).length > 0;
 
@@ -4864,6 +5795,10 @@
     function conference(winners, losers) {
       const sum = winners.reduce((n, t) => n + country(t).sc + 1, 0), pot = losers.reduce((n, t) => n + wholePrice(t, ''), 0);
       const deal = { w: winners.map(t => [t, Math.max(2, Math.round(pot * (country(t).sc + 1) / sum))]), l: losers, d: W.day };
+      for (const t of winners) for (const x of losers) soon('on_before_peace_conference_start', t, x);
+      heed();
+      for (const t of winners) for (const x of losers) soon('on_peaceconference_started', t, x);
+      heed();
       if (!W.ai && winners.includes(tag)) { W.deal = deal; stops.push({ kind: 'peace' }); note('war', T('Barış masası kuruldu')); return; }
       settle(deal, {});
     }
@@ -4886,12 +5821,12 @@
             for (const id of want.take || NONE) if ((stateOf(id) || {}).owner === x) grab(t, id);
             const rest = ownedBy(x).length ? wholePrice(x, t) : 0;
             if (want.puppet && rest && left.get(t) >= Math.round(rest * 0.5)) { left.set(t, left.get(t) - Math.round(rest * 0.5)); puppets.set(x, t); }
-            else if (want.gov && rest && left.get(t) >= Math.round(rest * 0.25)) { left.set(t, left.get(t) - Math.round(rest * 0.25)); changed.add(x); setRuler(x, country(t).gov); }
+            else if (want.gov && rest && left.get(t) >= Math.round(rest * 0.25)) { left.set(t, left.get(t) - Math.round(rest * 0.25)); changed.add(x); setRuler(x, country(t).gov); soon('on_force_government', x, t); }
             continue;
           }
           const lands = ownedBy(x).filter(id => holder(id) === t || stateOf(id).cores.includes(t) || (stateOf(id).clm || NONE).includes(t));
           for (const id of lands.filter(id => stateOf(id).cores.includes(t))) grab(t, id);
-          if (kind === 'd') { if (!changed.has(x) && !puppets.has(x) && country(x).gov !== country(t).gov) { changed.add(x); setRuler(x, country(t).gov); } continue; }
+          if (kind === 'd') { if (!changed.has(x) && !puppets.has(x) && country(x).gov !== country(t).gov) { changed.add(x); setRuler(x, country(t).gov); soon('on_force_government', x, t); } continue; }
           const near = new Set(ground ? ownedBy(t).flatMap(id => nearTo.get(id) || NONE) : lands);
           for (const id of lands.filter(id => near.has(id) || (stateOf(id).clm || NONE).includes(t) || kind === 'f').sort((a, b) => near.has(b) - near.has(a) || stateCost(b, t) - stateCost(a, t))) { if (kind === 'n' && !near.has(id)) continue; grab(t, id); }
           const rest = ownedBy(x).length ? wholePrice(x, t) : 0;
@@ -4907,30 +5842,35 @@
       for (const x of deal.l) for (const t of [...country(x).wars]) if (left.has(t) || country(t).out) peace(x, t);
       for (const x of deal.l) {
         const c = country(x);
+        if (c.out && ownedBy(x).length) soon('on_uncapitulation', x, x);
         c.out = 0;
         if (!ownedBy(x).length) { vanish(x, turns[0], T('Haritadan silindi: {0}', countryName(x))); continue; }
-        if (puppets.has(x)) { leave(x); const t = puppets.get(x); setLord(x, t, 'autonomy_puppet'); if (country(x).gov !== country(t).gov) setRuler(x, country(t).gov); note('map', T('{0}, {1} ülkesinin kuklası oldu', countryName(x), countryName(t))); onAction('on_puppet', x, t); }
+        if (puppets.has(x)) { leave(x); const t = puppets.get(x); subdue(x, t, 'autonomy_puppet'); note('map', T('{0}, {1} ülkesinin kuklası oldu', countryName(x), countryName(t))); soon('on_puppet', x, t); }
         c.pot = 0; c.on = x === tag ? c.on : 1;
       }
       for (const t of turns) { country(t).sc = 0; }
-      for (const x of deal.l) { country(x).sc = 0; note('war', T('Barış yapıldı: {0}', countryName(x))); onAction('on_peaceconference_ended', turns[0], x); }
+      for (const x of deal.l) { country(x).sc = 0; note('war', T('Barış yapıldı: {0}', countryName(x))); for (const t of turns) soon('on_peaceconference_ended', t, x); }
       goHome();
       frontiers.clear();
       settling = false;
       if (big.length) tell({ k: 'peace', a: big[0], b: strongest(turns), names: names.join(', '), by: [...turns].sort((x, y) => factoriesOf(y).all - factoriesOf(x).all).slice(0, 3).map(countryName).join(', '), n: big.reduce((n, x) => n + before.get(x) - ownedBy(x).length, 0), lord: country(big[0]).lord || '' });
       looseEnds();
+      heed();
     }
-    function hand(id, t) { const s = writeState(id); if (!s) return; if (holder(id) !== t) settleIn(s, id, t); s.owner = t; delete s.con; owned = null; took(id, t); }
+    function hand(id, t) { const s = writeState(id); if (!s) return; if (holder(id) !== t) { soon('on_state_control_changed', t, holder(id), [id]); settleIn(s, id, t); } s.owner = t; delete s.con; owned = null; took(id, t); }
     function vanish(t, by, said) {
-      const c = country(t);
+      const c = country(t), subject = Boolean(by) && c.lord === by;
       for (const w of [...c.wars]) peace(t, w);
       leave(t);
       for (const x in W.c) if (W.c[x].lord === t) setLord(x, '');
       Object.assign(c, { gone: 1, born: 0, lord: '', arm: {}, mov: [], out: 0 });
+      touch(t);
       W.mail = W.mail.filter(m => m.from !== t);
       posted = null; pacts++;
       if (said) note(near(t) || near(by) ? 'map' : 'world', said);
-      onAction('on_annex', by, t);
+      if (subject) soon('on_subject_annexed', t, by);
+      soon('on_annex', by, t);
+      if (!settling) heed();
       if (t === tag) { W.over = W.day; stops.push({ kind: 'over' }); }
     }
     // Troops go home from where neither they nor an ally hold the ground.
@@ -5002,8 +5942,13 @@
     const lumped = () => !gear.size || Boolean(options.unarmed);
     const dailyArms = (t) => factoriesOf(t).mil * LINE_SPEED.mil * Math.max(0.1, 1 + mod(t, 'industrial_capacity_factory')) * 0.6 * (1 - country(t).hurt);
     const menOf = (t) => { const c = country(t), used = () => { let n = 0; for (const id in c.arm) for (const k in c.arm[id].d) n += mightOf(t, k).mp * c.arm[id].d[k]; return n; }; return t === tag ? manpower(tag) : Math.max(0, peopleOf(t) * Math.max(mod(t, 'conscription'), 0.05) * (full ? Math.max(0.1, 1 + mod(t, 'conscription_factor')) : 1) + (full ? c.mp : 0) - used() - c.dead); };
+    // What the land and whoever holds it add to the wear of foreign troops, and heat to that of all.
+    function wearIn(id, t) {
+      const h = holder(id), m = modifiersOf(t), s = stateOf(id), here = stateMods(s), hot = /desert|jungle/.test(terrainOf(id)) ? (m.heat_attrition || 0) + (m.heat_attrition_factor || 0) : 0;
+      return hot + (h === t ? here.attrition_for_controller || 0 : atWar(h, t) ? mod(h, 'enemy_attrition') + (here.enemy_attrition || 0) : 0);
+    }
     function recover(t, c, busy, i) {
-      const alone = t !== tag || lumped(), better = Math.max(0.1, 1 + mod(t, 'army_morale_factor')), refit = W.day % 3 === 0, look = (W.day + i) % 3 === 0;
+      const alone = t !== tag || lumped(), own = modifiersOf(t), better = Math.max(0.1, 1 + (own.army_morale_factor || 0) + (own.army_org_regain || 0)), calm = own.army_morale || 0, wear = Math.max(0, 1 + (own.attrition || 0) + (isWinter() ? (own.winter_attrition || 0) + (own.winter_attrition_factor || 0) : 0)), refit = W.day % 3 === 0, look = (W.day + i) % 3 === 0;
       if (alone) c.pot = Math.min((c.pot || 0) + dailyArms(t), 40000);
       const out = raids.get(t);
       let men = -1;
@@ -5011,10 +5956,10 @@
         const a = c.arm[id], no = Number(id);
         if (look) a.f = undefined;
         const food = foodOf(t, no, a), at = busy.has(no) || (out !== undefined && out.at.has(no));
-        if (food < 0.6) a.h = Math.max(0.05, a.h - (0.6 - food) * 0.006);  // hunger
+        if (food < 0.6) a.h = Math.max(0.05, a.h - (0.6 - food) * 0.006 * (wear + wearIn(no, t)));  // hunger
         if (at) continue;
         a.g = Math.min(30, a.g + 1);
-        if (a.o < 1) { let mo = 0, n = 0; for (const k in a.d) { mo += mightOf(t, k).mo * a.d[k]; n += a.d[k]; } a.o = Math.min(food < 0.5 ? Math.max(a.o, 0.5) : 1, a.o + 0.4 * mo / n * better * food); }
+        if (a.o < 1) { let mo = 0, n = 0; for (const k in a.d) { mo += mightOf(t, k).mo * a.d[k]; n += a.d[k]; } a.o = Math.min(food < 0.5 ? Math.max(a.o, 0.5) : 1, a.o + 0.4 * Math.max(0, mo / n + calm) * better * food); }
         if (a.h >= 0.995 || !refit || food < 0.3) continue;
         if (men < 0) men = menOf(t);
         const want = Math.min(0.06, 1 - a.h);
@@ -5247,7 +6192,7 @@
       c.goal = seaOf(to);  // the fleet goes there first
       if (ready2 >= need && c.arm[from].o > 0.85) {
         if (seaEdge(t, holder(to), to) < (t === tag ? 0.1 : 0.2)) return;
-        if (oddsOf([{ t, id: from, a: c.arm[from] }], defendersOf(to, t), to) > 1.1) { strikeAt(t, to, [from]); c.sail = W.day + 30; c.goal = -1; note(t === tag ? 'battle' : 'world', T('Çıkarma: {0} → {1}', countryName(t), plain(stateName(to)))); }
+        if (oddsOf([{ t, id: from, a: c.arm[from] }], defendersOf(to, t), to) > 1.1) { strikeAt(t, to, [from]); c.sail = W.day + 30; c.goal = -1; note(t === tag ? 'battle' : 'world', T('Çıkarma: {0} → {1}', countryName(t), plain(stateName(to)))); invasion(t, from, to); }
         else { c.sail = W.day + 60; c.goal = -1; }
         return;
       }
@@ -5260,6 +6205,8 @@
       }
       if (short > 0) c.sail = W.day + 90;
     }
+    // THIS is the state that is invaded, ROOT who invades it, FROM where they come from.
+    function invasion(t, from, to) { const list = calls.get('on_naval_invasion'); if (list && W.running) for (const body of list) for (const e of parse(body)) if (e.k === 'effect') effects(e.v)(new Ctx(to, t, from, null)); }
     // Wars in which nothing moves any more end where the front stands.
     function tired() {
       const on = fighters();
@@ -5274,6 +6221,7 @@
       goHome();
       looseEnds();
       note(a === tag || b === tag ? 'war' : 'world', T('Barış: {0} - {1}', countryName(a), countryName(b)));
+      heed();
     }
 
     // Whoever watches, or tries something out, can push a country: this is not a move of the game. False: it cannot be done.
@@ -5297,7 +6245,7 @@
             for (const id of stacks) { owed += sizeOf(c.arm[id]) * 0.25; const n = Math.floor(owed + 0.5); if (n) { owed -= n; strike(t, split(t, id, n)); } }
           }
         }
-        factories.clear(); worked = null;
+        factories.clear(); bare.clear(); worked = null;
         return said(sign > 0 ? T('{0} güçlendirildi', name) : T('{0} zayıflatıldı', name));
       }
       if (what === 'rule') {
@@ -5343,12 +6291,12 @@
     function startWar(a, b) {
       if (W.running) W.woke = 1;
       if (!a || !b || a === b || atWar(a, b)) return;
-      if (!warKnown) { war(a, b); onAction('on_declare_war', a, b); return; }
+      if (!warKnown) { war(a, b); onAction('on_declare_war', a, b); heed(); return; }
       const x = country(a), y = country(b), helpers = (t, against) => Object.keys(W.c).filter(f => f !== t && f !== against && callable(f) && ownedBy(f).length && allied(t, f) && !allied(f, against) && !country(f).out);
-      if (allied(a, b)) { if (x.fac && x.fac === y.fac) leave(a); if (x.lord === b) setLord(a, ''); if (y.lord === a) setLord(b, ''); }
+      if (allied(a, b)) { if (x.fac && x.fac === y.fac) quit(a); if (x.lord === b) setLord(a, ''); if (y.lord === a) setLord(b, ''); }
       const attack = [a, ...helpers(a, b)], defend = [b, ...helpers(b, a), ...Object.keys(W.c).filter(f => f !== a && f !== b && country(f).v[`guarantee@${b}`] && !allied(f, a) && ownedBy(f).length)];
       for (const p of attack) for (const q of new Set(defend)) if (p !== q && !attack.includes(q) && !atWar(p, q)) { war(p, q, !(p === a && q === b)); country(p).agg[q] = 1; }
-      delete x.v[`wargoal@${b}`];
+      dropReason(a, b);
       delete x.v[`pact@${b}`]; delete y.v[`pact@${a}`];
       for (const t of [...attack, ...defend]) { const c = country(t); c.at0 = W.day; if (t !== tag) raise(t); }
       x.sin = 1;
@@ -5361,6 +6309,7 @@
       if (!worldWar() && (isGreat(a) || isGreat(b)) && !((W.mile.war || 0) > W.day - 20)) { W.mile.war = W.day; tell({ k: 'war', a, b, id: chief(b) }); }
       onAction('on_declare_war', a, b);
       for (const p of attack) for (const q of new Set(defend)) if (atWar(p, q)) onAction('on_war_relation_added', p, q);
+      heed();
     }
 
     // Divisions from scripts: they appear in the state that is meant, else at the capital.
@@ -5410,11 +6359,14 @@
     const strengthWith = (t, against) => powerOf(t) + helpersOf(t, against).reduce((n, x) => n + powerOf(x) * 0.6, 0);
     const pact = (a, b) => Boolean(country(a).v[`pact@${b}`] || country(b).v[`pact@${a}`]);
     const claimsOn = (t, x) => { let n = 0; for (const id of ownedBy(x)) { const s = stateOf(id); if (s.cores.includes(t)) n += 2; else if ((s.clm || NONE).includes(t)) n++; } return n; };
-    const justifyDays = (t) => Math.max(10, Math.round((120 - W.threat * 0.9) * Math.max(0.1, 1 + mod(t, 'justify_war_goal_time'))));
+    const justifyDays = (t, on = '') => Math.max(10, Math.round((120 - W.threat * 0.9) * Math.max(0.1, 1 + mod(t, 'justify_war_goal_time') + (on ? mod(on, 'enemy_justify_war_goal_time') : 0) + (mod(t, 'justify_war_goal_when_in_major_war_time') && country(t).wars.some(isGreat) ? mod(t, 'justify_war_goal_when_in_major_war_time') : 0))));
+    // The tension of the world that a country needs before it may do so; null: its ideology and its spirits do not say.
+    const calmLimit = (t, key, on = '') => { const m = modifiersOf(t); return key in m || (on && `${key}_against@${on}` in m) ? (m[key] || 0) + (on ? m[`${key}_against@${on}`] || 0 : 0) : null; };
+    const tooCalm = (t, key, on = '') => { const n = calmLimit(t, key, on); return n !== null && W.threat / 100 < n - 1e-9 ? T('Dünya gerginliği en az {0} olmalı', T('%{0}', num(n * 100))) : ''; };
     const strongest = (list) => list.reduce((a, b) => (!a || factoriesOf(b).all > factoriesOf(a).all ? b : a), '');
 
     function justify(t, on) {
-      W.just[t] = { on, at: W.day + justifyDays(t) };
+      W.just[t] = { on, at: W.day + justifyDays(t, on) };
       if (on === tag) { note('war', T('{0} sana karşı savaş gerekçesi hazırlıyor', countryName(t)), { bad: 1 }); stops.push({ kind: 'warn', text: T('{0} sana karşı savaş gerekçesi hazırlıyor.', countryName(t)) }); }
       else if (t === tag || allied(on, tag)) note('war', T('{0}, {1} ülkesine karşı savaş gerekçesi hazırlıyor', countryName(t), countryName(on)));
       W.threat = clamp(W.threat + 1, 0, 100);
@@ -5456,9 +6408,10 @@
       for (const t in W.just) {
         const { on, at: ready } = W.just[t];
         if (exists(on) === false || exists(t) === false || atWar(t, on) || country(t).out) { delete W.just[t]; continue; }
-        if (ready > W.day) continue;
+        onAction('on_justifying_wargoal_pulse', t, on);
+        if (ready > W.day || !W.just[t]) continue;
         delete W.just[t];
-        country(t).v[`wargoal@${on}`] = 1;
+        giveReason(t, on);
         if (t === tag) { note('war', T('Savaş gerekçesi hazır: {0}', countryName(on)), { good: 1 }); stops.push({ kind: 'warn', text: T('Savaş gerekçesi hazır: {0}. Artık savaş ilan edebilirsin.', countryName(on)) }); }
         else if (!allied(t, on) && !pact(t, on) && !truce(t, on) && strengthWith(t, on) > strengthWith(on, t) * 1.1) startWar(t, on);
       }
@@ -5571,6 +6524,7 @@
       const s = writeState(id);
       if (!s) return;
       const owner = country(s.owner);
+      soon('on_nuke_drop', by, id);
       for (const k of ['industrial_complex', 'arms_factory', 'dockyard', 'infrastructure']) if (s.b[k]) s.b[k] = Math.floor(s.b[k] * 0.4);
       works++;
       s.mp = Math.round((s.mp || 0) * 0.85);
@@ -5583,6 +6537,7 @@
       if (owner.hit === 1) tell({ k: 'atom', a: by, b: s.owner, id, n: W.mile.atoms });
       else note('war', T('Atom bombası: {0}', plain(stateName(id))), { t: by });
       if (warKnown && !owner.out && owner.wars.length && beaten(s.owner)) capitulate(s.owner, by);
+      heed();
     }
     // Once a month. The bomb goes where most is lost.
     function atomDay() {
@@ -5619,7 +6574,7 @@
       else if (!c.fac && kind !== 'n' && W.threat > (kind === 'd' ? 35 : 15) && luck() < 0.2) {
         const f = Object.keys(W.fac).find(n => natureOf(W.fac[n].lead) === kind && !W.fac[n].in.some(x => country(x).wars.length && natureOf(x) !== kind));
         if (f) enter(t, f);
-        else if (strongest(living().filter(x => x !== tag && natureOf(x) === kind && !country(x).fac && !country(x).lord)) === t) { join(t, T('{0} İttifakı', countryName(t)), t); note('world', T('Yeni ittifak: {0}', country(t).fac)); onAction('on_create_faction', t, t); }
+        else if (strongest(living().filter(x => x !== tag && natureOf(x) === kind && !country(x).fac && !country(x).lord)) === t) { found(t, T('{0} İttifakı', countryName(t))); heed(); note('world', T('Yeni ittifak: {0}', country(t).fac)); onAction('on_create_faction', t, t); }
       }
       if (kind === 'd' && W.threat > 20 && luck() < 0.12) {
         const weak = bordersOf(t).land.filter(x => !country(x).fac && !country(x).lord && !c.v[`guarantee@${x}`] && powerOf(x) < powerOf(t) && natureOf(x) !== 'f');
@@ -5637,21 +6592,22 @@
       }
       if (best) { if (c.v[`wargoal@${best}`]) startWar(t, best); else justify(t, best); }
     }
-    function enter(t, name) {
+    function enter(t, name, asked = false) {  // asked: by the alliance, not the other way round
       join(t, name);
       const f = W.fac[name];
       note(f.in.includes(tag) ? 'war' : 'world', T('{0} ittifaka katıldı: {1}', countryName(t), name), f.in.includes(tag) ? { good: 1 } : {});
-      onAction('on_join_faction', t, f.lead);
+      if (asked) soon('on_offer_join_faction', f.lead, t); else soon('on_join_faction', t, f.lead);
       // Whoever joins fights beside the others.
       for (const x of f.in) if (x !== t) for (const w of [...country(x).wars]) if (!f.in.includes(w) && !atWar(t, w) && exists(w)) { war(t, w, true); country(t).at0 = W.day; raise(t); }
       pacts++;
+      heed();
     }
     function invite(t, kind) {
       if (luck() > 0.25) return;
       const c = country(t), list = [...bordersOf(t).land, ...bordersOf(t).sea].filter(x => !country(x).fac && !country(x).lord && natureOf(x) === kind && !country(x).wars.length && !atWar(x, t));
       if (!list.length) return;
       const x = list[Math.floor(luck() * list.length)];
-      if (x !== tag) { if (W.threat > 10) enter(x, c.fac); } else if (!W.ai && !W.mail.length && W.day - (W.asked || -999) > 200) { W.asked = W.day; letter('join', t); }
+      if (x !== tag) { if (W.threat > 10) enter(x, c.fac, true); } else if (!W.ai && !W.mail.length && W.day - (W.asked || -999) > 200) { W.asked = W.day; letter('join', t); }
     }
     function letter(k, from) { if (W.ai) return; W.mail.push({ k, from, d: W.day }); stops.push({ kind: 'mail' }); }
 
@@ -5691,13 +6647,14 @@
         const own = W.just[tag];
         if (me.v[`wargoal@${t}`]) add('war', T('Savaş ilan et'), pact(tag, t) ? T('Saldırmazlık paktınız var') : me.lord ? T('Kuklasın') : '');
         else if (own && own.on === t) out.push({ id: 'stop', name: T('Gerekçeyi bırak ({0} gün kaldı)', own.at - W.day), cost: 0, stop: '', answer: null });
-        else add('justify', T('Savaş gerekçesi hazırla ({0} gün)', justifyDays(tag)), own ? T('Başka bir gerekçe hazırlanıyor') : pact(tag, t) ? T('Saldırmazlık paktınız var') : me.lord ? T('Kuklasın') : natureOf(tag) === 'd' && !W.just[t] && !c.sin && W.threat < 50 ? T('Demokrasiler yalnızca saldırgan ülkelere gerekçe hazırlar') : '');
-        if (me.v[`guarantee@${t}`]) add('unguard', T('Garantiyi kaldır')); else add('guarantee', T('Bağımsızlığını garanti et'), me.lord ? T('Kuklasın') : '');
+        else add('justify', T('Savaş gerekçesi hazırla ({0} gün)', justifyDays(tag, t)), own ? T('Başka bir gerekçe hazırlanıyor') : pact(tag, t) ? T('Saldırmazlık paktınız var') : me.lord ? T('Kuklasın') : mayDo(tag, 'can_not_declare_war') ? T('Kuralların savaş ilan etmene izin vermiyor') : mayDo(tag, 'can_declare_war_on_same_ideology') === false && me.gov === c.gov ? T('Kuralların aynı ideolojiye savaş açmana izin vermiyor')
+          : calmLimit(tag, 'generate_wargoal_tension', t) !== null ? tooCalm(tag, 'generate_wargoal_tension', t) : natureOf(tag) === 'd' && !W.just[t] && !c.sin && W.threat < 50 ? T('Demokrasiler yalnızca saldırgan ülkelere gerekçe hazırlar') : '');
+        if (me.v[`guarantee@${t}`]) add('unguard', T('Garantiyi kaldır')); else add('guarantee', T('Bağımsızlığını garanti et'), me.lord ? T('Kuklasın') : mayDo(tag, 'can_guarantee_other_ideologies') === false && me.gov !== c.gov ? T('Kuralların başka ideolojileri garanti etmene izin vermiyor') : tooCalm(tag, 'guarantee_tension'), null, Math.max(0, Math.round(COSTS.guarantee * (1 + mod(tag, 'guarantee_cost')))));
         if (me.v[`pact@${t}`] || c.v[`pact@${tag}`]) add('unpact', T('Saldırmazlık paktını boz')); else add('pact', T('Saldırmazlık paktı öner'), '', opinionOn('pact', t));
       }
       if (!me.lord && !c.lord) {
-        if (!c.fac && (!me.fac || lead)) add('join', me.fac ? T('İttifakına davet et') : T('İttifak kur'), '', opinionOn('join', t));
-        if (c.fac && !me.fac) add('ask', T('İttifakına katıl: {0}', c.fac), '', opinionOn('ask', W.fac[c.fac] ? W.fac[c.fac].lead : t));
+        if (!c.fac && (!me.fac || lead)) add('join', me.fac ? T('İttifakına davet et') : T('İttifak kur'), !me.fac && mayDo(tag, 'can_create_factions') === false ? T('Kuralların ittifak kurmana izin vermiyor') : mayDo(t, 'can_join_factions') === false ? T('Kuralları ittifaka katılmasına izin vermiyor') : tooCalm(t, 'join_faction_tension'), opinionOn('join', t));
+        if (c.fac && !me.fac) add('ask', T('İttifakına katıl: {0}', c.fac), mayDo(tag, 'can_join_factions') === false ? T('Kuralların ittifaka katılmana izin vermiyor') : tooCalm(tag, 'join_faction_tension'), opinionOn('ask', W.fac[c.fac] ? W.fac[c.fac].lead : t));
       }
       return out;
     }
@@ -5713,15 +6670,15 @@
       if (id === 'unguard') delete me.v[`guarantee@${t}`];
       if (id === 'pact') { me.v[`pact@${t}`] = country(t).v[`pact@${tag}`] = 1; note('war', T('Saldırmazlık paktı: {0} - {1}', countryName(tag), countryName(t))); }
       if (id === 'unpact') { delete me.v[`pact@${t}`]; delete country(t).v[`pact@${tag}`]; }
-      if (id === 'join') { if (!me.fac) { join(tag, T('{0} İttifakı', countryName(tag)), tag); onAction('on_create_faction', tag, tag); } enter(t, me.fac); }
+      if (id === 'join') { if (!me.fac) { found(tag, T('{0} İttifakı', countryName(tag))); soon('on_create_faction', tag, t); } enter(t, me.fac, true); }
       if (id === 'ask') enter(tag, country(t).fac);
-      if (id === 'free') { setLord(t, ''); note('map', T('Bağımsız oldu: {0}', countryName(t))); }
+      if (id === 'free') { setLord(t, ''); heed(); note('map', T('Bağımsız oldu: {0}', countryName(t))); }
       return true;
     }
     function reply(agreed) {
       const m = W.mail.shift();
       if (!m || !agreed || exists(m.from) === false) return;
-      if (m.k === 'join' && country(m.from).fac && !country(tag).fac) enter(tag, country(m.from).fac);
+      if (m.k === 'join' && country(m.from).fac && !country(tag).fac) enter(tag, country(m.from).fac, true);
       if (m.k === 'peace' && atWar(tag, m.from)) whitePeace(tag, m.from);
     }
 
@@ -6089,13 +7046,19 @@
     /* ----- a day */
 
     const drifts = ideologies.map(g => [g, `${g}_drift`]);
-    const calls = new Map();
-    for (const [name, body] of play.onActions || []) { if (!calls.has(name)) calls.set(name, []); calls.get(name).push(body); }
     // to: the country it happens to (ROOT), from: the other one (FROM), more: what else it is about (FROM.FROM)
-    function onAction(name, to = tag, from = to, more = undefined) {
+    let telling = 0, told2 = 0;  // how deep, and how many in one go
+    function onAction(name, to = tag, from = to, more = undefined, vars = undefined) {
       const list = calls.get(name);
       if (!list || !W.running) return;
+      if (!telling) told2 = 0;
+      if (telling > 25 || ++told2 > 3000) { problem(T('Birbirini durmadan çağırıyor: {0}', name)); return; }
+      telling++;
+      try { hearIt(name, list, to, from, more, vars); } finally { telling--; }
+    }
+    function hearIt(name, list, to, from, more, vars) {
       const x = to === tag && from === tag && !more ? self() : new Ctx(to, to, from, null, more);
+      if (vars) Object.assign(x.t, vars);
       for (const body of list) for (const e of parse(body)) {
         if (e.k === 'effect') effects(e.v)(x);
         else if (e.k === 'random_events' && isList(e.v)) {
@@ -6109,7 +7072,7 @@
 
     /* every other country, where all of them play: their focuses and what they have under way each day, all the rest once a
        week. Every country has its own day of the week for that, and its own week of the month. */
-    const turnOf = once(t => [...t].reduce((n, x) => (n * 31 + x.charCodeAt(0)) % 9973, 7) % 84 + 1);
+    const turnOf = once(t => hashOf(t) % 84 + 1);
     const each = calls.has('on_daily'), eachOf = once(t => (calls.has(`on_daily_${t}`) ? 1 : 2));
     function othersDay() {
       for (const t of living()) {
@@ -6133,29 +7096,39 @@
       }
     }
     const commandGain = (t) => ((armyKnown ? COMMAND_GAIN : 0) + mod(t, 'command_power_gain')) * Math.max(0, 1 + mod(t, 'command_power_gain_mult'));
-    const takeFocus = (t) => { const f = chooseFocus(t); if (f) begin(f.id, t); };
+    const mostCommand = (t) => Math.max(0, (200 + mod(t, 'max_command_power')) * (1 + mod(t, 'max_command_power_mult')));
+    // What a country gains or loses every week.
+    function weekPasses(c, m) {
+      if (m.stability_weekly) c.st = clamp(c.st + m.stability_weekly * (1 + (m.stability_weekly_factor || 0)), 0, 1);
+      if (m.war_support_weekly) c.ws = clamp(c.ws + m.war_support_weekly * (1 + (m.war_support_weekly_factor || 0)), 0, 1);
+      if (m.weekly_manpower) c.mp += Math.round(m.weekly_manpower);
+      if (c.host && m.exiled_government_weekly_manpower) c.mp += Math.round(m.exiled_government_weekly_manpower);
+      if (c.host && m.legitimacy_daily) c.leg = clamp((c.leg || 0) + 7 * m.legitimacy_daily * (1 + (m.legitimacy_gain_factor || 0)), 0, 100);
+    }
+    const takeFocus = (t) => { const f = chooseFocus(t); if (f) begin(f.id, t); else if (palettes.length && !mindOf(t).steady) chooseSteady(t); };
     function week(t, c, m, n) {
       const x = self(t), g = groveOf(t), drift = modifiersOf(t);
       if (n % 4 === 1 && !m.laws) { m.laws = 1; startLaws(t); }
       c.pp = clamp(c.pp + politicalPower(t).daily * 7, -1000, 2000);
-      c.cp = clamp(c.cp + commandGain(t) * 7, 0, 200);
+      c.cp = clamp(c.cp + commandGain(t) * 7, 0, mostCommand(t));
       for (const [i, key] of drifts) if (drift[key]) shiftSupport(c, i, drift[key] * 7);
-      c.st = clamp(c.st + (drift.stability_weekly || 0), 0, 1); c.ws = clamp(c.ws + (drift.war_support_weekly || 0), 0, 1);
+      weekPasses(c, drift);
       if (leaving || Object.keys(c.roles).length) for (const id in c.ideas) { const i = ideaOf(id); if (i && i.leaves && i.leaves(x) === true) dropIdea(t, id); }
       if (n % 4 === 1 && g.branches.length) findHidden(t);
       if (m.focus) { const f = g.byId.get(m.focus.id); if (!f || (f.cancels && !f.goesOn && f.ready !== yes && f.ready(x) === false)) m.focus = null; }
-      if (g.skippable) for (const f of reachable(t)) if (f.bypass && f.autoBypass && !toCome(t, f) && f.bypass(x) === true) finish(f, 'bypassed', t);
+      if (g.skippable) for (const f of reachable(t)) if (f.bypass && f.autoBypass && !toCome(t, f) && skips(f, x, t)) finish(f, 'bypassed', t);
+      if (m.steady) { const s = steadies.get(m.steady); if (!s || barred(s, t) || s.ready(x) === false) carryOn('', t); }
       if (!m.focus && !c.out) takeFocus(t);
       if (c.que.length) construct(c, t, 7);
       planBuilding(t);
-      if (starters.length) startMissions(t, startersOf(t));
-      if (n % 2 === 0 && decisions.size) decide(t);
+      if (starters.length || seekingStarters) startMissions(t, startersOf(t));
+      if (n % 2 === 0 && (decisions.size || seekers.size)) decide(t);
       if (n % 4 === 2) govern(t);
       if (n % 3 === 0) happen(t, naturalOf(t), 21);
       onAction('on_weekly', t); onAction(`on_weekly_${t}`, t);
       if (n % 4 === 3) { onAction('on_monthly', t); onAction(`on_monthly_${t}`, t); }
     }
-    const startersOf = (t) => usableDecisions(t).filter(d => d.limit !== null && d.starts);
+    const startersOf = (t) => usableDecisions(t).filter(starting);
     // Events that fire by themselves, looked at every `days` days.
     function happen(t, list, days) {
       for (const id of list) {
@@ -6169,8 +7142,27 @@
     }
 
     // Modifiers with a condition are looked at once a day, and after what somebody types.
-    const freshen = () => { if (anyAlive) { for (const t in W.c) for (const id in W.c[t].dyn) if (alive(id)) { touch(t); break; } stir(); } };
-    const anyAlive = Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
+    const freshen = () => {
+      if (!anyAlive) return;
+      for (const t in W.c) {
+        let old = false;
+        for (const id in W.c[t].dyn) if (alive(id)) { old = true; break; }
+        if (!old && moody) {  // counted again only where an answer has changed since; what is not counted yet is counted now, so that a loaded game does the same
+          const now = spiritsHold(t);
+          if (now !== null) old = moods.get(t) !== now || !modifiers.has(t);
+        }
+        if (old) { touch(t); if (moody) modifiersOf(t); }
+      }
+      stir();
+    };
+    function spiritsHold(t) {  // which of its conditional spirits hold, as text; null: it has none
+      let said = null;
+      const c = W.c[t];
+      for (const id in c.ideas) { const i = ideaOf(id); if (i && i.when) said = `${said || ''}${id}${i.when(self(t)) === false ? '-' : '+'}`; }
+      return said;
+    }
+    const moody = Object.values(play.ideas || {}).some(i => /\bdo_effect\b/.test(i.body));  // spirits that count only while a condition holds
+    const anyAlive = moody || Object.keys(play.dynamic || {}).some(alive), removable = Object.keys(play.dynamic || {}).some(id => terms(id).off);
     // Dynamic modifiers go when their own condition says so.
     function leaveModifiers() {
       for (const t in W.c) for (const id in W.c[t].dyn) { const { off } = terms(id); if (off && off(self(t)) === true) { delete W.c[t].dyn[id]; touch(t); } }
@@ -6182,6 +7174,7 @@
       if (W.deal && (W.ai || W.day > W.deal.d + 30)) settle(W.deal, null);
       W.day++;
       W.hour = 0;
+      if (W.later) heed();
       freshen();
       const end = W.day * 24 + 24;
       while (W.q.length && W.q[0].at < end) { const job = W.q.shift(); W.hour = Math.max(0, job.at - W.day * 24); fire(job); }
@@ -6192,6 +7185,7 @@
       if (watched) {
         if (W.day >= W.due) expire();
         warDay();
+        if (W.bw && W.bw.length) borderWarDay();
         worldDay();
         othersDay();
         return;
@@ -6199,7 +7193,7 @@
       const { easy } = W;
       if (easy.free) plenty(me);
       me.pp = clamp(me.pp + politicalPower(tag).daily, -1000, 2000);
-      me.cp = clamp(me.cp + commandGain(tag), 0, 200);
+      me.cp = clamp(me.cp + commandGain(tag), 0, mostCommand(tag));
       const drift = modifiersOf(tag);
       fewer();
       fuelDay(tag, me, W.day % 3 === 0 || !me.fu);
@@ -6208,7 +7202,7 @@
         if (W.day % 7 === 3 && (W.ai || W.auto.doctrine)) { planDrill(me); planDoctrines(tag); }
       }
       for (const [g, key] of drifts) if (drift[key]) shiftSupport(me, g, drift[key]);
-      if (W.day % 7 === 0) { me.st = clamp(me.st + (drift.stability_weekly || 0), 0, 1); me.ws = clamp(me.ws + (drift.war_support_weekly || 0), 0, 1); }
+      if (W.day % 7 === 0) weekPasses(me, drift);
       if (W.day >= W.due) expire();
       if (me.que.length) (easy.build ? finishWorks : construct)(me, tag);
       if (techs.size) studyDay();
@@ -6229,17 +7223,19 @@
       if (techs.size && (W.ai || W.auto.tech)) planResearch();
 
       if (W.focus) {
-        const f = grove().byId.get(W.focus.id), ok = f.ready === yes || easy.checks || f.ready(self()) !== false;
+        const f = grove().byId.get(W.focus.id), ok = easy.checks || (!barred(f, tag) && (f.ready === yes || f.ready(self()) !== false));
         if (easy.focus) W.focus.p = W.focus.need;
         if (!ok && f.cancels && !f.goesOn) { note('cancel', T('Koşul bozuldu, odak iptal: {0}', plain(f.title)), { id: f.id }); W.focus = null; stops.push({ kind: 'cancel', id: f.id }); }
         else if (ok || f.goesOn) { if (++W.focus.p >= W.focus.need) finish(f, 'done'); }
       }
-      if (grove().skippable) { const c = self(); for (const f of reachable()) if (f.bypass && f.autoBypass && f.bypass(c) === true) finish(f, 'bypassed'); }
+      if (W.steady) { const x = steadies.get(W.steady); if (!x || barred(x, tag) || (!easy.checks && x.ready(self()) === false)) { carryOn(''); stops.push({ kind: 'cancel' }); } }
+      if (grove().skippable) { const c = self(); for (const f of reachable()) if (f.bypass && f.autoBypass && skips(f, c, tag)) finish(f, 'bypassed'); }
 
       followUp(tag);
-      if (starters.length) startMissions(tag, starters);
+      if (starters.length || seekingStarters) startMissions(tag, seekingStarters ? startersOf(tag) : starters);
 
       warDay();
+      if (W.bw && W.bw.length) borderWarDay();
       worldDay();
       if (full && !W.calm) othersDay();
       onAction(daily[0]); onAction(daily[1]);
@@ -6252,10 +7248,10 @@
       if (W.day % 20 === 0 && natural.length) happen(tag, natural, 20);
 
       if (W.ai) {
-        if (!W.focus) { const f = chooseFocus(); if (f) begin(f.id); }
+        if (!W.focus) takeFocus(tag);
         decide(tag);
-      } else if (!W.focus && !W.idle && grove().focuses.length) { W.idle = 1; stops.push({ kind: 'idle' }); }
-      if (W.focus) W.idle = 0;
+      } else if (!W.focus && !W.steady && !W.idle && grove().focuses.length) { W.idle = 1; stops.push({ kind: 'idle' }); }
+      if (W.focus || W.steady) W.idle = 0;
     }
     function expire() {
       W.due = 1e9;
@@ -6263,6 +7259,8 @@
         const c = W.c[t];
         for (const id in c.ideas) if (c.ideas[id]) { if (c.ideas[id] <= W.day) { dropIdea(t, id); if (t === tag) note('idea', T('Süresi doldu: {0}', plain(ideaName(id)))); } else W.due = Math.min(W.due, c.ideas[id]); }
         for (const id in c.dyn) if (c.dyn[id]) { if (c.dyn[id] <= W.day) { delete c.dyn[id]; touch(t); } else W.due = Math.min(W.due, c.dyn[id]); }
+        for (const [x, list] of Object.entries(c.wg || NOTHING)) for (const g of list) if (g.u && ((c.wg || NOTHING)[x] || NONE).includes(g)) {  // a script that hears of it may change the list
+          if (g.u <= W.day) { dropReason(t, x, g.t); if (t === tag) note('war', T('Savaş gerekçesinin süresi doldu: {0}', countryName(x))); onAction('on_wargoal_expire', x, t); } else W.due = Math.min(W.due, g.u); }
       }
       const over = (until) => { if (until && until > W.day) W.due = Math.min(W.due, until); return Boolean(until) && until <= W.day; };
       for (const id in W.s) {
@@ -6285,7 +7283,7 @@
       if (watched) W.ai = true;
       readNations(start);
       forget();
-      log.length = 0; owned = null; usables.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; stops = [];
+      log.length = 0; owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; stops = [];
       modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
@@ -6310,6 +7308,7 @@
       W.past = deedsBefore(start);
       firstChoice();
       rankPowers();
+      W.slot0 = me.slots;
       W.running = true; W.quiet = Boolean(options.quiet);
       findHidden();
       onAction('on_startup');
@@ -6377,7 +7376,7 @@
       for (const [who, m] of [['', W], ...Object.entries(W.c).map(([t, c]) => [t, c.mind]).filter(x => x[1])]) for (const kind of ['dec', 'mis']) {
         const key = `${who}|${kind}`, list = m[kind], back = put[key] || NOTHING;
         for (const id in back) if (!(id in list)) list[id] = back[id];
-        for (const id in list) if (!decisions.has(id)) { (rest[key] = rest[key] || {})[id] = list[id]; delete list[id]; }
+        for (const id in list) if (!decisionOf(id)) { (rest[key] = rest[key] || {})[id] = list[id]; delete list[id]; }
       }
       if (Object.keys(rest).length) W.rest = rest; else delete W.rest;
       for (const c of Object.values(W.c)) if (c.spj) { const known = (id) => (play.projects || NOTHING)[id] !== undefined; c.spj.on = c.spj.on.filter(x => known(x.id)); c.spj.ask = c.spj.ask.filter(a => known(a.p)); }
@@ -6392,7 +7391,7 @@
       W.ask = W.ask.filter(job => events.has(job.id));
       if (W.past === undefined || W.past > readDeeds().length) Object.assign(W, { past: deedsBefore(W.day), late: [] });
       W.late = W.late.filter(i => i < deeds.length);
-      owned = null; usables.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
+      owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
       if (old) {
         const list = {}, all = parse(play.start || ''), from = dayOf(data.start || '1936.1.1');
         for (const e of [...all, ...all.filter(x => isList(x.v) && isDate(x.k) && dayOf(x.k) <= from).flatMap(x => x.v)]) if (/^(set_)?(naval_|air_)?oob$/.test(e.k)) list[e.k === 'oob' ? 'set_oob' : e.k] = e.v;
@@ -6596,7 +7595,7 @@
         for (const x of v) if (x.k === 'else' || x.k === 'else_if') out.push(...describe([x], c));
         return;
       }
-      const list = listKey(k, ['every_', 'random_']), to = scopeKey(k);
+      const list = listKey(k, ['every_', 'random_', 'global_every_'], v), to = scopeKey(k);
       if (list || to) {
         const s = to && c ? to(c) : undefined;
         const inside = s !== undefined && s !== null && (typeof s === 'string' || stateOf(s)) ? into(c, s) : null;
@@ -6685,7 +7684,7 @@
         }
         const to = isList(v) && !TRIGGERS[k] && scopeKey(k), s = to ? to(c) : undefined;
         if (to && s !== undefined && s !== null && (typeof s === 'string' || stateOf(s))) { out.push({ t: `${scopeName(s)}:`, ok, kids: judge(v, into(c, s)) }); continue; }
-        const list = isList(v) && listKey(k, ['any_', 'all_']);
+        const list = isList(v) && listKey(k, ['any_', 'all_'], v);
         if (list) { out.push({ t: `${listName(list[0], k)}: ${v.map(x => explain(x, c)).join(', ')}`, ok }); continue; }
         const id = `${c.s}|${source(e)}`;
         out.push({ t: explain(e, c), ok, id: ok === null || id in W.as ? id : undefined });
@@ -6715,6 +7714,15 @@
     // The names that no table knows, with what they come from and the name that was probably meant.
     // `real`: the language has it, it is only not simulated here.
     let strangers = null, strangersAt = -1;
+    // How far a word of the mod is simulated: 'full', 'near' (much like the game), 'shown' (told, without a consequence),
+    // 'asked' (the player answers), 'none', 'unknown' (no word of the game).
+    function grade(kind, name) {
+      if (kind === 'modifier') return !ACTING.has(name) && !ACTING_KINDS.test(name) ? 'none' : ROUGHLY.test(name) ? 'near' : 'full';
+      if (kind === 'moment') return HEARD.has(name.replace(/_[A-Z][A-Z0-9]{2}$/, '')) ? 'full' : 'none';
+      if (kind === 'effect') return NOTED.has(name) ? 'shown' : SILENT.has(name) || EFFECTS[name] || WORDS.has(name.toLowerCase()) || /^(?:(?:global_)?every|random)_/.test(name) && !OTHER_EFFECTS.has(name) ? 'full' : OTHER_EFFECTS.has(name) ? 'none' : 'unknown';
+      return OTHER_TRIGGERS.has(name) ? 'asked' : TRIGGERS[name] || BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
+    }
+    const WORDS = new Set('and or not if else else_if limit hidden_trigger hidden_effect custom_trigger_tooltip custom_override_tooltip count_triggers random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop meta_effect meta_trigger capital_scope any_of all_of any_of_scopes all_of_scopes random_scope_in_array break'.split(' '));
     function strangeNames() {
       if (strangersAt === strange.size) return strangers;
       const said = play.words || {};  // the names in the documentation of the game, when it is installed
@@ -6739,7 +7747,8 @@
         if (f.select !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.select(self()) });
         if (f.skipped !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.skipped(self()) });
       }
-      for (const d of decisions.values()) for (const part of ['run', 'end', 'fail', 'stop']) if (d[part] !== nothing) list.push({ from: `decision:${d.key}`, run: () => d[part](at(d)) });
+      const found = (d) => { const t = targetsOf(d, tag)[0] || (d.who(self()) || NONE).slice(0, 1).map(s => decisionOf(`${d.key}@${s}`))[0]; return t ? [t] : []; };
+      for (const d of [...decisions.values(), ...[...seekers.values()].flatMap(found)]) for (const part of ['run', 'end', 'fail', 'stop']) if (d[part] !== nothing) list.push({ from: `decision:${d.key}`, run: () => d[part](at(d)) });
       for (const id of events.keys()) {
         const e = eventOf(id), c = () => new Ctx(e.type === 'state_event' ? country(tag).cap || tag : tag, tag, tag, null);
         if (e.now !== nothing) list.push({ from: `event:${id}`, run: () => e.now(c()) });
@@ -7013,12 +8022,24 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, log, unknown, missing, problems, ideologies, statesKnown,
+      ...institutions, look, changes, expect, strangeNames, grade, ledger,
+      // The sums behind the numbers of a country: where stability and war support come from, and any modifier.
+      sums: (t = tag) => ({ stability: stability(t), warSupport: warSupport(t), stabilityParts: stabilityParts(t), supportParts: supportParts(t), mods: { ...modifiersOf(t) }, factories: { ...factoriesOf(t) } }), mightOf, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, hasDecision: (id) => Boolean(decisionOf(id)), log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
-      reset, save, load, day, status, statuses, begin, abandon, chooseFocus,
+      reset, save, load, day, status, statuses, begin, abandon, canAbandon, chooseFocus, carryOn,
+      // The focuses that go on and on, as the page shows them; null: the mod has none for this country.
+      steadyView() {
+        const list = paletteOf(tag);
+        return list.length ? { now: W.steady || '', done: Object.keys(country(tag).done).length, need: STEADY_AFTER, list: list.map(x => ({ id: x.id, name: plain(text(x.id) || x.id.replace(/_/g, ' ')), desc: text(`${x.id}_desc`) || '', icon: x.icon, cost: Number(valueOf(x.cost, self())) || 0, stop: W.steady === x.id ? '' : steadyStop(x, tag), needs: judge(x.needs), lines: describeModifiers(get(x.ast, 'modifier', [])) })) } : null;
+      },
+      // What a focus says about itself besides its conditions.
+      focusFacts(id) {
+        const f = grove().byId.get(id), war = f ? all(f.extra, 'will_lead_to_war_with').map(e => countryName(String(e.v))) : [], tip = f && find(f.extra, 'complete_tooltip');
+        return !f ? null : { tip: tip ? describe(tip.v, self()) : [], notes: [f.stays && T('Başlayınca bırakılamaz'), f.exiled && T('Teslim olduktan sonra da alınabilir'), f.anyway && T('Koşulu sağlanmasa da atlanabilir'), f.jointly && T('Ortak odak: katılan bütün ülkeler için biter'), war.length && T('Savaşa yol açar: {0}', war.join(', '))].filter(Boolean) };
+      },
       takeStops() { const s = stops; stops = []; return s; },
       complete(id) { finish(grove().byId.get(id), 'done'); },
-      answer(i) { if (W.ask.length && i < eventOf(W.ask[0].id).options.length) choose(W.ask.shift(), i); },
+      answer(i) { if (W.ask.length && i < eventOf(W.ask[0].id).options.length) { choose(W.ask.shift(), i); sought.clear(); } },
       get pending() { return W.ask.length ? eventView(W.ask[0]) : null; },
       fireEvent(id) { fire({ id, to: tag, from: tag }); return events.has(id); },
       meddle,
@@ -7031,10 +8052,10 @@
           blocs: Object.keys(W.fac).filter(n => n !== c.fac && W.fac[n].in.length && !W.fac[n].in.some(x => atWar(x, t))).map(n => [n, plain(n)]),
         };
       },
-      run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); freshen(); },
+      run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); sought.clear(); freshen(); },
       test(script, scope = tag) { return conditions(parse(script))(new Ctx(scope, tag, tag, null)); },
       why(script, scope = tag) { return judge(parse(script), new Ctx(scope, tag, tag, null)); },
-      assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); usables.clear(); allowedJobs.clear(); findHidden(); },
+      assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); usables.clear(); sought.clear(); allowedJobs.clear(); findHidden(); },
       get assumptions() { return W.as; },
       explainAssumption(id) { const bar = id.indexOf('|'), s = id.slice(0, bar), scope = /^\d+$/.test(s) ? Number(s) : s; return { scope: scopeName(scope), t: explain(parse(id.slice(bar + 1))[0] || { k: '', v: '' }, new Ctx(scope, tag, tag, null)) }; },
       view() {
@@ -7057,7 +8078,7 @@
         }
         return out;
       },
-      decisionDetails(id) { const d = decisions.get(id), c = at(d); return { needs: judge(get(d.ast, 'available', []), c), effects: describe(get(d.ast, 'complete_effect', []), c), after: describe(get(d.ast, 'remove_effect', []), c), fail: describe(get(d.ast, 'timeout_effect', []), c), modifiers: all(d.ast, 'modifier').flatMap(e => describeModifiers(e.v)) }; },
+      decisionDetails(id) { const d = decisionOf(id), c = at(d); return { needs: judge(get(d.ast, 'available', []), c), effects: describe(get(d.ast, 'complete_effect', []), c), after: describe(get(d.ast, 'remove_effect', []), c), fail: describe(get(d.ast, 'timeout_effect', []), c), modifiers: all(d.ast, 'modifier').flatMap(e => describeModifiers(e.v)) }; },
       // The government: every group of places with who holds them. `offers` lists who could take one.
       government() {
         const c = country(tag), groups = new Map();
@@ -7115,8 +8136,9 @@
           divisions: divisions(c), manpower: free, auto: Boolean(W.auto.army), names: Object.fromEntries(Object.keys(c.tpl).map(k => [k, c.div[k] || 0])), others: Object.entries(c.div).filter(([k]) => !c.tpl[k]).map(([name, n]) => ({ name, n })),
           templates: Object.keys(c.tpl).map((name) => {
             const need = needOf(name), t = c.tpl[name], say = (list) => Object.entries(list).map(([id, n]) => `${n} ${plain(text(id)) || id.replace(/_/g, ' ')}`).join(', ');
-            return { name, n: c.div[name] || 0, made: [say(t.r), say(t.s)].filter(Boolean).join(' + '), mp: need.mp, days: trainingDays(need), can: need.mp ? Math.floor(free / need.mp) : 99, needs: Object.entries(need.gear).map(([k, n]) => ({ name: gearName(k), n, have: inStock(c, k) })) };
+            return { name, n: c.div[name] || 0, made: [say(t.r), say(t.s)].filter(Boolean).join(' + '), mp: need.mp, days: trainingDays(need), can: need.mp ? Math.floor(free / need.mp) : 99, ...(need.elite ? { elite: need.elite, room: Math.floor(eliteRoom(c).left / need.elite) } : {}), needs: Object.entries(need.gear).map(([k, n]) => ({ name: gearName(k), n, have: inStock(c, k) })) };
           }),
+          elite: eliteRoom(c),
           training: c.trn.map((t, i) => {
             const need = needOf(t.t), days = trainingDays(need);
             let have = 0, all = 0;
@@ -7132,13 +8154,13 @@
       doctrineLines: (id) => describeModifiers(parse((docs.get(id) || NOTHING).mods || '')),
       // War: the ground from the map, who stands where, orders, the peace table and the other countries.
       setGround, warKnown, get hasGround() { return Boolean(ground); }, armiesOnMap, warView, groundView, sendTroops, attackState, haltAttack, releaseTroops: release, armySize: (id) => { const a = country(tag).arm[id]; return a ? sizeOf(a) : 0; }, frontStates: () => sideOf(tag).front.flatMap(f => (country(tag).arm[f.id] || holder(f.id) === tag ? [f.id] : NONE)), holderOf: holder, seaTo, muster,
-      setEasy(key, on) { if (on) W.easy[key] = 1; else delete W.easy[key]; if (key === 'free' && on) plenty(country(tag)); if (key === 'checks') { usables.clear(); findHidden(); } },
-      setCalm(on) { W.calm = on ? 1 : 0; W.live = on ? 0 : 1; W.woke = country(tag).wars.length ? 1 : 0; usables.clear(); findHidden(); },
+      setEasy(key, on) { if (on) W.easy[key] = 1; else delete W.easy[key]; if (key === 'free' && on) plenty(country(tag)); if (key === 'checks') { usables.clear(); sought.clear(); findHidden(); } },
+      setCalm(on) { W.calm = on ? 1 : 0; W.live = on ? 0 : 1; W.woke = country(tag).wars.length ? 1 : 0; usables.clear(); sought.clear(); findHidden(); },
       hasState: (id) => baseStates.has(Number(id)),
       dynamicNames: () => Object.keys(play.dynamic || {}).map(id => [id, plain(text(id) || id)]),
       finishAt(id) { const { owner } = stateOf(id); if (country(owner)) finishWorks(country(owner), owner, id); },
       repair(id, key = '') { const s = writeState(id); if (!s || !s.dm) return; for (const k of Object.keys(s.dm)) if (!key || k === key || k.startsWith(`${key}@`)) { mend(s, k, 0); if ((yards.get(k.split('@')[0]) || NOTHING).prov) tallyUp(s, k.split('@')[0]); } works++; },
-      setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
+      setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); sought.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
       peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
       countryView(t) {
@@ -7164,7 +8186,7 @@
           done: Object.keys(c.done).filter(id => g.byId.has(id)).map(id => ({ id, title: plain(g.byId.get(id).title), day: c.done[id], skipped: Boolean(m.byp[id]) })).sort((a, b) => b.day - a.day), size: g.focuses.length,
           jobs, spirits: Object.keys(c.ideas).filter(id => { const i = ideaOf(id); return i && !i.job && !/^hidden/.test(i.cat); }).map(id => ({ ...named(id), lines: describeModifiers(get(ideaOf(id).ast, 'modifier', [])) })),
           foreign: (() => { const list = heldBy(t).map(stateOf).filter(s => taken(s) && !s.cores.includes(t)); return { n: list.length, cmp: list.reduce((n, s) => n + (s.cmp || 0), 0) / (list.length || 1), rst: list.reduce((n, s) => n + (s.rst || 0), 0) / (list.length || 1) }; })(),
-          building: c.que.map(q => ({ name: buildingName(q.b), state: plain(stateName(q.s)), n: q.n })), decisions: Object.keys(m.dec).filter(id => decisions.has(id)).map(id => plain(decisionName(decisions.get(id), t))), exists: exists(t) !== false && !c.gone, at: warKnown ? chief(t) : 0,
+          building: c.que.map(q => ({ name: buildingName(q.b), state: plain(stateName(q.s)), n: q.n })), decisions: Object.keys(m.dec).filter(id => decisionOf(id)).map(id => plain(decisionName(decisionOf(id), t))), exists: exists(t) !== false && !c.gone, at: warKnown ? chief(t) : 0,
         };
       },
       // The map: who owns a state, and a number that grows when one changes hands.
@@ -7221,7 +8243,7 @@
           line: que.map((q, i) => ({ i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), n: q.n, at: q.at || '', here: q.s === id, share: clamp(q.p / buildCost(q.b, q.s, q, t), 0, 1) })).filter(q => q.here),
         };
       },
-      decisionNeeds: (id) => { const d = decisions.get(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d)); },
+      decisionNeeds: (id) => { const d = decisionOf(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d)); },
       focusNeeds: (id) => { const f = grove().byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
       // States by name or number, those of the played country first.
       findStates(find = '', most = 14) {
@@ -7340,7 +8362,7 @@
     ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['take', /^(?:al|take)\s+(\S+)$/i], ['hire', /^(?:ata|hire)\s+(\S+)$/i], ['learn', /^(?:ara.t.r|research)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
     ['until', /^(?:bekle|wait)\s+(\d+)\s*\??\s*(.+)$/is], ['date', /^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i], ['war', /^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i], ['peace', /^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i],
     ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+([^\s=]+)(?:\s+(kapat|off))?$/i],
-    ['drop', /^(?:b.rak|abandon)$/i], ['fire', /^(?:g.revden\s+al|dismiss)\s+([^\s=]+)$/i], ['grow', /^(?:.zellik|trait)\s+([^\s=]+)\s+([^\s=]+)$/i], ['policy', /^(?:politika|policy)\s+([^\s=]+)(?:\s+([^\s=]+))?$/i],
+    ['drop', /^(?:b.rak|abandon)$/i], ['steady', /^(?:s.rekli|continuous)(?:\s+([^\s=]+))?$/i], ['fire', /^(?:g.revden\s+al|dismiss)\s+([^\s=]+)$/i], ['grow', /^(?:.zellik|trait)\s+([^\s=]+)\s+([^\s=]+)$/i], ['policy', /^(?:politika|policy)\s+([^\s=]+)(?:\s+([^\s=]+))?$/i],
     ['team', /^(?:ekip|team)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['maker', /^(?:.retici|maker)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['halt', /^(?:proje\s+dur|project\s+stop)\s+([^\s=]+)$/i], ['project', /^(?:proje|project)\s+([^\s=]+)(?:\s+(\d+))?(?:\s+([^\s=]+))?$/i],
     ['agency', /^(?:te.kilat|agency)(?:\s+([^\s=]+))?$/i], ['prize', /^(?:.d.l|prize)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['make', /^(?:.ret|produce)\s+([^\s=]+)$/i], ['train', /^(?:e.it|train)\s+(\d+)\s+([^=]+)$/i],
     ['trade', /^(?:ticaret|trade)\s+([^\s=]+)\s+(-?\d+)$/i], ['adopt', /^(?:doktrin|doctrine)\s+([^\s=]+)$/i], ['press', /^(?:pencere|window)\s+([^\s=]+)\s+([^\s=]+)(?:\s+(\w+))?$/i],
@@ -7386,11 +8408,12 @@
       return null;
     }
     if (k === 'decision' || k === 'take') {
-      if (!game.decisions.has(a)) return no(T('karar'));
+      if (!game.hasDecision(a)) return no(T('karar'));
       if (k === 'decision') game.run(`activate_decision = ${a}`); else if (game.takeDecision(a) === false) return refused(T('Karar şu an alınamıyor.'), game.decisionNeeds(a));
       return null;
     }
     if (k === 'drop') { game.abandon(); return null; }
+    if (k === 'steady') return game.carryOn(a || '') ? null : refused(T('Sürekli odak şu an başlatılamıyor.'));
     if (k === 'fire') return game.dismiss(a) === false ? refused(T('{0} şu an görevden alınamıyor.', a)) : null;
     if (k === 'grow' || k === 'policy') {
       if (!game.orgs().some(o => o.id === a)) return no(T('kuruluş'));

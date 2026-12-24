@@ -1121,31 +1121,33 @@ def parse_gfx_sprites(text: str, _rel: str = "") -> dict[str, str]:
 
 
 def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[dict], str]:
-    """Returns (focuses, head).
+    """(focuses, head) of a text that holds one tree: `head` is the focus_tree block without its focuses."""
+    trees, loose = read_focus_file(text, loc, sprite_map)
+    return lay_out([f for _head, focuses in trees for f in focuses] + loose), trees[0][0] if trees else ""
 
-    Everything a focus contains is kept: known fields under their own name, the rest verbatim in
-    `extra`, so that a tree can be exported again without losing effects. `head` is the
-    focus_tree block without its focuses.
-    """
-    found: list[tuple[str, str]] = []  # (kind, body)
-    head: list[str] = []
-    heads_seen = 0
+
+def read_focus_file(text: str, loc: dict, sprite_map: dict) -> tuple[list[tuple[str, list[dict]]], list[dict]]:
+    """([(head, focuses) of each tree], the focuses outside of them: shared and joint ones). Places are not worked out yet: see lay_out."""
     kinds = ("focus", "shared_focus", "joint_focus")
+    trees, loose = [], []
     for key, _op, body, is_block in iter_entries(strip_comments(text)):
-        if not is_block:
-            continue
-        if key == "focus_tree":
-            heads_seen += 1
+        if is_block and key == "focus_tree":
+            head, found = [], []
             for k2, op2, v2, b2 in iter_entries(body):
                 if b2 and k2 in kinds:
                     found.append((k2, v2))
-                elif heads_seen == 1:
+                else:
                     head.append(raw_entry(k2, op2, v2, b2))
-        elif key in kinds:
-            found.append((key, body))
+            trees.append(("\n".join(head), read_focuses(found, loc, sprite_map)))
+        elif is_block and key in kinds:
+            loose.append((key, body))
+    return trees, read_focuses(loose, loc, sprite_map)
 
+
+def read_focuses(found: list[tuple[str, str]], loc: dict, sprite_map: dict) -> list[dict]:
+    """Everything a focus contains is kept: known fields under their own name, the rest verbatim in `extra`, so
+    that a tree can be exported again without losing effects."""
     items = []
-    by_id = {}
     for kind, blk in found:
         scalar: dict[str, str] = {}
         blocks: dict[str, list[str]] = {}
@@ -1256,8 +1258,18 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
         if kind != "focus":
             obj["kind"] = kind
         items.append(obj)
-        by_id[fid] = obj
+    return items
 
+
+def lay_out(raw: list[dict]) -> list[dict]:
+    """The same focuses with their places on the tree: some are given relative to another focus."""
+    return placed(raw)[0]
+
+
+def placed(raw: list[dict]) -> tuple[list[dict], list[int]]:
+    """The focuses as lay_out gives them, and how far the tree was moved only because of shared focuses of other files."""
+    items = [dict(f) for f in raw]
+    by_id = {f["id"]: f for f in items}
     resolved = {}
 
     def resolve_xy(fid: str, seen: set | None = None) -> tuple[int, int]:
@@ -1283,16 +1295,65 @@ def parse_focus_tree_text(text: str, loc: dict, sprite_map: dict) -> tuple[list[
         del it["rawY"]
         del it["rel"]
 
-    if items:
-        min_x = min(it["x"] for it in items)
-        min_y = min(it["y"] for it in items)
-        sx = -min_x if min_x < 0 else 0
-        sy = -min_y if min_y < 0 else 0
+    moved = [0, 0]
+    for n, axis in enumerate("xy"):
+        shift = max(0, -min((it[axis] for it in items), default=0))
+        moved[n] = shift - max(0, -min((it[axis] for it in items if "from" not in it), default=0))
         for it in items:
-            it["x"] += sx
-            it["y"] += sy
+            it[axis] += shift
+    return items, moved
 
-    return items, "\n".join(head)
+
+_SHARED_RE = re.compile(r"^\s*(?:shared|joint)_focus\s*=\s*\"?([\w.\-]+)\"?\s*$", re.M)
+
+
+def with_shared(head: str, focuses: list[dict], shared: dict[str, tuple[str, dict]], file: str) -> list[dict]:
+    """A tree with the shared focuses that its head names, and all that follow from those. `from`: the file they are in, if it is another."""
+    have = {f["id"] for f in focuses}
+    todo, found = _SHARED_RE.findall(head), []
+    if not todo:
+        return focuses
+    followers: dict[str, list[str]] = {}
+    for fid, (_home, f) in shared.items():
+        for parent in {p for group in f["prereqs"] for p in group}:
+            followers.setdefault(parent, []).append(fid)
+    while todo:
+        fid = todo.pop(0)
+        if fid in shared and fid not in have:
+            have.add(fid)
+            home, f = shared[fid]
+            found.append(f if home == file else {**f, "from": home})
+            todo += followers.get(fid, [])
+    return focuses + found
+
+
+def tree_weight(head: str, tag: str) -> float:
+    """How much a tree is meant for a country at the start of a game: its `country` block. What only the game can know counts as not so."""
+    def holds(entries: str, either: bool = False) -> bool:
+        said = []
+        for k, _op, v, is_block in iter_entries(entries):
+            if k in ("tag", "original_tag"):
+                said.append(v == tag)
+            elif is_block and k.upper() in ("OR", "AND"):
+                said.append(holds(v, k.upper() == "OR"))
+            elif is_block and k.upper() == "NOT":
+                said.append(not holds(v, True))
+            elif k not in ("factor", "add", "base"):
+                said.append(False)
+        return (any if either else all)(said) if said else True
+
+    for key, _op, body, is_block in iter_entries(head):
+        if key != "country" or not is_block:
+            continue
+        weight, seen = 1.0, False
+        for k, _op2, v, sub in iter_entries(body):
+            if k in ("factor", "base") and not sub:
+                weight, seen = script_number(v, 1), True
+            elif k == "modifier" and sub and holds(v):
+                for k2, _op3, v2, _sub2 in iter_entries(v):
+                    weight = weight + script_number(v2, 0) if k2 == "add" else weight * script_number(v2, 1) if k2 == "factor" else weight
+        return weight if seen or weight != 1.0 else 0.0
+    return 0.0
 
 
 # Everything the bundle and the play data are read from.
@@ -1302,9 +1363,10 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/opinion_modifiers", "common/dynamic_modifiers", "common/ideologies", "common/country_tags",
                   "common/bookmarks", "common/on_actions", "common/idea_tags", "common/buildings", "common/state_category", "common/occupation_laws", "common/technologies",
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
-                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map", "descriptor.mod",
+                  "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map",
                   "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
-                  "common/equipment_groups"]
+                  "common/equipment_groups", "common/game_rules", "common/scorers", "common/mtth", "common/autonomous_states", "common/continuous_focus", "common/collections", "common/script_constants",
+                  "descriptor.mod"]  # which stays the last one
 
 
 def _cached_bundle(ref: str, commit_key: str) -> dict | None:
@@ -1365,6 +1427,9 @@ def asset_version(bundle: dict) -> str:
     return f"{bundle['assetSig']}.{DECODER_VERSION}-{_DRAFT_ICONS_SIG}"
 
 
+_TAG_IN_HEAD_RE = re.compile(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b")
+
+
 def tree_tag(stem: str, head: str) -> str:
     """The country of a focus file: from a name such as GER_focus, or else from the tree itself."""
     prefix = stem.split("_")[0]
@@ -1376,6 +1441,52 @@ def tree_tag(stem: str, head: str) -> str:
 
 def tree_id(head: str) -> str:
     return next((v.strip('"') for k, _op, v, is_block in iter_entries(head) if k == "id" and not is_block), "")
+
+
+def arrange_trees(files) -> dict[str, dict]:
+    """The trees of all files: key -> tree. A country finds its own under its tag; its other trees go under their id or file name."""
+    files = [(fp, trees, loose) for fp, (trees, loose) in files]
+    home = {f["id"]: (fp, f) for fp, _trees, loose in files for f in loose if f.get("kind")}
+    found = []  # (tag, file, head, focuses, weight, shift)
+    used: set[str] = set()
+    for fp, trees, loose in files:
+        stem = Path(fp).stem
+        # Shared focuses in the file of a tree are shown with it, also where the tree forgets to name them.
+        named = [(head, with_shared(head, own, home, fp)) for head, own in trees]
+        if len(named) == 1:
+            have = {f["id"] for f in named[0][1]}
+            named = [(named[0][0], named[0][1] + [f for f in loose if f["id"] not in have])]
+        used |= {f["id"] for _head, own in named for f in own if f.get("kind")}
+        for head, own in named:
+            tag = tree_tag(stem if len(named) == 1 else "", head) if len(named) == 1 or _TAG_IN_HEAD_RE.search(head) else tree_tag(stem, head)
+            if own:
+                focuses, shift = placed(own)
+                found.append((tag, fp, head, focuses, tree_weight(head, tag), shift))
+    for fp, trees, loose in files:  # a file of shared focuses that no tree takes in is shown by itself
+        if len(trees) != 1 and (left := [f for f in loose if f["id"] not in used]):
+            found.append((tree_tag(Path(fp).stem, ""), fp, "", lay_out(left), -1.0, [0, 0]))
+    best = {}
+    for entry in found:
+        if entry[0] not in best or entry[4] > best[entry[0]][4]:
+            best[entry[0]] = entry
+    # One tree can serve many countries: `country = { modifier = { add = 10 OR = { tag = A tag = B } } }`. The game takes
+    # the one that is meant most for a country, also where that has one of its own.
+    shared: dict[str, tuple] = {}  # country -> (weight, entry)
+    for entry in found:
+        for other in dict.fromkeys(_TAG_IN_HEAD_RE.findall(entry[2])):
+            weight = tree_weight(entry[2], other) if other != entry[0] else 0
+            if weight > max(0, best[other][4] if other in best else 0, shared[other][0] if other in shared else 0):
+                shared[other] = weight, entry
+    result: dict[str, dict] = {}
+    for entry in found:
+        tag, fp, head, focuses, _weight, shift = entry
+        stem, first = Path(fp).stem, best[tag] is entry and tag not in shared
+        key = tag if first else next(k for k in (stem, tree_id(head), *(f"{stem}_{n}" for n in range(2, 999))) if k and k not in result and k not in best)
+        result[key] = {"tag": tag, "file": fp, "label": country_label(tag) if first else key, "head": head, "focuses": focuses, **({"shift": shift} if any(shift) else {})}
+    for other, (_weight, entry) in shared.items():
+        like = next(k for k, t in result.items() if t["focuses"] is entry[3])
+        result[other] = {**result[like], "tag": other, "label": country_label(other), "like": like}
+    return result
 
 
 def _build_ref_bundle(ref: str, commit_key: str) -> dict:
@@ -1399,23 +1510,9 @@ def _build_ref_bundle(ref: str, commit_key: str) -> dict:
             if len(parts) >= 4 and re.fullmatch(TAG_PATTERN, parts[2]):
                 leaders[parts[2]] = lp
 
-    trees = {}
     # Titles come from the localisation, so the trees are read again when that changes.
     context = hashlib.blake2b(repr((loc_files, gfx_files)).encode(), digest_size=8).hexdigest()
-    for fp, (parsed, head) in parse_files(ref, "tree", inside("common/national_focus", ".txt"),
-                                          lambda text, _rel: parse_focus_tree_text(text, loc, sprite_map), context):
-        if not parsed:
-            continue
-        tag = tree_tag(Path(fp).stem, head)
-        # Two files may belong to one country: the second is listed under its file name.
-        key = tag if tag not in trees else Path(fp).stem
-        trees[key] = {
-            "tag": tag,
-            "file": fp,
-            "label": country_label(tag) if key == tag else key,
-            "head": head,
-            "focuses": parsed,
-        }
+    trees = arrange_trees(parse_files(ref, "tree", inside("common/national_focus", ".txt"), lambda text, _rel: read_focus_file(text, loc, sprite_map), context))
 
     if ref == "WORKTREE":
         goal_icons = sorted(
@@ -1730,6 +1827,9 @@ def parse_units(text: str, _rel: str) -> dict[str, dict]:
                        "need": {k: script_number(v, 0) for k, _op, v, sub in iter_entries(top.get("need", "")) if not sub}}
         if fight:
             units[name]["w"] = fight
+        kinds = [w for key in ("categories", "type", "group") for w in re.findall(r"\w+", top.get(key, ""))]
+        if kinds:
+            units[name]["cat"] = list(dict.fromkeys(kinds))
         if any(any(pair) for pair in ground.values()):
             units[name]["on"] = {k: pair for k, pair in ground.items() if any(pair)}
     return units
@@ -1821,13 +1921,33 @@ def parse_nation(text: str, _rel: str) -> list[list]:
     return [[date, facts] for date, facts in sorted(found.items(), key=lambda x: [int(n) for n in x[0].split(".") if n]) if facts]
 
 
+# The moments that the engine knows (sim.js calls them): blocks of on_actions for other moments never run in the play tab.
+MOMENTS = set("""startup daily weekly monthly war peace declare_war war_relation_added capitulation capitulation_immediate uncapitulation annex subject_annexed subject_free
+    subject_autonomy_level_change puppet release_as_puppet release_as_free government_change ruling_party_change ruling_party_change_immediate new_term_election force_government
+    before_peace_conference_start peaceconference_started peaceconference_ended state_control_changed create_faction faction_formed join_faction offer_join_faction leave_faction
+    assume_faction_leadership guarantee justifying_wargoal_pulse generate_wargoal wargoal_expire nuke_drop naval_invasion border_war_lost
+    civil_war_end civil_war_end_before_annexation government_exiled exile_government_reinstated unit_leader_created unit_leader_level_up army_leader_won_combat army_leader_lost_combat""".split())
+_DAYS_RE = re.compile(r"on_(?:daily|weekly|monthly)_(" + TAG_PATTERN + ")")
+
+
+def runs_here(name: str, tag: str, full: bool) -> bool:
+    """Whether a block of on_actions can ever run in the game of this country."""
+    if own := _DAYS_RE.fullmatch(name):
+        return full or own[1] == tag
+    return name.startswith("on_") and name[3:] in MOMENTS
+
+
 # The rules that the play tab reads from common/defines, where the game or the mod has them.
 DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREASE", "BASE_TECH_COST", "BASE_YEAR_AHEAD_PENALTY_FACTOR", "BASE_RESEARCH_POINTS_SAVED",
            "BASE_FACTORY_SPEED", "BASE_FACTORY_SPEED_MIL", "BASE_FACTORY_SPEED_NAV", "MAX_CIV_FACTORIES_PER_LINE", "MAX_MIL_FACTORIES_PER_LINE",
            "MAX_NAV_FACTORIES_PER_LINE", "BASE_FACTORY_START_EFFICIENCY_FACTOR", "BASE_FACTORY_MAX_EFFICIENCY_FACTOR", "BASE_FACTORY_EFFICIENCY_GAIN",
            "PRODUCTION_RESOURCE_LACK_PENALTY", "INFRA_MAX_CONSTRUCTION_COST_EFFECT", "LAND_COMBAT_ORG_DAMAGE_MODIFIER", "LAND_COMBAT_STR_DAMAGE_MODIFIER",
            "LAND_COMBAT_ORG_DICE_SIZE", "LAND_COMBAT_STR_DICE_SIZE", "BASE_CHANCE_TO_AVOID_HIT", "CHANCE_TO_AVOID_HIT_AT_NO_DEF",
-           "MAX_SHARED_SLOTS", "INFRASTRUCTURE_RESOURCE_BONUS"}
+           "MAX_SHARED_SLOTS", "INFRASTRUCTURE_RESOURCE_BONUS",
+           "BASE_STABILITY_PARTY_POPULARITY_FACTOR", "BASE_STABILITY_WAR_FACTOR", "DEFAULT_EMPTY_REWARD_WEIGHT",
+           "DEFAULT_INITIAL_ATTACH_POLICY_COOLDOWN", "DEFAULT_INITIAL_POLICY_ATTACH_COST", "DEFAULT_INITIAL_TASK_CAPACITY",
+           "DESIGN_TEAM_RESEARCH_BONUS", "ITERATION_REWARD_DEFAULT_WEIGHT", "SPECIAL_FORCES_CAP_BASE", "SPECIAL_FORCES_CAP_MIN",
+           "WAR_SUPPORT_DEFENSIVE_WAR", "WAR_SUPPORT_OFFNSIVE_WAR", "WAR_SUPPORT_TENSION_IMPACT"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -2003,8 +2123,11 @@ def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
     on_disk = ref == "WORKTREE"
     has_file = lambda rel: not on_disk or rel in files or (MOD_ROOT / rel).is_file() or read_game_path(rel) is not None
     sure = bool(GAME_ROOT) and not READY_MADE
-    issues = modcheck.check(scripts, locs, sprites, known, set(game_sprites()) | set(list_draft_icons()), has_file, sure)
-    return {"files": len(scripts) + len(locs) + len(sprites), "sure": sure, "count": len(issues), "issues": issues[:3000]}
+    # The game's own scripted commands and conditions; those of the mod are found while reading it.
+    known.update(effect=library["effects"], trigger=library["triggers"], building=library["buildings"], ideology=library["ideologies"])
+    said = {kind: set(names) for kind, names in game_words().items()}
+    issues, used = modcheck.check(scripts, locs, sprites, known, set(game_sprites()) | set(list_draft_icons()), has_file, sure, said)
+    return {"files": len(scripts) + len(locs) + len(sprites), "sure": sure, "count": len(issues), "issues": issues[:3000], "used": used}
 
 
 def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, list]:
@@ -2195,6 +2318,59 @@ def pick_institutions(library: dict, tag: str) -> dict[str, dict[str, str]]:
     return kept
 
 
+def usual_option(rule: str) -> str:
+    """The option that a game rule has when nobody chose another one."""
+    parts = [(k, v) for k, _op, v, is_block in iter_entries(rule) if is_block and k in ("default", "option")]
+    body = next((v for k, v in parts if k == "default"), parts[0][1] if parts else "")
+    return next((v.strip('"') for k, _op, v, is_block in iter_entries(body) if k == "name" and not is_block), "")
+
+
+def parse_constants(text: str, _rel: str) -> dict[str, str]:
+    """The values that scripts read as `constant:category.entry.key`."""
+    found: dict[str, str] = {}
+
+    def walk(body: str, name: str) -> None:
+        for k, _op, v, is_block in iter_entries(body):
+            if is_block and k != "schema":
+                walk(v, f"{name}.{k}")
+            elif k and not is_block:
+                found[f"{name}.{k}"] = v.strip('"')
+    for category, body in blocks_in(text):
+        walk(body, category)
+    return found
+
+
+def parse_regions(text: str, _rel: str) -> list[tuple[int, str]]:
+    found = []
+    for key, body in blocks_in(text):
+        parts = {k: v for k, _op, v, _sub in iter_entries(body)} if key == "strategic_region" else {}
+        if parts.get("id", "").isdigit():
+            found.append((int(parts["id"]), parts.get("provinces", "")))
+    return found
+
+
+def state_places(ref: str, bundle: dict, states: list[dict], regions: list[tuple[int, str]]) -> dict:
+    """The strategic region and the continent of every state, as far as the map says them: {"region": {id: state ids}, "continent": {name: state ids}}."""
+    first = {s["map"][0].split()[0]: s["id"] for s in states if s["map"][0].split()}
+    found: dict[str, dict] = {"region": {}, "continent": {}}
+    if parts := map_parts(ref, bundle):
+        for number, provinces in regions:
+            if here := sorted(first[p] for p in provinces.split() if p in first):
+                found["region"][str(number)] = here
+        text = next((b.decode("utf-8-sig", errors="replace") for b in read_many(ref, [("map/continent.txt", bundle["files"].get("map/continent.txt", FROM_GAME))]) if b), "")
+        names = next((body.split() for key, body in blocks_in(text) if key == "continents"), [])
+        of = parse_files(ref, "continents", [parts[1]], lambda text, _rel: {row[0]: row[7].strip() for line in text.splitlines() if len(row := line.split(";")) > 7 and row[4] == "land"})[0][1]
+        for province, sid in first.items():
+            n = int(of.get(province, "0") or 0) if of.get(province, "0").isdigit() else 0
+            if 0 < n <= len(names):
+                found["continent"].setdefault(names[n - 1], []).append(sid)
+    elif READY_MADE:
+        known = {s["id"] for s in states}
+        for name, body in blocks_in((read_game_bytes("map/continents.txt") or b"").decode("utf-8")):
+            found["continent"][name] = [int(n) for n in body.split() if int(n) in known]
+    return found
+
+
 def _play_library(ref: str, bundle: dict) -> dict:
     def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
         return source_files(ref, bundle["files"], folder, ext)
@@ -2268,6 +2444,15 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
+        "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
+        "palettes": joined("palettes", "common/continuous_focus", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "continuous_focus_palette"]),
+        "scorers": blocks("common/scorers/country"),
+        "chances": blocks("common/mtth"),
+        "collections": blocks("common/collections"),
+        "constants": {k: v for part in read("constants", "common/script_constants", parse_constants) for k, v in part.items()},
+        "autonomy": {m[1]: body for body in joined("autonomy", "common/autonomous_states", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "autonomy_state"])
+                     if (m := re.search(r'\bid\s*=\s*"?([\w.\-]+)', body))},
+        "places": state_places(ref, bundle, states, joined("regions", "map/strategicregions", parse_regions)),
         **{kind: blocks(folder) for kind, folder in INSTITUTIONS.items()},
         "scriptedTexts": {m[1]: body for body in joined("scripted_localisation", "common/scripted_localisation",
                                                         lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "defined_text"])
@@ -2394,10 +2579,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
     decisions = [d for d in library["decisions" if not calm else "ownDecisions"]
                  if meant_for(anyone, d[2]) and meant_for(anyone, library["categories"].get(d[0], ""))]
-    repeating = re.compile(r"on_(startup|new_term_election|government_change|ruling_party_change|"
-                           r"(daily|weekly|monthly)(_" + (TAG_PATTERN if full else tag) + r")?|declare_war|war_relation_added|capitulation|annex|puppet|liberate|"
-                           r"peaceconference_ended|state_control_changed|create_faction|join_faction|guarantee)")
-    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if repeating.fullmatch(a[0])]
+    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if runs_here(a[0], tag, full)]
     all_events = library["events"]
     # Events that fire by themselves in this country; the others follow once something calls them.
     events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(anyone, *ev["extra"])}
@@ -2413,6 +2595,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
     hired = {name: idea for name, idea in library["ideas"].items()
              if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(anyone, idea["body"])}
+    # Focuses that go on and on. The page weighs them again: a script may turn a country towards another palette.
+    palettes = [p for p in library["palettes"] if full or re.search(r"\bdefault\s*=\s*yes\b", p) or meant_for(anyone, p) and (tree_weight(p, tag) > 0 or tag in p)]
+    texts += palettes
     guis = {}
     for name, body in library["guis"].items():
         parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
@@ -2428,7 +2613,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         files = [f for f in library["countries"] if f[0].rsplit("/", 1)[1][:3] in tags]
         texts += [" ".join(n for _date, facts in value for n in facts.get("men", ())) for _rel, value in
                   parse_files(ref, "nation", files, lambda text, rel: parse_nation(strip_comments(text), rel))]
-    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts")
+    kinds = ("ideas", "effects", "triggers", "characters", "traits", "opinions", "dynamic", "statics", "bops", "scriptedTexts", "scorers", "chances", "collections")
     picked: dict[str, dict] = {kind: {} for kind in kinds}
     picked["ideas"].update(hired)
     words: set[str] = set()
@@ -2520,6 +2705,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "start": start,
         **picked,
         **institutions,
+        "palettes": palettes,
         "ideologies": library["ideologies"],
         "categories": {d[0]: library["categories"].get(d[0], "") for d in decisions},
         "decisions": decisions,
@@ -2541,6 +2727,10 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "nations": nations,
         "armies": armies,
         "defines": library["defines"],
+        "gameRules": {k: v for k, v in library["gameRules"].items() if k in words},
+        "constants": {k: v for k, v in library["constants"].items() if k in words or k.split(".")[0] in words},
+        "autonomy": library["autonomy"],
+        "places": library["places"],
         "guis": guis,
         "windows": windows,
         "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},
@@ -3193,7 +3383,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "source": ref_source,
                     "ref": ref,
                     "commit": commit_key,
-                    "trees": bundle["trees"],
+                    "trees": {k: {**t, "focuses": []} if "like" in t else t for k, t in bundle["trees"].items()},  # sent once
                     "version": f"{commit_key}{built_at}",
                     "goalIcons": all_icons,
                     "leaders": sorted(bundle["leaders"].keys()),

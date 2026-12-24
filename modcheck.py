@@ -8,6 +8,8 @@ import difflib
 import re
 from collections import defaultdict
 
+import modcode
+
 TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\\n]|\\.)*"|"|[{}]|[<>=!]=?|[^\s{}=<>!"#]+')
 EVENT_KINDS = ("country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event")
 FOCUS_KINDS = ("focus", "shared_focus", "joint_focus")
@@ -49,11 +51,18 @@ CHANGES = re.compile(r"[\[\]@^?:]|^(yes|no)$")  # names that are put together wh
 
 def read_script(text: str, rel: str) -> dict:
     """What one script file defines and names, and what is wrong in it: every entry with its line."""
-    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": []}
+    found: dict = {"issues": [], "defs": [], "refs": [], "pics": [], "texts": [], "spaces": [], "apart": [], "quiet": [], "loose": [], "taken": []}
     root = nest(text, found["issues"])
     folder = rel.rsplit("/", 1)[0]
     if folder == "common/national_focus":
         read_focuses(root, found)
+    elif folder == "common/continuous_focus":
+        for k, v, _line in root:
+            for key, body, at in v if k == "continuous_focus_palette" and isinstance(v, list) else []:
+                if key == "focus" and isinstance(body, list) and isinstance(value(body, "id"), str):
+                    found["texts"].append((value(body, "id"), at))
+                    if isinstance(value(body, "icon"), str) and value(body, "icon"):
+                        found["pics"].append((value(body, "icon"), at))
     elif folder == "events" or folder.startswith("events/"):
         read_events(root, found)
     elif folder.startswith("common/ideas"):
@@ -87,9 +96,14 @@ def read_script(text: str, rel: str) -> dict:
         kind = {"common/scripted_effects": "effect", "common/scripted_triggers": "trigger", "common/dynamic_modifiers": "dynamic"}.get(folder)
         if kind:
             found["defs"] += [(kind, k, line) for k, v, line in root if isinstance(v, list)]
+        elif folder in ("common/buildings", "common/ideologies"):
+            found["defs"] += [("building" if folder == "common/buildings" else "ideology", n, at) for k, v, _line in root if k in ("buildings", "ideologies") and isinstance(v, list) for n, _body, at in v]
+        elif folder == "common/modifier_definitions":
+            found["defs"] += [("modifier", k, line) for k, _v, line in root]
         elif folder == "common/opinion_modifiers":
             found["defs"] += [("opinion", n, at) for k, v, _line in root if k == "opinion_modifiers" and isinstance(v, list) for n, _body, at in v]
-    walk(root, found["refs"], top=True)
+    walk(root, found["refs"], top=folder == "events" or folder.startswith("events/"))
+    found["code"] = modcode.read_code(root, folder)
     return found
 
 
@@ -156,7 +170,11 @@ def line_of(items: list, key: str, default: int) -> int:
 def walk(items: list, refs: list, top: bool = False) -> None:
     for k, v, line in items:
         kind = NAMED.get(k)
-        if kind and not (top and k in EVENT_KINDS):  # at the top of a file it is the event itself
+        if k == "random_events" and isinstance(v, list):
+            refs += [("event", x, at) for _n, x, at in v if isinstance(x, str) and x != "0" and not CHANGES.search(x)]
+        if k in ("attacker", "defender") and isinstance(v, list):  # of a border war: what happens at its end
+            refs += [("event", x, at) for key, x, at in v if key in ("on_win", "on_lose", "on_cancel") and isinstance(x, str) and x and not CHANGES.search(x)]
+        if kind and not (top and k in EVENT_KINDS):  # at the top of a file of events it is the event itself
             for word, at in named_in(v, kind[1], line):
                 word = word.removeprefix("sp:")
                 if word and not CHANGES.search(word):
@@ -218,10 +236,14 @@ def read_focuses(root: list, found: dict) -> None:
                 found["defs"].append(("tree", name, line))
             else:
                 found["issues"].append(("bad", "no-id", line, "focus_tree"))
-            found["refs"] += [("focus", x, at) for key, x, at in v if key == "shared_focus" and isinstance(x, str)]
+            found["refs"] += [("focus", x, at) for key, x, at in v if key in ("shared_focus", "joint_focus") and isinstance(x, str)]
+            found["taken"] += [x for key, x, _at in v if key in ("shared_focus", "joint_focus") and isinstance(x, str)]
         for key, body, at in v if k == "focus_tree" else [(k, v, line)]:
             if key in FOCUS_KINDS and isinstance(body, list):
                 read_focus(body, at, found)
+                if k != "focus_tree" and isinstance(value(body, "id"), str):
+                    parents = [x for key2, group, _l in body if key2 == "prerequisite" and isinstance(group, list) for k2, x, _l2 in group if k2 == "focus" and isinstance(x, str)]
+                    found["loose"].append((value(body, "id"), at, parents))
 
 
 def read_focus(body: list, line: int, found: dict) -> None:
@@ -240,6 +262,8 @@ def read_focus(body: list, line: int, found: dict) -> None:
         if key in ("prerequisite", "mutually_exclusive") and isinstance(v, list):
             named = [(x, l) for k, x, l in v if k == "focus" and isinstance(x, str)]
             found["refs"] += [("focus", x, l) for x, l in named]
+            if key == "mutually_exclusive":
+                found["apart"] += [(name, x, l) for x, l in named if x != name]
             if any(x == name for x, _l in named):
                 found["issues"].append(("bad", "itself", at, name, key))
         elif key == "relative_position_id" and isinstance(v, str):
@@ -284,6 +308,10 @@ def read_events(root: list, found: dict) -> None:
                             found["texts"].append((x, l))
             if isinstance(value(v, "picture"), str):
                 found["pics"].append((value(v, "picture"), line_of(v, "picture", at)))
+            if value(v, "is_triggered_only") == "yes":
+                found["quiet"].append((name, at))
+                if value(v, "mean_time_to_happen") is not None:
+                    found["issues"].append(("warn", "mtth-idle", line_of(v, "mean_time_to_happen", at), name))
             if value(v, "is_triggered_only") != "yes" and value(v, "mean_time_to_happen") is None and value(v, "trigger") is None:
                 found["issues"].append(("warn", "every-day", at, name))
 
@@ -366,8 +394,8 @@ KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", 
 ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree", "org", "project", "upgrade"}  # defined twice, one of them is lost
 
 
-def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool) -> list:
-    """All that is wrong, as [level, what, file, line, ...names]. `known`: what the game itself defines, by kind.
+def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool, said: dict[str, set] | None = None) -> tuple[list, dict]:
+    """(All that is wrong, what the code uses). What is wrong: [level, what, file, line, ...names]. `known`: what the game itself defines, by kind.
     `sure`: the game's files were read, so a name that is nowhere is a mistake and not only a question."""
     issues = [[i[0], i[1], rel, *i[2:]] for part in (scripts, locs, sprites) for rel, found in part for i in found["issues"]]
     defs: dict[str, dict] = {k: {} for k in KINDS}
@@ -396,6 +424,26 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
                 near[kind, name] = close[0] if close else ""
             ours = kind == "event" and name.rsplit(".", 1)[0] in spaces
             issues.append(["bad" if sure or ours or near[kind, name] else "maybe", "unknown", rel, line, kind, name, near[kind, name]])
+
+    # Two focuses that exclude each other both have to say so; an event that waits to be called needs somebody who does.
+    apart = {(a, b) for _rel, found in scripts for a, b, _line in found["apart"]}
+    called = {name for _rel, found in scripts for kind, name, _line in found["refs"] if kind == "event"}
+    for rel, found in scripts:
+        issues += [["warn", "one-sided", rel, line, a, b] for a, b, line in found["apart"] if b in defs["focus"] and (b, a) not in apart]
+        issues += [["maybe", "not-called", rel, line, name] for name, line in found["quiet"] if name not in called]
+
+    # A shared focus is seen only where a tree names it, or one before it.
+    taken, before = {x for _rel, found in scripts for x in found["taken"]}, {name: parents for _rel, found in scripts for name, _line, parents in found["loose"]}
+    more = True
+    while more:
+        more = {name for name, parents in before.items() if name not in taken and any(p in taken for p in parents)}
+        taken |= more
+    for rel, found in scripts:
+        issues += [["warn" if sure else "maybe", "no-tree", rel, line, name] for name, line, _parents in found["loose"] if name not in taken]
+
+    own = {kind: {name for _rel, found in scripts for k, name, _line in found["defs"] if k == kind} | set(known.get(kind, ())) for kind in ("effect", "trigger", "modifier", "building", "ideology", "character")}
+    slips, used = modcode.judge(scripts, own, said or {})
+    issues += slips
 
     # Texts and pictures
     langs: dict[str, set] = defaultdict(set)
@@ -426,4 +474,4 @@ def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictu
 
     order = {"bad": 0, "warn": 1, "maybe": 2}
     issues.sort(key=lambda i: (order[i[0]], i[2], i[3]))
-    return issues
+    return issues, used

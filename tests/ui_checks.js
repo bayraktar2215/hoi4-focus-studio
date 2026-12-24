@@ -261,6 +261,25 @@ check('searching icons leaves the search of the tree alone', async (p) => {
   eq(await p.inputValue('#search-input'), 'focus');
 });
 
+check('copies of shared focuses belong to the tree and are exported, the shared ones stay in their file', async (p) => {
+  const from = 'common/national_focus/a_shared.txt', shared = { kind: 'shared_focus', from };
+  await useDraft(p, [node(1, 7, 0), node(2, 11, 0), node(3, 11, 1, shared), node(4, 0, 2, shared), node(5, 15, 0, { kind: 'shared_focus' })]);
+  const out = await p.evaluate(async () => {
+    const draft = getActiveDraftObj(), find = (id) => getActiveNodes().find(n => n.id === id);
+    draft.head = 'id = t\nshared_focus = TST_3\nshared_focus = TST_5\n'; draft.shift = [7, 0];
+    duplicateFocus(find('TST_3'));
+    const copy = getActiveNodes().at(-1), kept = [renameFocus(find('TST_3'), 'TST_x'), renameFocus(find('TST_5'), 'TST_mine')];
+    const { txt } = await prepareExport();
+    return { copy: [copy.from, copy.kind], kept, head: draft.head, ids: [...txt.matchAll(/^\t*id = (TST_\w+)[^]*?\bx = (\d+)/gm)].map(m => [m[1], Number(m[2])]), named: [...txt.matchAll(/shared_focus = (\w+)/g)].map(m => m[1]), id: copy.id };
+  });
+  eq([out.copy, out.kept], [[null, null], [false, true]]);
+  eq(out.head, 'id = t\nshared_focus = TST_3\nshared_focus = TST_mine\n');
+  eq(out.ids, [['TST_1', 0], ['TST_2', 4], [out.id, 6], ['TST_mine', 8]]);
+  eq(out.named, ['TST_3', 'TST_mine']);
+  // From a file: what the open mod does not have in that place becomes the tree's own.
+  eq(await p.evaluate(() => { importJson(JSON.stringify({ format: 2, head: 'id = t', nodes: getActiveNodes() }), 'replace'); return getActiveNodes().filter(n => n.from).length; }), 0);
+});
+
 check('a dropped draft file is imported after a question', async (p) => {
   await useDraft(p, [node(1, 4, 0)]);
   await p.evaluate((focus) => {
@@ -601,7 +620,7 @@ check('the map asks the server for nothing while it is used', async (p) => {
   await openMapOf(p);
   await p.waitForFunction(() => play.trial && play.check);  // the mod is checked in the background; that is not the map
   const asked = [];
-  p.on('request', (r) => asked.push(r.url()));
+  p.on('request', (r) => { if (!r.url().includes('/api/version')) asked.push(r.url()); });  // whether a file was saved is asked now and then, map or not
   await p.mouse.move(640, 400);
   for (const d of [-300, -300, 200]) await p.mouse.wheel(0, d);
   await p.keyboard.press('d');
@@ -960,6 +979,29 @@ check('a file saved in an editor reaches the running game', async (p) => {
   await p.waitForFunction(() => play.game && !play.waiting && play.data.focuses.some(f => /add_politcal_power/.test(f.reward)));
   eq(await game(p, g => g.world.day), day, 'the day');
   await p.waitForFunction(() => play.trial && play.trial.strange.some(x => x.key === 'add_politcal_power'));
+});
+
+check('a saved file is noticed while the page stays in view, and time runs on', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.begin('DMO_new_constitution'); stopHere(); play.speed = 0; startClock(); });
+  eq(await p.evaluate(() => play.clock > 0), true, 'time runs');
+  await changed(p, '/api/version', (json) => { json.version += '-new'; });
+  await changed(p, '/api/trees', (json) => { json.version += '-new'; misspelt(json); });
+  await p.waitForFunction(() => play.game && play.data.focuses.some(f => /add_politcal_power/.test(f.reward)), null, { timeout: 12000 });
+  await p.waitForFunction(() => play.clock > 0 && !play.waiting);
+});
+
+check('without a mod: a continuous focus opens after ten others and can be begun and ended', async (p) => {
+  await p.waitForSelector('.pick-card');
+  await chosen(p, 'TUR');
+  await p.click('#play-now [data-v="steady"]');
+  eq(await p.$$eval('#drawer-body .play-card [data-p="steady"]', list => list.map(b => b.disabled)), Array(6).fill(true));
+  await p.evaluate(() => { for (const f of [...play.game.byId.values()].slice(0, 10)) play.game.complete(f.id); while (play.game.pending) play.game.answer(0); drawPlay(true); });
+  await p.click('#drawer-body [data-v="WORLD_steady_drill"]');
+  eq(await game(p, (g) => [g.world.steady, g.sums().mods.training_time_factor]), ['WORLD_steady_drill', -0.15]);
+  await p.waitForFunction(() => /Months of Drill/.test(document.querySelector('#play-now').innerText));
+  await p.click('#drawer-body .play-card.can [data-p="steady"]');
+  eq(await game(p, (g) => g.world.steady), '');
 });
 
 check('without a mod: a civil war is on the map and in the headlines', async (p) => {

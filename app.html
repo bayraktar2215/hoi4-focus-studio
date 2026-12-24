@@ -358,6 +358,10 @@
     .stat b { display: block; font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
     .issue { border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 9px; padding: 9px 11px; background: var(--field); }
     .issue.bad { border-left-color: var(--red); } .issue.good { border-left-color: var(--green); } .issue.info { border-left-color: var(--blue); }
+    .ledger details { border-bottom: 1px solid var(--line); padding: 4px 0; } .ledger summary { cursor: pointer; } .ledger details > div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0 2px 14px; } .ledger details > small { display: block; padding: 2px 0 2px 14px; } .ledger .idle { opacity: .55; } .ledger .good { color: var(--green); } .ledger .bad { color: var(--red); }
+    .gauge { display: flex; align-items: center; gap: 10px; } .gauge b { font-size: 21px; font-variant-numeric: tabular-nums; } .gauge-bar { flex: 1; display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--field); }
+    .gauge-bar i, .gauge-key i { background: var(--line); } .gauge-bar i { min-width: 2px; } i.good { background: var(--green) !important; } i.near { background: var(--blue) !important; } i.asked { background: var(--amber) !important; } i.shown { background: #8f7fb8 !important; } i.none { background: var(--red) !important; }
+    .gauge-key { display: grid; gap: 3px; margin-top: 9px; font-size: 12.5px; } .gauge-key span { display: flex; align-items: center; gap: 7px; } .gauge-key i { width: 9px; height: 9px; border-radius: 3px; flex: none; } .gauge-key b { margin-left: auto; font-variant-numeric: tabular-nums; }
     .issue .chip-wrap { margin-top: 7px; } .issue > button, .list-row > button.mono { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; } .issue > button:not(.mono), .issue > button span { font: inherit; } .issue > button:hover { text-decoration: underline; }
     .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
     .toast {
@@ -1816,19 +1820,33 @@
     else { for (const x of stores) x.pull(); lookForChanges(); }
   });
   window.addEventListener('focus', () => lookForChanges());
+  /* With the editor on another screen nobody comes back: so the page looks by itself while it is in view, and not while
+     somebody types or a window is open. Between two looks it rests a hundred times as long as one took: at most 1 % of the server. */
+  const LOOK_EVERY = 2500, busyHands = () => pressed || Boolean(document.querySelector('.modal-backdrop:not(.hidden)')) || Date.now() - typedAt < ((document.activeElement || {}).value ? 60000 : 3000);
+  let pressed = false, typedAt = 0;
+  window.addEventListener('input', () => { typedAt = Date.now(); }, true);
+  for (const [type, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) window.addEventListener(type, () => { pressed = on; }, true);
+  (function keepLooking(rest) {
+    setTimeout(async () => {
+      let took = 0;
+      if (!document.hidden && !CFG.noMod && !busyHands()) { const from = performance.now(), found = await lookForChanges(true); took = found === null ? 300 : found === false ? performance.now() - from : 0; }
+      keepLooking(Math.max(LOOK_EVERY, took * 100));  // half a minute when the server is off
+    }, rest);
+  }(LOOK_EVERY));
   // Whoever saves a file in an editor and comes back finds the page up to date; a running game goes on where it was.
   let lookedAt = 0, lookTimer = 0;
-  async function lookForChanges() {
+  async function lookForChanges(byItself = false) {  // false: looked, and nothing is new; null: no answer
+    if (state.source !== 'local' || !state.refData.version || (byItself && (state.loading || Date.now() - lookedAt < 1500))) return;
     clearTimeout(lookTimer);
-    if (state.source !== 'local' || !state.refData.version) return;
     if (state.loading || Date.now() - lookedAt < 1500) { lookTimer = setTimeout(lookForChanges, 1500); return; }  // too soon, but not forgotten
     lookedAt = Date.now();
     const { ref, refData } = state;
     try {
       const res = await fetch(`/api/version?ref=${encodeURIComponent(ref)}`, { cache: 'no-store' });
-      if (!res.ok || (await res.json()).version === refData.version || state.ref !== ref || state.refData !== refData || state.loading) return;
+      if (!res.ok || (await res.json()).version === refData.version) return false;
+      if (state.ref !== ref || state.refData !== refData || state.loading || (byItself && busyHands())) return;
       if (await loadRefTrees(ref)) toast(play.game || play.before ? T('Mod dosyaları değişti. Oyun kaldığı yerden sürüyor.') : T('Mod dosyaları değişti, yenileri okundu.'));
-    } catch (_) { /* the server is off: the next return asks again */ }
+    } catch (_) { return null; }  // the server is off: the next return asks again
   }
   window.addEventListener('beforeunload', (e) => {
     if ([draftStore, eventStore].some(x => { const st = x.status(); return st.dirty.length && st.storageFull; })) e.preventDefault();
@@ -1938,7 +1956,7 @@
       mutually: [...n.mutually],
       available: n.available || '', bypass: n.bypass || '', hidden: Boolean(n.hidden), reward: n.reward || '',
     };
-    for (const k of ['searchFilters', 'ai', 'aiWillDo', 'extra', 'kind']) if (n[k] !== undefined) out[k] = deepCopy(n[k]);
+    for (const k of ['searchFilters', 'ai', 'aiWillDo', 'extra', 'kind', 'from']) if (n[k] !== undefined) out[k] = deepCopy(n[k]);
     return out;
   }
 
@@ -2758,7 +2776,7 @@
 
   function cloneFocus(f) {
     const srcTag = state.source === 'local' ? LOCAL : 'GitHub', from = state.refTag;
-    const created = { ...refToDraftNode(f), note: f.desc || `(${srcTag} · ${from}: ${f.id})`, cat: 'pol1', prereqs: [], prereqGroups: [], mutually: [] };
+    const created = { ...ofThisTree(refToDraftNode(f)), note: f.desc || `(${srcTag} · ${from}: ${f.id})`, cat: 'pol1', prereqs: [], prereqGroups: [], mutually: [] };
     switchTab('edit', { preserveView: true });
     const nodes = getActiveNodes();
     created.id = nodes.some(n => n.id === f.id) ? nextDraftId(state.draftTag) : f.id;
@@ -2790,6 +2808,7 @@
       baseRef: ref,
       baseSnapshot: deepCopy(cloned),
       head: tree.head || '',
+      ...(tree.shift ? { shift: tree.shift } : {}),
       updatedAt: Date.now(),
       nodes: cloned,
     };
@@ -2846,10 +2865,13 @@
     return created;
   }
 
+  // A copy belongs to the tree that it is put in, also when the first one is a shared focus.
+  function ofThisTree(f) { delete f.from; delete f.kind; return f; }
+
   function duplicateFocus(f) {
     const free = !hasHorizontalCollision(null, f.x + 2, f.y);
     const { id, x, y, ...rest } = deepCopy(f);
-    addFocus(free ? f.x + 2 : f.x, free ? f.y : f.y + 1, { ...rest, title: T('{0} (Kopya)', f.title), mutually: [] });
+    addFocus(free ? f.x + 2 : f.x, free ? f.y : f.y + 1, { ...ofThisTree(rest), title: T('{0} (Kopya)', f.title), mutually: [] });
   }
 
   function setIcon(f, sprite) {
@@ -2861,10 +2883,13 @@
     const id = wanted.trim().replace(/[^A-Za-z0-9_]/g, '_'), old = f.id;
     if (!id || id === old) return false;
     if (getActiveNodes().some(n => n.id === id)) { toast(T('Bu ID zaten kullanılıyor'), true); return false; }
+    if (f.from) { toast(T('Bu ortak odak {0} dosyasında; ID\'si yalnızca orada değişir. Kendi kopyanı istersen odağı çoğalt.', f.from.split('/').pop()), true); return false; }
     const swap = (list) => (list || []).map(x => (x === old ? id : x));
     const inScript = new RegExp(`(\\b(?:has_completed_focus|complete_national_focus|unlock_national_focus|uncomplete_national_focus|focus)\\s*=\\s*)${old}(?![\\w.])`, 'g');
     change(() => {
       f.id = id;
+      const draft = getActiveDraftObj();  // the head of the tree names its shared focuses
+      if (f.kind && draft.head) draft.head = draft.head.replace(new RegExp(`^(\\s*(?:shared|joint)_focus\\s*=\\s*"?)${old}(?="?\\s*$)`, 'gm'), `$1${id}`);
       for (const n of getActiveNodes()) {
         n.prereqs = swap(n.prereqs);
         if (Array.isArray(n.prereqGroups)) n.prereqGroups = n.prereqGroups.map(swap);
@@ -3152,7 +3177,7 @@
       // Links inside the branch point to the copies; links to focuses outside it stay as they are.
       const remap = (x) => idMap.get(x) || x;
       const clones = source.map(n => {
-        const c = { ...deepCopy(n), id: idMap.get(n.id), x: n.x + dx, title: T('{0} (Kopya)', n.title) };
+        const c = { ...ofThisTree(deepCopy(n)), id: idMap.get(n.id), x: n.x + dx, title: T('{0} (Kopya)', n.title) };
         setPrereqGroups(c, getPrereqGroups(n).map(g => g.map(remap)));
         c.mutually = (n.mutually || []).filter(m => idMap.has(m)).map(remap);
         return c;
@@ -4228,8 +4253,16 @@
       });
       if (!head && source) head = source.head || '';
     }
+    // Shared focuses of another file stay there: written twice, the game would not know which one counts.
+    const away = nodes.filter(f => f.from), moved = away.filter((f) => { const own = (state.refData.trees[state.draftTag] || { focuses: [] }).focuses.find(x => x.id === f.id); return own && focusToHoi4(refToDraftNode(own), '') !== focusToHoi4(f, ''); });
+    nodes = nodes.filter(f => !f.from);
+    // Shared focuses left of the first column move the whole tree to the right on screen; without them it goes back to its place.
+    const [right, down] = (away.length && dObj.shift || [0, 0]).map((n, i) => Math.min(n, ...nodes.map(f => (i ? f.y : f.x))));
+    if (right || down) nodes = nodes.map(f => ({ ...f, x: f.x - right, y: f.y - down }));
     const todo = nodes.filter(f => !(f.reward && f.reward.trim())).length;
     const notes = [];
+    if (away.length) notes.push(T('{0} ortak odak kendi dosyasında kaldı: {1}', away.length, [...new Set(away.map(f => f.from.split('/').pop()))].join(', ')));
+    if (moved.length) notes.push(T('bunlardan değiştirdiklerini orada da değiştir: {0}', moved.map(f => f.id).join(', ')));
     if (filled) notes.push(T('{0} odağın eksik alanı moddan tamamlandı', filled));
     if (todo) notes.push(T('{0} odağın ödülü boş (TODO)', todo));
     return { txt: buildHoi4Txt(state.draftTag, nodes, head), yml: buildHoi4Yml(nodes), note: notes.join(', ') };
@@ -4431,7 +4464,7 @@
     press($('play-mode-live'), !play.calm);
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
-    const request = ++play.request;
+    const request = ++play.request, onwards = play.clock > 0 && play.sign === sign;  // only the files are new: time goes on
     if (play.game) play.before = packGame(true);  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
@@ -4452,6 +4485,7 @@
       if (past.length > 1) Object.assign(play, { points: past, cut: past.length });
       Object.assign(play, { sign, mod: state.refData, before: null });
       if (watching()) startWatching();
+      if (onwards) startClock();
     } catch (e) {
       if (request !== play.request) return;
       play.error = e.message;
@@ -4962,9 +4996,12 @@
     } else {
       const open = states.filter(isOpen).length;
       wait = open > 0 && !ai && !play.plan.size;
-      if (wait) html = `<span><b>${T('Odak seç')}</b> · ${T('{0} odak alınabilir', open)}</span><button class="btn btn-sm" type="button" data-p="auto">${ic('cpu')}${T('Benim yerime seç')}</button>`;
+      const steady = !watching() && game.steadyView(), under = steady && steady.now && steady.list.find(x => x.id === steady.now), more = steady && !under ? `<button class="btn btn-sm" type="button" data-p="panel" data-v="steady" title="${T('Sürekli odaklar')}" aria-label="${T('Sürekli odaklar')}">${ic('sync')}${steady.done >= steady.need ? T('Sürekli odak') : ''}</button>` : '';
+      if (under) wait = false;
+      if (under) html = `<span><b>${escapeHtml(under.name)}</b> · ${T('Sürekli odak')}</span><button class="btn btn-sm" type="button" data-p="panel" data-v="steady">${T('Göster')}</button>`;
+      else if (wait) html = `<span><b>${T('Odak seç')}</b> · ${T('{0} odak alınabilir', open)}</span><button class="btn btn-sm" type="button" data-p="auto">${ic('cpu')}${T('Benim yerime seç')}</button>${more}`;
       else if (play.plan.size) html = `<span><b>${T('Koşulların sağlanması bekleniyor')}</b>${goal}</span>${stop}`;
-      else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>`;
+      else html = `<span>${T('Şu an alınabilir odak yok, zamanı ilerletebilirsin.')}</span>${more}`;
     }
     if (playNow.shown !== html && !underFinger()) { playNow.shown = html; playNow.innerHTML = html; }
     playNow.classList.toggle('wait', wait);
@@ -5100,7 +5137,7 @@
     const { game } = play, f = play.nodes.find(n => n.id === id), sim = playedFocus(id), t = seen(), watch = watching();
     if (!f || !sim) return null;
     const s = game.statusIn(sim, t), focus = game.focusOf(t), over = s === 'done' || s === 'bypassed', done = game.country(t).done[id], places = game.statesOf(id, t);
-    const needs = game.judge(f.available || '', t), bypass = f.bypass ? game.judge(f.bypass, t) : [], effects = game.describe(f.reward || '', t);
+    const needs = game.judge(f.available || '', t), bypass = f.bypass ? game.judge(f.bypass, t) : [], effects = game.describe(f.reward || '', t), facts = (!watch && game.focusFacts(id)) || { tip: [], notes: [] };
     const note = s === 'active' ? T('{0} gün kaldı', focus.need - focus.p) : over ? dayText(done) : '';
     const body = `
       <div class="col" style="align-items:center;text-align:center;font-size:44px;line-height:1.1;">
@@ -5114,11 +5151,13 @@
       ${effects.length ? block(T('Ödül'), effectsHtml(effects)) : block(T('Ödül'), `<span class="muted">${T('Bu odağın ödülü yok.')}</span>`)}
       ${needs.length ? block(T('Alınma koşulu'), needsHtml(needs)) : ''}
       ${bypass.length ? block(T('Atlama koşulu'), needsHtml(bypass)) : ''}
+      ${facts.tip.length ? block(T('Oyunda ödül yerine yazan'), effectsHtml(facts.tip)) : ''}
+      ${facts.notes.length ? block(T('Bu odak'), effectsHtml(facts.notes.map(x => ({ t: x, tone: '' })))) : ''}
       ${focusLinks(f, play.nodes)}
       <div class="mono muted" style="font-size:11px;word-break:break-all;">${escapeHtml(f.id)}</div>`;
     const foot = watch ? `${button('look', t, escapeHtml(game.countryName(t)), { icon: 'flag' })}${places.length && play.data.play.map ? button('places', id, T('Haritada göster'), { icon: 'map' }) : ''}` : [
-      s === 'active' ? button('abandon', id, T('Odağı bırak'), { icon: 'close' }) : '',
-      isOpen(s) ? button('begin', id, focus ? T('Bırak ve bunu başlat') : T('Odağı Başlat'), { icon: 'play', cls: 'btn-primary' }) : '',
+      s === 'active' ? button('abandon', id, T('Odağı bırak'), { icon: 'close', off: !game.canAbandon(), title: game.canAbandon() ? '' : T('Başlayınca bırakılamaz') }) : '',
+      isOpen(s) ? button('begin', id, focus ? T('Bırak ve bunu başlat') : T('Odağı Başlat'), { icon: 'play', cls: 'btn-primary', off: Boolean(focus) && !game.canAbandon() }) : '',
       s === 'locked' || s === 'blocked' ? button('plan', id, T('Buraya kadar oyna'), { icon: 'skip', cls: 'btn-primary', title: T('Yoldaki odakları sırayla alır') }) : '',
       places.length && play.data.play.map ? button('places', id, T('Haritada göster'), { icon: 'map' }) : '',
       over ? '' : button('finish', id, T('Hemen bitir'), { icon: 'check', title: T('Koşula ve süreye bakmadan bitmiş sayar') }),
@@ -5254,13 +5293,24 @@
       return [v.name, `
         ${leader ? `<div class="play-card"><div class="top">${pic}<span><b>${escapeHtml(leader.name)}</b><small>${escapeHtml(creed === leader.ideology ? game.ideologyName(v.gov) : creed)}</small></span></div>${game.leaderTraits(leader).map(t => `<div><b>${paint(t.name)}</b>${effectsHtml(t.lines)}</div>`).join('')}</div>` : ''}
         ${block(T('Partiler'), `<div class="col"><div class="bars">${parties.map(([g, n]) => `<i style="width:${n}%;background:${colors[g] || '#8d9bb0'}"></i>`).join('')}</div><div class="legend">${parties.map(([g, n]) => `<span><i style="background:${colors[g] || '#8d9bb0'}"></i>${escapeHtml(game.ideologyName(g))} ${percent(n / 100)}</span>`).join('')}</div></div>`)}
-        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), ...(power.orgs ? [line(T('Sanayi kuruluşları'), signed(-power.orgs))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${block(T('Politik Güç kazancı'), effectsHtml([line(T('Temel'), signed(power.gain)), line(T('Çarpanlar'), share(power.factor)), line(T('İstikrarın etkisi'), share(power.stability)), ...(power.focus ? [line(T('Süren odak'), signed(-power.focus))] : []), ...(power.orgs ? [line(T('Sanayi kuruluşları'), signed(-power.orgs))] : []), ...(power.upkeep ? [line(T('Günlük gider'), signed(-power.upkeep))] : []), { t: T('Günlük toplam: {0}', signed(power.daily)), tone: power.daily < 0 ? 'bad' : 'good' }]))}
+        ${sumsHtml(game)}
         ${block(T('Milli ruhlar'), spirits.length ? `<div class="col">${spirits.map(spirit).join('')}</div>` : none())}
         ${block(T('Hükümet'), `<div class="col"><span>${escapeHtml(held.join(', ')) || none()}</span>${button('panel', 'gov', T('Danışmanlar ve yasalar'), { icon: 'council' })}</div>`)}
         ${game.balances().map(balanceHtml).join('')}
+        ${ledgerHtml(game)}
         ${block(T('Diğer'), effectsHtml([line(T('Eyalet'), v.states), line(T('Komuta gücü'), number.format(v.command)), line(T('Tecrübe (kara, deniz, hava)'), v.xp.map(x => number.format(x)).join(', ')), ...(v.faction ? [line(T('İttifak'), v.faction)] : []), ...(v.lord ? [line(T('Bağlı olduğu ülke'), game.countryName(v.lord))] : [])]))}`, ''];
     },
 
+    // Focuses that go on and on: one at a time, while no other is under way.
+    steady() {
+      const { game } = play, v = game.steadyView();
+      if (!v) return [T('Sürekli odaklar'), none(), ''];
+      const card = (x) => `<div class="play-card ${x.id === v.now ? 'can' : ''}"><div class="top">${spriteOf(x.icon) ? `<img class="idea-pic" src="${assetUrl('icon', x.icon, true)}" alt="" />` : ic('sync')}<span><b>${paint(x.name)}</b><small>${T('Günde {0} Politik Güç', fine.format(x.cost))}</small></span></div>
+          ${x.desc ? `<small style="white-space:pre-line;">${paint(x.desc)}</small>` : ''}${x.lines.length ? effectsHtml(x.lines) : ''}${x.needs.length ? block(T('Koşullar'), needsHtml(x.needs)) : ''}
+          <div>${x.id === v.now ? button('steady', '', T('Bitir'), { icon: 'close' }) : button('steady', x.id, T('Başlat'), { icon: 'play', off: Boolean(x.stop), title: x.stop })}${x.stop ? ` <small class="muted">${escapeHtml(x.stop)}</small>` : ''}</div></div>`;
+      return [T('Sürekli odaklar'), `<p class="muted" style="margin:0;">${T('{0} odak bitince açılır, bırakılana kadar sürer. Şimdiye kadar biten: {1}', v.need, v.done)}</p><div class="col">${v.list.map(card).join('')}</div>`, ''];
+    },
     gov() {
       const { game } = play, groups = game.government(), v = game.view();
       const seat = (s) => {
@@ -5320,7 +5370,7 @@
       const a = game.army(), card = (t) => `<div class="play-card"><div class="top">${ic('shield')}<span><b>${escapeHtml(t.name)}</b><small>${escapeHtml(t.made)}</small></span><span class="count"><b>×${t.n}</b></span></div>
           ${t.needs.length ? `<div class="stock">${t.needs.map(x => `<span>${escapeHtml(x.name)}</span><b class="${x.have < x.n ? 'short' : ''}">${number.format(Math.floor(x.have))} / ${number.format(x.n)}</b>`).join('')}</div>` : ''}
           <small class="muted">${T('{0} kişi, {1} gün eğitim', number.format(t.mp), number.format(t.days))}</small>
-          <div class="row">${[1, 5].map(n => button('train', `${n}:${t.name}`, T('{0} tümen eğit', n), { icon: 'plus', off: t.can < n, title: t.can < n ? T('İnsan gücü yetmiyor') : '' })).join('')}</div></div>`;
+          <div class="row">${[1, 5].map(n => button('train', `${n}:${t.name}`, T('{0} tümen eğit', n), { icon: 'plus', off: t.can < n || (t.elite && t.room < n), title: t.can < n ? T('İnsan gücü yetmiyor') : t.elite && t.room < n ? T('Özel kuvvet sınırı dolu: {0} / {1} tabur', a.elite.used, a.elite.cap) : '' })).join('')}</div></div>`;
       const row = (t) => `<div class="play-card"><div class="top">${ic('clock')}<span><b>${escapeHtml(t.name)}${t.n > 1 ? ` ×${t.n}` : ''}</b><small>${t.days ? T('{0} gün kaldı', number.format(t.days)) : T('Teçhizat bekliyor')} · ${T('teçhizat {0}', percent(t.armed))}</small></span>${button('untrain', t.i, '', { icon: 'close', cls: 'btn-icon', title: T('Eğitimi iptal et') })}</div><span class="meter"><i style="width:${Math.round(t.share * 100)}%"></i></span></div>`;
       return [T('Ordu'), `${economyTabs('army')}
         ${figuresHtml([[T('Tümen'), number.format(a.divisions)], [T('Eğitimde'), number.format(a.training.reduce((n, t) => n + t.n, 0))], [T('İnsan gücü'), short(a.manpower)]])}
@@ -5621,7 +5671,7 @@
       if (checked() || tried()) lookOver();
       const misspelt = missing.length ? new Set(game.strangeNames().filter(x => !x.real).map(x => x.key)) : null;
       return [T('Rapor'), `
-        ${checkHtml()}${tried() ? trialHtml() : ''}
+        ${measureHtml()}${checkHtml()}${tried() ? trialHtml() : ''}
         ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
         ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
         ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Bu oyunda sıra bunlara geldi, stüdyo hesaplamadan geçti.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span>${misspelt.has(x.key) ? ` <span style="color:var(--red)">${T('Tanınmıyor, yazımını kontrol et')}</span>` : ''}<div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
@@ -6707,6 +6757,15 @@
       case 'no-title': return T('{0}: başlık (title) yok', n[0]);
       case 'no-desc': return T('{0}: açıklama (desc) yok', n[0]);
       case 'no-name': return T('{0}: seçeneğin adı (name) yok', n[0]);
+      case 'one-sided': return T('{0}, {1} odağını dışlıyor ama {1} bunu yazmıyor', n[0], n[1]);
+      case 'no-tree': return T('{0} ortak odağını hiçbir ağaç almıyor. focus_tree içine shared_focus = {0} yaz', n[0]);
+      case 'not-called': return T('{0}: is_triggered_only yazıyor ama onu çağıran bir yer yok', n[0]);
+      case 'mtth-idle': return T('{0}: is_triggered_only varken mean_time_to_happen işe yaramaz', n[0]);
+      case 'no-command': return (n[1] === 'effect' ? T('Oyunda böyle bir komut bilinmiyor: {0}.', n[0]) : T('Oyunda böyle bir koşul bilinmiyor: {0}.', n[0])) + meant(n[2]);
+      case 'no-modifier': return T('Oyunda böyle bir değiştirici bilinmiyor: {0}.', n[0]) + meant(n[1]);
+      case 'no-moment': return T('Oyun böyle bir on_action çağırmıyor: {0}.', n[0]) + meant(n[1]);
+      case 'misplaced': return n[1] === 'effect' ? T('{0} bir koşul, burada ise komut bekleniyor', n[0]) : T('{0} bir komut, burada ise koşul bekleniyor', n[0]);
+      case 'scope': return n[2] === 'NONE' ? T('{0}: on_startup içinde hangi ülke için olduğu belli değil. Önüne TAG = { } veya every_country = { } yaz', n[0]) : T('{0}, {1} kapsamında çalışmaz. Çalıştığı yer: {2}', n[0], SCOPE_NAMES[n[2]] || n[2], n[3].split(' ').map(x => SCOPE_NAMES[x] || x.toLowerCase()).join(', '));
       case 'every-day': return T('{0}: koşulu ve is_triggered_only satırı yok, sürekli çıkar', n[0]);
       case 'no-text': return T('Metni yazılmamış: {0}', n[0]);
       case 'no-picture': return T('Resmi tanımlı değil: {0}', n[0]);
@@ -6721,6 +6780,7 @@
       default: return [what, ...n].join(' ');
     }
   }
+  const SCOPE_NAMES = { COUNTRY: T('ülke'), STATE: T('eyalet'), CHARACTER: T('karakter'), INDUSTRIAL_ORG: T('sanayi kuruluşu'), SPECIAL_PROJECT: T('özel proje'), FACTION: T('ittifak'), COMBATANT: T('muharebe'), ACE: T('as pilot'), OPERATION: T('operasyon'), PURCHASE_CONTRACT: T('satın alma'), RAID_INSTANCE: T('baskın'), STRATEGIC_REGION: T('bölge') };
   const SURE_NAMES = { bad: T('Hata'), warn: T('Uyarı'), maybe: T('Belki') };
 
   function foundMore() { if (state.tab !== 'play' || !play.game) return; if (play.panel === 'report') drawPanel(true); drawPlay(true); }
@@ -6772,6 +6832,44 @@
       ${count('maybe') && !check.sure ? `<p class="muted" style="margin:7px 0 0;">${T('"Belki" olanlar modda yok. Oyunun kendisinde varsa sorun değildir.')}</p>` : ''}
       <div class="col" style="margin-top:8px;">${[...files].map(([file, rows]) => `<div class="col" style="gap:4px;"><span class="mono" style="font-size:11.5px;word-break:break-all;">${escapeHtml(file)}</span>${rows.map(row).join('')}</div>`).join('') || none()}</div>
       <div class="row" style="margin-top:8px;">${list.length > most ? button('more-issues', String(most + 200), T('{0} tane daha', number.format(list.length - most)), {}) : ''}${button('copy-issues', '', T('Listeyi kopyala'), { icon: 'copy' })}</div>`);
+  }
+  // Where stability and war support come from, part by part.
+  function sumsHtml(game) {
+    const s = game.sums(), rows = (parts, all) => effectsHtml([...parts.filter(([, n], i) => !i || Math.abs(n) >= 0.0005).map(([name, n], i) => ({ t: `${name}: ${i ? (n > 0 ? '+' : '−') : ''}${percent(Math.abs(n))}`, tone: !i ? '' : n < 0 ? 'bad' : 'good' })), { t: T('Toplam: {0}', percent(all)), tone: '' }]);
+    return block(T('İstikrar'), rows(s.stabilityParts, s.stability)) + block(T('Savaş Desteği'), rows(s.supportParts, s.warSupport));
+  }
+  // Every modifier of the country, each with where it comes from.
+  function ledgerHtml(game) {
+    const all = game.ledger(), idle = all.filter(x => x.grade === 'none').length;
+    return !all.length ? '' : section('play-ledger', 'sliders', T('Bütün değiştiriciler'), String(all.length), false, `<div class="col ledger">${idle ? `<small class="muted">${T('Soluk olan {0} değiştirici yalnızca gösteriliyor, oyuna etkisi hesaplanmıyor.', idle)}</small>` : ''}${all.map(x => `<details class="${x.grade === 'none' ? 'idle' : ''}"><summary><span class="${x.tone || ''}">${escapeHtml(x.t)}</span></summary><small class="mono muted">${escapeHtml(x.key)}</small>${x.parts.map(y => `<div><span>${escapeHtml(y.name)}</span><b>${escapeHtml(y.t.slice(y.t.lastIndexOf(': ') + 2))}</b></div>`).join('')}</details>`).join('')}</div>`);
+  }
+  /* How much of the mod is simulated: every command, condition, modifier and moment in its files, graded by the engine. */
+  const GRADES = [['full', T('Hesaplanıyor'), 'good'], ['near', T('Yaklaşık hesaplanıyor'), 'near'], ['asked', T('Cevabı sen veriyorsun'), 'asked'], ['shown', T('Yalnızca gösteriliyor'), 'shown'], ['none', T('Hesaplanmıyor'), 'none']];
+  const WORD_NAMES = { effect: T('Komut'), trigger: T('Koşul'), modifier: T('Değiştirici'), moment: T('Olay anı') };
+  function measure() {
+    const { check, game } = play;
+    if (!check || !check.used) return null;
+    if (check.measured) return check.measured;
+    const sums = Object.fromEntries(GRADES.map(([g]) => [g, 0])), left = [];
+    let all = 0;
+    for (const kind in check.used) for (const [name, [n, file, line]] of Object.entries(check.used[kind])) {
+      const g = game.grade(kind, name);
+      if (g === 'unknown') continue;  // told among the mistakes
+      all += n; sums[g] += n;
+      if (g !== 'full' && g !== 'near') left.push({ g, kind, name, n, file, line });
+    }
+    left.sort((a, b) => b.n - a.n);
+    return check.measured = { all, sums, left };
+  }
+  function measureHtml() {
+    const m = checked() && measure();
+    if (!m || !m.all) return '';
+    const part = (n) => n / m.all, done = part(m.sums.full + m.sums.near), rows = GRADES.filter(([g]) => m.sums[g]), order = ['asked', 'shown', 'none'];
+    const list = m.left.slice().sort((a, b) => order.indexOf(b.g) - order.indexOf(a.g) || b.n - a.n);
+    return block(T('Modunun ne kadarı hesaplanıyor'), `<div class="gauge" role="img" aria-label="${T('Hesaplanan pay: {0}', percent(done))}"><b>${percent(Math.floor(done * 1000) / 1000)}</b><span class="gauge-bar">${rows.map(([g, , cls]) => `<i class="${cls}" style="width:${(part(m.sums[g]) * 100).toFixed(2)}%"></i>`).join('')}</span></div>
+      <div class="gauge-key">${rows.map(([g, name, cls]) => `<span><i class="${cls}"></i>${name}<b>${number.format(m.sums[g])}</b></span>`).join('')}</div>
+      <p class="muted" style="margin:8px 0 10px;">${T('Moddaki {0} komut, koşul ve değiştirici sayıldı. Savaşla ilgili olanlar il yerine eyalet düzeyinde hesaplandığı için oyuna yakındır, birebir değildir.', number.format(m.all))}</p>
+      ${list.length ? section('play-left', 'code', T('Hesaplanmayanlar'), String(list.length), false, `<div class="col" style="gap:5px;">${list.slice(0, 120).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.name)}</b> <span class="muted">×${x.n} · ${WORD_NAMES[x.kind]} · ${GRADES.find(g => g[0] === x.g)[1]}</span><br>${fileLine(x.file, x.line)}</div>`).join('')}</div>`) : ''}`);
   }
   // Where something comes from: 'focus:ID' becomes a button to that focus.
   function fromHtml(from) {
@@ -6899,7 +6997,7 @@
   // A dot stands for the letters that people write with and without their dots and hooks.
   const SHORT_LINES = [
     ['ask', '? has_war = yes', T('koşulu sorar; senaryoda beklentidir')], ['not', '?! has_war = yes', T('tersini sorar')],
-    ['focus', T('odak ID'), T('odağı hemen bitirir')], ['begin', T('başla ID'), T('odağı koşullarıyla başlatır')],
+    ['focus', T('odak ID'), T('odağı hemen bitirir')], ['steady', T('sürekli ID'), T('sürekli odağı başlatır, ID yazılmazsa bitirir')], ['begin', T('başla ID'), T('odağı koşullarıyla başlatır')],
     ['event', 'event ID', T('event çıkarır')], ['answer', T('seç 1'), T('açık eventin seçeneğini seçer')],
     ['decision', T('karar ID'), T('kararı bedelsiz alır')], ['take', T('al ID'), T('kararı bedeli ve koşullarıyla alır')],
     ['idea', T('fikir ID'), T('milli ruhu ekler')], ['hire', T('ata ID'), T('danışmanı veya yasayı bedeliyle getirir')],
@@ -7407,6 +7505,7 @@
       if (isSheet()) hidePanel();
       startClock();
     },
+    steady: (v) => act(T('Sürekli odak'), g => g.carryOn(v), v ? `${T('sürekli')} ${v}` : T('sürekli')),
     abandon: () => act(T('Odak bırakıldı'), g => g.abandon(), T('bırak')),
     finish: (v) => act(T('Hemen bitir'), g => { if (g.world.focus && g.world.focus.id === v) g.world.focus = null; g.complete(v); }, `${T('odak')} ${v}`),
     plan(v) { planTo(v); if (isSheet()) hidePanel(); },
@@ -7850,6 +7949,7 @@
   // Shows what was read from the mod. After an error no tree is shown: it would be of another branch.
   function showMod(data, error = '') {
     state.refData = data || { ...state.refData, trees: {} };
+    for (const t of Object.values(state.refData.trees)) if (t.like) t.focuses = (state.refData.trees[t.like] || t).focuses;  // one tree for many countries
     state.loading = false;
     state.loadError = error;
     state.evRefOf = '';
@@ -8364,7 +8464,7 @@
     if (!Array.isArray(nodes) || !nodes.length) { toast(T('İçe aktarılacak odak bulunamadı'), true); return false; }
     const cur = getActiveDraftObj();
     const old = new Map((mode === 'merge' ? cur.nodes : []).map(x => [x.id, x]));
-    const fresh = new Map();
+    const fresh = new Map(), shared = new Set(Object.values(state.refData.trees).flatMap(t => t.focuses.filter(x => x.from).map(x => `${x.id} ${x.from}`)));
     const reserved = new Set();
     for (const n of nodes) {
       if (!n || typeof n !== 'object') continue;
@@ -8383,6 +8483,9 @@
         available: String(n.available || ''), bypass: String(n.bypass || ''), hidden: Boolean(n.hidden),
       };
       delete f.desc;
+      // A shared focus stays in its own file only if the open mod has it there.
+      if (f.from && mode === 'merge' && !prev) ofThisTree(f);
+      else if (f.from && !shared.has(`${id} ${f.from}`)) delete f.from;
       const pre = Array.isArray(n.prereqs) ? n.prereqs : [];
       setPrereqGroups(f, Array.isArray(n.prereqGroups) && n.prereqGroups.length ? n.prereqGroups : pre.map(p => (Array.isArray(p) ? p : [p])));
       fresh.set(id, f);
@@ -8393,7 +8496,7 @@
       cur.nodes = [...new Map([...old, ...fresh]).values()];
     } else {
       const next = { baseRef: null, baseSnapshot: null, updatedAt: Date.now(), nodes: [...fresh.values()] };
-      for (const k of ['baseSource', 'baseRef', 'baseSnapshot', 'head', 'format']) if (meta && meta[k]) next[k] = meta[k];
+      for (const k of ['baseSource', 'baseRef', 'baseSnapshot', 'head', 'format', 'shift']) if (meta && meta[k]) next[k] = meta[k];
       state.drafts[state.draftTag] = next;
     }
     persistDraft(state.draftTag, { backup: true });

@@ -12,6 +12,7 @@ Pillow is optional: it adds WebP output and PNG/JPG -> DDS conversion.
 import argparse
 import base64
 import colorsys
+import functools
 import gzip
 import hashlib
 import http.cookies
@@ -2033,11 +2034,18 @@ def meant_for(tag: str, *bodies: str) -> bool:
     """False when `allowed` or `trigger` names other countries only: that can never happen to `tag`."""
     if tag == OBSERVER:
         return True
+    named = tags_named(*bodies)
+    return not named or tag in named
+
+
+@functools.lru_cache(maxsize=60000)
+def tags_named(*bodies: str) -> tuple[str, ...]:
+    """The countries that `allowed` or `trigger` asks for; none when it is open to others. The same for whoever plays,
+    so it is worth keeping: a large mod has thousands of events, and every country asks again."""
     allowed = next((v for body in bodies for k, _op, v, sub in iter_entries(body) if sub and k in ("allowed", "trigger")), "")
     if re.search(r"\bNOT\b", allowed):
-        return True
-    named = re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed)
-    return not named or tag in named
+        return ()
+    return tuple(re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed))
 
 
 PROVINCE_BUILDINGS = {"naval_base", "bunker", "coastal_bunker"}
@@ -2609,6 +2617,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
     defined = re.compile(r'\bname\s*=\s*"?([\w.\-]+)')
     tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
     return {
+        "eventTexts": {}, "textNames": {},  # filled by the first country that asks: see build_play_data
         "countries": countries,
         "numbers": numbers,
         "ideas": ideas,
@@ -2769,6 +2778,17 @@ def only_the_mod(extra: bool) -> bool:
     return not extra and MOD_ROOT.name != NO_MOD_FOLDER
 
 
+def text_names(keys: list[str]) -> dict[str, list[str]]:
+    """The texts by the name that they belong to: {"DMO_a": ["DMO_a", "DMO_a_desc"], ...}."""
+    found: dict[str, list[str]] = {}
+    for key in keys:
+        found.setdefault(key, []).append(key)
+        for end in ("_desc", "_DEF", "_ADJ", "_tt"):
+            if key.endswith(end):
+                found.setdefault(key[: -len(end)], []).append(key)
+    return found
+
+
 def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False, calm: bool = False, extra: bool = False) -> dict:
     """full: the other countries play their own trees, events and decisions too, as they do for who only watches.
     calm: a laboratory for the mod. What the game or the ready-made world would let happen by itself is left out.
@@ -2804,7 +2824,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     texts = [start, *(body for _name, body in on_actions), *(" ".join(d) for d in decisions)]
     texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if full or t["tag"] == tag]
     texts += [(_read_raw(p) or b"").decode("utf-8", errors="replace") for p in drafts_of(tag, full)]
-    texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
+    written = library["eventTexts"]  # each is written once for all countries
+    as_text = lambda ev: (written.get(ev["id"]) or written.setdefault(ev["id"], json.dumps(ev, ensure_ascii=False))) if library["events"].get(ev["id"]) is ev else json.dumps(ev, ensure_ascii=False)
+    texts += [as_text(ev) for ev in events.values()]
     texts += [json.dumps([ready, trees, history], ensure_ascii=False)] if READY_MADE else []
     # Laws, designers and advisors can be hired without any script naming them.
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
@@ -2851,10 +2873,15 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     while texts:
         fresh = "\n".join(texts)
         texts = []
-        new_words = set(_WORD_RE.findall(fresh.replace("\\n", " ").replace("\\t", " "))) - words
+        fresh = fresh.replace("\\n", " ").replace("\\t", " ")
+        here = set(_WORD_RE.findall(fresh))
+        new_words = here - words
         words |= new_words
         if only:  # to be there from the start is not to be called
-            for post in set(_WORD_RE.findall(re.sub(r"\brecruit_character\s*=\s*\S+", " ", fresh))) & library["posts"].keys() - posts:
+            called_posts = here & library["posts"].keys() - posts
+            if called_posts and "recruit_character" in fresh:
+                called_posts &= set(_WORD_RE.findall(re.sub(r"\brecruit_character\s*=\s*\S+", " ", fresh)))
+            for post in called_posts:
                 posts.add(post)
                 name = library["posts"][post]
                 picked["characters"][name] = without_posts(library["characters"][name], posts)
@@ -2887,7 +2914,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         elif missing and GAME_ROOT:
             called.update((ev["id"], ev) for ev in game_events(missing))
         events.update(called)
-        texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
+        texts += [as_text(ev) for ev in called.values()]
 
     # The armies a script loads by name, and the texts of the equipment.
     orders = dict(parse_files(ref, "orders", [library["orders"][w] for w in words & library["orders"].keys()], parse_orders))
@@ -2915,13 +2942,18 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
              *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
     loc, game_loc = {}, game_localisation(lang)
-    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")] + list(plain)
+    # Most of these names have no text, so it is the texts that are asked for their name.
+    if lang not in library["textNames"]:
+        library["textNames"][lang] = text_names([*bundle["loc"], *game_loc])
+    by_name = library["textNames"][lang]
+    todo = [key for name in names & by_name.keys() for key in by_name[name]] + list(plain)
     while todo:
         key = todo.pop()
         text = bundle["loc"].get(key, game_loc.get(key))
         if text is not None and key not in loc:
             loc[key] = text
-            todo += re.findall(r"\$([\w.\-]+)\$", text)
+            if "$" in text:
+                todo += re.findall(r"\$([\w.\-]+)\$", text)
             scripted = [n for n in re.findall(r"\b(\w+)\]", text) if n in library["scriptedTexts"] and n not in picked["scriptedTexts"]] if "[" in text else []
             for name in scripted:  # a text may be chosen by a script, which names more texts
                 body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
@@ -2937,7 +2969,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
     pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
     pictures |= {f"GFX_{n}" for n in slots} | {f"GFX_{n}_medium" for n in techs}
-    pictures |= {f"{start}{w}" for w in words for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_")}
+    pictures |= {s for s in sprites for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_") if s.startswith(start) and s[len(start) :] in words}
     if READY_MADE:  # its divisions are called by plain words
         for name in {n for a in armies.values() for n in a.get("t", {})} | {n for o in orders.values() for n in o["divisions"]}:
             if text := game_loc.get("WORLD_" + name.replace(" ", "_")):

@@ -1850,7 +1850,8 @@
   async function lookForChanges(byItself = false) {  // false: looked, and nothing is new; null: no answer
     if (state.source !== 'local' || !state.refData.version || (byItself && (state.loading || Date.now() - lookedAt < 1500))) return;
     clearTimeout(lookTimer);
-    if (state.loading || Date.now() - lookedAt < 1500) { lookTimer = setTimeout(lookForChanges, 1500); return; }  // too soon, but not forgotten
+    // Coming back is told by two events at once, so the second waits a little; whoever has just saved a file must not.
+    if (state.loading || Date.now() - lookedAt < 300) { lookTimer = setTimeout(lookForChanges, 300); return; }
     lookedAt = Date.now();
     const { ref, refData } = state;
     try {

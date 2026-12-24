@@ -323,7 +323,7 @@ class GameFolderTest(unittest.TestCase):
     def write(root, files):
         for rel, text in files.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (root / rel).write_text(text, encoding="utf-8")
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
 
     def configure(self, config):
         data = Path(self.tmp.name) / "data"
@@ -1130,7 +1130,7 @@ TST_other = { }
             game = Path(tmp) / "game"
             (game / "common").mkdir(parents=True)
             (game / "documentation").mkdir()
-            (game / "documentation/effects_documentation.md").write_text("# Effects\n" + "".join(f"## made_up_effect_{n}\nText\n" for n in range(60)), encoding="utf-8")
+            (game / "documentation/effects_documentation.md").write_text("# Effects\n" + "".join(f"## made_up_effect_{n}\nText\n" for n in range(60)), encoding="utf-8", newline="\r\n")
             (game / "documentation/triggers_documentation.md").write_text("# Too few\n## one_trigger\n", encoding="utf-8")
             server.configure({"gamePath": str(game)}, DEMO, Path(tmp), Path(tmp) / ".studio_token")
             words = server.game_words()

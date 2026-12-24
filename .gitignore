@@ -2,6 +2,11 @@
 /config.json
 /drafts/
 .studio_token
+.github_key
+# Copies of mods from GitHub, and what an update of the studio leaves
+/mods/
+/.update/
+*.log
 
 __pycache__/
 node_modules/

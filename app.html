@@ -332,6 +332,10 @@
     .modal-head > .ic { color: var(--gold); width: 19px; height: 19px; }
     #ask-title { margin: 16px 0 0; font-size: 15px; }
     #ask-body { color: var(--soft); white-space: pre-line; }
+    @media (min-width: 701px) { #lang-select { flex-shrink: 0; } } @media (max-width: 1420px) { .topbar:has(#update-btn:not([hidden])) #palette-btn :is(.lbl, kbd) { display: none; } }
+    #link-modal { overflow-wrap: anywhere; } #link-now:empty { display: none; } #link-modal h3 { margin: 6px 0 0; font-size: 13px; color: var(--gold-2); } #link-modal ul { margin: 6px 0; padding-left: 18px; } #link-modal a { color: var(--blue); }
+    #link-modal .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); } #link-modal summary { cursor: pointer; font-size: 12.5px; color: var(--soft); }
+    #link-modal .why { white-space: pre-wrap; overflow: auto; max-height: 160px; font-size: 11px; background: var(--field); border-radius: 8px; padding: 8px; margin: 6px 0 0; } #link-modal .warn-line { color: var(--amber); } #link-modal .err-line { color: var(--red); }
     #help-modal h3 { margin: 6px 0 0; font-size: 13px; color: var(--gold-2); }
     #help-modal ol { margin: 0; padding-left: 20px; }
     .keys { border-collapse: collapse; width: 100%; }
@@ -697,7 +701,7 @@
       [data-tab="ref"] #src-group.both { flex-basis: 100%; order: 12; } #src-group.both #branch-select { max-width: none; } [data-tab="ref"] #src-group.both ~ #clone-tree-btn .lbl { display: inline; }
       .bar-break.second { order: 20; }
       .search { order: 21; flex: 1 1 120px; } .search .input { width: 100%; }
-      #tree-filter-select { order: 21; flex: 0 1 112px; } #help-btn, #lang-select { order: 22; }
+      #tree-filter-select { order: 21; flex: 0 1 112px; } #help-btn, #link-btn, #update-btn, #lang-select { order: 22; } #update-btn .lbl, .topbar:has(#update-btn:not([hidden])) #link-btn { display: none; }  /* one of them is enough, both open the same window */
       .group + .group { padding-left: 0; border-left: none; }
       .bottom-bar { left: 8px; right: 8px; bottom: 8px; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
       .map-tools { align-self: flex-end; } .map-tools #zoom-in, .map-tools #zoom-out, .map-tools #zoom-label { display: none; }
@@ -805,6 +809,7 @@
   <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 8l4 4 4-7 4 7 4-4-1.700 10H5.700zM6 20.500h12"/></symbol>
   <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.300"/><ellipse cx="12" cy="12" rx="9" ry="3.600"/><ellipse cx="12" cy="12" rx="9" ry="3.600" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.600" transform="rotate(120 12 12)"/></symbol>
   <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2"/><path d="M3 9h18M6.200 6.800h.01M9 6.800h.01M7 13h6M7 16h4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4.500 4.500 0 0 1-.6-8.960 6 6 0 0 1 11.500 1.500A3.800 3.800 0 0 1 17.500 18.500M12 11v9M9 17l3 3 3-3"/></symbol>
   <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M5 20.500h14M6 17h12v-3l-4-1.500c-.8-3 1-3.500 1-6a3 3 0 0 0-6 0c0 2.500 1.800 3 1 6L6 14z"/></symbol>
 </svg>
 <div class="app-shell">
@@ -824,6 +829,8 @@
       <button id="save-status" class="btn btn-sm btn-ghost" type="button" aria-live="polite"><span class="lbl"></span></button>
       <button id="palette-btn" class="btn btn-icon" type="button" title="Odak, ülke veya komut bul (Ctrl+K)" aria-label="Hızlı Bul"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="lbl">Hızlı Bul</span><kbd>Ctrl K</kbd></button>
       <button id="export-btn" class="btn btn-primary btn-icon" type="button" title="Oyuna hazır dosyaları ve değişiklik özetini al" aria-label="Dışa Aktar"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg><span class="lbl">Dışa Aktar</span></button>
+      <button id="update-btn" class="btn btn-primary btn-icon" type="button" title="Stüdyonun yeni sürümü var" aria-label="Güncelle" hidden><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg><span class="lbl">Güncelle</span></button>
+      <button id="link-btn" class="btn btn-icon" type="button" title="Modun GitHub'ı ve stüdyonun sürümü" aria-label="GitHub ve Güncelleme"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></button>
       <button id="help-btn" class="btn btn-icon" type="button" title="Yardım ve kısayollar" aria-label="Yardım"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></button>
       <select id="lang-select" class="select" aria-label="Dil" title="Dil"></select>
     </div>
@@ -1075,6 +1082,7 @@
         <li>Boş bir kareye çift dokununca oraya yeni odak eklenir.</li>
         <li>Oyna sekmesinde ağacı oyunu açmadan dene.</li>
         <li>Bitince Dışa Aktar düğmesinden oyuna hazır dosyaları üret.</li>
+        <li>Modun GitHub'daysa sağ üstteki bulut düğmesinden bağla: stüdyo indirir ve güncel tutar.</li>
       </ol>
       <p>Taslaklar kendiliğinden kaydedilir. Stüdyo mod dosyalarına hiçbir zaman yazmaz.</p>
       <h3>Fare ve dokunma</h3>
@@ -1146,6 +1154,37 @@
         <button id="snap-save-btn" class="btn btn-primary" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Yedek Al</button>
       </div>
       <div id="snap-list" class="col"></div>
+    </div>
+  </div>
+
+  <!-- THE MOD'S GITHUB, NEW VERSIONS OF THE STUDIO -->
+  <div id="link-modal" class="modal-backdrop hidden">
+    <div class="modal-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="link-title">
+      <div class="modal-head">
+        <svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>
+        <h2 id="link-title">GitHub ve Güncelleme</h2>
+        <button id="close-link-btn" class="btn btn-sm btn-icon btn-ghost" type="button" title="Kapat" aria-label="Kapat"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <h3>Modun GitHub deposu</h3>
+      <div id="link-now" class="col" role="status"></div>
+      <button id="link-other" class="btn btn-sm" type="button" style="align-self:flex-start;">Anahtarı veya Depoyu Değiştir</button>
+      <form id="link-form" class="col" style="gap:10px;" autocomplete="off">
+        <p>Stüdyo modu GitHub'dan indirir ve güncel tutar. Yalnızca okur, depoya hiçbir şey göndermez.</p>
+        <label class="field"><span>Depo adresi</span><input id="link-repo" class="input" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://github.com/sahip/depo" /></label>
+        <label class="field"><span>GitHub anahtarı (yalnızca özel depolar için)</span><input id="link-key" class="input" type="password" spellcheck="false" autocomplete="new-password" placeholder="ghp_… / github_pat_…" /></label>
+        <p id="link-open-line" class="warn-line" hidden>Bu bağlantı şifreli değil. Anahtarını yalnızca güvendiğin bir ağda yaz.</p>
+        <details>
+          <summary>Anahtarı nereden alırım?</summary>
+          <ul>
+            <li><b>Depo seninse:</b> <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub'da sınırlı bir anahtar oluştur</a>. <span>Yalnızca o depoyu seç ve Contents için Read-only izni ver.</span></li>
+            <li><b>Özel depo başkasınınsa ve sen katkı veriyorsan:</b> <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Focus%20Studio" target="_blank" rel="noopener noreferrer">klasik bir anahtar oluştur</a>. <span>Bu anahtar erişebildiğin bütün depoları açar, bu yüzden kısa bir süre seç ve kimseyle paylaşma.</span></li>
+          </ul>
+          <p>Anahtar stüdyonun çalıştığı bilgisayarda ayrı bir dosyada durur. Sayfaya geri gönderilmez ve yalnızca bağlı depo için kullanılır.</p>
+        </details>
+        <div class="row" style="justify-content:flex-end;"><button id="link-connect" class="btn btn-primary" type="submit">Modu Bağla</button></div>
+      </form>
+      <h3>Stüdyonun sürümü</h3>
+      <div id="update-now" class="col" role="status"></div>
     </div>
   </div>
 
@@ -8454,6 +8493,175 @@
     }
   });
 
+  // === THE MOD'S GITHUB, NEW VERSIONS OF THE STUDIO ===
+  const link = { state: null, update: null, form: false, timer: 0, busy: '', wait: '' };
+  const getJson = async (url) => { const res = await fetch(url, { cache: 'no-store' }); return res.json(); };
+  const ago = (seconds) => {
+    const s = Math.max(0, Date.now() / 1000 - seconds), fmt = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+    return s < 60 ? fmt.format(0, 'second') : s < 3600 ? fmt.format(-Math.round(s / 60), 'minute') : s < 86400 ? fmt.format(-Math.round(s / 3600), 'hour') : fmt.format(-Math.round(s / 86400), 'day');
+  };
+
+  function renderLink() {
+    const s = link.state, now = $('link-now');
+    if (!s) { now.innerHTML = `<p>${T('Yükleniyor...')}</p>`; $('link-form').hidden = $('link-other').hidden = true; return; }
+    const error = s.error ? `<p class="err-line">${escapeHtml(s.error)}</p>` : '';
+    $('link-form').hidden = Boolean(s.job) || (s.connected && !link.form);
+    $('link-other').hidden = Boolean(s.job) || !s.connected || link.form;
+    $('link-open-line').hidden = window.isSecureContext;
+    if (!$('link-repo').value && s.repo) $('link-repo').value = s.repo;
+    if (s.job) {
+      now.innerHTML = `<p>${T('Mod indiriliyor: %{0}', s.job.percent)}</p><div class="bars"><i style="width:${s.job.percent}%;background:var(--gold)"></i></div>`;
+    } else if (!s.git) {
+      now.innerHTML = `<p class="err-line">${T('Bunun için git gerekiyor. https://git-scm.com adresinden kur ve stüdyoyu yeniden başlat.')}</p>`;
+    } else if (s.connected) {
+      const names = s.branches.includes(s.branch) ? s.branches : [s.branch, ...s.branches], head = s.head || {};
+      now.innerHTML = `${error}<div class="row"><a class="mono" href="https://github.com/${escapeHtml(s.repo)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.repo)}</a>
+          <select id="link-branch" class="select" aria-label="${T('Modun dalı')}">${names.map(b => `<option${b === s.branch ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('')}</select></div>
+        ${head.commit ? `<p>${escapeHtml(head.subject)} <span class="mono">${escapeHtml(head.commit)}</span> · ${ago(Date.parse(head.date) / 1000)}</p>` : ''}
+        <p>${s.checked ? T('GitHub\'a son bakış: {0}', ago(s.checked)) : T('GitHub\'a henüz bakılmadı')}</p>
+        <label class="switch"><input id="link-auto" type="checkbox"${s.auto ? ' checked' : ''} />${T('Stüdyo açıkken yeni değişiklikleri kendiliğinden al')}</label>
+        <div class="row"><button id="link-pull" class="btn btn-primary" type="button"${link.busy ? ' disabled' : ''}>${ic('sync')}${link.busy || T('Şimdi Güncelle')}</button>
+          <button id="link-cut" class="btn" type="button">${T('Bağlantıyı Kes')}</button></div>`;
+      $('link-branch').addEventListener('change', (e) => connectMod({ repo: s.repo, branch: e.target.value, auto: s.auto }));
+      $('link-auto').addEventListener('change', async (e) => { await post('/api/link/auto', { auto: e.target.checked }).catch(() => {}); readLink(); });
+      $('link-pull').addEventListener('click', pullMod);
+      $('link-cut').addEventListener('click', cutLink);
+    } else now.innerHTML = error;
+  }
+
+  async function readLink() {
+    clearTimeout(link.timer);
+    const was = link.state;
+    try { link.state = await getJson('/api/link'); } catch (_) { if (was && was.job) link.timer = setTimeout(readLink, 2000); return; }
+    if (link.state.error && !link.state.git) link.state.error = '';
+    renderLink();
+    if (link.state.job) link.timer = setTimeout(readLink, 700);
+    else if (was && was.job) {
+      if (link.state.error) return;
+      for (const x of stores) x.saveNow();
+      location.reload();  // names, colours and everything kept for one mod are read anew
+    }
+  }
+
+  async function connectMod(what) {
+    try {
+      const answer = await post('/api/link/connect', what);
+      if (answer.error) { toast(answer.error, true); return readLink(); }
+    } catch (_) { toast(T('Sunucuya ulaşılamadı'), true); return; }
+    $('link-key').value = '';
+    link.form = false;
+    link.state = { ...link.state, job: { percent: 0 } };
+    renderLink();
+    readLink();
+  }
+
+  async function pullMod() {
+    link.busy = T('Çekiliyor...');
+    renderLink();
+    try {
+      const data = await post('/api/sync', {});
+      if (data.ok === false) toast(data.error || T('Yenileme tamamlanamadı, eldeki sürüm gösteriliyor'), true);
+      else { await loadMod(); toast(T('Mod güncel')); }
+    } catch (_) { toast(T('Sunucuya ulaşılamadı'), true); }
+    link.busy = '';
+    readLink();
+  }
+
+  async function cutLink() {
+    if (!await confirmAsk(T('Modun GitHub bağlantısı kesilsin mi?'), T('Anahtar bu bilgisayardan silinir. Taslakların ve indirilen dosyalar kalır.'), T('Bağlantıyı Kes'))) return;
+    const answer = await post('/api/link/forget', {}).catch(() => ({ error: T('Sunucuya ulaşılamadı') }));
+    if (answer.error) { toast(answer.error, true); return; }
+    location.reload();
+  }
+
+  function renderUpdate() {
+    const u = link.update, box = $('update-now');
+    $('update-btn').hidden = !(u && u.new && !u.failed);
+    if (!u) { box.innerHTML = `<p>${T('Yükleniyor...')}</p>`; return; }
+    const last = u.last || {}, short = (v) => `<span class="mono">${escapeHtml(String(v).slice(0, 7))}</span>`;
+    const failed = last.ok === false ? `<p class="err-line">${T('Son güncelleme açılmadı, stüdyo önceki sürüme döndü. Yeni bir sürüm çıkınca yine denenir.')}</p>
+      <details><summary>${T('Neden?')}</summary><div class="why mono">${escapeHtml(last.why || '')}</div></details>` : '';
+    const look = `<button id="update-look" class="btn" type="button">${ic('sync')}${T('Yeni Sürüme Bak')}</button>`;
+    let out = failed;
+    if (link.wait) out = `<p>${escapeHtml(link.wait)}</p>`;
+    else if (u.error) out += `<p class="err-line">${escapeHtml(u.error)}</p><div class="row">${look}</div>`;
+    else if (u.off) out += `<p>${T('Yeni sürümlere kendiliğinden bakma ayarı kapalı.')}</p><div class="row">${look}</div>`;
+    else if (!u.how) out += `<p>${T('Bu stüdyo git ile veya GitHub\'ın ZIP dosyasıyla kurulmamış, bu yüzden kendini güncelleyemez.')}</p>`;
+    else if (u.new && !u.failed) {
+      out += `<p>${T('Yeni bir sürüm var.')} ${u.now ? `${short(u.now)} → ` : ''}${short(u.new)}</p>
+        ${u.changes.length ? `<ul>${u.changes.slice(0, 8).map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : ''}
+        <p>${T('Taslakların ve ayarların kalır. Yeni sürüm açılmazsa stüdyo eskisine döner.')}</p>
+        <div class="row"><button id="update-go" class="btn btn-primary" type="button">${ic('up')}${T('Güncelle')}</button></div>`;
+    } else out += `<p>${failed ? T('Çalışan sürüm:') : T('Stüdyo güncel.')} ${short(u.now)}</p><div class="row">${look}</div>`;
+    box.innerHTML = out;
+    if ($('update-look')) $('update-look').addEventListener('click', (e) => { e.currentTarget.disabled = true; readUpdate(true); });
+    if ($('update-go')) $('update-go').addEventListener('click', installUpdate);
+  }
+
+  async function readUpdate(force = false) {
+    try { link.update = await getJson(`/api/update${force ? '?force=1' : ''}`); } catch (_) { if (!link.update) return; link.update = { ...link.update, error: T('Sunucuya ulaşılamadı') }; }
+    renderUpdate();
+  }
+
+  async function installUpdate() {
+    for (const x of stores) x.saveNow();
+    const before = ((link.update || {}).last || {}).at || 0;
+    const waiting = (text) => { link.wait = text; renderUpdate(); };
+    waiting(T('Yeni sürüm indiriliyor…'));
+    const answer = await post('/api/update', {}).catch(() => ({ error: T('Sunucuya ulaşılamadı') }));
+    if (answer.error) { toast(answer.error, true); waiting(''); return readUpdate(true); }
+    if (!answer.restart) { waiting(T('Yeni sürüm kuruldu. Stüdyoyu kapatıp yeniden açınca çalışır.')); return; }
+    waiting(T('Stüdyo yeniden başlıyor…'));
+    for (const until = Date.now() + 240000; Date.now() < until;) {
+      await new Promise(r => setTimeout(r, 1500));
+      const u = await getJson('/api/update').catch(() => null);
+      if (!u || !u.last || !(u.last.at > before)) continue;
+      if (u.last.ok) { location.reload(); return; }
+      link.update = u;
+      waiting('');
+      toast(T('Yeni sürüm açılmadı, stüdyo öncekine döndü'), true);
+      return;
+    }
+    waiting(T('Stüdyo geri gelmedi. Çalıştığı bilgisayarda yeniden başlat.'));
+  }
+
+  function openLink() {
+    openModal('link-modal');
+    renderLink();
+    renderUpdate();
+    readLink();
+    readUpdate();
+  }
+  $('link-btn').addEventListener('click', openLink);
+  $('update-btn').addEventListener('click', () => { openLink(); $('update-now').scrollIntoView({ block: 'nearest' }); });
+  $('link-other').addEventListener('click', () => { link.form = true; renderLink(); $('link-repo').focus(); });
+  $('link-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    connectMod({ repo: $('link-repo').value, key: $('link-key').value, auto: !link.state || link.state.auto });
+  });
+
+  // What the server fetched by itself is shown by itself, unless somebody is in the middle of something.
+  (async function followLink() {
+    let commit;
+    for (;; await new Promise(r => setTimeout(r, 45000))) {
+      if (document.hidden || (commit !== undefined && busyHands())) continue;
+      const s = await getJson('/api/link').catch(() => null);
+      if (!s) continue;
+      if (commit === undefined && s.job) { openLink(); return; }  // the first copy is on its way; the page is read anew afterwards
+      if (commit === undefined && s.repo && !s.connected && s.error) toast(s.error, true, { label: T('Göster'), run: openLink });
+      if (!s.repo) return;
+      const now = s.connected && s.head ? s.head.commit : '';
+      if (commit && now && now !== commit) {
+        if (state.source === 'local') await lookForChanges(true);
+        else if (await loadMod()) toast(T('GitHub\'daki yeni değişiklikler alındı.'));
+      }
+      commit = now;
+    }
+  }());
+  (async function lookForUpdate() {  // the start of the page has other things to load
+    for (let rest = 4000; ; rest = 3600000) { await new Promise(r => setTimeout(r, rest)); if (!document.hidden && !link.wait) await readUpdate(); }
+  }());
+
   // === TOOLS ===
   $('tool-select').addEventListener('click', () => setTool('select'));
   for (const t of ['pan', 'add', 'link', 'mutex', 'delete']) $(`tool-${t}`).addEventListener('click', () => setTool(state.tool === t ? 'select' : t));
@@ -8706,7 +8914,7 @@
     ['tool-add', '', 'edit'], ['tool-tidy', '', 'edit'], ['tool-undo', 'Ctrl+Z', 'edit'], ['tool-redo', 'Ctrl+Y', 'edit'],
     ['zoom-fit', '0', 'edit ref'], ['zoom-top', '', 'edit ref'], ['stats-btn', '', 'edit ref'], ['diff-btn', '', 'edit'], ['sync-btn', ''],
     ['snap-btn', '', 'edit events'], ['import-btn', '', 'edit'], ['export-btn', ''],
-    ['ev-new-country-btn', '', 'events'], ['ev-new-news-btn', '', 'events'], ['help-btn', '?']];
+    ['ev-new-country-btn', '', 'events'], ['ev-new-news-btn', '', 'events'], ['link-btn', ''], ['help-btn', '?']];
   const paletteInput = $('palette-input');
   const paletteList = $('palette-list');
   let paletteIndex = [], paletteShown = [], palettePick = 0;

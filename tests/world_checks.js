@@ -61,10 +61,12 @@ check('Spain breaks in two in 1936 and is one country again in 1939', () => {
   for (const seed of [3, 5]) {
     const g = until(game('SWE', '1936.1.1', seed), '1937.3.1'), rebels = Object.keys(g.world.c).find(t => g.world.c[t].was === 'SPR');
     eq([g.countryView('SPR').gov, g.world.c.SPR.wars, g.countryView(rebels).gov], ['democratic', [rebels], 'fascism'], 'in the war');
+    yes((g.world.vol || []).some(([, to]) => to === 'SPR' || to === rebels), 'somebody has sent volunteers');
     const saved = g.save(), other = game('SWE', '1936.1.1', 9);
     other.load(saved);
     for (const x of [g, other]) until(x, '1939.4.5');
     eq([g.countryView('SPR').gov, g.countryView('SPR').wars, Boolean(g.world.c[rebels].gone)], ['fascism', [], true], 'after it');
+    eq([(g.world.vol || []).filter(([, to]) => to === 'SPR' || to === rebels), Object.keys(g.world.c.SPR.arm).flatMap(id => Object.keys(g.world.c.SPR.arm[id].d)).filter(k => /\((GER|ITA|SOV|JAP)\)/.test(k))], [[], []], 'the volunteers are home');
     eq(other.countryView('SPR').states, g.countryView('SPR').states, 'the same after loading');
   }
 });

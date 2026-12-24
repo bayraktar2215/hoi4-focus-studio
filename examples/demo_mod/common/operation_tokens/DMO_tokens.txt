@@ -1,0 +1,1 @@
+DMO_ledger_copy = { name = DMO_ledger_copy desc = DMO_ledger_copy_desc intel_source = civilian intel_gain = 20 }

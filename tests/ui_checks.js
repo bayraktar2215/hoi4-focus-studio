@@ -1484,6 +1484,17 @@ const mine = 'DMO_harbour_works_organization';
   eq(await p.evaluate(() => play.game.orgView('DMO_harbour_works_organization').size), 1, 'every step was taken back');
 });
 
+check('the scenarios page shows what of the mod nobody has tried, and writes scenarios for it', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { state.scenarios[play.game.tag] = { tests: [] }; play.tests.clear(); play.study = null; openPanel('tests'); });
+  const left = () => p.evaluate(() => reach().left.length), before = await left();
+  eq([before > 3, await p.locator('[data-sec="lab-reach"] .list-row').count() >= 2], [true, true], `parts are counted: ${before}`);
+  await p.click('[data-p="reach-write"]');
+  await p.waitForFunction(() => !play.testing && play.tests.size > 3, null, { timeout: 15000 });
+  const after = await left();
+  eq(after < before / 2, true, `most of it is touched now: ${after} of ${before} left`);
+});
+
 check('a special project asks what its prototype shall bring, the agency grows and a faction has goals', async (p) => {
   await playMod(p);
   await p.evaluate(() => play.game.reset({ start: startText(), seed: play.seed = 3 }));  // what a prototype brings is left to chance
@@ -1505,6 +1516,19 @@ check('a special project asks what its prototype shall bring, the agency grows a
   await p.click('[data-p="spy"]');
   await p.evaluate(() => advance(play.game.world.day + 31, false));
   eq(await p.evaluate(() => play.game.agency().upgrades.map(u => u.n)), [1, 0]);
+  // Agents: one is made for the trial, sent out, and carries out an operation of the mod.
+  await p.click('[data-p="new-agent"]');
+  await p.click('[data-v^="agent:operative_"]');
+  await p.selectOption('[data-keep^="where:"]', 'DMN');
+  await p.click('[data-p="agent"]');
+  eq(await p.evaluate(() => play.game.agents().list.map(x => [x.m, x.at])[0]), ['build_intel_network', 'DMN']);
+  await p.click('[data-v="plan:DMO_read_the_ledgers"]');
+  await p.selectOption('[data-keep="target:DMO_read_the_ledgers"]', 'DMN');
+  eq(await p.isDisabled('[data-p="operate"]'), true, 'the network is not there yet');
+  await p.click('[data-p="operate-now"]');
+  eq(await p.evaluate(() => play.game.agents().jobs.length), 1);
+  await p.evaluate(() => advance(play.game.world.day + 25, false));
+  eq(await p.evaluate(() => play.game.agents().known.find(x => x.tag === 'DMN').tokens.length), 1);
   await p.click('[data-p="go"][data-v="pact"]');
   await p.click('[data-p="mold"]');
   eq(await p.evaluate(() => play.game.pact().name !== ''), true);

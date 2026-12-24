@@ -5787,6 +5787,7 @@
         <div class="row" style="flex-wrap:nowrap;"><input class="input" style="flex:1;min-width:0;" list="lab-focuses" placeholder="${T('Odak ID')}" spellcheck="false" ${keep('testFocus')} aria-label="${T('Odak ID')}" />${button('test-focus', '', T('Odaktan yaz'), { icon: 'star', title: T('Odak bir kez denenir, değiştirdiği her şey beklenti olur') })}</div>${focusOptions}
         ${game.focuses.length ? button('test-all', '', T('Her odak için yaz'), { icon: 'tree', off: Boolean(play.testing), title: T('Modun bugünkü hâli kaydedilir. Sonra bir şey bozulursa senaryolar hangi odakta bozulduğunu söyler.') }) : ''}
         ${autoHtml('tests', testsAuto(), T('Dosyalar değişince yeniden çalıştır'))}
+        ${reachHtml()}
         <div class="col">${shown.slice(0, most).map(card).join('')}${shown.length > most ? button('test-more', '', T('{0} senaryo daha', shown.length - most), { icon: 'down' }) : ''}</div>
         ${section('lab-help', 'help', T('Yazabileceklerin'), '', !list.length, `<div class="col" style="gap:3px;">${[['# ' + T('Açıklama'), T('yalnızca okunur')], ...SHORT_LINES.map(([, how, what]) => [how, what])].map(([how, what]) => `<div class="list-row"><span class="mono">${escapeHtml(how)}</span><span class="muted">${what}</span></div>`).join('')}</div>`)}`, ''];
     },
@@ -5846,6 +5847,25 @@
   const startText = () => FocusSim.dateOf(play.game.world.start).join('.');
   const buildLine = (b, s, n) => `${s} = { add_building_construction = { type = ${b} level = ${n} } }`;
   const freeOf = (id) => { const { places } = play.game.stateLab(Number(id)); return places.total - places.used - places.queued; };
+  // What of the mod the played game, the scenarios and the automatic games have touched so far.
+  function reach() {
+    const { game } = play, seen = new Set(game.touched()), all = game.parts();
+    for (const x of scenarios()) for (const key of (play.tests.get(x.id) || {}).touched || []) seen.add(key);
+    for (const key of (play.study && play.study.touched) || []) seen.add(key);
+    return { all, left: all.filter(x => !seen.has(x.key)) };
+  }
+  function reachHtml() {
+    const { all, left } = reach();
+    if (!all.length) return '';
+    const names = { focus: T('Odaklar'), event: T('Event seçenekleri'), decision: T('Kararlar') }, part = 1 - left.length / all.length, most = Number(play.inputs.reachShown || 60);
+    const rows = Object.keys(names).map(k => [k, all.filter(x => x.kind === k).length, left.filter(x => x.kind === k)]).filter(([, n]) => n);
+    const chip = (x) => (x.kind === 'focus' ? fromHtml(x.key) : `<span class="chip" title="${escapeHtml(x.id)}">${escapeHtml(x.name)}</span>`);
+    let room = most;
+    return section('lab-reach', 'eye', T('Kapsama'), percent(Math.floor(part * 1000) / 1000), left.length > 0, `<p class="muted" style="margin:0 0 8px;">${T('Oynadığın oyun, senaryolar ve otomatik oyunlar modun neresine dokundu? Dokunulmayan yerde bir hata varsa henüz görünmemiştir.')}</p>
+      ${rows.map(([k, n, rest]) => `<div class="list-row"><span>${names[k]}</span><b>${number.format(n - rest.length)}/${number.format(n)}</b></div>${meter(1 - rest.length / n)}`).join('')}
+      ${left.length ? `<div class="col" style="margin-top:10px;">${rows.filter(([, , rest]) => rest.length).map(([k, , rest]) => { const shown = rest.slice(0, Math.max(0, room)); room -= shown.length; return shown.length ? block(T('Dokunulmayan: {0}', names[k]), `<div class="chips">${shown.map(chip).join('')}</div>`) : ''; }).join('')}
+        <div class="row">${button('reach-write', '', T('Dokunulmayanlar için senaryo yaz'), { icon: 'flask', cls: 'btn-primary', off: Boolean(play.testing) })}${left.length > most ? button('reach-more', '', T('{0} tane daha', left.length - most), { icon: 'down' }) : ''}</div></div>` : ''}`);
+  }
   // A focus is tried once in a worker; what it has changed becomes the questions.
   function writeTest(kind, id, name) {
     const worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
@@ -5854,9 +5874,9 @@
     worker.postMessage({ data: forWorker(), write: true, options: { kind, id, words: DICT } });
   }
   // One for every focus that has none yet: what the mod does today, so that a later mistake shows.
-  function writeTests() {
-    const { game } = play, { tag } = game, have = new Set(scenarios().map(x => x.of)), list = game.focuses.map(x => x.id).filter(id => !have.has(id));
-    if (!list.length) { toast(T('Her odağın senaryosu var')); return; }
+  function writeTests(wanted = null) {
+    const { game } = play, { tag } = game, have = new Set(scenarios().map(x => x.of)), items = (wanted || game.parts().filter(x => x.kind === 'focus' && game.byId.has(x.id))).filter(x => !have.has(x.key) && !have.has(x.id));
+    if (!items.length) { toast(wanted ? T('Hepsinin senaryosu var') : T('Her odağın senaryosu var')); return; }
     if (play.testing) play.testing.terminate();
     const worker = play.testing = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (play.testing === worker) play.testing = null; if (error) toast(error, true); drawLab(); };
     worker.onerror = (e) => end(e.message || 'sim.js');
@@ -5871,7 +5891,7 @@
       end(m.error);
       if (m.result) runTests();
     };
-    worker.postMessage({ data: forWorker(), write: true, options: { kind: 'focus', list, words: DICT } });
+    worker.postMessage({ data: forWorker(), write: true, options: { items, words: DICT } });
     drawLab();
   }
   function labRun(code) { runLine(`${play.inputs.labState} = { ${code} }`); drawPanel(true); }
@@ -6736,7 +6756,7 @@
 
   /* ----- what is wrong in the mod: its files, and everything in it tried once */
 
-  const KIND_NAMES = { focus: T('odak ID\'si'), event: T('event ID\'si'), idea: T('milli ruh'), decision: T('karar'), category: T('karar kategorisi'), character: T('karakter'), tech: T('teknoloji'), dynamic: T('dinamik modifier'), opinion: T('ilişki modifier'), tree: T('odak ağacı'), org: T('sanayi kuruluşu'), policy: T('kuruluş politikası'), spec: T('araştırma alanı'), reward: T('deneme ödülü'), project: T('özel proje'), upgrade: T('teşkilat geliştirmesi'), goal: T('ittifak hedefi'), rule: T('ittifak kuralı'), template: T('ittifak şablonu') };
+  const KIND_NAMES = { focus: T('odak ID\'si'), event: T('event ID\'si'), idea: T('milli ruh'), decision: T('karar'), category: T('karar kategorisi'), character: T('karakter'), tech: T('teknoloji'), dynamic: T('dinamik modifier'), opinion: T('ilişki modifier'), tree: T('odak ağacı'), org: T('sanayi kuruluşu'), policy: T('kuruluş politikası'), spec: T('araştırma alanı'), reward: T('deneme ödülü'), project: T('özel proje'), upgrade: T('teşkilat geliştirmesi'), goal: T('ittifak hedefi'), rule: T('ittifak kuralı'), template: T('ittifak şablonu'), operation: T('operasyon'), phase: T('operasyon aşaması'), token: T('sızıntı') };
   function issueText([, what, , , ...n]) {
     const meant = (name) => (name ? ` ${T('Şunu mu demek istedin: {0}?', name)}` : '');
     switch (what) {
@@ -6878,6 +6898,34 @@
     if (kind === 'org') return `<span class="chip"><button type="button" data-p="go" data-v="orgs:${escapeHtml(id)}">${escapeHtml(id)}</button></span>`;
     return `<span class="chip mono" style="padding:3px 7px;font-size:11px;">${escapeHtml(id)}</span>`;
   }
+  const MISSION_NAMES = { build_intel_network: T('Ağ kur'), quiet_intel_network: T('Sessiz kal'), boost_ideology: T('Yönetimimizi yay'), propaganda: T('Propaganda yap'), control_trade: T('Ticareti etkile'), diplomatic_pressure: T('Diplomatik baskı'), counter_intelligence: T('Karşı istihbarat'), root_out_resistance: T('Direnişi çöz') };
+  const pickHtml = (key, list, label, now = '') => `<select class="select" style="flex:1 1 120px;min-width:0;" data-keep="${key}" aria-label="${label}">${list.map(([id, name]) => `<option value="${escapeHtml(String(id))}" ${String(id) === String(play.inputs[key] ?? now) ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`;
+  const meter = (part) => `<span class="meter"><i style="width:${Math.round(part * 100)}%"></i></span>`;
+  // Agents, networks, ciphers and the operations of the mod.
+  function agentsHtml(founded) {
+    const { game } = play, g = game.agents(), e = game.estimates, where = g.targets.map(t => [t.tag, t.net ? `${t.name} · ${T('%{0}', Math.round(t.net))}` : t.name]);
+    if (!founded && !g.list.length) return '';
+    const orders = (x) => `<div class="row">${pickHtml(`mission:${x.id}`, g.missions.map(m => [m.id, MISSION_NAMES[m.id]]), T('Görev'), x.m)}${pickHtml(`where:${x.id}`, where, T('Ülke'), x.at)}</div><div class="row">${button('agent', x.id, T('Görev ver'), { icon: 'check', cls: 'btn-primary' })}${x.m ? button('agent-rest', x.id, T('Geri çağır'), { icon: 'undo' }) : ''}</div>`;
+    const state = (x) => (x.cap ? T('{0} elinde tutuklu', x.cap) : x.hide ? T('{0} gün görev dışı', x.hide) : x.job || (x.m ? `${MISSION_NAMES[x.m]}${x.atName && x.m !== 'counter_intelligence' ? ` · ${x.atName}` : ''}` : T('boşta')));
+    const agent = (x) => (x.cap || x.job ? `<div class="list-row"><span>${escapeHtml(x.name)}</span><small class="muted">${escapeHtml(state(x))}</small></div>`
+      : unfold(`agent:${x.id}`, play.open === `agent:${x.id}`, `<b>${escapeHtml(x.name)}</b><small>${escapeHtml(state(x))}${x.traits.length ? ` · ${escapeHtml(x.traits.join(', '))}` : ''}</small>`, () => orders(x)));
+    const INTEL_NAMES = [T('Sivil'), T('Ordu'), T('Donanma'), T('Hava')];
+    const known = (x) => `<div class="play-card"><div class="top"><span><b>${escapeHtml(x.name)}</b><small>${x.intel.map((n, i) => `${INTEL_NAMES[i]} ${percent(n)}`).join(' · ')}</small></span>${x.dec >= 1 ? `<span class="up">${T('şifre çözüldü')}</span>` : g.crypto ? button('cipher', x.tag, g.key === x.tag ? percent(x.dec) : T('Şifresini çöz'), { icon: 'eye', off: g.key === x.tag }) : ''}</div>${x.tokens.length ? `<small class="muted">${T('Sızıntı: {0}', escapeHtml(x.tokens.join(', ')))}</small>` : ''}${meter(game.networkOf(x.tag) / 100)}</div>`;
+    const job = (x) => `<div class="play-card"><div class="top">${ic('clock')}<span><b>${escapeHtml(x.name)} · ${escapeHtml(x.at)}</b><small>${x.on ? T('{0} gün kaldı', x.days) : T('Bekliyor: {0}', x.want.map(w => `${number.format(w.n)} ${escapeHtml(w.name)}`).join(', ') || T('hazırlık'))}${x.phases.length ? ` · ${escapeHtml(x.phases.join(', '))}` : ''}</small></span>${button('operate-stop', x.i, '', { icon: 'close', cls: 'btn-icon', title: T('Vazgeç') })}</div>${meter(x.part)}</div>`;
+    const plan = (x) => unfold(`plan:${x.id}`, play.open === `plan:${x.id}`, `<b>${escapeHtml(x.name)}</b><small>${T('{0} gün', x.days)} · ${T('{0} ajan', x.men)}${x.net ? ` · ${T('ağ {0}', T('%{0}', x.net))}` : ''}${x.risk ? ` · ${T('risk {0}', percent(x.risk))}` : ''}</small>`, () => {
+      const to = play.inputs[`target:${x.id}`] || (where[0] || [''])[0], v = game.plan(x.id, to);
+      return `${v.desc ? `<div>${paint(v.desc)}</div>` : ''}<div class="row">${pickHtml(`target:${x.id}`, where, T('Hedef'), to)}${v.places.length ? pickHtml(`spot:${x.id}`, v.places.map(s => [s.id, s.name]), T('Eyalet')) : ''}</div>
+        ${v.needs.length ? block(T('Koşullar'), needsHtml(v.needs)) : ''}${v.wants.length ? `<small class="muted">${T('Gereken sızıntı: {0}', escapeHtml(v.wants.join(', ')))}</small>` : ''}${v.gear.length ? `<small class="muted">${T('Teçhizat: {0}', v.gear.map(w => `${number.format(w.n)} ${escapeHtml(w.name)}`).join(', '))}</small>` : ''}
+        ${v.lines.length || v.tokens.length ? block(T('Bitince'), effectsHtml([...v.lines, ...v.tokens.map(t => ({ t: T('Sızıntı: {0}', t), tone: 'good' }))])) : ''}${v.extra.length ? block(T('Şans yaver giderse ({0})', percent(v.chance)), effectsHtml(v.extra)) : ''}
+        ${v.why ? `<small class="down">${escapeHtml(v.why)}</small>` : ''}<div class="row">${button('operate', x.id, T('Başlat'), { icon: 'play', cls: 'btn-primary', off: Boolean(v.why) })}${button('operate-now', x.id, T('Denemek için başlat'), { icon: 'flask', title: T('Ağa ve koşula bakmadan başlatır') })}</div>`;
+    });
+    return `${block(`${T('Ajanlar')} · ${g.list.length}/${g.slots}`, `<div class="col">${g.list.map(agent).join('') || none()}${g.next ? `<small class="muted">${T('Yeni ajan {0} gün sonra', g.next)}</small>` : ''}<div class="row">${button('new-agent', '', T('Denemek için ajan ekle'), { icon: 'plus' })}</div></div>`)}
+      ${g.jobs.length ? block(T('Süren operasyonlar'), `<div class="col">${g.jobs.map(job).join('')}</div>`) : ''}
+      ${g.known.length ? block(T('Bilinenler'), `<div class="col">${g.known.map(known).join('')}</div>`) : ''}
+      ${g.plans.length ? block(T('Operasyonlar'), `<div class="col">${g.plans.map(plan).join('')}</div>`) : ''}
+      ${guessHtml(T('bir ağ günde %{0} büyür, yeni ajan {1} günde gelir, yakalanma olasılığı ve şifrelerin gücü tahmindir', number.format(e.network), e.recruit))}`;
+  }
+
   /* ----- organizations, special projects, the agency and what the faction wants */
 
   const instTabs = (now) => { play.inst = now; return tabsHtml(now, [['orgs', T('Sanayi')], ['projects', T('Projeler')], ['agency', T('İstihbarat')], ['pact', T('İttifak')]]); };
@@ -6962,7 +7010,7 @@
         ${job}
         ${a.upgrades.length ? block(T('Geliştirmeler'), `<div class="col">${a.upgrades.map(row).join('')}</div>`) : noFiles(T('Modda teşkilat geliştirmesi yok.'), 'common/intelligence_agency_upgrades')}
         ${guessHtml(T('kurulum ve her geliştirme {0} gün sürer, dosyada yazmıyorsa {1} sivil fabrika kullanır', e.agencyDays, e.agencyWorks))}
-        <p class="muted" style="margin:0;">${T('Ajanlar ve operasyonlar hesaplanmaz.')}</p>`, ''];
+        ${agentsHtml(a.on)}`, ''];
     },
 
     pact() {
@@ -7007,7 +7055,8 @@
     ['state', T('eyalet 49 TAG'), T('eyaleti o ülkeye verir')], ['finish', T('bitir 49'), T('eyaletteki inşaatı bitirir')], ['mend', T('onar 49'), T('eyaletteki hasarı onarır')], ['turn', T('dönüştür 49 arms_factory'), T('bir fabrikayı dönüştürür')],
     ['split', T('iç savaş communism 0.4'), T('ülkeni ikiye böler')], ['as', T('ülke TAG'), T('sonraki satırlar o ülkenin ağzından')], ['easy', T('kolay inşaat'), T('kolaylığı açar: inşaat, odak, teknoloji, koşul, bedava')],
     ['drop', T('bırak'), T('süren odağı bırakır')], ['grow', T('özellik KURULUŞ ÖZELLİK'), T('kuruluşa puanıyla özellik seçer')], ['policy', T('politika KURULUŞ POLİTİKA'), T('kuruluşa politika verir')], ['team', T('ekip 1 KURULUŞ'), T('araştırma yuvasına tasarım ekibi verir')], ['maker', T('üretici 1 KURULUŞ'), T('üretim hattına üretici verir')],
-    ['project', T('proje ID'), T('özel projeyi başlatır')], ['halt', T('proje dur ID'), T('özel projeyi durdurur')], ['prize', T('ödül 1 ID'), T('bekleyen deneme ödülünü seçer')], ['agency', T('teşkilat ID'), T('istihbarat teşkilatını kurar veya geliştirir')],
+    ['project', T('proje ID'), T('özel projeyi başlatır')], ['halt', T('proje dur ID'), T('özel projeyi durdurur')], ['prize', T('ödül 1 ID'), T('bekleyen deneme ödülünü seçer')], ['agency', T('teşkilat ID'), T('istihbarat teşkilatını kurar veya geliştirir')], ['mission', T('ajan 1 build_intel_network TAG'), T('ajana görev verir')], ['plan', T('operasyon ID TAG'), T('operasyonu başlatır')], ['cipher', T('şifre TAG'), T('o ülkenin şifresini çözmeye başlar')],
+    ['guests', T('gönüllü TAG 3'), T('gönüllü tümen gönderir')], ['attache', T('ataşe TAG'), T('ataşe gönderir')],
     ['fire', T('görevden al ID'), T('danışmanı görevden alır')], ['make', T('üret infantry_equipment_1'), T('üretim hattı açar')], ['train', T('eğit 2 Piyade'), T('tümen eğitir')], ['trade', T('ticaret steel 1'), T('kaynak alır, eksi sayı bırakır')], ['adopt', T('doktrin ID'), T('doktrin adımını benimser')],
     ['press', T('pencere EKRAN DÜĞME'), T('modun kendi penceresinde bir düğmeye basar')],
   ];
@@ -7086,7 +7135,7 @@
         drawPlay(true);
       };
       play.workers.push(worker);
-      worker.postMessage({ data: forWorker(), options: { runs, until, assume, words: DICT, seed: seed + first * 7919 } });
+      worker.postMessage({ data: forWorker(), options: { runs, until, assume, calm: play.calm, words: DICT, seed: seed + first * 7919 } });
       first += runs;
     }
     drawPlay(true);
@@ -7095,7 +7144,7 @@
     const sum = (key) => parts.reduce((all, p) => { for (const [k, n] of Object.entries(p[key])) all[k] = (all[k] || 0) + n; return all; }, {});
     const runs = parts.reduce((n, p) => n + p.runs, 0);
     return {
-      runs, events: sum('events'), rulers: sum('rulers'), idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
+      runs, events: sum('events'), rulers: sum('rulers'), touched: [...new Set(parts.flatMap(p => p.touched))], idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
       focuses: parts[0].focuses.map((f, i) => {
         const all = parts.map(p => p.focuses[i]), n = all.reduce((a, x) => a + x.n, 0);
         return { id: f.id, n, average: n ? Math.round(all.reduce((a, x) => a + x.average * x.n, 0) / n) : 0 };
@@ -7598,6 +7647,11 @@
     'new-scientist': () => act(T('Bilim insanı ekle'), (g) => { g.newScientist((g.projects().fields[0] || {}).id); }),
     spy: (v) => act(T('İstihbarat teşkilatı'), g => g.agencyWork(v), `${T('teşkilat')}${v ? ` ${v}` : ''}`), 'spy-stop': () => act(T('İstihbarat teşkilatı'), g => g.agencyStop()),
     'spy-now': (v) => act(T('İstihbarat teşkilatı'), g => g.agencyNow(v), v ? `upgrade_intelligence_agency = ${v}` : 'create_intelligence_agency = yes'),
+    agent(id) { const read = (k) => (drawerBody.querySelector(`[data-keep="${k}:${id}"]`) || {}).value || '', m = read('mission'), at = read('where'), n = play.game.agents().list.findIndex(x => x.id === id) + 1; act(T('Ajan'), g => g.orderAgent(id, m, at), `${T('ajan')} ${n} ${m} ${at}`); },
+    'agent-rest': (id) => act(T('Ajan'), g => g.orderAgent(id, ''), `${T('ajan')} ${play.game.agents().list.findIndex(x => x.id === id) + 1}`), 'new-agent': () => act(T('Ajan'), g => g.newAgent(), 'create_operative_leader = { bypass_recruitment = yes }'),
+    cipher: (t) => act(T('Şifre'), g => g.breakCipher(t), `${T('şifre')} ${t}`), 'operate-stop': (i) => act(T('Operasyon'), g => g.stopPlan(Number(i))),
+    operate(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value, at = drawerBody.querySelector(`[data-keep="spot:${id}"]`); act(T('Operasyon'), g => g.startPlan(id, to, at ? at.value : 0), `${T('operasyon')} ${id} ${to}`); },
+    'operate-now'(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value; act(T('Operasyon'), g => g.freePlan(id, to)); },
     mold: (v) => act(T('İttifak kur'), g => g.fromMold(v), `create_faction_from_template = ${v}`), 'goal-add': (v) => act(T('İttifak hedefi'), g => g.aim(v), `add_faction_goal = ${v}`), 'goal-drop': (v) => act(T('İttifak hedefi'), g => g.unaim(v), `remove_faction_goal = ${v}`),
     'goal-end': (v) => act(T('İttifak hedefi'), g => g.fulfil(v), `complete_faction_goal = ${v}`), 'pact-rule': (v) => act(T('İttifak kuralı'), g => g.setPactRule(v), `set_faction_rule = ${v}`),
     'build-at'(v) { const [b, s] = v.split(':'); act(T('İnşaat'), g => g.order(b, Number(s), 1), buildLine(b, s, 1)); },
@@ -7660,6 +7714,7 @@
       if (atlas.open) loadedMap().then(go);
     },
     claim(v) {
+      if (!play.game.world.deal) { hidePanel(); return; }  // a script has settled it meanwhile
       const [t, s] = v.split(':'), id = Number(s), own = play.terms[t] || (play.terms[t] = { take: [] }), at = own.take.indexOf(id), before = JSON.stringify(own);
       if (at >= 0) own.take.splice(at, 1); else own.take.push(id);
       if (at < 0 && play.game.peaceCost(play.terms) > play.game.peaceView().points) { play.terms[t] = JSON.parse(before); toast(T('Puanın buna yetmiyor'), true); }
@@ -7667,6 +7722,7 @@
       tintMap();
     },
     fate(v) {
+      if (!play.game.world.deal) { hidePanel(); return; }
       const { game } = play, [t, what] = v.split(':'), x = game.peaceView().losers.find(l => l.tag === t), own = play.terms[t] || { take: [] }, before = play.terms;
       const next = what === 'all' ? { take: own.take.length === x.states.length ? [] : x.states.map(s => s.id) } : { take: own.take, [what]: !own[what] };
       play.terms = { ...before, [t]: next };
@@ -7674,7 +7730,7 @@
       drawPlay(true);
       tintMap();
     },
-    fair() { play.terms = fairTerms(); drawPlay(true); tintMap(); },
+    fair() { if (!play.game.world.deal) { hidePanel(); return; } play.terms = fairTerms(); drawPlay(true); tintMap(); },
     sign() { const { terms } = play; play.terms = {}; act(T('Barış imzalandı'), g => g.makePeace(terms)); if (!play.game.world.deal) hidePanel(); tintMap(); toast(T('Barış imzalandı')); },
     'log-only'(v) { play.inputs.log = v; drawPlay(true); },
     study: startStudy,
@@ -7714,7 +7770,7 @@
       play.inputs.testFocus = '';
       writeTest('focus', id, game.plain(game.focusName(id)));
     },
-    'test-all': writeTests,
+    'test-all': () => writeTests(), 'reach-write': () => writeTests(reach().left.slice(0, 1500)), 'reach-more': () => { play.inputs.reachShown = Number(play.inputs.reachShown || 60) + 300; drawPanel(true); },
     'test-more'() { play.inputs.testsShown = String(Number(play.inputs.testsShown || 40) + 60); drawPanel(true); },
     'test-copy'(v) { copyText(scenarios().find(x => x.id === v).text); toast(T('Kopyalandı')); },
     'test-drop'(v) {
@@ -7760,6 +7816,7 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
+    if (/^target:/.test(e.target.dataset.keep || '')) drawPlay(true);  // what an operation asks for depends on the country
     if (e.target.dataset.engage) { const [kind, i] = e.target.dataset.engage.split(':'), id = e.target.value; e.target.blur(); act(kind === 'lab' ? T('Tasarım ekibi') : T('Üretici'), g => g.engage(kind, Number(i), id), taskLine(kind, i, id)); return; }
     if (e.target.dataset.auto) {
       const { auto } = e.target.dataset, on = e.target.checked;

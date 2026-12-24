@@ -83,4 +83,5 @@ Check "start_studio.ps1 opens the studio" (Wait-For { Test-Page 8796 } 40)
 $out = cmd.exe /c '"C:\studio home\run_studio.cmd" --no-such-option < nul' 2>&1
 Check "run_studio.cmd stops at a wrong option ($LASTEXITCODE)" ($LASTEXITCODE -eq 2)
 if ($failed) { foreach ($file in "$root\logs\studio.log", "C:\cmd.txt", "C:\cmd_errors.txt", "C:\ps.txt", "C:\ps_errors.txt") { Write-Host "---- $file"; Get-Content $file -Tail 40 } }
-if ($failed) { exit 1 }
+# Always with a code of its own: GitHub otherwise takes the one of the last program, which was meant to fail.
+exit [int][bool]$failed

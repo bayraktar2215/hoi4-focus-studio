@@ -1,4 +1,4 @@
-capital = 5306
+capital = 328
 oob = "MAN_1936"
 set_stability = 0.45
 set_war_support = 0.2

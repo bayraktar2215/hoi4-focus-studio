@@ -25,7 +25,6 @@ import rules
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "world"
-OWN_IDS = 5001  # states without a well-known number begin here
 SLOTS = {"small_island": 1, "pastoral": 1, "rural": 2, "town": 4, "large_town": 5, "city": 6, "large_city": 8, "metropolis": 10, "megalopolis": 12}
 MOST_BUILT = 20  # factories in one state: with 25 places at most, some stay free
 MIDDLE_EAST = ("Turkey", "Syria", "Lebanon", "Israel", "Palestine", "Jordan", "Iraq", "Iran", "Saudi Arabia", "Yemen", "Oman", "United Arab Emirates", "Qatar", "Bahrain", "Kuwait", "Cyprus", "Northern Cyprus")
@@ -111,14 +110,8 @@ def main(source: Path) -> None:
     states, cell, zones = world["states"], world["cell"], world["zones"]
     ground, kinds = terrain_map(source, world)
 
-    # The numbers of the states, and the towns that lie in each
-    taken, following = {s["id"] for s in states if s["id"]}, OWN_IDS
-    for s in states:
-        if not s["id"]:
-            while following in taken:
-                following += 1
-            s["id"], following = following, following + 1
-    assert len({s["id"] for s in states}) == len(states)
+    assert sorted(s["id"] for s in states) == list(range(1, len(states) + 1)), "a number twice, or left out"
+    # The towns that lie in each state
     inside = defaultdict(list)
     for t in world["towns"]:
         if 0 <= t["xy"][1] < geo.HEIGHT and "land" in t:
@@ -283,7 +276,7 @@ def main(source: Path) -> None:
     chief = set(capital[t] for t, r in countries.items() if len(r) > 4)
 
     check()
-    text = ["# Made by tools/world/build.py. Numbers up to 1000 are the well-known ones of the game, the others are the studio's own.\n"]
+    text = ["# Made by tools/world/build.py. The numbers are those of the game.\n"]
     turkish, english = {}, {}
     for i, s in enumerate(states):
         n, key = s["id"], f"STATE_{s['id']}"
@@ -324,7 +317,7 @@ def main(source: Path) -> None:
         most[i] = max(most.get(i, (0, 0)), (n, u))
     lies = defaultdict(list)
     for i, s in enumerate(states, 1):
-        of = world["units"][most[i][1] - 1]["adm0_a3"] if i in most else ""
+        of = world["units"][most[i][1] - 1]["adm0_a3"] if i in most else "FJI"  # an atoll that is not drawn there
         lies["asia" if of == "RUS" and not 0 < s["xy"][0] / geo.SCALE + geo.WEST < 60 else continent.get(of, "")].append(s["id"])
     print("without a continent:", [s["tr"] for s in states if s["id"] in lies[""]])
     write("map/continents.txt", "# Made by tools/world/build.py.\n" + "".join(f"{k} = {{ {' '.join(map(str, v))} }}\n" for k, v in sorted(lies.items()) if k))

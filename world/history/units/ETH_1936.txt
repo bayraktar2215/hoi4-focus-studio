@@ -1,29 +1,29 @@
 division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
 division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
 units = {
-	division = { location = 1288 division_template = "Infantry Division" }
-	division = { location = 1288 division_template = "Infantry Division" }
-	division = { location = 1288 division_template = "Infantry Division" }
-	division = { location = 1290 division_template = "Infantry Division" }
-	division = { location = 1290 division_template = "Infantry Division" }
-	division = { location = 1290 division_template = "Infantry Division" }
-	division = { location = 1292 division_template = "Infantry Division" }
-	division = { location = 1292 division_template = "Infantry Division" }
-	division = { location = 1292 division_template = "Infantry Division" }
-	division = { location = 1295 division_template = "Infantry Division" }
-	division = { location = 1295 division_template = "Infantry Division" }
-	division = { location = 1295 division_template = "Infantry Division" }
-	division = { location = 1296 division_template = "Infantry Division" }
-	division = { location = 1296 division_template = "Infantry Division" }
-	division = { location = 1296 division_template = "Infantry Division" }
-	division = { location = 1298 division_template = "Infantry Division" }
-	division = { location = 1298 division_template = "Infantry Division" }
-	division = { location = 1298 division_template = "Infantry Division" }
-	division = { location = 1302 division_template = "Infantry Division" }
-	division = { location = 1302 division_template = "Cavalry Division" }
-	division = { location = 1302 division_template = "Cavalry Division" }
+	division = { location = 1463 division_template = "Infantry Division" }
+	division = { location = 1463 division_template = "Infantry Division" }
+	division = { location = 1463 division_template = "Infantry Division" }
+	division = { location = 1465 division_template = "Infantry Division" }
+	division = { location = 1465 division_template = "Infantry Division" }
+	division = { location = 1467 division_template = "Infantry Division" }
+	division = { location = 1467 division_template = "Infantry Division" }
+	division = { location = 1468 division_template = "Infantry Division" }
+	division = { location = 1470 division_template = "Infantry Division" }
+	division = { location = 1471 division_template = "Infantry Division" }
+	division = { location = 1471 division_template = "Infantry Division" }
+	division = { location = 1472 division_template = "Infantry Division" }
+	division = { location = 1472 division_template = "Infantry Division" }
+	division = { location = 1474 division_template = "Infantry Division" }
+	division = { location = 1474 division_template = "Infantry Division" }
+	division = { location = 1477 division_template = "Infantry Division" }
+	division = { location = 1477 division_template = "Infantry Division" }
+	division = { location = 1479 division_template = "Infantry Division" }
+	division = { location = 1479 division_template = "Infantry Division" }
+	division = { location = 1481 division_template = "Cavalry Division" }
+	division = { location = 1481 division_template = "Cavalry Division" }
 }
-air_wings = { 5485 = { fighter_equipment_0 = { owner = ETH amount = 3 } tac_bomber_equipment_0 = { owner = ETH amount = 2 } } }
+air_wings = { 271 = { fighter_equipment_0 = { owner = ETH amount = 3 } tac_bomber_equipment_0 = { owner = ETH amount = 2 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 1890 producer = ETH }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 63 producer = ETH }

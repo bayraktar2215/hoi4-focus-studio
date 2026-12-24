@@ -1,4 +1,4 @@
-capital = 5355
+capital = 617
 oob = "SIK_1936"
 set_stability = 0.35
 set_war_support = 0.3

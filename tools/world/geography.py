@@ -91,8 +91,8 @@ def draw(layer: ImageDraw.ImageDraw, ring, value: int) -> None:
 
 
 class Zone:
-    def __init__(self, owner, cores, count, places):
-        self.owner, self.cores, self.count, self.places, self.towns, self.seeds = owner, cores.split(), count, places, [], []
+    def __init__(self, owner, cores, places, regions):
+        self.owner, self.cores, self.places, self.regions, self.towns, self.seeds = owner, cores.split(), places, regions, [], []
         self.people, self.factories = 0.0, [0, 0, 0]  # in millions; civilian, military, dockyards
 
 
@@ -101,11 +101,11 @@ def read_lands(path: Path) -> list[Zone]:
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = [p.strip() for p in line[1:].split("|")]
         if line.startswith("= "):
-            zones.append(Zone(parts[0], parts[1], parts[2], [p.strip() for p in parts[3].split(";")]))
-            zones[-1].people, zones[-1].factories = float(parts[4]), [int(n) for n in parts[5].split()]
+            zones.append(Zone(parts[0], parts[1], [p.strip() for p in parts[2].split(";")], parts[5:] == ["regions"]))
+            zones[-1].people, zones[-1].factories = float(parts[3]), [int(n) for n in parts[4].split()]
         elif line.startswith("+ "):
             city, name, english, number, cores = (parts + [""] * 4)[:5]
-            zones[-1].towns.append({"city": city, "tr": name, "en": english or name, "id": int(number or 0), "cores": [*zones[-1].cores, *cores.split()]})
+            zones[-1].towns.append({"city": city, "tr": name, "en": english or name, "id": int(number), "cores": [*zones[-1].cores, *cores.split()]})
     return zones
 
 
@@ -240,7 +240,7 @@ def build(source: Path, lands: Path, places_more: dict[str, tuple[float, float]]
                     zone[y + dy, (x + dx) % WIDTH] = z
 
     for z, zn in enumerate(zones, 1):
-        if zn.count == "each":
+        if zn.regions:
             continue
         seeds = []
         for t in zn.towns:
@@ -258,15 +258,6 @@ def build(source: Path, lands: Path, places_more: dict[str, tuple[float, float]]
             if zone_at(tuple(int(v) for v in to_xy(*at)), z)[0] != z or counts[z] < 14:
                 stamp(z, *at)
             seeds.append({**t, "at": at, "pop": big, "xy": zone_at(tuple(int(v) for v in to_xy(*at)), z)[1:]})
-        want = max(int(zn.count), len(seeds))
-        pool = [t for t in in_zone[z] if t["pop"] > 5000] or in_zone[z]
-        while len(seeds) < want and pool:
-            far = lambda t: min((math.hypot((t["at"][0] - s["at"][0]) * math.cos(math.radians(t["at"][1])), t["at"][1] - s["at"][1]) for s in seeds), default=30)
-            best = max(pool, key=lambda t: t["pop"] ** 0.3 * far(t))
-            if far(best) < 0.2:
-                break
-            tr, en = old_names.get(best["NAME"], (best["NAME_TR"] or best["NAME"], best["NAME_EN"] or best["NAME"]))
-            seeds.append({"city": best["NAME"], "tr": tr, "en": en, "id": 0, "at": best["at"], "pop": best["pop"], "xy": best["land"]})
         if not seeds:
             problems.append((zn.owner, "no town at all", zn.places))
             continue
@@ -286,21 +277,25 @@ def build(source: Path, lands: Path, places_more: dict[str, tuple[float, float]]
             continue
         mine = unit[ys, xs]
         lon, lat = lon_col[xs], lat_row[ys]
-        if zn.count != "each" and not zn.seeds:
+        if not zn.regions and not zn.seeds:
             continue
-        if zn.count == "each":
-            names, back, size = np.unique(mine, return_inverse=True, return_counts=True)
+        if zn.regions:
+            names, back = np.unique(mine, return_inverse=True)
             middle = [(float(lon[back == k].mean()), float(lat[back == k].mean())) for k in range(len(names))]
-            large = [k for k in range(len(names)) if size[k] >= 12 and names[k]]
+            called = [plain(units[n - 1]["name"]) for n in names]
             to = np.zeros(len(names), int)
-            for k in range(len(names)):
-                to[k] = k if k in large else min(large, key=lambda j: (middle[j][0] - middle[k][0]) ** 2 + (middle[j][1] - middle[k][1]) ** 2)
-            first = {}
-            for k in large:
-                u = units[names[k] - 1]
-                states.append({"owner": zn.owner, "cores": zn.cores, "tr": u["name_tr"] or u["name"], "en": u["name_en"] or u["name"], "id": 0, "zone": z, "at": middle[k]})
-                first[k] = len(states)
-            cell[ys, xs] = np.array([first[t] for t in to])[back]
+            for s in zn.towns:
+                wanted = [plain(r) for r in s["city"].split(",")]
+                parts = [k for k in range(len(names)) if called[k] in wanted]
+                if len(parts) < len(wanted):
+                    problems.append((zn.owner, s["city"], "a region of another name"))
+                    continue
+                states.append({"owner": zn.owner, "cores": s["cores"], "tr": s["tr"], "en": s["en"], "id": s["id"], "zone": z, "at": middle[parts[0]]})
+                to[parts] = len(states)
+            listed = np.flatnonzero(to)
+            for k in np.flatnonzero(to == 0):  # small islands and what has no name
+                to[k] = to[min(listed, key=lambda j: (middle[j][0] - middle[k][0]) ** 2 + (middle[j][1] - middle[k][1]) ** 2)]
+            cell[ys, xs] = to[back]
             continue
         base = len(states)
         states += [{"owner": zn.owner, "cores": zn.cores, "zone": z, **s} for s in zn.seeds]

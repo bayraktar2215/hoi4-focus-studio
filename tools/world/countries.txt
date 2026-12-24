@@ -9,7 +9,7 @@
 
 GER | Almanya | Germany | 84 88 84 | Berlin | fascism | 2 4 88 6 | Adolf Hitler | nazism | 65 50 | limited partial export | 4 | 36 3 3 3 | 620 6 22 28 | cas = 0.05
 ITA | İtalya | Italy | 62 122 66 | Rome | fascism | 5 6 76 13 | Benito Mussolini | fascism_ideology | 60 45 | extensive partial export | 3 | 34 3 3 2 | 580 6 62 50 | war = ETH, at = Asmara 13, Mogadishu 6, Tripoli 4
-JAP | Japonya | Japan | 196 160 96 | Tokyo | fascism | 14 2 56 28 | Hirohito | fascism_ideology | 65 55 | extensive partial export | 4 | 28 3 1 1 | 640 14 88 52 | at = Harbin 4, Shenyang 4, Seoul 2, Tianjin 1, cas = 0.08
+JAP | Japonya | Japan | 196 160 96 | Tokyo | fascism | 14 2 56 28 | Hirohito | fascism_ideology | 65 55 | extensive partial export | 4 | 28 3 1 1 | 640 14 88 52 | at = Harbin 4, Shenyang 4, Seoul 2, Tangshan 1, cas = 0.08
 SOV | Sovyetler Birliği | Soviet Union | 128 26 22 | Moscow | communism | 2 86 1 11 | Joseph Stalin | stalinism | 50 40 | limited partial closed | 4 | 88 15 5 6 | 2400 4 26 80 | at = Khabarovsk 6, Vladivostok 6, Chita 4, Tbilisi 4, cas = 0.04
 ENG | Birleşik Krallık | United Kingdom | 178 62 74 | London | democratic | 92 1 4 3 | Stanley Baldwin | conservatism | 70 15 | volunteer civilian export | 4 | 16 1 2 1 | 940 21 170 50 | faction = Allies, at = Cairo 2, Jerusalem 1, Singapore 1, Hong Kong 1, Delhi 2, Valletta 1, Gibraltar 1
 FRA | Fransa | France | 58 86 152 | Paris | democratic | 66 18 8 8 | Albert Lebrun | liberalism | 45 15 | limited civilian export | 4 | 44 4 3 3 | 980 9 78 76 | faction = Allies, at = Algiers 4, Casablanca 3, Tunis 2, Damascus 2, Hanoi 2
@@ -67,7 +67,7 @@ ETH | Etiyopya | Ethiopia | 168 150 86 | Addis Ababa | neutrality | 8 2 4 86 | H
 SAF | Güney Afrika | South Africa | 130 104 150 | Pretoria | democratic | 80 2 10 8 | J. B. M. Hertzog | conservatism | 65 5 | volunteer undisturbed export | 2 | 3 0 0 0 | 40 0 0 0 | lord = ENG dominion
 LIB | Liberya | Liberia | 118 130 172 | Monrovia | democratic | 70 2 3 25 | Edwin Barclay | conservatism | 50 10 | volunteer undisturbed free | 2 | 1 0 0 0 | 0 0 0 0 |
 CAN | Kanada | Canada | 158 60 62 | Ottawa | democratic | 92 3 2 3 | William Lyon Mackenzie King | liberalism | 75 5 | volunteer undisturbed export | 3 | 4 0 0 0 | 90 0 4 0 | lord = ENG dominion
-AST | Avustralya | Australia | 74 146 130 | Canberra | democratic | 90 4 2 4 | Joseph Lyons | conservatism | 75 5 | volunteer undisturbed export | 3 | 5 1 0 0 | 80 2 9 0 | lord = ENG dominion
+AST | Avustralya | Australia | 74 146 130 | New South Wales | democratic | 90 4 2 4 | Joseph Lyons | conservatism | 75 5 | volunteer undisturbed export | 3 | 5 1 0 0 | 80 2 9 0 | lord = ENG dominion
 NZL | Yeni Zelanda | New Zealand | 150 120 176 | Wellington | democratic | 94 2 1 3 | Michael Joseph Savage | socialism | 80 5 | volunteer undisturbed export | 3 | 2 0 0 0 | 20 0 2 0 | lord = ENG dominion
 MEX | Meksika | Mexico | 92 150 78 | Mexico City | democratic | 58 16 8 18 | Lázaro Cárdenas | socialism | 50 10 | volunteer civilian export | 2 | 10 3 0 0 | 40 0 8 0 |
 GUA | Guatemala | Guatemala | 120 170 196 | Guatemala | neutrality | 14 4 12 70 | Jorge Ubico | despotism | 50 10 | volunteer undisturbed export | 2 | 2 0 0 0 | 5 0 0 0 |

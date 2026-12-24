@@ -1,4 +1,4 @@
-capital = 5360
+capital = 322
 oob = "TIB_1936"
 set_stability = 0.65
 set_war_support = 0.1

@@ -1,7 +1,7 @@
 division_template = { name = "Brigade" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } } }
 units = {
-	division = { location = 350 division_template = "Brigade" }
-	division = { location = 353 division_template = "Brigade" }
+	division = { location = 382 division_template = "Brigade" }
+	division = { location = 385 division_template = "Brigade" }
 }
 air_wings = { 113 = { fighter_equipment_0 = { owner = IRE amount = 6 } tac_bomber_equipment_0 = { owner = IRE amount = 4 } } }
 instant_effect = {

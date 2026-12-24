@@ -3,22 +3,22 @@ division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 
 division_template = { name = "Motorized Division" regiments = { motorized = { x = 0 y = 0 } motorized = { x = 0 y = 1 } motorized = { x = 0 y = 2 } motorized = { x = 0 y = 3 } motorized = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
 division_template = { name = "Armoured Division" regiments = { light_armor = { x = 0 y = 0 } light_armor = { x = 0 y = 1 } light_armor = { x = 0 y = 2 } light_armor = { x = 0 y = 3 } light_armor = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } motorized = { x = 1 y = 2 } motorized = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
 units = {
-	division = { location = 994 division_template = "Infantry Division" }
-	division = { location = 1672 division_template = "Infantry Division" }
-	division = { location = 1568 division_template = "Infantry Division" }
-	division = { location = 1572 division_template = "Infantry Division" }
-	division = { location = 1576 division_template = "Infantry Division" }
-	division = { location = 1581 division_template = "Infantry Division" }
-	division = { location = 1585 division_template = "Infantry Division" }
-	division = { location = 1589 division_template = "Infantry Division" }
-	division = { location = 1600 division_template = "Infantry Division" }
-	division = { location = 1606 division_template = "Infantry Division" }
-	division = { location = 1609 division_template = "Infantry Division" }
-	division = { location = 1613 division_template = "Infantry Division" }
-	division = { location = 1617 division_template = "Cavalry Division" }
-	division = { location = 1621 division_template = "Cavalry Division" }
-	division = { location = 1626 division_template = "Motorized Division" }
-	division = { location = 1661 division_template = "Armoured Division" }
+	division = { location = 1123 division_template = "Infantry Division" }
+	division = { location = 1889 division_template = "Infantry Division" }
+	division = { location = 1726 division_template = "Infantry Division" }
+	division = { location = 1730 division_template = "Infantry Division" }
+	division = { location = 1732 division_template = "Infantry Division" }
+	division = { location = 1789 division_template = "Infantry Division" }
+	division = { location = 1794 division_template = "Infantry Division" }
+	division = { location = 1798 division_template = "Infantry Division" }
+	division = { location = 1802 division_template = "Infantry Division" }
+	division = { location = 1834 division_template = "Infantry Division" }
+	division = { location = 1838 division_template = "Infantry Division" }
+	division = { location = 1842 division_template = "Infantry Division" }
+	division = { location = 1847 division_template = "Cavalry Division" }
+	division = { location = 1855 division_template = "Cavalry Division" }
+	division = { location = 1863 division_template = "Motorized Division" }
+	division = { location = 1884 division_template = "Armoured Division" }
 	fleet = { task_force = {
 		ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship }
 		ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser }
@@ -27,7 +27,7 @@ units = {
 		ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine } ship = { definition = submarine }
 	} }
 }
-air_wings = { 5596 = { fighter_equipment_0 = { owner = USA amount = 660 } CAS_equipment_1 = { owner = USA amount = 88 } tac_bomber_equipment_0 = { owner = USA amount = 352 } } }
+air_wings = { 361 = { fighter_equipment_0 = { owner = USA amount = 660 } CAS_equipment_1 = { owner = USA amount = 88 } tac_bomber_equipment_0 = { owner = USA amount = 352 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 1440 producer = USA }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 48 producer = USA }

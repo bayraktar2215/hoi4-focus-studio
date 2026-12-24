@@ -1,4 +1,4 @@
-capital = 5432
+capital = 267
 oob = "AFG_1936"
 set_stability = 0.5
 set_war_support = 0.2

@@ -117,12 +117,12 @@ Not simulated: raids. A condition that depends on them is shown as unknown and y
 
 When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. The ready-made focuses, advisors and course of history only play when no mod is open or **Include content from outside the mod** is on. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
 
-- 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
+- All 1081 states of the game, each under its own number, and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
 - 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.
 - **History**: the Anschluss, the invasion of Poland, Barbarossa and the like happen on their days and are told as headlines. Spain breaks in two in 1936. The decisions of your own country are yours. Turn it off under **World**, or when you choose a country, and everyone goes their own way.
 - Without any mod, start with `python server.py --no-mod`, or type `0` in the list at the start.
 
-It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The numbers of well-known states (64 for Berlin, say) were written from memory to match the game's; the others start at 5000. If your mod uses other state numbers of the game, the ready-made world does not have them and the report lists them. `tools/world/build.py` makes this world anew.
+It contains none of the game's files. The map is drawn from the public-domain data of [Natural Earth](https://www.naturalearthdata.com/) with the borders of 1936. Populations, factories, armies and technologies are the studio's own estimates and differ from the game's numbers. The effects of the laws were written from memory to be close to the game's. The states carry the numbers of the game (64 for Berlin, say) and lie where the game has them, but their borders are drawn anew and differ in detail. The provinces inside them have numbers of their own: a script that names a province of the game finds its state only where your mod's `history/states` lists it. `tools/world/build.py` makes this world anew.
 
 <details>
 <summary>Rules used</summary>

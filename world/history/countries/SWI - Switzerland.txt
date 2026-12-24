@@ -1,4 +1,4 @@
-capital = 5096
+capital = 3
 oob = "SWI_1936"
 set_stability = 0.85
 set_war_support = 0.2

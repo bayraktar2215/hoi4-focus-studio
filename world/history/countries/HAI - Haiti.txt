@@ -1,4 +1,4 @@
-capital = 5657
+capital = 318
 oob = "HAI_1936"
 set_stability = 0.4
 set_war_support = 0.05

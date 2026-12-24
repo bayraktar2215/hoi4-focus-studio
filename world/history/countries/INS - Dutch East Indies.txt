@@ -1,4 +1,4 @@
-capital = 5385
+capital = 1058
 oob = "INS_1936"
 set_stability = 0.55
 set_war_support = 0.05

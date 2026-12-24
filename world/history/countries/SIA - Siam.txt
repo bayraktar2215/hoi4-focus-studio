@@ -1,4 +1,4 @@
-capital = 5369
+capital = 1076
 oob = "SIA_1936"
 set_stability = 0.55
 set_war_support = 0.2

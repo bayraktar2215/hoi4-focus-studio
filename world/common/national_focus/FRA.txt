@@ -18,7 +18,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = FRA_heal_the_rift }
-		completion_reward = { 28 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } 5077 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } 5085 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } }
+		completion_reward = { 28 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } 29 = { add_building_construction = { type = bunker level = 3 instant_build = yes } } }
 	}
 	focus = {
 		id = FRA_new_arms

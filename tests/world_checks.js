@@ -90,9 +90,9 @@ check('a state number that the map does not have is reported', () => {
   const g = game('TUR');
   g.run('64 = { add_manpower = 1 }');
   eq([...g.problems.keys()], []);
-  g.run('transfer_state = 912');
+  g.run('transfer_state = 1912');
   eq([...g.problems.keys()].length, 1);
-  yes([...g.problems.keys()][0].includes('912'), 'the number is named');
+  yes([...g.problems.keys()][0].includes('1912'), 'the number is named');
 });
 
 // What must hold for every country, whatever is done.

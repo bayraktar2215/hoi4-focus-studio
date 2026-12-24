@@ -795,15 +795,31 @@ class ReadyWorldTest(unittest.TestCase):
         before = len(self.play()["states"])
         GameFolderTest.write(self.mod, {
             "common/country_tags/t.txt": 'TST = "countries/t.txt"', "common/countries/t.txt": "color = { 1 2 3 }",
-            "history/states/99-Ankara.txt": state(99, "STATE_99", "TST"), "history/states/3000-Nowhere.txt": state(3000, "STATE_3000", "TST"),
-            "history/countries/TST - Test.txt": "capital = 99 set_politics = { ruling_party = neutrality }",
+            "history/states/49-Turkey.txt": state(49, "STATE_49", "TST"), "history/states/3000-Nowhere.txt": state(3000, "STATE_3000", "TST"),
+            "history/countries/TST - Test.txt": "capital = 49 set_politics = { ruling_party = neutrality } oob = TST_army", "history/units/TST_army.txt":
+                'division_template = { name = "Guard" regiments = { infantry = { x = 0 y = 0 } } } units = { division = { location = 2 division_template = "Guard" } }',
+            "localisation/english/t_l_english.yml": '\ufeffl_english:\n VICTORY_POINTS_11:0 "Elsewhere"\n',
         })
         play = self.play("TST")
-        self.assertEqual(len(play["states"]), before)
+        self.assertEqual(len(play["states"]), before + 1)  # its own number has no land, but scripts can work with it
         mine = [s for s in play["states"] if s["owner"] == "TST"]
-        self.assertEqual([(s["id"], s["mp"]) for s in mine], [(99, 777)])
-        self.assertIn(99, [s[0] for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]])
-        self.assertEqual([c["at"]["1936.1.1.12"][0] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"] if c["tag"] == "TST"], [1])
+        self.assertEqual([(s["id"], s["mp"], s.get("ours")) for s in mine], [(49, 777, None), (3000, 777, None)])
+        self.assertTrue(all(s.get("ours") for s in play["states"] if s["owner"] != "TST"))
+        self.assertEqual(play["orders"]["TST_army"]["at"], {3000: {"Guard": 1}})  # by the provinces that the mod lists
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        ground = {s[0]: s[1] for s in info["states"]}
+        self.assertTrue(ground[49] and not ground[3000])
+        self.assertNotIn("Elsewhere", [t[2] for t in info["towns"]])  # that is a town of the game's map and not of ours
+        self.assertEqual([c["at"]["1936.1.1.12"][0] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"] if c["tag"] == "TST"], [2])
+
+    def test_every_state_number_of_the_game_is_on_the_ready_made_map(self):
+        states = {s["id"]: s for s in self.play()["states"]}
+        self.assertEqual(sorted(states), list(range(1, 1082)))
+        self.assertEqual({n: states[n]["owner"] for n in (49, 64, 126, 16, 114, 361, 613)}, {49: "TUR", 64: "GER", 126: "ENG", 16: "FRA", 114: "ITA", 361: "USA", 613: "CHI"})
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        self.assertTrue(all(provinces for _sid, provinces in info["states"]))
+        names = {s["name"]: s["id"] for s in states.values()}
+        self.assertEqual(names["STATE_49"], 49)
 
     def test_a_mod_with_its_own_map_keeps_only_its_own_states(self):
         server.configure({"gamePath": False}, DEMO, Path(self.tmp.name) / "data", Path(self.tmp.name) / "data" / ".studio_token")

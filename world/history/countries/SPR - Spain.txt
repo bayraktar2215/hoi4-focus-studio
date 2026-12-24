@@ -1,4 +1,4 @@
-capital = 5147
+capital = 41
 oob = "SPR_1936"
 set_stability = 0.25
 set_war_support = 0.15

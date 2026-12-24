@@ -1,28 +1,28 @@
 division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
 division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
 units = {
-	division = { location = 1044 division_template = "Infantry Division" }
-	division = { location = 1044 division_template = "Infantry Division" }
-	division = { location = 1048 division_template = "Infantry Division" }
-	division = { location = 1052 division_template = "Infantry Division" }
-	division = { location = 1056 division_template = "Infantry Division" }
-	division = { location = 1060 division_template = "Infantry Division" }
-	division = { location = 1064 division_template = "Infantry Division" }
-	division = { location = 1075 division_template = "Infantry Division" }
-	division = { location = 1087 division_template = "Infantry Division" }
-	division = { location = 1090 division_template = "Infantry Division" }
-	division = { location = 1098 division_template = "Infantry Division" }
-	division = { location = 1100 division_template = "Infantry Division" }
-	division = { location = 1104 division_template = "Infantry Division" }
-	division = { location = 1107 division_template = "Infantry Division" }
-	division = { location = 1111 division_template = "Cavalry Division" }
-	division = { location = 1115 division_template = "Cavalry Division" }
+	division = { location = 1181 division_template = "Infantry Division" }
+	division = { location = 1181 division_template = "Infantry Division" }
+	division = { location = 1187 division_template = "Infantry Division" }
+	division = { location = 1193 division_template = "Infantry Division" }
+	division = { location = 1198 division_template = "Infantry Division" }
+	division = { location = 1214 division_template = "Infantry Division" }
+	division = { location = 1218 division_template = "Infantry Division" }
+	division = { location = 1220 division_template = "Infantry Division" }
+	division = { location = 1233 division_template = "Infantry Division" }
+	division = { location = 1237 division_template = "Infantry Division" }
+	division = { location = 1247 division_template = "Infantry Division" }
+	division = { location = 1249 division_template = "Infantry Division" }
+	division = { location = 1263 division_template = "Infantry Division" }
+	division = { location = 1267 division_template = "Infantry Division" }
+	division = { location = 1269 division_template = "Cavalry Division" }
+	division = { location = 1270 division_template = "Cavalry Division" }
 	fleet = { task_force = {
 		ship = { definition = light_cruiser }
 		ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer } ship = { definition = destroyer }
 	} }
 }
-air_wings = { 5402 = { fighter_equipment_0 = { owner = RAJ amount = 48 } tac_bomber_equipment_0 = { owner = RAJ amount = 32 } } }
+air_wings = { 439 = { fighter_equipment_0 = { owner = RAJ amount = 48 } tac_bomber_equipment_0 = { owner = RAJ amount = 32 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 1440 producer = RAJ }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 48 producer = RAJ }

@@ -1,4 +1,4 @@
-capital = 5381
+capital = 327
 oob = "PHI_1936"
 set_stability = 0.6
 set_war_support = 0.1

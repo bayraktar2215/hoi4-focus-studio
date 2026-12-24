@@ -10,10 +10,8 @@ units = {
 	division = { location = 13 division_template = "Infantry Division" }
 	division = { location = 13 division_template = "Infantry Division" }
 	division = { location = 15 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
 	division = { location = 17 division_template = "Infantry Division" }
-	division = { location = 18 division_template = "Infantry Division" }
+	division = { location = 17 division_template = "Infantry Division" }
 	division = { location = 18 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
@@ -27,12 +25,14 @@ units = {
 	division = { location = 25 division_template = "Infantry Division" }
 	division = { location = 25 division_template = "Infantry Division" }
 	division = { location = 26 division_template = "Infantry Division" }
+	division = { location = 26 division_template = "Infantry Division" }
 	division = { location = 27 division_template = "Infantry Division" }
 	division = { location = 27 division_template = "Infantry Division" }
 	division = { location = 28 division_template = "Infantry Division" }
 	division = { location = 28 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
+	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 31 division_template = "Infantry Division" }

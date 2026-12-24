@@ -1,11 +1,9 @@
 # Towns that Natural Earth does not have: name | degrees east | degrees north
 Karlovy Vary | 12.87 | 50.23
 Opava | 17.9 | 49.94
-Urfa | 38.79 | 37.16
 Sebha | 14.43 | 27.04
 Sevilla | -5.98 | 37.39
 Tetouan | -5.37 | 35.57
-Colonia | 138.13 | 9.52
 Weno | 151.85 | 7.45
 Kangding | 101.96 | 30.05
 Yanan | 109.49 | 36.6
@@ -13,3 +11,72 @@ Jiuquan | 98.5 | 39.74
 Qamdo | 97.17 | 31.14
 Bangalore | 77.59 | 12.97
 Jamestown | -5.72 | -15.93
+Cesky Krumlov | 14.31 | 48.81
+Komarno | 18.13 | 47.79
+Plock | 19.7 | 52.55
+Navahrudak | 25.83 | 53.6
+Vileyka | 26.92 | 54.5
+Debar | 20.52 | 41.53
+Mytilini | 26.45 | 39.13
+Jalu | 21.55 | 29.03
+Pau | -0.37 | 43.3
+Rodez | 2.57 | 44.35
+Ronne | 14.75 | 55.12
+Olonkinbyen | -8.45 | 70.98
+Uddevalla | 11.93 | 58.35
+Salla | 28.67 | 66.83
+Pechenga | 31.18 | 69.55
+Kuressaare | 22.48 | 58.3
+Valmiera | 25.42 | 57.54
+Marijampole | 23.35 | 54.56
+Huesca | -0.41 | 42.14
+Ciudad Real | -3.93 | 38.99
+Sidi Ifni | -10.12 | 29.38
+Nevel | 29.93 | 56.02
+Kargopol | 38.94 | 61.5
+Iwo Jima | 141.31 | 24.78
+Minamitorishima | 153.98 | 24.29
+Zhangbei | 114.72 | 41.45
+Bailingmiao | 110.43 | 41.7
+Huangshan | 118.31 | 29.71
+Hezuo | 102.91 | 35
+Zhidan | 108.77 | 36.82
+Dongsheng | 109.98 | 39.82
+Maqen | 100.24 | 34.48
+Guyuan | 106.24 | 36.02
+Bayan Hot | 105.67 | 38.84
+Qiemo | 85.53 | 38.14
+Minfeng | 83.5 | 36.6
+Fort Bayard | 110.4 | 21.05
+Limbang | 115.0 | 4.75
+Masbate | 123.6 | 12.37
+Dobo | 134.22 | -5.77
+Sibi | 67.88 | 29.54
+Kalat | 66.59 | 29.03
+Jagdalpur | 82.02 | 19.08
+Kengtung | 99.6 | 21.3
+Khasab | 56.25 | 26.18
+Wad Medani | 33.52 | 14.4
+Asayita | 41.44 | 11.57
+Port-aux-Francais | 70.22 | -49.35
+Diego Garcia | 72.42 | -7.31
+Flying Fish Cove | 105.68 | -10.43
+Bantam | 96.88 | -12.17
+Georgetown Ascension | -14.41 | -7.93
+Attu | 173.1 | 52.9
+Johnston Atoll | -169.53 | 16.73
+Midway | -177.37 | 28.21
+Wake | 166.63 | 19.29
+Kanton | -171.68 | -2.82
+Kiritimati | -157.4 | 1.87
+Chisasibi | -78.9 | 53.79
+Masset | -132.14 | 53.4
+Saint-Pierre | -56.18 | 46.78
+Puerto Ayora | -90.31 | -0.74
+Hanga Roa | -109.43 | -27.15
+Benjamin Constant | -70.03 | -4.38
+Labrea | -64.8 | -7.26
+Humaita | -63.02 | -7.51
+Warburton | 126.58 | -26.13
+Yaren | 166.92 | -0.55
+Adamstown | -130.1 | -25.07

@@ -1,4 +1,4 @@
-capital = 5402
+capital = 439
 oob = "RAJ_1936"
 set_stability = 0.45
 set_war_support = 0.05

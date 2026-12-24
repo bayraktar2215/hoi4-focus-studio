@@ -1,4 +1,4 @@
-capital = 5650
+capital = 312
 oob = "HON_1936"
 set_stability = 0.45
 set_war_support = 0.1

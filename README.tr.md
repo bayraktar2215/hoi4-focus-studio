@@ -117,12 +117,12 @@ Hesaplanmayanlar: baskınlar. Bunlara bağlı koşullar "bilinmiyor" görünür,
 
 Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klasörü). Modunun dosyaları bunun üstüne biner; mod hangi eyaleti, ülkeyi, teknolojiyi veya yasayı değiştiriyorsa onunki geçerli olur. Hazır odaklar, danışmanlar ve tarihî gidişat yalnızca mod açık değilken veya **Modun dışındakiler de** seçiliyken oynanır. Oyun kuruluysa onun dosyaları okunur ve hazır dünya kullanılmaz (bkz. `gamePath`).
 
-- 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
+- Oyunun 1081 eyaletinin tamamı kendi numarasıyla ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
 - 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.
 - **Tarih**: Anschluss, Polonya'nın işgali veya Barbarossa gibi olaylar kendi günlerinde yaşanır ve manşetten duyurulur. İspanya 1936'da ikiye bölünür. Kendi ülkenin kararlarını sen verirsin. **Dünya** düğmesinden veya ülke seçerken kapatırsan herkes kendi yoluna gider.
 - Hiç modun yoksa `python server.py --no-mod` ile başla ya da açılıştaki listede `0` yaz.
 
-Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Bilinen eyaletlerin numaraları (örneğin 64 Berlin) oyundakiyle aynı olsun diye hafızadan yazıldı, ötekiler 5000'den başlar. Modun oyunun başka eyalet numaralarını kullanıyorsa bunlar hazır dünyada bulunmaz ve raporda listelenir. `tools/world/build.py` bu dünyayı yeniden üretir.
+Hazır dünyada oyunun hiçbir dosyası yoktur. Harita, [Natural Earth](https://www.naturalearthdata.com/)'ün kamu malı verisinden 1936 sınırlarına göre çizildi. Nüfuslar, fabrikalar, ordular ve teknolojiler stüdyonun kendi tahminleridir, oyundaki sayılarla aynı değildir. Yasaların etkileri oyundakine yakın olsun diye hafızadan yazıldı. Eyaletler oyundaki numaralarını taşır (örneğin 64 Berlin) ve oyundaki yerlerindedir, ama sınırları yeniden çizildiği için ayrıntıda farklıdır. İçlerindeki bölgelerin (province) numaraları stüdyoya özgüdür: oyunun bir bölge numarasını anan betik, eyaletini ancak modunun `history/states` dosyaları o bölgeyi listeliyorsa bulur. `tools/world/build.py` bu dünyayı yeniden üretir.
 
 <details>
 <summary>Kullanılan kurallar</summary>

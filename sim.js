@@ -993,7 +993,7 @@
       return m.size ? m.get(id) ?? '' : null;
     }
     let provinceHomes = null;
-    const stateWith = (p) => { if (!provinceHomes) { provinceHomes = new Map(); for (const s of baseStates.values()) { for (const x of s.p ? splitOnce(s.p) : NONE) provinceHomes.set(Number(x), s.id); for (const [x] of s.tw || NONE) if (!provinceHomes.has(Number(x))) provinceHomes.set(Number(x), s.id); } } return provinceHomes.get(Number(p)) || 0; };
+    const stateWith = (p) => { if (!provinceHomes) { provinceHomes = new Map(); for (const s of baseStates.values()) if (!s.ours) { for (const x of s.p ? splitOnce(s.p) : NONE) provinceHomes.set(Number(x), s.id); for (const [x] of s.tw || NONE) if (!provinceHomes.has(Number(x))) provinceHomes.set(Number(x), s.id); } } return provinceHomes.get(Number(p)) || 0; };
     // What a battalion is called: its own name, its group, its categories.
     const unitWords = once(id => new Set([id, ...(((play.units || NOTHING)[id] || NOTHING).cat || NONE)]));
     const homeTag = (t) => (peek(t) || NOTHING).was || t;  // the original tag

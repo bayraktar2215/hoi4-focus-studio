@@ -3340,10 +3340,16 @@
     const eventContext = (job) => { const c = new Ctx(job.to, job.to, job.from, null, job.more); if (job.tg) c.tg = { ...job.tg }; return c; };
     let shownOn = -1;
     const shown = new Set();  // super events of the day: one that goes to every country is shown once
+    // Events that the mod calls, but that are not its own or were switched off: they are named once, and do not happen.
+    const outside = new Set((play.left || NOTHING).events), passed = new Map();
+    function passOver(id) {
+      if (!passed.has(id) && W.running) note('skip', T('Modunun dışında kalan event atlandı: {0}', id));
+      passed.set(id, (passed.get(id) || 0) + 1);
+    }
     function fire(job) {
       const { id, to } = job;
       const e = eventOf(id);
-      if (!e) { problem(T('Event bulunamadı: {0}', id)); return; }
+      if (!e) { if (outside.has(id)) passOver(id); else problem(T('Event bulunamadı: {0}', id)); return; }
       if (e.once && W.fired[id]) return;
       const c = eventContext(job);
       if (e.when(c) === false) return;
@@ -6908,6 +6914,7 @@
     function tell(s) {
       if (!W.running || W.quiet) return;
       const [title, says] = SAID[s.k](s, s.a ? countryName(s.a) : '', s.b ? countryName(s.b) : '', s.id ? plain(stateName(s.id)) : '');
+      if (W.calm && s.k !== 'mod') { note('war', title); return; }  // only the mod speaks up in the quiet world
       const x = { k: s.k, title, text: says, ...(s.a ? { a: s.a } : {}), ...(s.b ? { b: s.b } : {}), ...(s.id ? { id: s.id } : {}), ...(s.n ? { n: s.n } : {}), ...(s.g ? { g: s.g } : {}), ...(s.pic ? { pic: s.pic } : {}) };
       note('super', title, { s: x });
       stops.push({ kind: 'super', day: W.day, ...x });
@@ -7714,7 +7721,7 @@
       readNations(start);
       forget();
       log.length = 0; owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; stops = [];
-      modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
+      modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear(); passed.clear();
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
@@ -8171,8 +8178,10 @@
     /* What of the mod a game can touch in this country, and what this one has touched: every focus, every choice of an
        event, every decision. Laid over each other, the games and scenarios show what nobody has tried yet. */
     const asksFor = (e) => !e.hidden && e.options.length > 0;  // a hidden event is never shown, so nothing of it is chosen
+    // The other trees that a script of this country can load. The mod may have a hundred more, for other countries.
+    const loadable = () => Object.keys(data.woods || NOTHING).filter(id => id !== ours.id && (!play.loads || play.loads.includes(id)));
     function withinReach() {
-      const woods = Object.keys(data.woods || NOTHING).filter(id => id !== ours.id).flatMap(id => woodland(id).focuses), { fixed, seek } = (usableDecisions(), usables.get(tag)), list = [];
+      const woods = loadable().flatMap(id => data.woods[id].focuses), { fixed, seek } = (usableDecisions(), usables.get(tag)), list = [];
       for (const f of new Set([...grove().focuses, ...woods])) list.push({ key: `focus:${f.id}`, kind: 'focus', id: f.id, name: plain(f.title) });
       for (const id of events.keys()) {
         const e = eventOf(id), name = eventName(id);
@@ -8193,7 +8202,7 @@
     // Everything that can happen in this country, one by one: { from, run }.
     function everyDeed() {
       const list = [];
-      const woods = Object.keys(data.woods || NOTHING).filter(id => id !== ours.id).flatMap(id => woodland(id).focuses);  // those that a script can load
+      const woods = loadable().flatMap(id => woodland(id).focuses);
       for (const f of [...grove().focuses, ...woods]) {
         list.push({ from: `focus:${f.id}`, run: () => f.reward(self()) });
         if (f.select !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.select(self()) });
@@ -8495,7 +8504,7 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, parts: withinReach, touched, grade, ledger,
+      ...institutions, look, changes, expect, strangeNames, skipped: passed, parts: withinReach, touched, grade, ledger,
       // The sums behind the numbers of a country: where stability and war support come from, and any modifier.
       sums: (t = tag) => ({ stability: stability(t), warSupport: warSupport(t), stabilityParts: stabilityParts(t), supportParts: supportParts(t), mods: { ...modifiersOf(t) }, factories: { ...factoriesOf(t) } }), mightOf, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, hasDecision: (id) => Boolean(decisionOf(id)), aimedAt: (id) => { const d = seekers.get(id); return d ? (firstTarget(d) || NOTHING).id || '' : id; }, choicesOf: (id) => eventOf(id).options.length, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },

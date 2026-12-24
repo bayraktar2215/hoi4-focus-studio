@@ -38,13 +38,19 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 Üstteki iki düğme dünyanın nasıl davranacağını belirler:
 
-- **Sakin** (varsayılan): bir deneme ortamı. Hiçbir ülke kendiliğinden bir şey yapmaz, oyunun kendi eventleri ve tarihî gidişat çalışmaz. Gördüğün her değişiklik modundan veya senden gelir.
+- **Sakin** (varsayılan): bir deneme ortamı. Hiçbir ülke kendiliğinden bir şey yapmaz. Gördüğün her değişiklik modundan veya senden gelir.
 - **Canlı**: öteki ülkeler de ittifak kurar, üretir ve savaşır. Süren oyun birinden ötekine geçer, kaybolmaz.
+
+Her iki dünyada da yalnızca modunda yazanlar oynanır: oyunun kendi eventleri, kararları, odakları, danışmanları ve tarihî gidişat katılmaz. Oyundan yalnızca kurallar gelir: eyaletler, yasalar, teknolojiler, teçhizat.
+
+- Modun oyunun bir eventini çağırırsa event çıkmaz; adı günlüğe ve **Rapor**'a yazılır.
+- Oyun kuruluysa, moduna oyundan değişmeden kopyalanmış event, karar ve `on_actions` parçaları da ayıklanır. Kurulu değilse **Rapor > Event dosyaları** listesinden kopya dosyaları kendin kapatabilirsin.
+- Hepsini istersen **Yeni Oyun** veya **Rapor** ekranında **Modun dışındakiler de** seçeneğini aç.
 
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.
 - Politik Güç, istikrar, savaş desteği, insan gücü, parti destekleri, milli ruhlar, yasalar, liderler, değişkenler, bayraklar (flag), fabrikalar, eyaletler ve savaş durumu kodda yazdığı gibi değişir. Kararlar ve görevler de çalışır.
-- **Sürekli odaklar** (`common/continuous_focus`): on odak bitince açılır, bırakana kadar sürer ve her gün Politik Güç harcar. Başka odak başlatınca biter. Modunda yoksa hazır dünyanınkiler gelir.
+- **Sürekli odaklar** (`common/continuous_focus`): on odak bitince açılır, bırakana kadar sürer ve her gün Politik Güç harcar. Başka odak başlatınca biter. Modunda yoksa ancak **Modun dışındakiler de** açıkken hazır olanlar gelir.
 - **Ortak odaklar**: `shared_focus` ve `joint_focus` hangi dosyada durursa dursun, onu alan ağacın içinde görünür. `joint_focus` bitince katılan her ülke kendi ödülünü alır. Bir dosyada birden çok ağaç olabilir; ülke, `country = { … }` ağırlığı en yüksek olanı alır.
 - **Ülke** ekranındaki **Bütün değiştiriciler** her sayının nereden geldiğini yazar: hangi milli ruh, yasa, teknoloji, danışman veya odak ne kadar ekliyor. Hesaplanmayan veya yaklaşık hesaplananlar işaretlidir.
 - **Hükümet**: danışman ata, görevden al, yasa değiştir, tasarımcı seç. Makamlar, bedeller, özellikler ve koşullar dosyalardan okunur.
@@ -103,7 +109,7 @@ Hesaplanmayanlar: baskınlar. Bunlara bağlı koşullar "bilinmiyor" görünür,
 
 ### Hazır dünya
 
-Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klasörü). Modunun dosyaları bunun üstüne biner; mod hangi eyaleti, ülkeyi, teknolojiyi veya yasayı değiştiriyorsa onunki geçerli olur. Oyun kuruluysa onun dosyaları okunur ve hazır dünya kullanılmaz (bkz. `gamePath`).
+Oyunun dosyaları bulunmazsa stüdyo kendi dünyasını kullanır (`world/` klasörü). Modunun dosyaları bunun üstüne biner; mod hangi eyaleti, ülkeyi, teknolojiyi veya yasayı değiştiriyorsa onunki geçerli olur. Hazır odaklar, danışmanlar ve tarihî gidişat yalnızca mod açık değilken veya **Modun dışındakiler de** seçiliyken oynanır. Oyun kuruluysa onun dosyaları okunur ve hazır dünya kullanılmaz (bkz. `gamePath`).
 
 - 847 eyalet ve 81 ülke, 1936 ve 1939 başlangıcı. Almanya, Sovyetler Birliği, Birleşik Krallık, ABD, Fransa, İtalya, Japonya, Çin, Polonya ve Türkiye'nin kendi odakları, bütün ülkelerin ortak bir ağacı var.
 - 118 teknoloji, 80 teçhizat, yasalar, danışmanlar, tümenler ve ordular.

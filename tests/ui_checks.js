@@ -1442,6 +1442,54 @@ check('the quiet world leaves everything to the mod and me; the living one goes 
   eq(await p.evaluate(() => play.calm), false, 'a saved game keeps its world');
 });
 
+check('with a mod only the mod plays, whatever the world; the rest comes on demand and can go again', async (p) => {
+  await playMod(p);
+  const seen = () => p.evaluate(() => [play.extra, play.data.play.extra, Boolean(play.data.play.left), (play.data.play.history || []).length, Boolean(play.data.play.tree)]);
+  const ready = (on) => p.waitForFunction((on) => !play.loading && !play.waiting && play.game && play.data.play.extra === on, on);
+  eq(await seen(), [false, false, true, 0, false]);
+  await p.click('#play-mode-live');
+  await p.waitForFunction(() => !play.loading && !play.waiting && play.game && !play.game.world.calm);
+  eq(await seen(), [false, false, true, 0, false], 'the living world brings nothing of its own along either');
+  await p.click('#play-report');
+  await p.click('[data-p="extra"]');
+  await ready(true);
+  eq(await seen(), [true, true, false, 0, true]);
+  await p.evaluate(() => saveGame());
+  await p.evaluate(() => { play.game.run('add_political_power = 33'); });
+  const pp = await p.evaluate(() => play.game.view().pp);
+  await p.click('[data-p="extra"]');
+  await ready(false);
+  eq(await p.evaluate(() => play.game.view().pp), pp, 'the same game goes on');
+  // A whole file of events is switched off, and stays so.
+  await p.evaluate(() => { play.inputs['open:play-files'] = true; openPanel('report'); });
+  const n = await p.evaluate(() => play.data.events.length), file = 'events/DMO_events.txt';
+  await p.evaluate((file) => PLAY_ACTIONS['event-file'](file), file);
+  await p.waitForFunction((n) => !play.loading && play.game && play.data.events.length < n, n);
+  eq(await p.evaluate(() => { const id = play.data.play.left.events.find(x => play.off.has(x)); play.game.run(`country_event = ${id}`); return [play.data.events.length, play.game.pending, play.game.skipped.get(id), play.game.problems.size, [...closedFiles()]]; }), [0, null, 1, 0, [file]]);
+  await p.evaluate((file) => PLAY_ACTIONS['event-file'](file), file);
+  await p.waitForFunction((n) => !play.loading && play.game && play.data.events.length === n, n);
+  // A game from before there was a quiet world, kept in the living one, goes on with the mod alone.
+  await p.evaluate(() => { play.calm = false; saveGame(); const k = PLAY_STORE + playKey(), old = JSON.parse(localStorage.getItem(k)); delete old.calm; delete old.extra; localStorage.setItem(k, JSON.stringify(old)); play.game = null; });
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await p.evaluate(() => [play.calm, play.game.world.calm, play.extra, play.game.view().pp]), [true, 1, false, pp]);
+});
+
+check('a country without a tree in the mod is played without one, until the ready-made is asked for', async (p) => {
+  await playMod(p);
+  await p.click('#play-new');
+  await p.waitForSelector('#play-pick:not(.hidden) .pick-card');
+  eq(await p.evaluate(() => [$('pick-extra').checked, $('pick-history').closest('label').hidden, Boolean(document.querySelector('#play-pick .pick-card[data-src="world"] em'))]), [false, true, false]);
+  await p.click('#play-pick .pick-card[data-src="world"][data-tag="DMN"]');
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.src === 'world');
+  eq(await p.evaluate(() => [play.game.tag, play.game.focuses.length, $('empty-state').style.display, $('play-src-world').hidden]), ['DMN', 0, 'flex', false]);
+  await p.click('#empty-btn');
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.extra);
+  eq(await p.evaluate(() => [play.game.focuses.length > 10, $('empty-state').style.display]), [true, 'none']);
+});
+
 check('a phone fits every page of the laboratory', async (p) => {
   await playMod(p);
   for (const page of ['slots', 'tests', 'tools']) {

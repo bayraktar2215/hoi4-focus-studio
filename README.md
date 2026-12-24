@@ -38,13 +38,19 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 
 Two buttons at the top decide how the world behaves:
 
-- **Quiet** (the default): a place for testing. No country does anything by itself, and the game's own events and the course of history do not run. Every change you see comes from your mod or from you.
+- **Quiet** (the default): a place for testing. No country does anything by itself. Every change you see comes from your mod or from you.
 - **Living**: the other countries form factions, produce and fight. A running game goes from one to the other and is not lost.
+
+In both worlds only what is written in your mod plays: the game's own events, decisions, focuses, advisors and the course of history stay out. Only the rules come from the game: states, laws, technologies, equipment.
+
+- If your mod calls an event of the game, the event does not appear; its name goes into the log and the **Report**.
+- If the game is installed, events, decisions and `on_actions` parts that were copied into your mod unchanged are left out too. If it is not, you can switch such files off yourself under **Report > Event files**.
+- If you want all of it, turn on **Include content from outside the mod** on the **New Game** or **Report** screen.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
-- **Continuous focuses** (`common/continuous_focus`): open once ten focuses are done, go on until you give them up, and cost Political Power every day. Starting another focus ends them. If your mod has none, those of the ready-made world are used.
+- **Continuous focuses** (`common/continuous_focus`): open once ten focuses are done, go on until you give them up, and cost Political Power every day. Starting another focus ends them. If your mod has none, the ready-made ones come only with **Include content from outside the mod** turned on.
 - **Shared focuses**: a `shared_focus` or `joint_focus` shows up in every tree that takes it in, whatever file it is written in. When a `joint_focus` is done, each country that takes part gets its own reward. One file may hold several trees; a country gets the one with the highest weight in `country = { … }`.
 - **All modifiers** in the **Country** screen says where every number comes from: which spirit, law, technology, advisor or focus adds how much. Those that are not computed, or only roughly, are marked.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
@@ -103,7 +109,7 @@ Not simulated: raids. A condition that depends on them is shown as unknown and y
 
 ### The ready-made world
 
-When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
+When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. The ready-made focuses, advisors and course of history only play when no mod is open or **Include content from outside the mod** is on. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
 
 - 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
 - 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.

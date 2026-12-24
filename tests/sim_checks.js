@@ -148,6 +148,22 @@ check('events: delay, immediate, options with a condition, and what they do', ()
   eq(g.problems.size, 1, 'a missing event is reported');
 });
 
+check('what is within reach holds the trees that a script here can load, not those of other countries', () => {
+  const wood = (id) => ({ head: `id = ${id}`, focuses: [focus(`${id}_1`), focus(`${id}_2`)] });
+  const g = start([focus('A', { reward: 'load_focus_tree = second' })], { more: { woods: { second: wood('second'), foreign: wood('foreign') } }, play: { loads: ['second'] } });
+  eq(g.parts().filter(x => x.kind === 'focus').map(x => x.id), ['A', 'second_1', 'second_2']);
+});
+
+check('an event from outside the mod is named once and does not happen; an unknown one is a mistake', () => {
+  const g = start([focus('A', { reward: 'country_event = base.1' })], { events: [event('own.1')], play: { left: { events: ['base.1'], copies: 0 } } });
+  g.run('country_event = base.1 country_event = { id = base.1 days = 2 } country_event = own.1 country_event = none.1');
+  for (let i = 0; i < 4; i++) { g.day(); while (g.pending) { eq(g.pending.id, 'own.1'); g.answer(0); } }
+  eq([...g.skipped], [['base.1', 2]]);
+  eq([g.log.filter(x => x.kind === 'skip').length, [...g.problems.keys()].map(x => /none\.1/.test(x))], [1, [true]]);
+  g.reset();
+  eq(g.skipped.size, 0);
+});
+
 check('events that fire by themselves wait for their trigger and fire once', () => {
   const g = start([], { events: [event('m.1', { isTriggeredOnly: false, fireOnlyOnce: true, extra: ['trigger = { has_country_flag = go }', 'mean_time_to_happen = { days = 1 }'] })] });
   g.play(100);

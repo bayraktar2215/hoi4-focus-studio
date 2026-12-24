@@ -2323,6 +2323,11 @@ def pick_institutions(library: dict, tag: str) -> dict[str, dict[str, str]]:
     return kept
 
 
+def without_posts(body: str) -> str:
+    """A person of the game as leader or commander, but not as somebody who can be hired."""
+    return " ".join(squeeze(raw_entry(*entry)) for entry in iter_entries(body) if entry[0] != "advisor") if "advisor" in body else body
+
+
 def usual_option(rule: str) -> str:
     """The option that a game rule has when nobody chose another one."""
     parts = [(k, v) for k, _op, v, is_block in iter_entries(rule) if is_block and k in ("default", "option")]
@@ -2376,27 +2381,127 @@ def state_places(ref: str, bundle: dict, states: list[dict], regions: list[tuple
     return found
 
 
+def same_event(ev: dict) -> tuple:
+    """What an event is, without its texts and the place it stands in."""
+    return (ev["type"], ev["titleKey"], ev["descKey"], ev["picture"], ev["isTriggeredOnly"], ev["fireOnlyOnce"],
+            tuple((o["key"], squeeze(o["effect"])) for o in ev["options"]), tuple(squeeze(x) for x in ev["extra"]))
+
+
+def action_pieces(body: str) -> list[tuple[str, str]]:
+    """The single commands of an on_action, each with the block it stands in: a mod adds its own to those of the game."""
+    pieces = []
+    for key, op, value, is_block in iter_entries(body):
+        if is_block and key in ("effect", "random_events"):
+            pieces += [(key, squeeze(raw_entry(*entry))) for entry in iter_entries(value)]
+        else:
+            pieces.append(("", squeeze(raw_entry(key, op, value, is_block))))
+    return pieces
+
+
+def own_pieces(body: str, known: set[tuple[str, str]]) -> str:
+    """An on_action without what the game's own does as well."""
+    kept = [piece for piece in action_pieces(body) if piece not in known]
+    return " ".join([*(text for block, text in kept if not block),
+                     *(f"{block} = {{ {' '.join(texts)} }}" for block in ("effect", "random_events")
+                       if (texts := [text for b, text in kept if b == block]))])
+
+
+def game_event_files() -> tuple[dict[str, list[str]], set[str]]:
+    """The namespaces of the installed game's events, with the files they stand in, and every number that occurs there."""
+    def build():
+        spaces: dict[str, list[str]] = {}
+        ids: set[str] = set()
+        for rel in game_files("events"):
+            text = read_game_bytes(rel).decode("utf-8-sig", errors="replace")
+            for space in set(re.findall(r"^\s*add_namespace\s*=\s*\"?([\w\-]+)", text, re.M)):
+                spaces.setdefault(space, []).append(rel)
+            ids.update(re.findall(r"\bid\s*=\s*\"?([\w\-]+\.\d+)", text))
+        return spaces, ids
+    return from_game("event files", build)
+
+
+def whole_copies(ref: str, versions: dict[str, str], folder: str) -> set[str]:
+    """Files of the mod in this folder that the installed game has byte for byte: nothing in them has to be compared."""
+    if not GAME_ROOT or READY_MADE:
+        return set()
+    at_home = {rel.lower(): rel for rel in game_files(folder)}
+    shared = [(rel, v) for rel, v in versions.items() if rel.lower() in at_home and v != FROM_GAME]
+    return {rel for (rel, _v), raw in zip(shared, read_many(ref, shared))
+            if raw.replace(b"\r", b"") == (read_game_bytes(at_home[rel.lower()]) or b"").replace(b"\r", b"")}
+
+
+def copied_events(ref: str, bundle: dict, events: list[dict]) -> set[str]:
+    """Events that stand in the mod just as in the installed game: a mod often brings whole files of it along."""
+    if not GAME_ROOT or READY_MADE or not events:
+        return set()
+    spaces, _ids = game_event_files()
+    at_home = {rel.lower(): rel for rel in game_files("events")}
+    whole = whole_copies(ref, bundle["files"], "events")
+    copies = {ev["id"] for ev in events if ev["file"] in whole}
+    events = [ev for ev in events if ev["file"] not in whole]
+    wanted = {rel for space in {ev["id"].rsplit(".", 1)[0] for ev in events} for rel in spaces.get(space, ())}
+    wanted |= {at_home[rel] for rel in {ev["file"].lower() for ev in events} & at_home.keys()}
+    theirs: dict[str, set] = {}
+    for rel in sorted(wanted):
+        for eid, what in from_game(f"events of {rel}", lambda rel=rel: [(ev["id"], same_event(ev)) for ev in
+                                   parse_events_text(read_game_bytes(rel).decode("utf-8-sig", errors="replace"), {}, rel)]):
+            theirs.setdefault(eid, set()).add(what)
+    return copies | {ev["id"] for ev in events if ev["id"] in theirs and same_event(ev) in theirs[ev["id"]]}
+
+
 def _play_library(ref: str, bundle: dict) -> dict:
+    own: dict[str, set[str]] = {}  # folder -> the names that the mod itself defines there
+
     def files(folder: str, ext: str = ".txt") -> list[tuple[str, str]]:
         return source_files(ref, bundle["files"], folder, ext)
+
+    def by_origin(kind: str, folder: str, parse) -> tuple[list, list]:
+        """What the files of the mod and those of the game give, and at the end what the game has where the mod's file lies over it."""
+        origin = dict(files(folder))
+        whole = whole_copies(ref, origin, folder)
+        mine, theirs = [], []
+        for rel, part in parse_files(ref, kind, files(folder), parse):
+            (theirs if origin[rel] == FROM_GAME or rel in whole else mine).append(part)
+        if GAME_ROOT and not READY_MADE and mine:
+            over = {rel.lower() for rel, v in origin.items() if v != FROM_GAME and rel not in whole}
+            for rel in game_files(folder):
+                if rel.lower() in over and rel.endswith(".txt"):
+                    theirs.append(from_game(f"{kind} of {rel}", lambda rel=rel: parse(read_game_bytes(rel).decode("utf-8-sig", errors="replace"), rel)))
+        return mine, theirs
 
     def read(kind: str, folder: str, parse) -> list:
         return [value for _rel, value in parse_files(ref, kind, files(folder), parse)]
 
     def blocks(folder: str, wrapper: str = "") -> dict[str, str]:
-        return {name: body for part in read(folder, folder, lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, wrapper)])
-                for name, body in part}
+        origin, found = dict(files(folder)), {}
+        mine = own.setdefault(folder, set())
+        for rel, part in parse_files(ref, folder, files(folder), lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, wrapper)]):
+            found.update(part)
+            if origin[rel] != FROM_GAME:
+                mine.update(name for name, _body in part)
+        return found
 
     def joined(kind: str, folder: str, parse) -> list:
         return [item for part in read(kind, folder, parse) for item in part]
 
-    def own_and_all(kind: str, folder: str, parse) -> tuple[list, list]:
-        parts = list(parse_files(ref, kind, files(folder), parse))
-        origin = {rel: v for rel, v in files(folder)}
-        return [x for rel, part in parts if origin[rel] != FROM_GAME for x in part], [x for _rel, part in parts for x in part]
-
-    own_decisions, decisions = own_and_all("decisions", "common/decisions", lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel))
-    own_actions, actions = own_and_all("on_actions", "common/on_actions", lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")])
+    # What the mod has just as the game has it is the game's: a decision as a whole, an on_action command by command.
+    read_decisions = lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)
+    read_actions = lambda text, _rel: [(k, squeeze(b)) for k, b in blocks_in(text, "on_actions")]
+    mine, theirs = by_origin("decisions", "common/decisions", read_decisions)
+    known = {d for part in theirs for d in part}
+    own_decisions, decisions = [d for part in mine for d in part if d not in known], joined("decisions", "common/decisions", read_decisions)
+    mine, theirs = by_origin("on_actions", "common/on_actions", read_actions)
+    pieces: dict[str, set] = {}
+    for name, body in (a for part in theirs for a in part):
+        pieces.setdefault(name, set()).update(action_pieces(body))
+    own_actions = [(name, body) for name, body in ((k, own_pieces(b, pieces[k]) if k in pieces else b) for part in mine for k, b in part) if body]
+    actions = joined("on_actions", "common/on_actions", read_actions)
+    events = read_events(ref, bundle)
+    mine, theirs = by_origin("ideas", "common/ideas", parse_ideas)
+    known_ideas = {k: v for part in theirs for k, v in part.items()}
+    own["common/ideas"] = {k for part in mine for k, v in part.items() if known_ideas.get(k) != v}
+    read_palettes = lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "continuous_focus_palette"]
+    own["palettes"] = {p for part in by_origin("palettes", "common/continuous_focus", read_palettes)[0] for p in part}
     states, numbers = [s for part in read("states", "history/states", parse_states) for s in part], {}
     countries, bookmarks = files("history/countries"), files("common/bookmarks")
     if READY_MADE:
@@ -2435,7 +2540,9 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "bookmarks": [mark for _rel, part in parse_files(ref, "bookmarks", bookmarks, parse_bookmarks) for mark in part],
         "onActions": actions,
         "ownActions": own_actions,
-        "events": {ev["id"]: ev for ev in read_events(ref, bundle)},
+        "events": {ev["id"]: ev for ev in events},
+        "copies": copied_events(ref, bundle, events),
+        "own": own,
         "ideaTags": blocks("common/idea_tags", "idea_categories"),
         "buildings": blocks("common/buildings", "buildings"),
         "stateCats": blocks("common/state_category", "state_categories"),
@@ -2450,7 +2557,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui"),
         "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
-        "palettes": joined("palettes", "common/continuous_focus", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "continuous_focus_palette"]),
+        "palettes": joined("palettes", "common/continuous_focus", read_palettes),
         "scorers": blocks("common/scorers/country"),
         "chances": blocks("common/mtth"),
         "collections": blocks("common/collections"),
@@ -2566,26 +2673,38 @@ def drafts_of(tag: str, full: bool = False) -> list[Path]:
     return sorted(p for folder in folders for p in folder.glob("*.json")) if full else [folder / f"{tag}.json" for folder in folders]
 
 
-def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False, calm: bool = False) -> dict:
+def only_the_mod(extra: bool) -> bool:
+    """A mod is played with what it holds itself. The content of the game or of the ready-made world comes along on demand,
+    and where no mod is open there is nothing else to play with."""
+    return not extra and MOD_ROOT.name != NO_MOD_FOLDER
+
+
+def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False, calm: bool = False, extra: bool = False) -> dict:
     """full: the other countries play their own trees, events and decisions too, as they do for who only watches.
-    calm: a laboratory for the mod. What the game or the ready-made world would let happen by itself is left out."""
+    calm: a laboratory for the mod. What the game or the ready-made world would let happen by itself is left out.
+    extra: with the events, decisions, focuses, people and institutions of the game or of the ready-made world as well.
+    Its rules are always there, for the mod builds on them: states, laws, technologies, equipment, and what a script names."""
     library = play_library(ref, bundle)
+    only = only_the_mod(extra)
+    of_mod = lambda folder: library["own"].get(folder, set())
     watching = tag == OBSERVER
     full = full or watching
     anyone = OBSERVER if full else tag
-    ready = ready_tree(library, tag, lang) if READY_MADE and not watching else None
-    trees = ready_trees(library, lang) if READY_MADE and full else {}
-    history = [] if calm else ready_history(library, tag, lang, full)
+    ready = ready_tree(library, tag, lang) if READY_MADE and not watching and not only else None
+    trees = ready_trees(library, lang) if READY_MADE and full and not only else {}
+    history = [] if calm or only else ready_history(library, tag, lang, full)
     own = [f for f in library["countries"] if re.match(tag + r"\b", f[0].rsplit("/", 1)[1])]
     start = " ".join(body for _rel, body in parse_files(ref, "country", own, lambda text, _rel: squeeze(strip_comments(text))))
     if all(v == FROM_GAME for _rel, v in own):
         start = renumber(start, library["numbers"])
     if READY_MADE and not any(re.search(r"\b(corps_commander|field_marshal|navy_leader)\b", library["characters"].get(w, "")) for w in set(_WORD_RE.findall(start))):
         start += "".join(f" recruit_character = {name}" for name in library["characters"] if name.startswith(f"{tag}_cmd_"))
-    decisions = [d for d in library["decisions" if not calm else "ownDecisions"]
+    decisions = [d for d in library["ownDecisions" if calm or only else "decisions"]
                  if meant_for(anyone, d[2]) and meant_for(anyone, library["categories"].get(d[0], ""))]
-    on_actions = [a for a in library["onActions" if not calm else "ownActions"] if runs_here(a[0], tag, full)]
-    all_events = library["events"]
+    on_actions = [a for a in library["ownActions" if calm or only else "onActions"] if runs_here(a[0], tag, full)]
+    copies = library["copies"] if only else set()
+    all_events = {eid: ev for eid, ev in library["events"].items() if eid not in copies}
+    left: set[str] = set()  # events of the game that the mod calls: they are named, but do not happen
     # Events that fire by themselves in this country; the others follow once something calls them.
     events = {eid: ev for eid, ev in all_events.items() if not ev["isTriggeredOnly"] and meant_for(anyone, *ev["extra"])}
 
@@ -2599,12 +2718,16 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     # Laws, designers and advisors can be hired without any script naming them.
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
     hired = {name: idea for name, idea in library["ideas"].items()
-             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and meant_for(anyone, idea["body"])}
+             if (idea["law"] or idea.get("designer") or idea["cat"] in slots) and (not only or idea["law"] or name in of_mod("common/ideas"))
+             and meant_for(anyone, idea["body"])}
     # Focuses that go on and on. The page weighs them again: a script may turn a country towards another palette.
-    palettes = [p for p in library["palettes"] if full or re.search(r"\bdefault\s*=\s*yes\b", p) or meant_for(anyone, p) and (tree_weight(p, tag) > 0 or tag in p)]
+    palettes = [p for p in library["palettes"] if not only or p in of_mod("palettes")]
+    palettes = [p for p in palettes if full or re.search(r"\bdefault\s*=\s*yes\b", p) or meant_for(anyone, p) and (tree_weight(p, tag) > 0 or tag in p)]
     texts += palettes
     guis = {}
     for name, body in library["guis"].items():
+        if only and name not in of_mod("common/scripted_guis"):
+            continue
         parts = {k: v.strip('"') for k, _op, v, _sub in iter_entries(body)}
         if not watching and parts.get("context_type", "") in OWN_WINDOWS and meant_for(tag, f"allowed = {{ {parts.get('visible', '')} }}"):
             guis[name] = body
@@ -2612,6 +2735,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
     texts += [s["do"] for s in library["states"] if "do" in s]
     institutions = pick_institutions(library, anyone)
+    every = institutions
+    if only:  # those of the mod; what they or a script name is added below
+        institutions = {kind: {k: v for k, v in some.items() if k in of_mod(INSTITUTIONS[kind])} for kind, some in every.items()}
     texts += [body for blocks in institutions.values() for body in blocks.values()]
     tags = {s["owner"] for s in library["states"]}
     if full:  # whoever leads or advises any of them
@@ -2632,15 +2758,26 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         words |= new_words
         for kind in kinds:
             for name in new_words & library[kind].keys():
-                picked[kind][name] = library[kind][name]
-                texts.append(library[kind][name]["body"] if kind == "ideas" else library[kind][name])
+                body = library[kind][name]
+                if only and kind == "characters" and name not in of_mod("common/characters"):
+                    body = without_posts(body)
+                picked[kind][name] = body
+                texts.append(body["body"] if kind == "ideas" else body)
+        for kind, some in every.items():
+            for name in new_words & some.keys() - institutions[kind].keys():
+                institutions[kind][name] = some[name]
+                texts.append(some[name])
         for name in new_words & trees_by_id.keys():
             loads.append(name)
             if not full and trees_by_id[name]["tag"] != tag:
                 texts.append(json.dumps(trees_by_id[name]["focuses"], ensure_ascii=False))
         called = {eid: all_events[eid] for eid in new_words & all_events.keys() - events.keys()}
         missing = {w for w in new_words if _EVENT_ID_RE.fullmatch(w)} - all_events.keys()
-        if missing and GAME_ROOT:
+        if only:
+            left |= missing & copies
+            if missing and GAME_ROOT and not READY_MADE:
+                left |= missing & game_event_files()[1]
+        elif missing and GAME_ROOT:
             called.update((ev["id"], ev) for ev in game_events(missing))
         events.update(called)
         texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
@@ -2719,6 +2856,8 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "bookmarks": library["bookmarks"],
         "onActions": on_actions,
         "events": list(events.values()),
+        "extra": not only,
+        **({"left": {"events": sorted(left), "copies": len(copies)}} if only else {}),
         "loads": sorted(loads),
         "ideaTags": library["ideaTags"],
         "buildings": library["buildings"],
@@ -3433,10 +3572,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return
             bundle = build_ref_bundle(ref, commit_key)
             full, calm = qs.get("full", [""])[0] == "1" or tag == OBSERVER, qs.get("calm", [""])[0] == "1" and tag != OBSERVER
+            extra = qs.get("extra", [""])[0] == "1"
             saved = tuple((p.name, p.stat().st_mtime_ns if p.is_file() else 0) for p in drafts_of(tag, full))
             lang = self.language()
-            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, full, calm, saved, asset_version(bundle)),
-                                  lambda: build_play_data(ref, bundle, tag, lang, full, calm), cache="no-cache")
+            self.send_cached_json(("play", ref, bundle["_builtAt"], tag, lang, full, calm, extra, saved, asset_version(bundle)),
+                                  lambda: build_play_data(ref, bundle, tag, lang, full, calm, extra), cache="no-cache")
             return
 
         if path == "/api/countries":

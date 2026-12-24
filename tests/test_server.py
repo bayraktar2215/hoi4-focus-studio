@@ -1,6 +1,7 @@
 """Run with: python -m unittest discover tests"""
 import base64
 import gzip
+import inspect
 import io
 import json
 import re
@@ -137,6 +138,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((code, body[:4] in (b"RIFF", b"\x89PNG")), (200, True))
         for bad in ("gfx/../descriptor.mod", "../../server.py", "common/ideas/DMO_ideas.txt", "gfx/nothing.tga"):
             self.assertIn(self.call("GET", f"/api/gfx?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
+        for bad in ("sound/../descriptor.mod", "../../server.py", "gfx/flags/DMO.tga", "sound/nothing.ogg", "music/a.txt"):
+            self.assertIn(self.call("GET", f"/api/sound?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
 
     # -------------------------------------------------------------- access
     def test_every_request_needs_the_token(self):
@@ -516,6 +519,36 @@ class GameFolderTest(unittest.TestCase):
         (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
         self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
         self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
+    def test_every_folder_that_is_asked_for_is_read(self):
+        named = set(re.findall(r'"((?:common|history|map|gfx|interface|events)(?:/[a-z_]+)*)"', inspect.getsource(server._play_library)))
+        named |= {*server.INSTITUTIONS.values(), *server.RULE_FILES.values()}
+        missing = {f for f in named if not any(f == s or f.startswith(s + "/") for s in server.SOURCE_FOLDERS)}
+        self.assertEqual(missing, set())
+
+    def test_rules_of_the_mod_for_the_computer_the_peace_and_diplomacy(self):
+        self.write(self.mod, {
+            "common/ai_strategy/t.txt": "TST_love = { enable = { tag = TST } ai_strategy = { type = befriend id = OTH value = 50 } }",
+            "common/technology_sharing/t.txt": "technology_sharing_group = { id = TST_minds name = TST_minds research_sharing_per_country_bonus = 0.1 available = { always = yes } }",
+            "common/peace_conference/cost_modifiers/t.txt": "peace_action_modifiers = { TST_cheap = { category = ideology peace_action_type = puppet enable = { ROOT = { TST_check = yes } } cost_multiplier = 0.5 } }",
+            "common/peace_conference/ai_peace/t.txt": "peace_ai_desires = { TST_greed = { peace_action_type = { take_states } enable = { always = yes } ai_desire = 60 } }",
+            "common/scripted_diplomatic_actions/t.txt": "scripted_diplomatic_actions = { TST_gift = { visible = { NOT = { tag = ROOT } } requires_acceptance = no complete_effect = { TST_give = yes } } }",
+            "common/scripted_triggers/t.txt": "TST_check = { has_war = no }", "common/scripted_effects/t.txt": "TST_give = { add_stability = 0.1 }",
+            "localisation/english/w_l_english.yml": 'l_english:\n TST_GIFT_TITLE:0 "A gift"\n TST_GIFT_ACTION_DESC:0 "For a friend"\n',
+        })
+        play = self.play()
+        self.assertEqual([list(play[k]) for k in ("strategies", "sharing", "peacePrices", "peaceWishes", "motions")], [["TST_love"], ["TST_minds"], ["TST_cheap"], ["TST_greed"], ["TST_gift"]])
+        self.assertTrue({"TST_check"} <= play["triggers"].keys() and {"TST_give"} <= play["effects"].keys())
+        self.assertEqual((play["loc"]["TST_GIFT_TITLE"], play["loc"]["TST_GIFT_ACTION_DESC"]), ("A gift", "For a friend"))
+
+    def test_songs_and_sounds_of_the_mod_are_found_and_sent(self):
+        self.write(self.mod, {
+            "music/t.asset": 'music = { name = "TST_march" file = "march.ogg" volume = 0.8 }\nmusic = { name = "TST_other" file = "march.ogg" }',
+            "sound/deep/t.asset": 'sound = { name = "TST_bell_file" file = "Bell.wav" }\nsoundeffect = { name = "TST_bell" sounds = { sound = TST_bell_file sound = TST_none } }',
+            "music/march.ogg": "OggS", "sound/deep/bell.wav": "RIFF",
+            "common/national_focus/x.txt": 'focus_tree = { id = t country = { factor = 0 modifier = { add = 10 tag = TST } } focus = { id = TST_a x = 0 y = 0 cost = 1 completion_reward = { play_song = "TST_march" sound_effect = TST_bell } } }',
+        })
+        self.assertEqual(self.play()["sounds"], {"songs": {"TST_march": {"files": ["music/march.ogg"], "v": 0.8}}, "effects": {"TST_bell": {"files": ["sound/deep/bell.wav", None], "v": 1}}})
 
     def test_texts_that_only_a_window_names_are_found_and_every_flag_is_sent(self):
         self.write(self.mod, {
@@ -1151,13 +1184,13 @@ class StartTest(unittest.TestCase):
         self.assertNotIn("Traceback", run.stderr)
 
     def test_the_repository_carries_no_pictures_or_sounds_but_its_own(self):
-        """A file of the game must never slip in. A new picture of our own is added to this list by hand."""
+        """A file of the game must never slip in. A new picture or sound of our own is added to this list by hand."""
         try:
             files = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("not a git checkout")
         media = re.compile(r"\.(dds|png|jpe?g|tga|bmp|gif|webp|ico|psd|ttf|otf|woff2?|fnt|ogg|wav|mp3|bank|mesh|anim|shader|gz|zip|7z|rar)$", re.I)
-        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp)|world/map/provinces\.gz")
+        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp|music/DMO_lake_song\.ogg|sound/DMO_dice_cup\.wav)|world/map/provinces\.gz")
         self.assertEqual([f for f in files if media.search(f) and not own.fullmatch(f)], [])
 
     def test_it_starts_without_a_mod(self):

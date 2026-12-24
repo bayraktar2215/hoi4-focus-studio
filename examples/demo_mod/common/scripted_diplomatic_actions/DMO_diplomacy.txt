@@ -1,0 +1,47 @@
+scripted_diplomatic_actions = {
+	# A present: nobody has to agree to it.
+	DMO_send_smoked_fish = {
+		allowed = { ROOT = { original_tag = DMO } }
+		visible = { NOT = { tag = ROOT } }
+		selectable = { NOT = { has_country_flag = DMO_fish_on_the_way } }
+		requires_acceptance = no
+		cost = 15
+		complete_effect = {
+			set_country_flag = { flag = DMO_fish_on_the_way days = 90 value = 1 }
+			add_stability = 0.01
+			ROOT = { add_war_support = 0.01 }
+		}
+		ai_desire = { base = 0 }
+	}
+
+	# A question: the other country says yes when the reasons for it weigh more.
+	DMO_open_the_ferry = {
+		allowed = { ROOT = { original_tag = DMO } }
+		visible = {
+			NOT = { tag = ROOT }
+			NOT = { has_country_flag = DMO_ferry_runs }
+		}
+		selectable = { has_war = no ROOT = { has_war = no } }
+		requires_acceptance = yes
+		cost = 25
+		complete_effect = {
+			set_country_flag = DMO_ferry_runs
+			add_political_power = 20
+			ROOT = { add_political_power = 40 }
+		}
+		reject_effect = {
+			ROOT = { add_stability = -0.01 }
+		}
+		ai_acceptance = {
+			DMO_reason_old_quarrel = { base = -10 }
+			DMO_reason_fish = {
+				base = 0
+				modifier = {
+					add = 25
+					has_country_flag = DMO_fish_on_the_way
+				}
+			}
+		}
+		ai_desire = { base = 0 }
+	}
+}

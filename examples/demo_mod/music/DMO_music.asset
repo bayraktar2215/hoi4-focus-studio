@@ -1,0 +1,5 @@
+music = {
+	name = "DMO_lake_song"
+	file = "DMO_lake_song.ogg"
+	volume = 0.7
+}

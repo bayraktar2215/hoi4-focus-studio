@@ -513,7 +513,7 @@
     .play-card { border: 1px solid var(--line); border-radius: 10px; background: #1b2129; padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; }
     .play-card.can { border-color: #4d9169; } .play-card.hot { border-color: var(--amber); }
     .play-card > .top { display: flex; align-items: center; gap: 9px; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; } button.top { cursor: pointer; }
-    .play-card .top > span:not(.idea-pic, .count) { flex: 1; min-width: 0; } .play-card .top b { display: block; } .play-card small:not(.c-R) { color: var(--muted); }
+    .play-card .top > span:not(.idea-pic, .count) { flex: 1; min-width: 0; } .play-card .top b, .play-card .top > span > small { display: block; } .play-card small:not(.c-R) { color: var(--muted); }
     .bars { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--field); } .bars i { display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
     .log-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--gold-2); }
@@ -3816,7 +3816,7 @@
     // The play tab opens with the tree that was being looked at.
     // Who watches goes on watching.
     if (nextTab === 'play' && !watching()) { if (state.tab === 'edit') choosePlay('draft', state.draftTag); else if (state.tab === 'ref' && state.refTag) choosePlay('mod', state.refTag); }
-    if (state.tab === 'play' && nextTab !== 'play') { play.under = ''; closeMoments(); pauseClock(); saveGame(); }
+    if (state.tab === 'play' && nextTab !== 'play') { play.under = ''; closeMoments(); hushSong(); pauseClock(); saveGame(); }
     state.tab = nextTab;
     document.body.dataset.tab = nextTab;
     rememberPlace();
@@ -4317,7 +4317,7 @@
     trees: [], full: false, mine: true,                  // the trees of all countries; whether the others play them, and with the drafts in them
     extra: false,                                        // whether the content of the game or of the ready-made world plays along with the mod
     eye: '', rush: 0, cam: true, camAt: 0, camOn: null, chart: [], metric: 0, probe: -1, sight: null,      // watching: the country looked at, the camera, the figures of every month
-    moments: [], moment: null, onwards: false, momentAt: 0, show: { level: 'all', sound: true },              // great moments that wait for their window
+    moments: [], moment: null, onwards: false, momentAt: 0, song: null, show: { level: 'all', sound: true },              // great moments that wait for their window
   };
   const OBSERVER = 'Z0Z';                                // as in sim.js and server.py: nobody is played
   const watching = () => play.src === 'watch';
@@ -4384,6 +4384,7 @@
     if (play.src === src && play.tag === tag && !anew) return;
     play.under = '';
     closeMoments();
+    hushSong();
     pauseClock();
     saveGame();  // as it was played, before the world is chosen anew
     stopStudy();
@@ -4856,6 +4857,7 @@
         go = false;
       } else if (s.kind === 'peace') { play.terms = fairTerms(); PLAY_ACTIONS.table(); }
       else if (s.kind === 'super') meetMoment(s);
+      else if (s.kind === 'sound') hear(s);
       else if (s.kind === 'tree' && !watching()) { play.goal = ''; toast(T('Odak ağacı değişti: {0}', s.id)); }
       else if (['project', 'prize', 'agency', 'goal'].includes(s.kind)) {
         const line = [...game.log].reverse().find(x => x.kind === 'org');
@@ -5587,7 +5589,7 @@
       if (!c.states && !c.factories.all && !game.exists(t)) return null;
       const deal = (d) => {
         const at = `deal:${t}:${d.id}`, a = d.answer, why = a ? `<div class="stock">${a.why.map(([text, n]) => `<span>${escapeHtml(text)}</span><b class="${n < 0 ? 'short' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b>`).join('')}<span><b>${a.sum > 0 ? T('Kabul eder') : T('Kabul etmez')}</b></span><b class="${a.sum > 0 ? '' : 'short'}">${a.sum > 0 ? '+' : a.sum < 0 ? '−' : ''}${Math.abs(a.sum)}</b></div>` : '';
-        return `<div class="play-card ${d.stop ? '' : 'can'}"><div class="top"><span><b>${escapeHtml(game.plain(d.name))}</b><small>${d.stop ? escapeHtml(d.stop) : d.cost ? pointsText(d.cost) : T('Bedelsiz')}</small></span>${a ? button('unfold', at, '', { icon: open === at ? 'up' : 'help', cls: 'btn-icon', title: T('Neden?') }) : ''}${button('deal', `${t}:${d.id}`, T('Yap'), { cls: d.stop ? '' : 'btn-primary', off: Boolean(d.stop) })}</div>${open === at ? why : ''}</div>`;
+        return `<div class="play-card ${d.stop ? '' : 'can'}"><div class="top"><span><b>${escapeHtml(game.plain(d.name))}</b>${d.tip ? `<small>${paint(d.tip)}</small>` : ''}<small>${d.stop ? escapeHtml(d.stop) : [d.cost ? pointsText(d.cost) : '', d.command ? T('{0} komuta gücü', d.command) : ''].filter(Boolean).join(' · ') || T('Bedelsiz')}</small></span>${a ? button('unfold', at, '', { icon: open === at ? 'up' : 'help', cls: 'btn-icon', title: T('Neden?') }) : ''}${button('deal', `${t}:${d.id}`, T('Yap'), { cls: d.stop ? '' : 'btn-primary', off: Boolean(d.stop) })}</div>${open === at ? why : ''}</div>`;
       };
       const facts = [
         [T('Yönetim'), escapeHtml(c.ideology)], [T('İttifak'), c.faction ? `${escapeHtml(game.plain(c.faction))}${c.lead ? ` (${T('lider')})` : ''}` : ''], [T('Bağlı olduğu ülke'), escapeHtml(c.lord)], [T('Savaşta oldukları'), escapeHtml(c.wars.join(', '))],
@@ -5615,7 +5617,7 @@
         const fate = (id, name, on, title) => `<button class="btn btn-sm ${on ? 'on' : ''}" type="button" aria-pressed="${on}" data-p="fate" data-v="${escapeHtml(x.tag)}:${id}" title="${title}">${name}</button>`;
         const place = (s) => { const on = taken.has(s.id); return `<button class="tech ${on ? 'on' : ''}" type="button" aria-pressed="${on}" data-p="claim" data-v="${escapeHtml(x.tag)}:${s.id}" ${!on && s.price > left ? 'disabled' : ''}><b>${escapeHtml(game.plain(s.name))}</b><span>${s.price}</span><small>${[s.core ? T('Çekirdeğin') : s.claim ? T('Hak iddian var') : '', s.near ? T('Sınırında') : '', s.worth ? T('{0} zafer puanı', s.worth) : ''].filter(Boolean).join(' · ')}</small></button>`; };
         return block(nationHtml(x.tag, x.name), `<div class="col"><div class="row" style="gap:5px;">
-          ${fate('all', T('Hepsini al'), all, T('{0} puan', x.whole))}${fate('puppet', T('Kukla yap'), Boolean(own.puppet), T('Almadığın yerler senin kuklan olur'))}${x.same ? '' : fate('gov', T('Yönetimini değiştir'), Boolean(own.gov), T('Kalan ülke senin yönetim biçimine geçer'))}</div>
+          ${fate('all', T('Hepsini al'), all, T('{0} puan', x.whole))}${fate('puppet', T('Kukla yap'), Boolean(own.puppet), `${T('Almadığın yerler senin kuklan olur')} · ${T('{0} puan', x.puppet)}`)}${x.same ? '' : fate('gov', T('Yönetimini değiştir'), Boolean(own.gov), `${T('Kalan ülke senin yönetim biçimine geçer')} · ${T('{0} puan', x.change)}`)}</div>
           <div class="col" style="gap:4px;">${x.states.map(place).join('')}</div></div>`);
       };
       return [T('Barış masası'), `
@@ -6915,7 +6917,7 @@
   }
   const valueText = (v) => (v === true ? T('evet') : v === false ? T('hayır') : v === null || v === undefined ? '−' : typeof v === 'number' ? fine.format(v) : escapeHtml(String(v)));
   const PART_NAMES = { begin: T('başlarken'), bypass: T('atlanınca'), end: T('süresi dolunca'), cancel: T('iptal olunca'), fail: T('başarısız olunca') };
-  const TRACE_ICONS = { focus: 'tree', event: 'news', option: 'news', decision: 'stamp', hook: 'clock', line: 'pulse', script: 'code' };
+  const TRACE_ICONS = { focus: 'tree', event: 'news', option: 'news', decision: 'stamp', motion: 'globe', hook: 'clock', line: 'pulse', script: 'code' };
   // What called something, in words: { kind, id, i, part, t: the country, where it is another one }
   function causeText(x) {
     const { game } = play;
@@ -6928,6 +6930,7 @@
       case 'event': return `Event: ${escapeHtml(game.plain(game.eventName(id)))}`;
       case 'option': return `Event: ${escapeHtml(game.plain(game.eventName(id)))}, ${T('{0}. seçenek', x.i + 1)}`;
       case 'decision': return `${T('Karar')}: ${escapeHtml(game.decisionTitle(id))}${part}`;
+      case 'motion': return `${T('Diplomasi')}: ${escapeHtml(game.motionName(id))}`;
       case 'hook': return `on_action: <span class="mono">${escapeHtml(id)}</span>`;
       case 'line': return `${T('Komut satırı')}: <span class="mono">${escapeHtml(id.length > 60 ? `${id.slice(0, 60)}…` : id)}</span>`;
       case 'script': { const [kind, name] = id.split(/:(.*)/s); return name ? ownCause({ kind, id: name }) : `<span class="mono">${escapeHtml(id)}</span>`; }
@@ -7305,7 +7308,7 @@
     ['split', T('iç savaş communism 0.4'), T('ülkeni ikiye böler')], ['as', T('ülke TAG'), T('sonraki satırlar o ülkenin ağzından')], ['easy', T('kolay inşaat'), T('kolaylığı açar: inşaat, odak, teknoloji, koşul, bedava')],
     ['drop', T('bırak'), T('süren odağı bırakır')], ['grow', T('özellik KURULUŞ ÖZELLİK'), T('kuruluşa puanıyla özellik seçer')], ['policy', T('politika KURULUŞ POLİTİKA'), T('kuruluşa politika verir')], ['team', T('ekip 1 KURULUŞ'), T('araştırma yuvasına tasarım ekibi verir')], ['maker', T('üretici 1 KURULUŞ'), T('üretim hattına üretici verir')],
     ['project', T('proje ID'), T('özel projeyi başlatır')], ['halt', T('proje dur ID'), T('özel projeyi durdurur')], ['prize', T('ödül 1 ID'), T('bekleyen deneme ödülünü seçer')], ['agency', T('teşkilat ID'), T('istihbarat teşkilatını kurar veya geliştirir')], ['mission', T('ajan 1 build_intel_network TAG'), T('ajana görev verir')], ['plan', T('operasyon ID TAG'), T('operasyonu başlatır')], ['cipher', T('şifre TAG'), T('o ülkenin şifresini çözmeye başlar')],
-    ['guests', T('gönüllü TAG 3'), T('gönüllü tümen gönderir')], ['attache', T('ataşe TAG'), T('ataşe gönderir')],
+    ['guests', T('gönüllü TAG 3'), T('gönüllü tümen gönderir')], ['attache', T('ataşe TAG'), T('ataşe gönderir')], ['send', T('gönder EYLEM TAG'), T('modun kendi diplomasi eylemini o ülkeye gönderir')],
     ['fire', T('görevden al ID'), T('danışmanı görevden alır')], ['make', T('üret infantry_equipment_1'), T('üretim hattı açar')], ['train', T('eğit 2 Piyade'), T('tümen eğitir')], ['trade', T('ticaret steel 1'), T('kaynak alır, eksi sayı bırakır')], ['adopt', T('doktrin ID'), T('doktrin adımını benimser')],
     ['player', T('oyuncu TAG'), T('o ülkeyi de sen oynarsın: eventleri, kararları ve pencereleri sana gelir, sonuna kapat yazılırsa geri verir')],
     ['press', T('pencere EKRAN DÜĞME'), T('modun kendi penceresinde bir düğmeye basar')],
@@ -7800,7 +7803,7 @@
       if (play.moment !== x || !window.FocusSuper) return;
       const canvas = playSuper.querySelector('canvas');
       if (canvas) window.FocusSuper.paint(canvas, momentLook(x));
-      if (play.show.sound) window.FocusSuper.play(x.k);
+      if (play.show.sound && !(x.k === 'mod' && play.song)) window.FocusSuper.play(x.k);  // a song of the mod's own is not talked over
     });
     if (watching() && play.cam && !x.old && !(atlas.touched && performance.now() - atlas.touched < HANDS_OFF)) showMomentPlace(x);
   }
@@ -7824,8 +7827,39 @@
     setTimeout(() => { if (play.moment === x) momentOver(); }, 1000);
   }
   playSuper.addEventListener('animationend', (e) => { if (e.animationName === 'super-bar') momentOver(); });
+  // The songs and sounds that the scripts of the mod start.
+  function hushSong() {
+    if (play.song) { play.song.pause(); hideToast(); }
+    play.song = null;
+  }
+  async function hear(s) {
+    if (!play.show.sound || (play.rush && play.rush < Infinity)) return;
+    const { data } = play, x = ((data.play.sounds || {})[s.of] || {})[s.id], song = s.of === 'songs';
+    if (!x) return;  // one of the game's own, and the game is not here
+    const file = x.files[Math.floor(Math.random() * x.files.length)];
+    if (!file) { toast(T('Ses dosyası bulunamadı: {0}', s.id), true); return; }
+    if (song) hushSong();
+    const sound = new Audio();
+    if (song) play.song = sound;
+    try {
+      const got = await fetch(`/api/sound?ref=${encodeURIComponent(state.ref)}&p=${encodeURIComponent(file)}`);
+      if (!got.ok) throw new Error(got.status);
+      const url = URL.createObjectURL(await got.blob()), over = () => { URL.revokeObjectURL(url); if (play.song === sound) play.song = null; };
+      if (play.data !== data || !play.show.sound || (song && play.song !== sound)) { URL.revokeObjectURL(url); return; }
+      sound.addEventListener('ended', over);
+      sound.src = url;
+      sound.volume = Math.min(1, Math.max(0, x.v)) * 0.6;
+      await sound.play();
+      if (song) toast(T('Çalıyor: {0}', s.id), false, { label: T('Sustur'), run: hushSong });
+    } catch (e) {
+      if (song && play.song !== sound) return;  // hushed while it was on its way
+      if (song) play.song = null;
+      toast(e.name === 'NotAllowedError' ? T('Tarayıcı ses çalmaya izin vermedi: {0}', s.id) : T('Bu ses dosyası çalınamadı: {0}', file), true);
+    }
+  }
   function setSound(on) {
     play.show.sound = on;
+    if (!on) hushSong();
     rememberPlace();
     if (!window.FocusSuper) return;
     if (!on) window.FocusSuper.hush(); else if (play.moment) window.FocusSuper.play(play.moment.k);
@@ -8010,7 +8044,7 @@
       act(T('Saldırı: {0}', game.plain(game.nameOfState(to))), g => { went = g.attackState(to, from ? [from] : undefined); });
       if (!went) toast(T('Saldırı başlatılamadı. Birliklerin örgütlenmesi düşük olabilir veya orada başka bir ülke savaşıyor.'), true);
     },
-    deal(v) { const [t, id] = v.split(':'), d = play.game.dealings(t).find(x => x.id === id); if (d) act(`${play.game.countryName(t)}: ${d.name}`, g => g.deal(t, id), id === 'guests' ? `${T('gönüllü')} ${t} ${play.game.guestRoom(t)}` : id === 'attache' ? `${T('ataşe')} ${t}` : undefined); },
+    deal(v) { const [, t, id] = /^(\w+):(.*)$/.exec(v), d = play.game.dealings(t).find(x => x.id === id); if (d) act(`${play.game.countryName(t)}: ${d.name}`, g => g.deal(t, id), id === 'guests' ? `${T('gönüllü')} ${t} ${play.game.guestRoom(t)}` : id === 'attache' ? `${T('ataşe')} ${t}` : id.startsWith('motion:') ? `${T('gönder')} ${id.slice(7)} ${t}` : undefined); },
     // The peace table: next to the map, where states can be picked too.
     table() {
       const { game } = play;
@@ -8247,6 +8281,7 @@
     pauseClock();
     play.under = '';
     closeMoments();
+    hushSong();
     clearPlan();
     play.seed = newSeed();
     play.game.reset({ start, seed: play.seed, assume });

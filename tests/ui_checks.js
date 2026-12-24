@@ -521,6 +521,30 @@ check('two countries are played in one game: invitation, answer and the windows 
   eq(await p.evaluate(() => [play.game.players(), seat()]), [['DMO'], 'DMO'], 'given back');
 });
 
+check('the mod adds to diplomacy and to the peace table, and its songs are heard', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.game.run('add_political_power = 200'); openPanel('nation:DMN'); });
+  const card = (name) => p.evaluate((name) => { const c = [...document.querySelectorAll('#drawer .play-card')].find(c => c.querySelector('b').textContent === name); return c ? [c.classList.contains('can'), [...c.querySelectorAll('.top small')].map(x => x.textContent)] : null; }, name);
+  const press = (id) => p.click(`#drawer [data-p="deal"][data-v="DMN:motion:${id}"]`);
+  eq(await card('Send Smoked Fish'), [true, ['A barrel from the harbour. It makes the next question easier.', '15 Political Power']]);
+  eq(await card('Open the Ferry'), [true, ['Asks for a ferry between the two shores.', '25 Political Power']], 'also when it will be refused');
+  await press('DMO_send_smoked_fish');
+  eq((await card('Send Smoked Fish'))[0], false, 'one barrel at a time');
+  // Two people play: the other one is asked.
+  await p.evaluate(() => play.game.setPlayer('DMN'));
+  await press('DMO_open_the_ferry');
+  eq(await p.evaluate(() => [play.game.pending.to, document.querySelectorAll('#play-event .hoi4-ev-opt-btn').length, document.getElementById('play-event').textContent.includes('twice a day')]), ['DMN', 2, true]);
+  await p.click('#play-event [data-p="answer"]');
+  eq([await game(p, g => g.test('DMN = { has_country_flag = DMO_ferry_runs }')), await card('Open the Ferry')], [true, null]);
+  eq(await p.evaluate(() => typedText().split('\n').filter(l => l.startsWith('send'))), ['send DMO_send_smoked_fish DMN', 'send DMO_open_the_ferry DMN']);
+  // A song goes on until it is hushed.
+  await p.evaluate(() => act('x', g => g.run('play_song = DMO_lake_song sound_effect = DMO_dice_cup')));
+  await p.waitForFunction(() => play.song && !play.song.paused && play.song.currentTime > 0);
+  eq(await p.evaluate(() => document.getElementById('toast').textContent.includes('DMO_lake_song')), true);
+  await p.click('#toast button');
+  eq(await p.evaluate(() => play.song), null);
+});
+
 check('a phone shows the government, the economy and the windows of the mod', async (p) => {
   await playMod(p);
   for (const name of ['gov', 'economy']) {

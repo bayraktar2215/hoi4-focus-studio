@@ -2745,5 +2745,19 @@
  "{0} bilgisayarda": "{0} is played by the computer",
  "{0} de sende": "You play {0} too",
  "{0} için": "For {0}",
- "Çok oyunculu modları tek başına denemek için: eventlerini, kararlarını ve pencerelerini sen yönetirsin.": "For trying mods made for several players alone: you answer its events, take its decisions and use its windows."
+ "Çok oyunculu modları tek başına denemek için: eventlerini, kararlarını ve pencerelerini sen yönetirsin.": "For trying mods made for several players alone: you answer its events, take its decisions and use its windows.",
+ "{0} komuta gücü": "{0} command power",
+ "gönder EYLEM TAG": "send ACTION TAG",
+ "modun kendi diplomasi eylemini o ülkeye gönderir": "sends the mod's own diplomatic action to that country",
+ "gönder": "send",
+ "Ses dosyası bulunamadı: {0}": "Sound file not found: {0}",
+ "Çalıyor: {0}": "Playing: {0}",
+ "Sustur": "Hush",
+ "Tarayıcı ses çalmaya izin vermedi: {0}": "The browser did not allow sound: {0}",
+ "Bu ses dosyası çalınamadı: {0}": "This sound file could not be played: {0}",
+ "{0} kabul etti: {1}": "{0} accepted: {1}",
+ "{0} reddetti: {1}": "{0} refused: {1}",
+ "Koşulu tutmuyor": "Its condition does not hold",
+ "diplomasi eylemi": "diplomatic action",
+ "{0} şu an bu ülkeye gönderilemiyor.": "{0} cannot be sent to this country right now."
 }

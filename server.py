@@ -1358,6 +1358,8 @@ def tree_weight(head: str, tag: str) -> float:
     return 0.0
 
 
+SOUND_TYPES = {".ogg": "audio/ogg", ".wav": "audio/wav", ".mp3": "audio/mpeg"}
+
 # Everything the bundle and the play data are read from.
 SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/english", "gfx/leaders", "gfx/flags",
                   "gfx/interface/goals", "history/countries", "history/states", "common/ideas", "common/characters",
@@ -1369,6 +1371,8 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
                   "common/operations", "common/operation_phases", "common/operation_tokens",
                   "common/equipment_groups", "common/game_rules", "common/scorers", "common/mtth", "common/autonomous_states", "common/continuous_focus", "common/collections", "common/script_constants",
+                  "common/unit_leader", "common/ai_strategy", "common/technology_sharing", "common/peace_conference", "common/scripted_diplomatic_actions",
+                  "music", "sound",
                   "descriptor.mod"]  # which stays the last one
 
 
@@ -1699,6 +1703,23 @@ def blocks_in(text: str, wrapper: str = "") -> list[tuple[str, str]]:
     if not wrapper:
         return top
     return [(k, b) for key, body in top if key == wrapper for k, _op, b, sub in iter_entries(body) if sub]
+
+
+def parse_sounds(text: str, rel: str) -> list[tuple[str, str, list[str], float]]:
+    """(kind, name, files or names of sounds, volume) of what an .asset file has to be heard. A file lies next to it."""
+    found = []
+    for kind, body in blocks_in(text):
+        if kind not in ("music", "sound", "soundeffect"):
+            continue
+        entries = list(iter_entries(body))
+        fields = {k: v.strip('"') for k, _op, v, sub in entries if not sub}
+        if kind == "soundeffect":
+            what = [v.strip('"') for k, _op, v, sub in entries if sub and k == "sounds" for k2, _op2, v, sub2 in iter_entries(v) if not sub2 and k2 == "sound"]
+        else:
+            what = [f"{rel.rsplit('/', 1)[0]}/{fields['file']}"] if fields.get("file") else []
+        if fields.get("name") and what:
+            found.append((kind, fields["name"], what, script_number(fields.get("volume", "1"), 1.0)))
+    return found
 
 
 def parse_ideas(text: str, _rel: str) -> dict[str, dict]:
@@ -2545,8 +2566,8 @@ def _play_library(ref: str, bundle: dict) -> dict:
                     theirs.append((rel, from_game(f"{kind} of {rel}", lambda rel=rel: parse(read_game_bytes(rel).decode("utf-8-sig", errors="replace"), rel))))
         return mine, theirs
 
-    def read(kind: str, folder: str, parse) -> list:
-        return [value for _rel, value in parse_files(ref, kind, files(folder), parse)]
+    def read(kind: str, folder: str, parse, ext: str = ".txt") -> list:
+        return [value for _rel, value in parse_files(ref, kind, files(folder, ext), parse)]
 
     def blocks(folder: str, wrapper: str = "", whose: bool = False) -> dict[str, str]:
         """whose: also note which of them are the mod's. What it has just as the game has it is not."""
@@ -2559,6 +2580,14 @@ def _play_library(ref: str, bundle: dict) -> dict:
 
     def joined(kind: str, folder: str, parse) -> list:
         return [item for part in read(kind, folder, parse) for item in part]
+
+    def sounds() -> dict[str, dict]:
+        """What scripts can let one hear: name -> its files, None for one that is not there, and how loud."""
+        there = {rel.lower(): rel for folder in ("music", "sound") for ext in SOUND_TYPES for rel, _v in files(folder, ext)}
+        parts = [x for folder in ("music", "sound") for part in read("sounds", folder, parse_sounds, ".asset") for x in part]
+        single = {name: there.get(what[0].lower()) for kind, name, what, _v in parts if kind == "sound"}
+        return {"songs": {name: {"files": [there.get(what[0].lower())], "v": v} for kind, name, what, v in parts if kind == "music"},
+                "effects": {name: {"files": [single.get(x) for x in what], "v": v} for kind, name, what, v in parts if kind == "soundeffect"}}
 
     # What the mod has just as the game has it is the game's: a decision as a whole, an on_action command by command.
     read_decisions = lambda text, rel: [] if "/categories/" in rel else parse_decisions(text, rel)
@@ -2641,12 +2670,16 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "orders": {rel.rsplit("/", 1)[1][:-4]: (rel, v) for rel, v in files("history/units")},
         "defines": {k: v for _rel, part in parse_files(ref, "defines", files("common/defines", ".lua"), parse_defines) for k, v in part.items()},
         "guis": blocks("common/scripted_guis", "scripted_gui", whose=True),
+        "sounds": sounds(),
         "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
         "palettes": joined("palettes", "common/continuous_focus", read_palettes),
         "scorers": blocks("common/scorers/country"),
         "sharing": {m[1]: body for body in joined("sharing", "common/technology_sharing", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "technology_sharing_group"])
                     if (m := re.search(r'\bid\s*=\s*"?([\w.\-]+)', body))},
         "strategies": blocks("common/ai_strategy", whose=True),
+        "peacePrices": blocks("common/peace_conference/cost_modifiers", "peace_action_modifiers", whose=True),
+        "peaceWishes": blocks("common/peace_conference/ai_peace", "peace_ai_desires", whose=True),
+        "motions": blocks("common/scripted_diplomatic_actions", "scripted_diplomatic_actions", whose=True),
         "chances": blocks("common/mtth"),
         "collections": blocks("common/collections"),
         "constants": {k: v for part in read("constants", "common/script_constants", parse_constants) for k, v in part.items()},
@@ -2660,6 +2693,8 @@ def _play_library(ref: str, bundle: dict) -> dict:
     }
 
 
+RULE_FILES = {"strategies": "common/ai_strategy", "peacePrices": "common/peace_conference/cost_modifiers", "peaceWishes": "common/peace_conference/ai_peace",
+              "motions": "common/scripted_diplomatic_actions"}
 # Windows that hang on the map or on a screen without an own place here have nothing to open them.
 OWN_WINDOWS = {"player_context", "decision_category", "national_focus_context", "selected_country_context", "selected_state_context", ""}
 IDEA_SLOTS = {"political_advisor", "theorist", "army_chief", "navy_chief", "air_chief", "high_command", "tank_manufacturer", "naval_manufacturer",
@@ -2836,6 +2871,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     windows = pick_windows(ref, bundle, guis)
     texts += [*(idea["body"] for idea in hired.values()), *guis.values(), *windows.values(), *(t.get("on_research_complete", "") for t in library["techs"].values())]
     texts += [s["do"] for s in library["states"] if "do" in s]
+    # Of these only what the mod adds: the game's own count with what is in the engine.
+    rules = {kind: {k: v for k, v in library[kind].items() if k in of_mod(folder)} for kind, folder in RULE_FILES.items()}
+    texts += [body for blocks in rules.values() for body in blocks.values()]
     institutions = pick_institutions(library, anyone)
     every = institutions
     if only:  # those of the mod; what they or a script name is added below
@@ -2924,6 +2962,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     names |= {*slots, *library["ideaTags"], *library["buildings"], *library["stateCats"], *library["occupation"], *hired} | {f"modifier_{w}".upper() for w in words if "_" in w}
     names |= {f"{start}{r}" for r in library["resources"] for start in ("", "state_resource_", "PRODUCTION_MATERIALS_")}
     names |= {name for blocks in institutions.values() for name in blocks}
+    names |= {f"{name.upper()}_{end}" for name in rules["motions"] for end in ("TITLE", "ACTION_DESC", "SEND_DESC", "REQUEST_DESC")}
     names |= {f"{name}_{token}" for name, body in institutions["orgs"].items() for token in re.findall(r"\btoken\s*=\s*([\w.\-]+)", body)}
     names |= {f"{tag}_{n}" for kind in ("orgs", "projects") for n in institutions[kind]}
     techs = library["techs"]
@@ -3007,7 +3046,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "armies": armies,
         "defines": library["defines"],
         "sharing": library["sharing"],
-        "strategies": {k: v for k, v in library["strategies"].items() if k in library["own"]["common/ai_strategy"]},  # the game's own count with what is in the engine
+        **rules,
         "gameRules": {k: v for k, v in library["gameRules"].items() if k in words},
         "constants": {k: v for k, v in library["constants"].items() if k in words or k.split(".")[0] in words},
         "autonomy": library["autonomy"],
@@ -3015,6 +3054,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "guis": guis,
         "windows": windows,
         "pictures": pick_pictures(ref, bundle, shown, starts) if named else {},
+        "sounds": {kind: {name: x for name, x in some.items() if name in words} for kind, some in library["sounds"].items()},
         "loc": loc,
         "sprites": sorted(pictures & sprites),
         "flags": sorted({rel.rsplit("/", 1)[1].rsplit(".", 1)[0]: rel for rel in flags}.values()),
@@ -3448,6 +3488,19 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
             pass
 
+    def send_sound(self, ref: str, rel: str) -> None:
+        """A song or a sound by its path, from the mod or else from the game."""
+        rel = asset_path(rel)
+        parts, kind = rel.split("/"), SOUND_TYPES.get(Path(rel).suffix.lower())
+        if parts[0].lower() not in ("music", "sound") or ".." in parts or not kind:
+            self.send_bytes(400, "text/plain", b"Bad path")
+            return
+        raw = read_ref_bytes(ref, rel) or read_game_bytes(rel)
+        if raw:
+            self.send_bytes(200, kind, raw, cache="private, max-age=3600")
+        else:
+            self.send_bytes(404, "text/plain", b"Not found")
+
     def send_texture(self, ref: str, rel: str) -> None:
         """A texture by its path, from the mod or else from the game. Nothing outside gfx/ is served."""
         rel = asset_path(rel)
@@ -3747,6 +3800,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_json(404, {"error": "No picture"})
                 return
             self.send_file(ready, "application/gzip", FOREVER if ready == picture_file(version) or ready == WORLD_ROOT / READY_MAP else "private, no-cache")
+            return
+
+        if path == "/api/sound":
+            self.send_sound(ref, qs.get("p", [""])[0])
             return
 
         if path == "/api/gfx":

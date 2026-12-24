@@ -1,0 +1,18 @@
+peace_action_modifiers = {
+	# Republics look after their neighbours cheaply, and pay dearly for land.
+	DMO_cheap_protection = {
+		category = ideology
+		peace_action_type = puppet
+		enable = { ROOT = { original_tag = DMO } }
+		cost_multiplier = 0.5
+	}
+	DMO_dear_land = {
+		category = ideology
+		peace_action_type = take_states
+		enable = {
+			ROOT = { original_tag = DMO }
+			ROOT.FROM.FROM = { original_tag = DMN }
+		}
+		cost_multiplier = 1.5
+	}
+}

@@ -1041,6 +1041,15 @@ TST_other = { }
                 self.assertEqual((mod / rel).read_text(encoding="utf-8").splitlines()[line - 1].strip(), code)
                 self.assertEqual(where["more"], 0)
                 self.assertTrue(any(p[0].endswith(".yml") for p in get("/api/where?ref=WORKTREE&word=DMO_state_industry")[1]["places"]))
+                # with a scope before it or behind it, and on a line that is longer than what is shown
+                extra = mod / "common" / "scripted_effects" / "zz_where.txt"
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                extra.write_text("zz = {\n\tset_variable = { global.zz_gold = 5 }\n\tvar:zz_gold.owner = { add_stability = 0.1 }\n\t" + "add_stability = 0.1 " * 40
+                                 + "zz_gold = 1\n\tzz_gold_rate = 1 zz_gold.7 = 1\n\t" + "x" * 60000 + "\n}\n", encoding="utf-8")
+                places = get("/api/where?ref=WORKTREE&word=zz_gold")[1]["places"]
+                self.assertEqual([p[1] for p in places], [2, 3, 4])
+                self.assertTrue(all("zz_gold" in p[2] for p in places))
+                extra.unlink()
                 for word in (".*", "", "a%20b", "nowhere_to_be_seen"):
                     self.assertEqual(get(f"/api/where?ref=WORKTREE&word={word}")[1], {"places": [], "more": 0}, word)
                 for path in ("/api/version", "/api/check", "/api/find", "/api/where"):

@@ -2700,5 +2700,12 @@
  "Takvim düğmesi hata ayıklayıcıyı da açar.": "The calendar button also opens the debugger.",
  "bir adın modunda geçtiği satırları bulur.": "finds the lines of your mod where a name stands.",
  "sayfasında bir değişkeni izler veya oyunun duracağı bir koşul koyarsın.": "lets you watch a variable or set a condition at which the game stops.",
- "çalışan her kodun hangi satırda neyi değiştirdiğini, hangi if dalının neden seçildiğini gösterir.": "shows what each line of every script changed and why an if branch was taken."
+ "çalışan her kodun hangi satırda neyi değiştirdiğini, hangi if dalının neden seçildiğini gösterir.": "shows what each line of every script changed and why an if branch was taken.",
+ "Başkent": "Capital",
+ "Bir şey değişti, ama burada adı yok": "Something changed that has no name here",
+ "açılan odak": "unlocked focus",
+ "görev": "mission",
+ "süresiz": "no time limit",
+ "{0}: süresiz": "{0}: no time limit",
+ "{0}: {1} gün kaldı": "{0}: {1} {1|day|days} left"
 }

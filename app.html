@@ -4511,7 +4511,7 @@
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
     const request = ++play.request, onwards = play.clock > 0 && play.sign === sign;  // only the files are new: time goes on
-    if (play.game) play.before = packGame(true);  // kept until the new game stands: the answer may fail or be overtaken
+    if (play.game) play.before = { ...packGame(true), trail: play.game.followed() };  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
     if (play.study && play.game) play.past.set(play.game.tag, play.study);
@@ -4593,7 +4593,10 @@
     }
     if (!watching() && Boolean(game.world.calm) !== play.calm) game.setCalm(play.calm);
     Object.assign(play, { did: (before && before.did) || [], as: '' });
+    game.follow(traced(), { hooks: play.debug.hooks });  // the kept game may look at another country
     setDebug();
+    // What was written down goes on, with its numbers: the kept moments of the timeline count by them.
+    if (before && before.trail) game.unfollow(before.trail.no, before.trail); else { play.unfolded.clear(); play.halted = null; }
     play.filmKept = (before && before.film) || null;  // until the map is read; the page may be left before
     play.terms = game.world.deal ? fairTerms() : {};
     play.told = game.log.length;
@@ -4662,7 +4665,7 @@
     if (!game || !to) return;
     pauseClock();
     closeFilm();
-    if (play.cut >= points.length) { mark(''); play.book = game.log.slice(); play.steps = game.trail.list.slice(); }
+    if (play.cut >= points.length) { mark(''); play.book = game.log.slice(); play.steps = game.followed(); }
     if (!play.book) play.book = game.log.slice();
     game.load(to.s);
     game.unfollow(to.no || 0, play.steps);
@@ -4842,8 +4845,7 @@
         toast(s.text, true);
         if (!game.world.ai) go = false;
       } else if (s.kind === 'halt') {
-        const known = game.trail.list[game.trail.list.length - 1];
-        play.halted = { id: s.id, day: game.world.day, a: s.a, b: s.b, no: known && known.day === game.world.day ? known.no : 0 };
+        play.halted = { id: s.id, day: game.world.day, a: s.a, b: s.b, no: s.no && game.trail.list.some(r => r.no === s.no) ? s.no : 0 };
         toast(T('Durak: {0}', s.id));
         if (!isSheet() && play.panel !== 'watch') openPanel('watch');
         go = false;
@@ -5746,7 +5748,7 @@
     },
 
     watch() {
-      const { game, debug } = play, list = game.watchList(), named = watchNames(), now = new Map(game.halt(debug.halts.filter(h => !h.off).map(h => h.v)).map(h => [h.v, h]));
+      const { game, debug } = play, list = game.watchList(), named = watchNames(), now = new Map(game.haltList().map(h => [h.v, h]));
       const KINDS = { when: T('Koşul sağlanınca'), value: T('Değişince'), event: T('Event çıkınca'), focus: T('Odak bitince'), decision: T('Karar alınınca') };
       const hit = play.halted && play.halted.day === game.world.day ? play.halted : null;
       const card = (w) => {
@@ -6891,8 +6893,12 @@
   const valueText = (v) => (v === true ? T('evet') : v === false ? T('hayır') : v === null || v === undefined ? '−' : typeof v === 'number' ? fine.format(v) : escapeHtml(String(v)));
   const PART_NAMES = { begin: T('başlarken'), bypass: T('atlanınca'), end: T('süresi dolunca'), cancel: T('iptal olunca'), fail: T('başarısız olunca') };
   const TRACE_ICONS = { focus: 'tree', event: 'news', option: 'news', decision: 'stamp', hook: 'clock', line: 'pulse', script: 'code' };
-  // What called something, in words: { kind, id, i, part }
+  // What called something, in words: { kind, id, i, part, t: the country, where it is another one }
   function causeText(x) {
+    const { game } = play;
+    return x.t && game.trail.who && x.t !== game.trail.who ? `${escapeHtml(game.countryName(x.t))}: ${ownCause(x)}` : ownCause(x);
+  }
+  function ownCause(x) {
     const { game } = play, id = String(x.id || ''), part = x.part ? ` (${PART_NAMES[x.part]})` : '';
     switch (x.kind) {
       case 'focus': return `${T('Odak')}: ${escapeHtml(game.plain(game.focusName(id)))}${part}`;
@@ -6901,7 +6907,7 @@
       case 'decision': return `${T('Karar')}: ${escapeHtml(game.decisionTitle(id))}${part}`;
       case 'hook': return `on_action: <span class="mono">${escapeHtml(id)}</span>`;
       case 'line': return `${T('Komut satırı')}: <span class="mono">${escapeHtml(id.length > 60 ? `${id.slice(0, 60)}…` : id)}</span>`;
-      case 'script': { const [kind, name] = id.split(/:(.*)/s); return name ? causeText({ kind, id: name }) : `<span class="mono">${escapeHtml(id)}</span>`; }
+      case 'script': { const [kind, name] = id.split(/:(.*)/s); return name ? ownCause({ kind, id: name }) : `<span class="mono">${escapeHtml(id)}</span>`; }
       default: return T('Oyunun kendisi');
     }
   }
@@ -6935,7 +6941,7 @@
     const brief = r.stayed ? STAYED[r.stayed] : first.length ? `${first.slice(0, 2).map(paint).join(' · ')}${first.length > 2 ? ' …' : ''}` : T('Bir şey değişmedi');
     return `<div class="play-card trace ${bad ? 'hot' : ''}" data-no="${r.no}"><button class="top" type="button" data-p="trace-open" data-v="${r.no}" aria-expanded="${open}">${ic(TRACE_ICONS[r.kind])}<span><b>${causeText(r)}</b>${open ? '' : `<small>${brief}</small>`}</span>${ic(open ? 'up' : 'down')}</button>
       ${open ? `${r.by ? `<div class="soft">${T('Çağıran: {0}', causeText(r.by))}${r.by.day < r.day ? ` · ${T('{0} gün önce', r.day - r.by.day)}` : ''}</div>` : ''}${r.stayed ? `<div class="bad">${STAYED[r.stayed]}</div>${r.why && r.why.length ? needsHtml(r.why) : ''}` : ''}<div class="tr-steps">${r.kids.map(k => stepHtml(k, r.t)).join('') || `<div class="soft">${T('Çalışacak kodu yok.')}</div>`}</div>${r.cut ? `<div class="soft">${T('Kayıt çok uzun, gerisi yazılmadı.')}</div>` : ''}
-      ${CFG.noMod || !['focus', 'event', 'option', 'decision', 'hook'].includes(r.kind) ? '' : `<div class="chip-wrap">${button('where', r.id, T('Nerede yazılı?'), { icon: 'search', cls: 'btn-xs' })}${r.kind === 'hook' ? '' : button('halt-add', r.id, T('Burada dur'), { icon: 'flag', cls: 'btn-xs' })}</div>`}` : ''}</div>`;
+      ${CFG.noMod || !['focus', 'event', 'option', 'decision', 'hook'].includes(r.kind) ? '' : `<div class="chip-wrap">${button('where', r.id.split('@')[0], T('Nerede yazılı?'), { icon: 'search', cls: 'btn-xs' })}${r.kind === 'hook' ? '' : button('halt-add', r.id, T('Burada dur'), { icon: 'flag', cls: 'btn-xs' })}</div>`}` : ''}</div>`;
   }
   // The course of a value, one line in the colour of the text: the numbers stand beside and below it.
   function sparkHtml(w) {
@@ -6949,8 +6955,8 @@
   // Names worth offering: the variables that the country has now, and a few figures.
   function watchNames() { const v = play.game.view(); return [...Object.keys(v.variables || {}).slice(0, 200), 'stability', 'war_support', 'political_power', 'manpower', 'num_of_factories', 'has_war = yes']; }
   const watchable = (word) => /^[A-Za-z_][\w.@^:?]*$/.test(word);
-  // The name stands alone there: DMO_gold is not marked in DMO_gold_rate.
-  const markWord = (text, word) => text.split(new RegExp(`((?<![\\w.])${word.replace(/[.-]/g, '\\$&')}(?![\\w.]))`)).map((x, i) => (i % 2 ? `<mark>${escapeHtml(x)}</mark>` : escapeHtml(x))).join('');
+  // The name stands alone there, as the server looks for it: DMO_gold is not marked in DMO_gold_rate, but in global.DMO_gold.
+  const markWord = (text, word) => text.split(new RegExp(/^\d|\./.test(word) ? `((?<![\\w.])${word.replace(/[.-]/g, '\\$&')}(?![\\w.]))` : `((?<!\\w)${word.replace(/[.-]/g, '\\$&')}(?!\\w|\\.\\d))`)).map((x, i) => (i % 2 ? `<mark>${escapeHtml(x)}</mark>` : escapeHtml(x))).join('');
   async function searchWhere(word) {
     const asked = play.where = { word };
     drawPanel(true);
@@ -7484,6 +7490,7 @@
     atlas.touched = 0;
     if (!play.chart.length) keepFigures();
     if (play.data.play.map && !atlas.open && state.tab === 'play') openMap();
+    game.follow(traced(), { hooks: play.debug.hooks });
   }
   // The world in figures, worked out once for each day.
   function worldNow() {
@@ -7529,7 +7536,7 @@
     if (!tag || !play.game) return;
     if (play.eye !== tag) {
       Object.assign(play, { eye: tag, nodes: nodesOf(tag), shown: [] });
-      play.game.follow(traced());
+      play.game.follow(traced(), { hooks: play.debug.hooks });
       if (/^focus:/.test(play.panel)) hidePanel();
       populateCountrySelect();
       renderTree();

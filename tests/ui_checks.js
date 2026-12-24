@@ -1703,6 +1703,35 @@ check('a watched variable shows its changes, a stop halts the time, and both are
   eq(await p.evaluate(() => { const d = keptDebug(); return [d.watch, d.halts]; }), [['DMO_treasury'], [{ v: 'DMO_treasury > 200', off: true }]]);
 });
 
+check('a halt fires while its page is open, and its trace is the one that did it', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS['halt-add']('zz_gold > 5'); openPanel('watch'); runLine('set_variable = { zz_gold = 9 }'); runLine('add_political_power = 1'); drawPanel(true); drawPanel(true); advance(play.game.world.day + 10, false); });
+  const [id, first] = await p.evaluate(() => [play.halted && play.halted.id, play.halted && play.halted.no === play.game.trail.list.find(r => r.id.includes('zz_gold')).no]);
+  eq([id, first], ['zz_gold > 5', true]);
+});
+
+check('a game that is made anew from changed files keeps its trace, and going back shows nothing of later days', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS['watch-add']('zz_gold'); for (let i = 1; i < 5; i++) { runLine(`set_variable = { zz_gold = ${i} }`); mark(`step ${i}`); advance(play.game.world.day + 2, false); } });
+  const before = await p.evaluate(() => play.game.trail.list.map(r => r.no));
+  await p.evaluate(() => { window.oldGame = play.game; play.mod = null; openPlay(); });
+  await p.waitForFunction(() => play.game && play.game !== window.oldGame && !play.loading && !play.waiting);
+  eq(await p.evaluate(() => [play.game.trail.list.map(r => r.no), play.game.watchList()[0].by.length]), [before, 4]);
+  await p.evaluate(() => { runLine('set_variable = { zz_gold = 9 }'); advance(play.game.world.day + 2, false); });
+  const seen = await p.evaluate(() => play.points.map((_, i) => { goTo(i); const { day } = play.game.world, [w] = play.game.watchList(), last = w.by[w.by.length - 1]; return [play.game.trail.list.every(r => r.day <= day), w.by.every(x => x.day <= day), (last ? last.b : 0) === w.now]; }).flat().every(Boolean));
+  eq(seen, true);
+});
+
+check('who only watches follows the country that is looked at, with what was asked for', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.debug.hooks = true; setDebug(true); choosePlay('watch', play.tag); switchTab('play'); });
+  await p.waitForFunction(() => play.game && watching() && !play.loading && !play.waiting);
+  const now = () => p.evaluate(() => [play.eye !== '', play.game.trail.who === play.eye, play.game.trail.hooks]);
+  eq(await now(), [true, true, true]);
+  await p.evaluate(() => lookAt(play.game.worldView().countries.find(c => c.tag !== play.eye).tag));
+  eq(await now(), [true, true, true]);
+});
+
 check('a phone fits the pages of the debugger, and a name leads to its lines in the mod', async (p) => {
   await playMod(p);
   await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_state_industry'); PLAY_ACTIONS['watch-add']('DMO_treasury'); PLAY_ACTIONS['halt-add']('stability'); advance(play.game.world.day + 40, false); });

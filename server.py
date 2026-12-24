@@ -2159,7 +2159,7 @@ def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, l
     return found
 
 
-_NESTED_RE = re.compile(r'"[^"\n]*"|([\w.:@^?\-]+)\s*[=<>]+\s*\{|[{}]')
+_NESTED_RE = re.compile(r'"[^"\n]*"|(?<![\w.:@^?\-])([\w.:@^?\-]+)\s*[=<>]+\s*\{|[{}]')
 _OWN_ID_RE = re.compile(r"\s*(?:[\w.]+\s*=\s*[^\s{}]+\s+){0,6}?id\s*=\s*([\w.\-]+)")
 _NAMED_BLOCKS = {"focus", "shared_focus", "joint_focus", "country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event", "focus_tree"}
 MOST_PLACES = 300
@@ -2168,7 +2168,9 @@ MOST_PLACES = 300
 def where_used(ref: str, files: dict[str, str], word: str) -> dict:
     """Every place where a name stands: {places: [[file, line, the line itself, [the blocks around it]]], more}. A block
     with an id, such as a focus or an event, goes by it: "focus DMO_a"."""
-    pattern = re.compile(r"(?<![\w.])" + re.escape(word) + r"(?![\w.])")
+    # A name may have a scope before it and a scope word after it: global.DMO_gold, var:DMO_state.owner. Numbers and names
+    # with a dot may not: DMO_events.1.t is a text and not the event. And DMO_events is no hit in DMO_events.1.
+    pattern = re.compile(r"(?<![\w.])" + re.escape(word) + r"(?![\w.])" if word[0].isdigit() or "." in word else r"(?<!\w)" + re.escape(word) + r"(?!\w|\.\d)")
     texts = sorted((rel, v) for rel, v in files.items() if rel.endswith((".txt", ".yml", ".gui", ".gfx")))
     places, more, raw_word = [], 0, word.encode()
     for at in range(0, len(texts), 200):
@@ -2205,7 +2207,11 @@ def where_used(ref: str, files: dict[str, str], word: str) -> dict:
                 line += code.count("\n", seen, hit)
                 seen = hit
                 start, end = code.rfind("\n", 0, hit) + 1, code.find("\n", hit)
-                places.append([rel, line, code[start : end if end >= 0 else None].strip()[:200], blocks])
+                if hit - start > 140:  # of a long line the part around the name
+                    start = hit - 60
+                    places.append([rel, line, "…" + code[start : end if end >= 0 else None].strip()[:200], blocks])
+                else:
+                    places.append([rel, line, code[start : end if end >= 0 else None].strip()[:200], blocks])
     return {"places": places, "more": more}
 
 

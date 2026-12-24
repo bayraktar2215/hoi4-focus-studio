@@ -1678,6 +1678,11 @@ check('the trace shows what a focus did, who called an event, and goes back with
   eq(await p.evaluate((n) => play.game.trail.list.length < n, all), true);
   await p.evaluate(() => goTo(play.points.length - 1));
   eq(await p.evaluate(() => play.game.trail.list.length), all);
+  // a kept game that is opened again, and goes back to its start: nothing of a later day stays
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_state_industry'); goTo(0); });
+  eq(await p.evaluate(() => play.game.trail.list.filter(r => r.day > play.game.world.day || r.kind === 'focus').length), 0);
 });
 
 check('a watched variable shows its changes, a stop halts the time, and both are kept', async (p) => {

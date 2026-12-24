@@ -93,6 +93,11 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 - **Araçlar**: koşullara bakma, bedelsiz yap, hemen araştır, hemen inşa et gibi kolaylıklar.
 
 - **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler, olmayan komut ve değiştirici adları, yanlış kapsamda kullanılan komutlar (eyalet komutunu ülkede çalıştırmak gibi), koşul yerine yazılmış komutlar, tek taraflı `mutually_exclusive`, kimsenin çağırmadığı eventler, hiçbir ağacın almadığı ortak odaklar. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
+- **Hata ayıklayıcı** (takvim düğmesi):
+  - **İz**: çalışan her kodu satır satır yazar: hangi satır neyi değiştirdi, hangi `if` dalı neden seçildi, `random_list` neyi çekti, event'i kim çağırdı, çağrılan bir event neden çıkmadı. **Sorunlular** yalnızca işlemeyenleri gösterir.
+  - **İzlenenler**: bir değişken, değer veya koşul yaz (`benim_param`, `stability`, `has_war = yes`). Ne zaman, hangi satırla değiştiğini görürsün.
+  - **Duraklar**: `benim_param > 100` gibi bir koşul sağlanınca veya yazdığın event, odak ya da karar çalışınca oyun durur.
+  - **Nerede**: bir adın modunda geçtiği bütün satırları dosyası ve bloğuyla listeler.
 - **Ne kadarı hesaplanıyor**: Rapor'daki gösterge modunun kullandığı komut, koşul, değiştirici ve `on_action`ların ne kadarının hesaplandığını, ne kadarının yaklaşık olduğunu söyler. Hesaplanmayanları dosya ve satırıyla listeler; oyunda denemen gerekenler bunlardır.
 - **Kurumlar** (`K`): modundaki askeri sanayi kuruluşlarını, özel projeleri, istihbarat teşkilatını ve ittifak hedeflerini çalıştırır. Kuruluşların özellik ağacını ve politikalarını, projelerin deneme ödüllerini, teşkilatın geliştirmelerini ve ittifak şablonlarını ekrandan seçersin. Her birinin yanında, koşula bakmadan denemek için ayrı bir düğme vardır.
 - **Ajanlar ve operasyonlar** (`K` > İstihbarat): teşkilat kurulunca ajanlar gelir. Onlara ülke ve görev verirsin; ağ kurar, propaganda yapar, karşı istihbarat yürütürler. Modundaki operasyonlar ağ, ajan, teçhizat ve koşul ister, bitince sızıntı ve sonuç getirir. **Denemek için başlat** hepsini atlar.

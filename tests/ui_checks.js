@@ -1524,6 +1524,32 @@ check('a country without a tree in the mod is played without one, until the read
   eq(await p.evaluate(() => [play.game.focuses.length > 10, $('empty-state').style.display]), [true, 'none']);
 });
 
+check('the switch for more than the mod goes with its game, and closed files with their mod', async (p) => {
+  await playMod(p);
+  const how = () => p.evaluate(() => [play.tag, play.src, play.calm, play.extra]);
+  const settled = () => p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  await p.evaluate(() => setExtra(true));
+  await settled();
+  await p.click('#play-mode-live');
+  await settled();
+  eq(await how(), ['DMO', 'mod', false, true]);
+  // Another country begins without it; the first one still has it when it comes back.
+  await p.evaluate(() => { choosePlay(sourceFor('DMN'), 'DMN'); switchTab('play'); });
+  await settled();
+  eq((await how()).slice(2), [true, false]);
+  await p.evaluate(() => { choosePlay('mod', 'DMO'); switchTab('play'); });
+  await settled();
+  eq(await how(), ['DMO', 'mod', false, true]);
+  // The ready-made tree of the same country is part of what was switched on.
+  await p.click('#play-src-world');
+  await settled();
+  eq([(await how()).slice(1, 4), await p.evaluate(() => play.nodes.length > 0)], [['world', true, true], true]);
+  await p.evaluate(() => { closeFiles(['events/DMO_events.txt'], true); });
+  await settled();
+  eq(await p.evaluate(() => [Object.keys(localStorage).filter(k => k.endsWith('closed-files')).length, CLOSED_FILES.includes(CFG.modKey), /[/\\\\]/.test(CFG.modKey)]), [1, true, false]);
+  await p.evaluate(() => { closeFiles(['events/DMO_events.txt'], false); });
+});
+
 check('a phone fits every page of the laboratory', async (p) => {
   await playMod(p);
   for (const page of ['slots', 'tests', 'tools']) {

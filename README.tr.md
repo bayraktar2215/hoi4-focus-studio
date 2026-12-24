@@ -43,9 +43,9 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 
 Her iki dünyada da yalnızca modunda yazanlar oynanır: oyunun kendi eventleri, kararları, odakları, danışmanları ve tarihî gidişat katılmaz. Oyundan yalnızca kurallar gelir: eyaletler, yasalar, teknolojiler, teçhizat.
 
-- Modun oyunun bir eventini çağırırsa event çıkmaz; adı günlüğe ve **Rapor**'a yazılır.
+- Modun oyunun bir eventini veya kararını çağırırsa o çalışmaz; adı günlüğe ve **Rapor**'a yazılır.
 - Oyun kuruluysa, moduna oyundan değişmeden kopyalanmış event, karar ve `on_actions` parçaları da ayıklanır. Kurulu değilse **Rapor > Event dosyaları** listesinden kopya dosyaları kendin kapatabilirsin.
-- Hepsini istersen **Yeni Oyun** veya **Rapor** ekranında **Modun dışındakiler de** seçeneğini aç.
+- Hepsini istersen **Rapor** ekranında **Modun dışındakiler de** seçeneğini aç. Oyun kurulu değilse aynı seçenek **Yeni Oyun** ekranında da vardır.
 
 - Odağa çift tıklayınca başlar. **Buraya kadar oyna** dersen oraya giden yolu kendisi izler.
 - Eventler oyundakine benzer bir pencerede açılır; tıklayarak veya `1`…`9` ile cevapla. `Boşluk` zamanı başlatıp durdurur, `→` sıradaki olaya atlar, `←` son hamlenden önceye döner.

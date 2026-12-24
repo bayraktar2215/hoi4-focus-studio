@@ -43,9 +43,9 @@ Two buttons at the top decide how the world behaves:
 
 In both worlds only what is written in your mod plays: the game's own events, decisions, focuses, advisors and the course of history stay out. Only the rules come from the game: states, laws, technologies, equipment.
 
-- If your mod calls an event of the game, the event does not appear; its name goes into the log and the **Report**.
+- If your mod calls an event or a decision of the game, it does not happen; its name goes into the log and the **Report**.
 - If the game is installed, events, decisions and `on_actions` parts that were copied into your mod unchanged are left out too. If it is not, you can switch such files off yourself under **Report > Event files**.
-- If you want all of it, turn on **Include content from outside the mod** on the **New Game** or **Report** screen.
+- If you want all of it, turn on **Include content from outside the mod** in the **Report**. Without the game installed, **New Game** has the same switch.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.

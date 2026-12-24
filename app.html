@@ -4345,7 +4345,8 @@
   };
 
   // Event files of the mod that the player has switched off: whole files of the game are often brought along unchanged.
-  const CLOSED_FILES = `${STORAGE_KEY}:closed-files`;
+  const OF_THIS_MOD = `${STORAGE_KEY}:${CFG.modKey || 'mod'}`;  // several mods may be opened at the same address, one after the other
+  const CLOSED_FILES = `${OF_THIS_MOD}:closed-files`;
   let closed = null;
   const closedFiles = () => { if (!closed) { try { closed = new Set(JSON.parse(localStorage.getItem(CLOSED_FILES)) || []); } catch (_) { closed = new Set(); } } return closed; };
   function closeFiles(list, shut) {
@@ -4364,12 +4365,12 @@
 
   function choosePlay(src, tag, anew = false) {
     if (play.src === src && play.tag === tag && !anew) return;
-    Object.assign(play, { calm: true, extra: false });
     play.under = '';
     closeMoments();
     pauseClock();
-    saveGame();
+    saveGame();  // as it was played, before the world is chosen anew
     stopStudy();
+    Object.assign(play, { calm: true, extra: play.extra && play.tag === tag && !anew });  // the same country from another source keeps the switch
     if (src === 'watch') { play.eye = isTag(play.tag) && play.tag !== OBSERVER ? play.tag : ''; Object.assign(atlas, { mode: 'owner', chosen: false }); }
     Object.assign(play, { trees: [], full: src === 'watch', wasFull: false, mine: true, chart: [], sight: null, camOn: null, src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
     play.plan.clear();
@@ -4482,7 +4483,6 @@
     press($('play-src-watch'), watching());
     if (watching()) document.body.dataset.watch = ''; else delete document.body.dataset.watch;
     const here = watching() ? play.eye : play.tag;
-    $('play-src-world').hidden = !CFG.readyWorld || !(CFG.noMod || play.extra || play.src === 'world');
     $('play-src-watch').hidden = false;
     $('play-src-world').disabled = !isTag(here);
     $('play-src-draft').disabled = !isPlayable(state.drafts[here]);
@@ -4495,6 +4495,7 @@
     if (play.calm) play.full = false;
     press($('play-mode-calm'), play.calm);
     press($('play-mode-live'), !play.calm);
+    $('play-src-world').hidden = !CFG.readyWorld || !(CFG.noMod || play.extra || play.src === 'world');
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
     const request = ++play.request, onwards = play.clock > 0 && play.sign === sign;  // only the files are new: time goes on
@@ -7083,11 +7084,11 @@
   function bordersHtml() {
     if (CFG.noMod || !play.data) return '';
     const { left } = play.data.play, { skipped } = play.game, files = [...play.eventFiles].sort(([a], [b]) => a.localeCompare(b)), shut = closedFiles(), some = 40;
-    const called = left ? [...left.events].filter(id => !shut.size || !play.off.has(id)).sort((a, b) => (skipped.get(b) || 0) - (skipped.get(a) || 0) || a.localeCompare(b)) : [];
+    const called = left ? [...left.events, ...(left.decisions || [])].filter(id => !shut.size || !play.off.has(id)).sort((a, b) => (skipped.get(b) || 0) - (skipped.get(a) || 0) || a.localeCompare(b)) : [];
     return block(T('Oyunda ne var?'), `<label class="switch"><input type="checkbox" data-p="extra" ${play.extra ? 'checked' : ''} />${T('Modun dışındakiler de')}</label>
       <p class="muted" style="margin:5px 0 8px;">${play.extra ? T('Oyunun ve hazır dünyanın kendi eventleri, kararları, odakları ve danışmanları da oyunda.') : T('Yalnızca modunda yazanlar oyunda. Oyundan gelen tek şey kurallar: eyaletler, yasalar, teknolojiler, teçhizat.')}</p>
       ${left && left.copies ? `<p class="muted" style="margin:0 0 8px;">${T('Modunda duran {0} event oyundakinin aynısı, bu yüzden katılmadı.', number.format(left.copies))}</p>` : ''}
-      <div class="col">${called.length ? section('play-outside', 'news', T('Modunun çağırdığı, ama modunda olmayan eventler'), String(called.length), false, `<div class="col" style="gap:4px;">${called.slice(0, some).map(id => `<div><b class="mono" style="font-size:12px;">${escapeHtml(id)}</b>${skipped.get(id) ? ` <span class="muted">${T('{0} kez atlandı', skipped.get(id))}</span>` : ''}</div>`).join('')}${called.length > some ? `<span class="muted">${T('ve {0} tane daha', called.length - some)}</span>` : ''}</div>`) : ''}
+      <div class="col">${called.length ? section('play-outside', 'news', T('Modunun çağırdığı, ama modunda olmayan event ve kararlar'), String(called.length), false, `<div class="col" style="gap:4px;">${called.slice(0, some).map(id => `<div><b class="mono" style="font-size:12px;">${escapeHtml(id)}</b>${skipped.get(id) ? ` <span class="muted">${T('{0} kez atlandı', skipped.get(id))}</span>` : ''}</div>`).join('')}${called.length > some ? `<span class="muted">${T('ve {0} tane daha', called.length - some)}</span>` : ''}</div>`) : ''}
       ${files.length ? section('play-files', 'folder', T('Event dosyaları'), shut.size ? T('{0} kapalı', files.filter(([f]) => shut.has(f)).length) : String(files.length), false, `<p class="muted" style="margin:0 0 7px;">${T('Moduna oyundan kopyalanmış bir dosya varsa kapat: içindeki eventler çıkmaz.')}</p><div class="col" style="gap:4px;">${files.map(([f, n]) => `<label class="switch" style="justify-content:flex-start;"><input type="checkbox" data-p="event-file" data-v="${escapeHtml(f)}" ${shut.has(f) ? '' : 'checked'} /><span class="mono" style="font-size:12px;overflow-wrap:anywhere;">${escapeHtml(f.replace(/^events\//, ''))}</span> <span class="muted">${number.format(n)}</span></label>`).join('')}</div>`) : ''}</div>`);
   }
 
@@ -7168,7 +7169,7 @@
 
   /* What came out differently than in an earlier trial: before and after a change to the mod, or along two paths. Every
      trial plays the same games, day by day with the same luck, so that a difference comes from the change alone. */
-  const keptKey = (tag) => `${STORAGE_KEY}:study:${tag}`;
+  const keptKey = (tag) => `${OF_THIS_MOD}:study:${tag}`;
   const keptStudies = new Map();
   function keptStudy(tag) {
     if (!keptStudies.has(tag)) { let x = null; try { x = JSON.parse(localStorage.getItem(keptKey(tag))); } catch (_) { /* none */ } keptStudies.set(tag, x && x.sums && Array.isArray(x.focuses) ? x : null); }

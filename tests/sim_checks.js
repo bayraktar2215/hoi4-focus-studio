@@ -148,6 +148,33 @@ check('events: delay, immediate, options with a condition, and what they do', ()
   eq(g.problems.size, 1, 'a missing event is reported');
 });
 
+check('what comes from outside the mod keeps its share of the luck, waits without a mistake, and leaves the quiet world quiet', () => {
+  const often = (outside) => {
+    const g = start([], { events: [event('mm.1', { options: [{ label: 'a', effect: 'add_to_variable = { n = 1 }' }] })], play: { extra: false, left: { events: outside }, onActions: [['on_daily', 'random_events = { 90 = g.1 10 = mm.1 }']] }, options: { calm: true, ai: true } });
+    for (let i = 0; i < 400; i++) { g.day(); while (g.pending) g.answer(0); }
+    return [g.view().variables.n || 0, g.skipped.get('g.1') || 0, g.problems.size];
+  };
+  const [mine, passed, wrong] = often(['g.1']);
+  eq([mine > 15 && mine < 70, passed > 300, wrong], [true, true, 0]);
+  eq(often([])[0], 400, 'an event that is nowhere takes no share');
+  // A decision of the game, and an event of the game that was on its way when only the mod was left.
+  const g = start([], { play: { extra: false, left: { events: [], decisions: ['gd'] } } });
+  g.run('activate_decision = gd');
+  eq([g.skipped.get('gd'), g.problems.size], [1, 0]);
+  const before = start([], { events: [event('g.2')], play: { extra: true } });
+  before.run('country_event = { id = g.2 days = 5 }');
+  const after = start([], { play: { extra: false, left: { events: [] } } });
+  after.load(before.save());
+  after.play(8);
+  eq([after.skipped.get('g.2'), after.problems.size], [1, 0]);
+  // Great moments: only the mod's own open a window in the quiet world, unless more than the mod is in play.
+  for (const [extra, shown] of [[false, 0], [true, 1], [undefined, 1]]) {
+    const w = start([], { play: { extra }, options: { calm: true } });
+    w.run('BBB = { declare_war_on = { target = AAA type = annex_everything } }');
+    eq(w.log.filter(x => x.s).length > 0 ? 1 : 0, shown, String(extra));
+  }
+});
+
 check('a condition that is computed does not count among those that the player answers', () => {
   const g = start([]);
   eq(['has_attache_from', 'num_volunteers', 'is_fully_decrypted', 'network_strength', 'has_naval_control', 'no_such_word'].map(k => g.grade('trigger', k)), ['full', 'full', 'full', 'full', 'asked', 'unknown']);

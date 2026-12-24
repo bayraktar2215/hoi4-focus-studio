@@ -3343,9 +3343,9 @@
     let shownOn = -1;
     const shown = new Set();  // super events of the day: one that goes to every country is shown once
     // Events that the mod calls, but that are not its own or were switched off: they are named once, and do not happen.
-    const outside = new Set((play.left || NOTHING).events), passed = new Map();
-    function passOver(id) {
-      if (!passed.has(id) && W.running) note('skip', T('Modunun dışında kalan event atlandı: {0}', id));
+    const outside = new Set([...(play.left || NOTHING).events || NONE, ...(play.left || NOTHING).decisions || NONE]), passed = new Map();
+    function passOver(id, decision = false) {
+      if (!passed.has(id) && W.running) note('skip', decision ? T('Modunun dışında kalan karar atlandı: {0}', id) : T('Modunun dışında kalan event atlandı: {0}', id));
       passed.set(id, (passed.get(id) || 0) + 1);
     }
     function fire(job) {
@@ -3715,7 +3715,7 @@
     const affordable = (d, c) => (d.pays ? d.pays(c) !== false : country(c.s).pp >= (valueOf(d.cost, c) || 0));
     function takeDecision(id, free = false, t = tag) {
       const d = decisionOf(id);
-      if (!d) { if (free) problem(T('Karar bulunamadı: {0}', id)); return false; }
+      if (!d) { if (free) { if (outside.has(id)) passOver(id, true); else problem(T('Karar bulunamadı: {0}', id)); } return false; }
       const c = at(d, t), m = ownMind(t);
       if (!free) {
         const s = decisionState(d, t);
@@ -6919,7 +6919,7 @@
     function tell(s) {
       if (!W.running || W.quiet) return;
       const [title, says] = SAID[s.k](s, s.a ? countryName(s.a) : '', s.b ? countryName(s.b) : '', s.id ? plain(stateName(s.id)) : '');
-      if (W.calm && s.k !== 'mod') { note('war', title); return; }  // only the mod speaks up in the quiet world
+      if (W.calm && play.extra === false && s.k !== 'mod') { note('war', title); return; }  // only the mod speaks up in the quiet world
       const x = { k: s.k, title, text: says, ...(s.a ? { a: s.a } : {}), ...(s.b ? { b: s.b } : {}), ...(s.id ? { id: s.id } : {}), ...(s.n ? { n: s.n } : {}), ...(s.g ? { g: s.g } : {}), ...(s.pic ? { pic: s.pic } : {}) };
       note('super', title, { s: x });
       stops.push({ kind: 'super', day: W.day, ...x });
@@ -7495,7 +7495,9 @@
       for (const body of list) for (const e of parse(body)) {
         if (e.k === 'effect') effects(e.v)(x);
         else if (e.k === 'random_events' && isList(e.v)) {
-          const items = e.v.filter(y => y.k && !isList(y.v)), i = pick(items.map(y => (y.v === '0' ? Number(y.k) : (eventOf(y.v) && eventOf(y.v).when(x) !== false ? Number(y.k) : 0))));
+          // One from outside the mod keeps its share, so that the others come as often as they should.
+          const open = (id) => { const d = eventOf(id); return d ? d.when(x) !== false : outside.has(id); };
+          const items = e.v.filter(y => y.k && !isList(y.v)), i = pick(items.map(y => (y.v === '0' || open(y.v) ? Number(y.k) : 0)));
           if (i >= 0 && items[i].v !== '0') fire({ id: items[i].v, to, from, ...(more ? { more } : {}) });
         }
       }
@@ -7831,6 +7833,7 @@
         }
       }
       W.ask = W.ask.filter(job => events.has(job.id));
+      if (play.extra === false) for (const job of W.q) if (!events.has(job.id)) outside.add(job.id);  // it was known when it was put there, with more than the mod in play
       if (W.past === undefined || W.past > readDeeds().length) Object.assign(W, { past: deedsBefore(W.day), late: [] });
       W.late = W.late.filter(i => i < deeds.length);
       owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];

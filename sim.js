@@ -713,7 +713,7 @@
             const [name, form = ''] = code.slice(1).split('|'), ask = /^(.+)\.(Get\w+)$/.exec(name);
             const n = valueOf(asReader(ask ? ask[1] : name), at);
             if (!ask) return n === null || n === undefined ? '?' : typeof n === 'number' ? figure(n, form) : text(n) || n;
-            return /^GetToken/.test(ask[2]) ? text(n) || String(n) : named(ask[2], n, m, at, level);
+            return /^GetToken/.test(ask[2]) ? text(n) || String(n) : n || ask[2] in (play.scriptedTexts || NOTHING) ? named(ask[2], n, m, at, level) : '?';  // nothing is kept there yet
           }
           const parts = code.split('.'), what = parts.pop();
           let s = at.s;
@@ -732,6 +732,7 @@
           const own = landlord({ s });
           if (/^GetName/.test(what)) return scopeName(s);
           if (what === 'GetTag') return own || m;
+          if (/^Get(?:Next)?Flag$/.test(what)) return own ? `@${own}` : m;
           if (/^GetAdjective/.test(what)) return text(`${own}_ADJ`) || countryName(own);
           if (/^GetLeader/.test(what)) return (leaderOf(own) || {}).name || T('Lider');
           if (/^GetRulingParty|^GetRulingIdeology/.test(what)) return ideologyName(country(own).gov);
@@ -749,7 +750,7 @@
       const s = `${n > 0 && /[+=-]/.test(form) ? '+' : ''}${digits ? v.toFixed(Number(digits[0])) : Math.round(v * 100) / 100}${end}`;
       return colour ? `\u00a7${colour}${s}\u00a7!` : s;
     }
-    const plain = (s) => String(s || '').replace(/§./g, '');
+    const plain = (s) => String(s || '').replace(/§./g, '').replace(/@[A-Z][A-Z0-9]{2}\b ?/g, '');  // without colours and flags
 
     /* ----- scopes, numbers and variables */
 
@@ -963,6 +964,8 @@
     // The other side of a civil war.
     const rivalOf = (t) => { const c = peek(t); if (!c) return ''; if (c.was) return atWar(t, c.was) ? c.was : ''; return c.wars.find(x => (peek(x) || {}).was === t) || ''; };
     const variableTest = (v) => {
+      // The other side may be a scope as well: { global.host = THIS }.
+      const check = (op, read, v) => { const f = COMPARE[op] || COMPARE['='], n = scoped(v); return (c) => { const a = read(c), b = valueOf(n, c); return a === null || a === undefined || b === null || b === undefined ? null : f(a, b); }; };
       const name = get(v, 'var');
       if (name !== undefined) {
         const e = find(v, 'value') || { v: '0', op: '=' };
@@ -1082,7 +1085,7 @@
       },
       tag: v => { const t = toTag(v); return c => landlord(c) === t(c); },
       original_tag: v => { const t = toTag(v); return c => { const x = landlord(c), y = t(c); return x === y || (peek(x) || {}).was === y; }; },
-      is_ai: v => yesNo(v, c => landlord(c) !== tag || Boolean(W.ai)),
+      is_ai: v => yesNo(v, c => !byHand(landlord(c))),
       date: (v, op) => { const d = dayOf(v), f = COMPARE[op]; return () => f(W.day, d); },
       has_start_date: (v, op) => { const d = dayOf(v), f = COMPARE[op]; return () => f(W.start, d); },
       threat: (v, op) => check(op, () => W.threat / 100, v),
@@ -2553,7 +2556,7 @@
       return known;
     }
     // Not compared: what every command moves, and what is compared in another way.
-    const UNSAID = new Set('v tag day start hour gv seed c s fired as dlc hist hist2 ai due idle last live calm hand dice asked logged past late running quiet mile woke easy'.split(' '));
+    const UNSAID = new Set('v tag day start hour gv seed c s fired as dlc hist hist2 ai due idle last live calm hand dice asked logged past late running quiet mile woke easy men'.split(' '));
     const same = (a, b) => Object.is(a, b) || (isList(a) && isList(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
     function lookNear(e, c) {
       const [named2, spelled2] = spelledIn(e), ts = new Set([landlord(c), trail.who, ...named2]), near = page.near || { c: {}, rest: {}, gv: null };
@@ -3664,6 +3667,9 @@
       };
     }
     // Targets that were saved go along to the events that are sent from there, and to nobody else.
+    // Countries that somebody plays: the one of the game, and others for what needs several players. The computer runs these
+    // on, but their windows, decisions and events wait for a person.
+    const byHand = (t) => !W.ai && (t === tag || Boolean(W.men && W.men.includes(t)));
     const eventContext = (job) => { const c = new Ctx(job.to, job.to, job.from, null, job.more); if (job.tg) c.tg = { ...job.tg }; return c; };
     let shownOn = -1;
     const shown = new Set();  // super events of the day: one that goes to every country is shown once
@@ -3689,7 +3695,7 @@
         const all = e.major && e.type === 'news_event' && (to === tag || !e.seenBy || e.seenBy(new Ctx(tag, tag, to)) !== false);
         if (to === tag && e.major && !e.toSender) return;
         if (e.super && (watched || (W.ai && (all || to === tag))) && firstToday(id)) tell({ k: 'mod', a: to, title: titleOf(e, c), text: plain(fill(variant(e.descs, e.desc, c), c)), pic: e.picture });
-        if (to === tag || all) {
+        if (to === tag || all || byHand(to)) {
           if (watched) { const i = answer(e, c); if (!e.super) note('news', titleOf(e, c), { t: to }); if (i >= 0) optionOf(e, i, c, to, job); }
           else if (W.ai) choose(job, -1, c);
           else { const asked = { id, to, from: job.from, ...(job.more ? { more: job.more } : {}), ...(c.tg ? { tg: c.tg } : {}) }; W.ask.push(asked); if (trail !== null) setCause(asked, causeOf(job)); stops.push({ kind: 'event', id }); }
@@ -3716,7 +3722,7 @@
       const e = eventOf(job.id), c = eventContext(job);
       return {
         id: job.id, type: e.type, title: fill(variant(e.titles, e.title, c), c) || job.id, desc: fill(variant(e.descs, e.desc, c), c), picture: e.picture,
-        from: job.from !== job.to ? scopeName(job.from) : '',
+        from: job.from !== job.to ? scopeName(job.from) : '', to: job.to !== tag && byHand(job.to) ? job.to : '',
         options: e.options.map((o, i) => ({ i, label: fill(variant(o.names, o.label, c), c) || T('Tamam'), open: o.when(c) !== false, unsure: o.when(c) === null, lines: describe(o.ast, c) })).filter(o => o.open),
       };
     }
@@ -4106,6 +4112,7 @@
     }
     // The computer takes the decision that it likes best.
     function decide(t) {
+      if (t !== tag && byHand(t)) return;
       const { dec } = mindOf(t), { pp } = country(t);
       let best = null, top = 0;
       for (const d of usableDecisions(t)) {
@@ -7796,7 +7803,7 @@
         kind, name, x: measure(field(at, 'x')), y: measure(field(at, 'y')), w: measure(field(size, 'width', 'x') ?? field(ast, 'maxwidth'), true), h: measure(field(size, 'height', 'y') ?? field(ast, 'maxheight'), true),
         at: String(field(ast, 'orientation') || 'upper_left').toLowerCase(), origo: String(field(ast, 'origo') || 'upper_left').toLowerCase(), middle: field(ast, 'centerposition') === 'yes', scale: Number(field(ast, 'scale')) || 1,
         sprite: field(ast, 'spritetype', 'quadtexturesprite'), frame: Number(field(ast, 'frame')) || 1, text: field(ast, 'text', 'buttontext'), font: field(ast, 'font', 'buttonfont') || '', align: String(field(ast, 'format') || '').toLowerCase(), valign: String(field(ast, 'vertical_alignment') || '').toLowerCase(),
-        tip: field(ast, 'pdx_tooltip') || '', clip: field(ast, 'clipping') === 'yes', kids: [], shown: name ? g.test(`${name}_visible`) : null, ready: null, clicks: null, list: null, set: name ? g.properties[name] : undefined,
+        tip: field(ast, 'pdx_tooltip') || '', clip: field(ast, 'clipping') === 'yes', scroll: Boolean(field(ast, 'verticalscrollbar') || field(ast, 'horizontalscrollbar')), kids: [], shown: name ? g.test(`${name}_visible`) : null, ready: null, clicks: null, list: null, set: name ? g.properties[name] : undefined,
       };
       if (kind === 'button' || (name && g.effects[`${name}_click`])) {
         node.ready = g.test(`${name}_click_enabled`);
@@ -7843,7 +7850,7 @@
 
     function drawPart(node, c, path) {
       if (node.shown && node.shown(c) === false) return null;
-      const key = `${path}/${node.name}`, out = { key, kind: node.kind, x: node.x, y: node.y, w: node.w, h: node.h, at: node.at, origo: node.origo, middle: node.middle, scale: node.scale, back: node.back, clip: node.clip };
+      const key = `${path}/${node.name}`, out = { key, kind: node.kind, x: node.x, y: node.y, w: node.w, h: node.h, at: node.at, origo: node.origo, middle: node.middle, scale: node.scale, back: node.back, clip: node.clip, scroll: node.scroll };
       let { sprite, frame } = node;
       if (node.set) {
         const s = node.set, own = (k) => { const v = get(s, k); return v === undefined ? undefined : valueOf(number(v), c) ?? undefined; };
@@ -7859,7 +7866,7 @@
       if (node.clicks) { out.clicks = node.clicks; out.off = Boolean(node.ready && node.ready(c) === false); }
       if (node.clicks || node.tip) { live.parts.set(key, [node, c]); out.tip = Boolean(node.tip) || Boolean(node.ready); }
       if (node.list && node.list.entry) {
-        const l = node.list, at = place(l.items), items = at.read(c)[`${at.key}^`] || NONE;
+        const l = node.list, items = listOf(place(l.items), c);
         Object.assign(out, { slot: node.slot, across: node.across });
         out.kids = items.slice(0, 300).map((x, i) => {
           const inner = l.into && scopeOf(x) !== undefined ? into(c, scopeOf(x)) : new Ctx(c.s, c.r, c.f, c.p, c.more);
@@ -7872,28 +7879,38 @@
       return out;
     }
     const scopeOf = (x) => (typeof x === 'number' ? (stateOf(x) ? x : undefined) : typeof x === 'string' && (isTag(x) || x.length > 6) ? x : undefined);
-    function drawWindow(id) {
-      const g = guis.get(id);
-      if (!g || (play.windows || {})[g.window] === undefined || g.shown(self()) === false) return null;
-      live = { g, parts: new Map() };
-      return { id, root: drawPart(guiRoot(g), self(), ''), skipped: [...g.skipped] };
+    // Whose window it is: `by` plays, and a window about another country or a state names it, as in some_window@49.
+    const ABOUT = { selected_country_context: /^[A-Z][A-Z0-9]{2}$/, selected_state_context: /^\d+$/ };
+    function windowAt(id, by = tag) {
+      const [name, on] = String(id).split('@'), g = guis.get(name), about = g && ABOUT[g.context];
+      if (!g || (play.windows || {})[g.window] === undefined || (about ? !about.test(on || '') || (about === ABOUT.selected_state_context && !stateOf(Number(on))) : on !== undefined)) return null;
+      const c = !about ? self(by) : into(self(by), about === ABOUT.selected_state_context ? Number(on) : on);
+      return g.shown(c) === false ? null : { g, c };
+    }
+    function drawWindow(id, by = tag) {
+      const w = windowAt(id, by);
+      if (!w) return null;
+      live = { g: w.g, parts: new Map() };
+      return { id, name: windowName(w.g, by), root: drawPart(guiRoot(w.g), w.c, ''), skipped: [...w.g.skipped] };
     }
     // How a button is called in a scenario: by its name, unless several have it.
-    const buttonCalled = (id, key) => { if (!drawWindow(id)) return key; const [node] = live.parts.get(key) || [], same = node ? [...live.parts.values()].filter(([x]) => x.name === node.name).length : 0; return same === 1 ? node.name : key; };
-    function clickWindow(id, key, how = 'left') {
-      if (!drawWindow(id)) return false;
+    const buttonCalled = (id, key, by = tag) => { if (!drawWindow(id, by)) return key; const [node] = live.parts.get(key) || [], same = node ? [...live.parts.values()].filter(([x]) => x.name === node.name).length : 0; return same === 1 ? node.name : key; };
+    function clickWindow(id, key, how = 'left', by = tag) {
+      if (!drawWindow(id, by)) return false;
       const [node, c] = live.parts.get(key) || [...live.parts.values()].find(([x]) => x.name === key) || [], name = node && (CLICKS[how] || CLICKS.left).map(x => `${node.name}_${x}`).find(n => live.g.effects[n]);
       if (!name || (node.ready && node.ready(c) === false)) return false;
       W.hist2.push([W.day, 'w', `${id}|${key}`]);
       effects(live.g.effects[name])(c);
       return true;
     }
-    // A window has no name of its own: its heading, or else the name of its script.
-    function windowName(g) {
+    // A window has no name of its own: its heading, or else what its only button says, or the name of its script.
+    function windowName(g, by = tag) {
       let head;
+      const said = [], buttons = (n) => { if (n.kind === 'button') said.push(n.text || n.tip || ''); n.kids.forEach(buttons); };
       const look = (n) => { if (head === undefined && n.kind === 'text' && n.text && /title|header|heading|caption/i.test(n.name)) head = n.text; if (head === undefined) n.kids.forEach(look); };
       look(guiRoot(g));
-      return plain(words2(head, self())) || text(g.id) || g.id.replace(/_/g, ' ');
+      if (head === undefined) { buttons(guiRoot(g)); if (said.length === 1) [head] = said; }
+      return plain(words2(head, self(by))).split('\n')[0].slice(0, 60) || text(g.id) || g.id.replace(/_/g, ' ');
     }
 
     /* ----- a day */
@@ -8000,6 +8017,17 @@
       if (n % 4 === 3) { onAction('on_monthly', t); onAction(`on_monthly_${t}`, t); }
     }
     const startersOf = (t) => usableDecisions(t).filter(starting);
+    // In the quiet world only the countries of other players go on: with their power, their decisions and what the mod does every day.
+    function playersDay() {
+      for (const t of W.men) {
+        const c = country(t);
+        if (c.gone) continue;
+        c.pp = clamp(c.pp + politicalPower(t).daily, -1000, 2000);
+        followUp(t);
+        if (starters.length || seekingStarters) startMissions(t, startersOf(t));
+        for (const [k, due] of [['daily', true], ['weekly', W.day % 7 === 0], ['monthly', dateOf(W.day)[2] === 1]]) if (due) { onAction(`on_${k}`, t); onAction(`on_${k}_${t}`, t); }
+      }
+    }
     // Events that fire by themselves, looked at every `days` days.
     function happen(t, list, days) {
       for (const id of list) {
@@ -8115,7 +8143,7 @@
       warDay();
       if (W.bw && W.bw.length) borderWarDay();
       worldDay();
-      if (full && !W.calm) othersDay();
+      if (full && !W.calm) othersDay(); else if (W.men) playersDay();
       onAction(daily[0]); onAction(daily[1]);
       if (W.day % 7 === 0) { onAction(weekly[0]); onAction(weekly[1]); }
       if (dateOf(W.day)[2] === 1) {
@@ -9045,17 +9073,28 @@
           focus: W.focus, flags: c.fl, globals: W.gf, variables: Object.fromEntries(Object.entries({ ...c.v, ...Object.fromEntries(Object.entries(W.gv).map(([k, x]) => [`global.${k}`, x])) }).map(([k, x]) => (isList(x) ? [k.slice(0, -1), `[${x.join(', ')}]`] : [k, x]))), states: ownedBy(tag).length,
         };
       },
-      decisionList() {
-        const out = [];
-        for (const d of usableDecisions()) {
-          const s = decisionState(d);
+      // Who plays: the country of the game first. Another one can be taken over by a person, or given back to the computer.
+      players: () => [tag, ...(W.men || NONE)], byHand,
+      setPlayer(t, on = true) {
+        if (t === tag || !nations.has(t) && !exists(t)) return false;
+        const rest = (W.men || []).filter(x => x !== t);
+        W.men = on ? [...rest, t] : rest;
+        if (!W.men.length) delete W.men;
+        if (!on) W.ask = W.ask.filter((job) => { if (job.to !== t) return true; choose(job, -1); return false; });
+        moves++;
+        return true;
+      },
+      decisionList(t = tag) {
+        const out = [], m = mindOf(t);
+        for (const d of usableDecisions(t)) {
+          const s = decisionState(d, t);
           if (s === 'hidden' || s === 'waiting') continue;
-          const c = at(d);
-          out.push({ id: d.id, state: s, cat: d.cat, name: decisionName(d), desc: fill(loc[`${d.key}_desc`] || '', c), cost: d.pays ? null : valueOf(d.cost, c) || 0, costText: d.costText ? text(d.costText, c) : '', icon: d.icon, until: W.dec[d.id] ?? W.mis[d.id], good: d.good, mission: isMission(d), lasts: d.lasts === null ? null : valueOf(d.lasts, c) });
+          const c = at(d, t);
+          out.push({ id: d.id, state: s, cat: d.cat, name: decisionName(d, t), desc: fill(loc[`${d.key}_desc`] || '', c), cost: d.pays ? null : valueOf(d.cost, c) || 0, costText: d.costText ? text(d.costText, c) : '', icon: d.icon, until: m.dec[d.id] ?? m.mis[d.id], good: d.good, mission: isMission(d), lasts: d.lasts === null ? null : valueOf(d.lasts, c) });
         }
         return out;
       },
-      decisionDetails(id) { const d = decisionOf(id), c = at(d); return { needs: judge(get(d.ast, 'available', []), c), effects: describe(get(d.ast, 'complete_effect', []), c), after: describe(get(d.ast, 'remove_effect', []), c), fail: describe(get(d.ast, 'timeout_effect', []), c), modifiers: all(d.ast, 'modifier').flatMap(e => describeModifiers(e.v)) }; },
+      decisionDetails(id, t = tag) { const d = decisionOf(id), c = at(d, t); return { needs: judge(get(d.ast, 'available', []), c), effects: describe(get(d.ast, 'complete_effect', []), c), after: describe(get(d.ast, 'remove_effect', []), c), fail: describe(get(d.ast, 'timeout_effect', []), c), modifiers: all(d.ast, 'modifier').flatMap(e => describeModifiers(e.v)) }; },
       // The government: every group of places with who holds them. `offers` lists who could take one.
       government() {
         const c = country(tag), groups = new Map();
@@ -9220,7 +9259,7 @@
           line: que.map((q, i) => ({ i, b: q.b, name: q.was ? `${buildingName(q.was)} → ${buildingName(q.b)}` : buildingName(q.b), n: q.n, at: q.at || '', here: q.s === id, share: clamp(q.p / buildCost(q.b, q.s, q, t), 0, 1) })).filter(q => q.here),
         };
       },
-      decisionNeeds: (id) => { const d = decisionOf(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d)); },
+      decisionNeeds: (id, t = tag) => { const d = decisionOf(id); return judge([...get(d.ast, 'visible', []), ...get(d.ast, 'available', [])], at(d, t)); },
       focusNeeds: (id) => { const f = grove().byId.get(id), { done } = country(tag); return [...f.groups.filter(g => !g.some(x => done[x])).map(g => ({ t: g.map(focusName).join(` ${T('veya')} `), ok: false })), ...judge(parse(f.available || ''), self())]; },
       // States by name or number, those of the played country first.
       findStates(find = '', most = 14) {
@@ -9245,15 +9284,16 @@
       }).sort((a, b) => a.folder.localeCompare(b.folder) || a.year - b.year || a.days - b.days),
       techLines: (id) => { const t = techs.get(id) || {}; return [...describeModifiers(parse(t.mods || '')), ...((t.gives || []).length ? [line(T('Açar: {0}', t.gives.map(g => text(g) || g).join(', ')), 'good')] : []), ...describe(parse(t.on_research_complete || ''), self())]; },
       startResearch: research, stopResearch,
-      windows() {
-        const x = self(), out = [];
-        for (const g of guis.values()) if ((play.windows || {})[g.window] !== undefined && g.shown(x) !== false) out.push({ id: g.id, name: windowName(g), context: g.context });
+      // The windows that are open for whoever plays `by`; with `on`, those that belong to that country or state.
+      windows(by = tag, on = '') {
+        const out = [];
+        for (const g of guis.values()) { const id = on === '' ? g.id : `${g.id}@${on}`; if (windowAt(id, by)) out.push({ id, name: windowName(g, by), context: g.context }); }
         return out;
       },
       hasWindows: guis.size > 0, lostWindows: [...guis.values()].filter(g => (play.windows || {})[g.window] === undefined).map(g => g.window || g.id),
       window: drawWindow, clickWindow, buttonCalled,
-      windowTip(id, key) {
-        if (!drawWindow(id)) return [];
+      windowTip(id, key, by = tag) {
+        if (!drawWindow(id, by)) return [];
         const [node, c] = live.parts.get(key) || [];
         if (!node) return [];
         const said = words2(node.tip || undefined, c), needs = live.g.tests[`${node.name}_click_enabled`];
@@ -9344,7 +9384,7 @@
     ['not', /^\?\s*!\s*(.+)$/s], ['ask', /^(?:\?\s*|(?:ko.ul|test)\s+(?!=))(.+)$/is], ['event', /^event\s+(\S+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['focus', /^(?:odak|focus)\s+(\S+)$/i], ['begin', /^(?:ba.la|begin)\s+(\S+)$/i],
     ['decision', /^(?:karar|decision)\s+(\S+)$/i], ['take', /^(?:al|take)\s+(\S+)$/i], ['hire', /^(?:ata|hire)\s+(\S+)$/i], ['learn', /^(?:ara.t.r|research)\s+(\S+)$/i], ['idea', /^(?:fikir|idea)\s+(\S+)$/i], ['tech', /^(?:tek|tech)\s+(\S+)$/i], ['answer', /^(?:se.|option)\s+(\d+)$/i], ['days', /^(?:g.n|day)\s+(\d+)$/i],
     ['until', /^(?:bekle|wait)\s+(\d+)\s*\??\s*(.+)$/is], ['date', /^(?:tarih|date)\s+(\d{4}\.\d{1,2}\.\d{1,2})$/i], ['war', /^(?:sava.|war)\s+([A-Z][A-Z0-9]{2})$/i], ['peace', /^(?:bar..|peace)\s+([A-Z][A-Z0-9]{2})$/i],
-    ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['easy', /^(?:kolay|easy)\s+([^\s=]+)(?:\s+(kapat|off))?$/i],
+    ['state', /^(?:eyalet|state)\s+(\d+)(?:\s+([A-Z][A-Z0-9]{2}))?$/i], ['split', /^(?:i.\s+sava.|civil\s+war)\s+(\w+)(?:\s+(0?\.\d+))?$/i], ['as', /^(?:.lke|country)\s+([A-Z][A-Z0-9]{2})$/i], ['player', /^(?:oyuncu|player)\s+([A-Z][A-Z0-9]{2})(?:\s+(kapat|off))?$/i], ['easy', /^(?:kolay|easy)\s+([^\s=]+)(?:\s+(kapat|off))?$/i],
     ['drop', /^(?:b.rak|abandon)$/i], ['steady', /^(?:s.rekli|continuous)(?:\s+([^\s=]+))?$/i], ['fire', /^(?:g.revden\s+al|dismiss)\s+([^\s=]+)$/i], ['grow', /^(?:.zellik|trait)\s+([^\s=]+)\s+([^\s=]+)$/i], ['policy', /^(?:politika|policy)\s+([^\s=]+)(?:\s+([^\s=]+))?$/i],
     ['team', /^(?:ekip|team)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['maker', /^(?:.retici|maker)\s+(\d+)(?:\s+([^\s=]+))?$/i], ['halt', /^(?:proje\s+dur|project\s+stop)\s+([^\s=]+)$/i], ['project', /^(?:proje|project)\s+([^\s=]+)(?:\s+(\d+))?(?:\s+([^\s=]+))?$/i],
     ['plan', /^(?:operasyon|operation)\s+([^\s=]+)\s+([A-Z][A-Z0-9]{2})(?:\s+(\d+))?$/i], ['mission', /^(?:ajan|agent)\s+(\d+)(?:\s+(\w+)(?:\s+([A-Z][A-Z0-9]{2}))?)?$/i], ['cipher', /^(?:.ifre|cipher)\s+([A-Z][A-Z0-9]{2})$/i], ['guests', /^(?:g.n.ll.|volunteers)\s+([A-Z][A-Z0-9]{2})(?:\s+(\d+))?$/i], ['attache', /^(?:ata.e|attache)\s+([A-Z][A-Z0-9]{2})$/i],
@@ -9394,7 +9434,7 @@
     }
     if (k === 'decision' || k === 'take') {
       if (!game.hasDecision(a)) { const like = game.aimedAt(a); return like !== a ? refused(like ? T('Bu karar bir hedef ister, örneğin: {0}', like) : T('Bu kararın şu an hedefi yok.')) : no(T('karar')); }
-      if (k === 'decision') game.takeDecision(a, true); else if (game.takeDecision(a) === false) return refused(T('Karar şu an alınamıyor.'), game.decisionNeeds(a));
+      if (k === 'decision') game.takeDecision(a, true, as); else if (game.takeDecision(a, false, as) === false) return refused(T('Karar şu an alınamıyor.'), game.decisionNeeds(a, as));
       return null;
     }
     if (k === 'drop') { game.abandon(); return null; }
@@ -9425,7 +9465,8 @@
     if (k === 'train') return game.train(b.trim(), Number(a)) === false ? refused(T('{0} eğitilemiyor.', b)) : null;
     if (k === 'trade') return game.trade(a, Number(b)) ? null : refused(T('Bu ticaret yapılamıyor.'));
     if (k === 'adopt') return game.adoptDoctrine(a) === false ? refused(T('{0} şu an benimsenemiyor.', a)) : null;
-    if (k === 'press') return game.clickWindow(a, b, c || undefined) === false ? refused(T('Bu düğmeye basılamıyor.')) : null;
+    if (k === 'player') return game.setPlayer(up(a), !b) ? null : no(T('ülke'));
+    if (k === 'press') return game.clickWindow(a, b, c || undefined, as) === false ? refused(T('Bu düğmeye basılamıyor.')) : null;
     if (k === 'hire') return game.appoint(a) === false ? refused(T('{0} şu an atanamıyor.', a)) : null;
     if (k === 'learn') return game.startResearch(a) === false ? refused(T('{0} şu an araştırılamıyor.', a)) : null;
     if (k === 'war' || k === 'peace') { if (!game.exists(up(a)) || up(a) === game.tag) return no(T('ülke')); game.setWar(up(a), k === 'war'); return null; }

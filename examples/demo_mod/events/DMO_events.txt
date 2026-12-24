@@ -82,3 +82,38 @@ country_event = {
 		}
 	}
 }
+
+country_event = {
+	id = DMO_events.5
+	title = DMO_events.5.t
+	desc = DMO_events.5.d
+	is_triggered_only = yes
+
+	option = {
+		name = DMO_events.5.a
+		ai_chance = { factor = 1 }
+		set_variable = { global.DMO_dice_host = FROM }
+		set_variable = { global.DMO_dice_guest = ROOT }
+		set_variable = { global.DMO_dice_turn = FROM }
+		add_to_array = { global.DMO_dice_players = FROM }
+		add_to_array = { global.DMO_dice_players = ROOT }
+	}
+	option = {
+		name = DMO_events.5.b
+		ai_chance = { factor = 0 }
+		FROM = {
+			country_event = { id = DMO_events.6 }
+		}
+	}
+}
+
+country_event = {
+	id = DMO_events.6
+	title = DMO_events.6.t
+	desc = DMO_events.6.d
+	is_triggered_only = yes
+
+	option = {
+		name = DMO_events.6.a
+	}
+}

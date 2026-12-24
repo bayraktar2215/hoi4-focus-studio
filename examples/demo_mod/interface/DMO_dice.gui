@@ -1,0 +1,84 @@
+guiTypes = {
+	containerWindowType = {
+		name = "DMO_dice_invite_window"
+		position = { x = 20 y = 520 }
+		size = { width = 210 height = 40 }
+
+		buttonType = {
+			name = "DMO_dice_ask"
+			position = { x = 0 y = 0 }
+			quadTextureSprite = "GFX_DMO_button"
+			buttonText = "DMO_dice_ask"
+			buttonFont = "hoi_18mbs"
+			pdx_tooltip = "DMO_dice_ask_tt"
+		}
+	}
+
+	containerWindowType = {
+		name = "DMO_dice_window"
+		position = { x = -210 y = -150 }
+		size = { width = 420 height = 300 }
+		orientation = center
+		moveable = yes
+
+		background = {
+			name = "Background"
+			quadTextureSprite = "GFX_DMO_panel"
+		}
+		instantTextBoxType = {
+			name = "DMO_dice_title"
+			position = { x = 0 y = 18 }
+			font = "hoi_24header"
+			text = "DMO_dice_title"
+			maxWidth = 420
+			maxHeight = 32
+			format = center
+		}
+		gridboxType = {
+			name = "DMO_dice_players"
+			position = { x = 30 y = 70 }
+			size = { width = 360 height = 80 }
+			slotsize = { width = 360 height = 36 }
+			max_slots_horizontal = 1
+			format = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "DMO_dice_state"
+			position = { x = 30 y = 160 }
+			font = "hoi_18mbs"
+			text = "[GetDMODiceState]"
+			maxWidth = 360
+			maxHeight = 40
+			format = center
+		}
+		buttonType = {
+			name = "DMO_dice_throw"
+			position = { x = 105 y = 210 }
+			quadTextureSprite = "GFX_DMO_button"
+			buttonText = "DMO_dice_throw"
+			buttonFont = "hoi_18mbs"
+			pdx_tooltip = "DMO_dice_throw_tt"
+		}
+		buttonType = {
+			name = "DMO_dice_leave"
+			position = { x = -44 y = 14 }
+			orientation = upper_right
+			quadTextureSprite = "GFX_DMO_close"
+			shortcut = "ESCAPE"
+		}
+	}
+
+	containerWindowType = {
+		name = "DMO_dice_entry"
+		size = { width = 360 height = 36 }
+		instantTextBoxType = {
+			name = "DMO_dice_player"
+			position = { x = 0 y = 6 }
+			font = "hoi_18mbs"
+			text = "DMO_dice_player"
+			maxWidth = 360
+			maxHeight = 24
+			format = left
+		}
+	}
+}

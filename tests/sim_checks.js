@@ -2730,6 +2730,78 @@ check('a dependency gives its overlord a part of what the peace brings, and lets
   eq([g.stateView(5).queue.length, g.stateView(5).mine], [1, false]);
 });
 
+check('a variable can be compared with a country, however that country is written', () => {
+  const g = start([]);
+  g.run('set_variable = { global.host = THIS } set_variable = { mine = ROOT } BBB = { set_variable = { other = PREV } }');
+  const right = ['global.host = THIS', 'global.host = AAA', 'mine = ROOT', 'BBB.other = THIS', 'var = global.host value = THIS compare = equals'], wrong = ['global.host = BBB', 'mine = BBB', 'var = mine value = THIS compare = not_equals'];
+  eq(right.map(x => g.test(`check_variable = { ${x} }`)), right.map(() => true));
+  eq(wrong.map(x => g.test(`check_variable = { ${x} }`)), wrong.map(() => false));
+  eq([g.test('BBB = { check_variable = { global.host = PREV } }'), g.test('BBB = { check_variable = { global.host = THIS } }')], [true, false], 'from another country');
+});
+
+const TABLE = {
+  states: [{ id: 1, name: 'STATE_1', mp: 1000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: {} }, { id: 2, name: 'STATE_2', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }, { id: 3, name: 'STATE_3', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }],
+  loc: { STATE_1: 'Alpha', STATE_2: 'Beta', STATE_3: 'Gamma', AAA: 'Aland', BBB: 'Beland', who: '[This.GetFlag] [This.GetName]', nobody: 'Chosen: [?ROOT.chosen.GetName]' },
+  guis: {
+    ask: 'context_type = selected_country_context window_name = "ask_window" visible = { ROOT = { is_ai = no } NOT = { tag = ROOT } } effects = { ask_send_click = { set_variable = { ROOT.chosen = THIS } country_event = { id = t.1 } } } dynamic_lists = { lands = { array = owned_states value = land change_scope = yes entry_container = "land_entry" } }',
+    mark: 'context_type = selected_state_context window_name = "mark_window" effects = { mark_it_click = { set_state_flag = marked ROOT = { set_country_flag = has_marked } } } triggers = { mark_it_click_enabled = { NOT = { is_owned_by = ROOT } } }',
+    note: 'context_type = player_context window_name = "note_window" effects = { note_ok_click = { set_country_flag = read } }',
+  },
+  windows: {
+    ask_window: 'name = "ask_window" gridboxType = { name = "lands" slotsize = { width = 100 height = 20 } } buttonType = { name = "ask_send" buttonText = "Ask" }',
+    land_entry: 'name = "land_entry" instantTextBoxType = { name = "land_name" text = "[This.GetName]" }',
+    mark_window: 'name = "mark_window" buttonType = { name = "mark_it" buttonText = "Mark" }',
+    note_window: 'name = "note_window" instantTextBoxType = { name = "note_title" text = "who" } instantTextBoxType = { name = "note_text" text = "nobody" } buttonType = { name = "note_ok" buttonText = "Read" }',
+  },
+};
+const windowTexts = (g, id, by) => { const out = []; (function walk(n) { if (n.text) out.push(n.text); (n.kids || []).forEach(walk); })(g.window(id, by).root); return out; };
+check('windows of a country and of a state act on what was opened, and lists of the game fill them', () => {
+  const g = start([], { play: TABLE, events: [event('t.1')] });
+  eq([g.windows().map(w => w.id), g.windows('AAA', 'BBB').map(w => w.id), g.windows('AAA', 'AAA'), g.windows('AAA', 2).map(w => w.id)], [['note'], ['ask@BBB'], [], ['mark@2']]);
+  eq([g.window('ask'), g.window('mark@99'), g.window('note@BBB')], [null, null, null], 'nothing without what it is about');
+  eq(windowTexts(g, 'ask@BBB'), ['Beta', 'Gamma', 'Ask'], 'the states it owns');
+  eq(windowTexts(g, 'note').slice(0, 2), ['@AAA Aland', 'Chosen: ?'], 'a flag, and a country that nobody chose yet');
+  eq([g.plain('@AAA Aland'), g.windows()[0].name], ['Aland', 'Aland']);
+  g.clickWindow('ask@BBB', 'ask_send');
+  eq([windowTexts(g, 'note')[1], g.pending], ['Chosen: Beland', null], 'the computer answered for the other one');
+  eq([g.clickWindow('mark@1', 'mark_it'), g.clickWindow('mark@2', 'mark_it')], [false, true]);
+  eq([g.test('2 = { has_state_flag = marked }'), g.test('has_country_flag = has_marked')], [true, true]);
+});
+
+check('a person can play a second country: its events, decisions and windows are asked for', () => {
+  const play = { ...TABLE, categories: { c: '' }, decisions: [['c', 'both', 'allowed = { is_ai = no } cost = 20 complete_effect = { set_country_flag = done }'], ['c', 'alone', 'visible = { any_other_country = { is_ai = no } } cost = 0 complete_effect = { }']] };
+  const events = [event('t.1', { options: [{ label: 'yes', effect: 'FROM = { set_country_flag = agreed }' }, { label: 'no', effect: 'set_country_flag = refused' }] })], data = madeOf([], { play, events }), g = Sim.createGame(data, { seed: 1 }).reset();
+  eq([g.players(), g.test('BBB = { is_ai = yes }'), g.decisionList().map(d => d.id)], [['AAA'], true, ['both']]);
+  eq([g.setPlayer('BBB'), g.setPlayer('AAA'), g.setPlayer('XXX')], [true, false, false]);
+  eq([g.players(), g.test('BBB = { is_ai = no }'), g.decisionList().map(d => d.id)], [['AAA', 'BBB'], true, ['both', 'alone']]);
+  g.clickWindow('ask@BBB', 'ask_send');
+  eq([g.pending.id, g.pending.to, g.pending.from], ['t.1', 'BBB', 'Aland'], 'it is asked');
+  g.answer(1);
+  eq([g.test('BBB = { has_country_flag = refused }'), g.test('has_country_flag = agreed')], [true, false]);
+  eq([g.takeDecision('both', false, 'BBB'), g.decisionList('BBB').find(d => d.id === 'both').state], [false, 'blocked'], 'its own purse');
+  g.run('BBB = { add_political_power = 100 }');
+  eq([g.takeDecision('both', false, 'BBB'), g.test('BBB = { has_country_flag = done }'), g.test('has_country_flag = done')], [true, true, false]);
+  g.clickWindow('note', 'note_ok', 'left', 'BBB');
+  eq([g.test('BBB = { has_country_flag = read }'), g.test('has_country_flag = read')], [true, false]);
+  const saved = g.save(), again = Sim.createGame(data, { seed: 1 }).reset();
+  again.load(saved);
+  eq(again.players(), ['AAA', 'BBB'], 'kept in a saved game');
+  g.run('BBB = { country_event = t.1 }');
+  g.setPlayer('BBB', false);
+  eq([g.players(), g.pending, g.test('BBB = { is_ai = yes }')], [['AAA'], null, true], 'given back, and what it was asked is answered');
+});
+
+check('the days of a second player pass too, and a scenario can play it', () => {
+  const play = { ...TABLE, categories: { c: '' }, decisions: [['c', 'gift', 'allowed = { tag = BBB } cost = 0 complete_effect = { set_country_flag = given }']], onActions: [['on_daily', 'effect = { add_to_variable = { days = 1 } }']] };
+  const data = madeOf([], { play, events: [event('t.1', { options: [{ label: 'yes', effect: 'set_country_flag = agreed' }] })] }), g = Sim.createGame(data, { seed: 1 }).reset();
+  g.setPlayer('BBB');
+  g.play(5);
+  eq([g.country('AAA').v.days, g.country('BBB').v.days, g.country('BBB').pp > 5], [5, 5, true]);
+  const run = (text) => Sim.runScenarios(data, { list: [{ id: 'x', name: 'x', text }] })[0], ok = (text) => run(text).steps.map(s => s.ok);
+  eq(ok('player BBB\ncountry BBB\ntake gift\n? has_country_flag = given\nwindow note note_ok\n? has_country_flag = read\ncountry AAA\n?! has_country_flag = read\nplayer BBB off\n? BBB = { is_ai = yes }').every(Boolean), true);
+  eq(run('oyuncu XXX').ok, false, 'there is no such country');
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

@@ -253,7 +253,7 @@ class ServerTest(unittest.TestCase):
 
     def test_nested_event_calls_are_not_events(self):
         events = self.call("GET", "/api/events")[1]["events"]
-        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2", "DMO_events.3", "DMO_events.4"])
+        self.assertEqual([e["id"] for e in events], [f"DMO_events.{n}" for n in range(1, 7)])
         self.assertIn("news_event = { id = DMO_events.2 hours = 6 }", events[0]["options"][1]["effect"])
 
     def test_braces_in_quotes_and_comments(self):
@@ -516,6 +516,24 @@ class GameFolderTest(unittest.TestCase):
         (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
         self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
         self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
+    def test_texts_that_only_a_window_names_are_found_and_every_flag_is_sent(self):
+        self.write(self.mod, {
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = selected_state_context window_name = "TST_bank_window" '
+                                          'properties = { level = { image = "[Root.GetPicture]" } } } }',
+            "common/scripted_localisation/t.txt": "defined_text = { name = GetMood text = { localization_key = TST_good } }\n"
+                                                  "defined_text = { name = GetPicture text = { localization_key = GFX_a } }\n"
+                                                  "defined_text = { name = GetNothing text = { localization_key = TST_bad } }",
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" iconType = { name = "level" } '
+                               'instantTextBoxType = { name = "note" text = "[From.GetMood]" } } }',
+        })
+        for name in ("TST", "OTH_fascism", "ZZZ"):
+            (self.mod / "gfx/flags").mkdir(parents=True, exist_ok=True)
+            (self.mod / f"gfx/flags/{name}.tga").write_bytes(b"")
+        play = self.play()
+        self.assertEqual(sorted(play["scriptedTexts"]), ["GetMood", "GetPicture"])
+        self.assertIn("TST_bank", play["guis"])
+        self.assertEqual(sorted(f.rsplit("/", 1)[1] for f in play["flags"] if "TST" in f or "OTH" in f or "ZZZ" in f), [f"{n}.tga" for n in ("OTH_fascism", "TST") if n[:3] in {*play["tags"], "TST"}])
 
     def test_a_mod_without_a_map_has_none(self):
         bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")

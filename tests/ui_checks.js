@@ -491,6 +491,36 @@ check('a window of the mod opens with its decision, and its buttons work', async
   eq(await game(p, g => g.windows().length), 0, 'closed by its own button');
 });
 
+check('two countries are played in one game: invitation, answer and the windows of both', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('nation:DMN'));
+  await p.click('#drawer [data-p="player"]');
+  eq(await game(p, g => g.players()), ['DMO', 'DMN']);
+  await p.click('#drawer [data-p="screen"]');
+  await p.click('#play-screen button[data-w$="DMO_dice_ask"]');
+  eq(await p.evaluate(() => [play.game.pending.to, document.querySelector('#play-event .ev-to').textContent.endsWith('For Northern Kingdom')]), ['DMN', true]);
+  await p.click('#play-event [data-p="answer"]');
+  const seen = () => p.evaluate(() => [play.screen, document.querySelector('#play-screen .seats .on').dataset.v, document.querySelector('#play-screen [data-w$="DMO_dice_throw"]').classList.contains('off')]);
+  eq(await seen(), ['DMO_dice', 'DMO', false], 'the host begins');
+  await p.click('#play-screen button[data-w$="DMO_dice_throw"]');
+  await p.click('#play-screen .seats [data-v="DMN"]');
+  eq(await seen(), ['DMO_dice', 'DMN', false], 'then the guest');
+  await p.click('#play-screen button[data-w$="DMO_dice_throw"]');
+  eq(await seen(), ['DMO_dice', 'DMN', true]);
+  eq(await game(p, g => [g.country('DMO').v.DMO_dice_points > 0, g.country('DMN').v.DMO_dice_points > 0]), [true, true]);
+  eq(await p.evaluate(() => document.querySelectorAll('#play-screen .flag-in').length), 2, 'flags in a text');
+  // What was done runs again as a scenario.
+  const text = await p.evaluate(() => typedText()), done = await p.evaluate((text) => { const g = play.game, r = FocusSim.runScenarios(forWorker(), { list: [{ id: 'x', name: 'x', text, start: g.start, seed: play.seed }] })[0]; return r.steps.filter(s => !s.ok).length; }, text);
+  eq([text.split('\n').slice(0, 2), text.includes('country DMN\nwindow DMO_dice DMO_dice_throw\ncountry DMO'), done], [['player DMN', 'window DMO_dice_invite@DMN DMO_dice_ask'], true, 0], text);
+  // All windows at once, where they stand in the game.
+  await p.evaluate(() => { play.game.run('set_country_flag = DMO_treasury_open'); PLAY_ACTIONS.seat('DMO'); PLAY_ACTIONS.screen('*'); });
+  await p.click('#play-screen [data-screen="DMO_treasury"] button[data-w$="DMO_treasury_close"]', { force: true });
+  eq(await game(p, g => g.windows().map(w => w.id)), ['DMO_dice'], 'closed in the view of all');
+  await p.evaluate(() => closeScreen());
+  await p.click('#drawer [data-p="player"]');
+  eq(await p.evaluate(() => [play.game.players(), seat()]), [['DMO'], 'DMO'], 'given back');
+});
+
 check('a phone shows the government, the economy and the windows of the mod', async (p) => {
   await playMod(p);
   for (const name of ['gov', 'economy']) {

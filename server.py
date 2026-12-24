@@ -2660,8 +2660,8 @@ def _play_library(ref: str, bundle: dict) -> dict:
     }
 
 
-# Windows of the map or of another country's screens have nothing to open them here.
-OWN_WINDOWS = {"player_context", "decision_category", "national_focus_context", "selected_country_context", ""}
+# Windows that hang on the map or on a screen without an own place here have nothing to open them.
+OWN_WINDOWS = {"player_context", "decision_category", "national_focus_context", "selected_country_context", "selected_state_context", ""}
 IDEA_SLOTS = {"political_advisor", "theorist", "army_chief", "navy_chief", "air_chief", "high_command", "tank_manufacturer", "naval_manufacturer",
               "aircraft_manufacturer", "materiel_manufacturer", "industrial_concern", "mobilization_laws", "economy", "trade_laws"}
 _IMAGE_SIZES: dict[tuple, tuple | None] = {}
@@ -2935,6 +2935,22 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         library["textNames"][lang] = text_names([*bundle["loc"], *game_loc])
     by_name = library["textNames"][lang]
     todo = [key for name in names & by_name.keys() for key in by_name[name]] + list(plain)
+
+    def add_scripted(text: str) -> None:
+        """A text may be chosen by a script, which names more texts."""
+        for name in re.findall(r"\b(\w+)\]", text) if "[" in text else []:
+            if name not in library["scriptedTexts"] or name in picked["scriptedTexts"]:
+                continue
+            body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
+            todo.extend(_WORD_RE.findall(body))
+            asked = [body]
+            while asked:  # its triggers may ask others
+                for w in _WORD_RE.findall(asked.pop()):
+                    if w in library["triggers"] and w not in picked["triggers"]:
+                        asked.append(picked["triggers"].setdefault(w, library["triggers"][w]))
+
+    for body in (*guis.values(), *windows.values()):  # the parts of a window may name such a script themselves
+        add_scripted(body)
     while todo:
         key = todo.pop()
         text = bundle["loc"].get(key, game_loc.get(key))
@@ -2942,15 +2958,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
             loc[key] = text
             if "$" in text:
                 todo += re.findall(r"\$([\w.\-]+)\$", text)
-            scripted = [n for n in re.findall(r"\b(\w+)\]", text) if n in library["scriptedTexts"] and n not in picked["scriptedTexts"]] if "[" in text else []
-            for name in scripted:  # a text may be chosen by a script, which names more texts
-                body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
-                todo += _WORD_RE.findall(body)
-                asked = [body]
-                while asked:  # its triggers may ask others
-                    for w in _WORD_RE.findall(asked.pop()):
-                        if w in library["triggers"] and w not in picked["triggers"]:
-                            asked.append(picked["triggers"].setdefault(w, library["triggers"][w]))
+            add_scripted(text)
     named = [m for text in (*guis.values(), *windows.values(), *loc.values(), *picked["scriptedTexts"].values())
              for m in re.findall(r"\b(GFX_[\w.\-]+)(\[?)", text)] if guis else []
     shown, starts = {name for name, more in named if not more}, tuple({name for name, more in named if more})
@@ -2963,7 +2971,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
             if text := game_loc.get("WORLD_" + name.replace(" ", "_")):
                 loc.setdefault(name, text)
     flags = [rel for rel in game_files("gfx/flags") + [rel for rel in bundle["files"] if rel.startswith("gfx/flags/")]
-             if rel.count("/") == 2 and (rel.rsplit("/", 1)[1][:3] in tags if full else rel.rsplit("/", 1)[1].startswith(tag))]
+             if rel.count("/") == 2 and (name := rel.rsplit("/", 1)[1])[:3] in {tag, *tags}]
     return {
         "tag": tag,
         "hasGame": GAME_ROOT is not None and not READY_MADE,

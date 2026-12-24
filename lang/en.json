@@ -2732,5 +2732,18 @@
  "Doktrin ustalığı": "Doctrine mastery",
  "Ortak araştırma grubuna katılır: {0}": "Joins the research sharing group: {0}",
  "{0}: bir teknolojiyi bilen her üye için {1}": "{0}: {1} for every member that knows a technology",
- "Üyeler: {0}": "Members: {0}"
+ "Üyeler: {0}": "Members: {0}",
+ "Bilgisayara geri ver": "Give back to the computer",
+ "Bu ülkeyi de ben oynayayım": "I play this country too",
+ "Bütün açık ekranlar, oyundaki yerlerinde": "All open screens, where they stand in the game",
+ "Eventlerini, kararlarını ve pencerelerini sen yönetiyorsun. Odağıyla ordusuna bilgisayar bakar.": "You answer its events, take its decisions and use its windows. The computer looks after its focuses and its army.",
+ "Hepsi birlikte": "All together",
+ "Kimin gözünden?": "Through whose eyes?",
+ "o ülkeyi de sen oynarsın: eventleri, kararları ve pencereleri sana gelir, sonuna kapat yazılırsa geri verir": "you play that country too: its events, decisions and windows come to you; with off at the end it is given back",
+ "oyuncu": "player",
+ "oyuncu TAG": "player TAG",
+ "{0} bilgisayarda": "{0} is played by the computer",
+ "{0} de sende": "You play {0} too",
+ "{0} için": "For {0}",
+ "Çok oyunculu modları tek başına denemek için: eventlerini, kararlarını ve pencerelerini sen yönetirsin.": "For trying mods made for several players alone: you answer its events, take its decisions and use its windows."
 }

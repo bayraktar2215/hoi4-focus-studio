@@ -444,6 +444,7 @@
     .hud-item > .ic { color: var(--gold); width: 18px; height: 18px; }
     .hud-item b { display: block; font-size: 13.5px; line-height: 1.2; } .hud-item small { display: block; font-size: 10.5px; line-height: 1.2; color: var(--muted); }
     .hud-item small.up, .up { color: var(--green); } .hud-item small.down, .down { color: var(--red); }
+    .flag-in .hud-flag { width: 1.7em; height: 1.15em; border-radius: 2px; vertical-align: -.2em; } .flag-in span.hud-flag { width: 27px; height: 17px; font-size: 9px; vertical-align: middle; }
     .hud-flag { width: 44px; height: 28px; object-fit: cover; border: 1px solid #6b5a3c; border-radius: 3px; background: #2b2619; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: var(--gold-2); flex: none; }
     .hud-ideas { display: flex; align-items: center; gap: 3px; margin-left: 4px; padding-left: 8px; border-left: 1px solid #54472a; }
     .hud-idea { min-height: 36px; width: 38px; padding: 1px; justify-content: center; }
@@ -564,14 +565,18 @@
     /* A window that the mod adds itself, laid out as its .gui file says. */
     .play-screen { position: absolute; inset: 0; z-index: 31; display: flex; flex-direction: column; background: rgba(6,8,11,.8); }
     .play-screen.hidden { display: none; } .play-screen:not(.hidden) ~ .bottom-bar :is(.play-now, .map-tools) { display: none; }
+    .seats { display: flex; gap: 5px; flex-wrap: wrap; } .seats .btn { max-width: 170px; } .seats .btn > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seats .hud-flag, .ev-to .hud-flag { width: 24px; height: 16px; font-size: 9px; } .ev-to .hud-flag { vertical-align: middle; }
+    .screen-tabs .seats { flex-wrap: nowrap; flex: none; padding-right: 7px; border-right: 1px solid var(--line); }
     .screen-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; flex: none; } .screen-tabs { display: flex; gap: 5px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; } .screen-tabs .btn { flex: none; }
     .screen-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; margin-bottom: 86px; }
     .screen-stage > div { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
     .screen-note { padding: 0 12px 6px; font-size: 11.5px; color: var(--muted); flex: none; } .screen-note:empty { display: none; }
-    .w { position: absolute; box-sizing: border-box; pointer-events: none; color: #e9e2d0; line-height: 1.25; } .w.clip { overflow: hidden; }
+    .w { position: absolute; box-sizing: border-box; pointer-events: none; color: #e9e2d0; line-height: 1.25; } .w.clip { overflow: hidden; } .w.scroll { overflow: auto; pointer-events: auto; }
     .w-text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.8); display: flex; } .w-text > span { flex: 1; min-width: 0; }
+    .w-ink { color: #2a2419; text-shadow: none; }
     .w-hit { pointer-events: auto; cursor: pointer; border: none; background-color: transparent; padding: 0; font: inherit; color: #f3ead2; display: flex; align-items: center; justify-content: center; text-align: center; text-shadow: 0 1px 2px #000; }
     .w-hit:hover { filter: brightness(1.25); } .w-hit:active { filter: brightness(.85); } .w-hit.off { filter: grayscale(.9) brightness(.62); cursor: not-allowed; } .w-hit:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+    .w-all { position: relative; width: 1920px; height: 1080px; } .w-all > div { position: absolute; inset: 0; pointer-events: none; }
     .w-plain { background: linear-gradient(180deg, #4a5148, #32382f); border: 1px solid #756241; border-radius: 4px; padding: 5px 12px; min-width: 30px; min-height: 26px; }
     .w-back { width: 100%; height: 100%; background: #22282a; border: 2px solid #756241; border-radius: 4px; }
     .screen-tip { position: absolute; z-index: 2; max-width: min(320px, calc(100% - 16px)); padding: 7px 10px; border: 1px solid #756241; border-radius: 7px; background: #14181cf2; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-line; pointer-events: none; } .screen-tip:empty { display: none; }
@@ -4911,13 +4916,19 @@
   // What was done, as the lines of a scenario. Who goes back in time has not done what came later.
   function noteDone(line) { settle(); play.did.push({ line, day: play.game.world.day, from: play.points[play.points.length - 1] }); if (play.did.length > 400) play.did.shift(); }
   const taskLine = (kind, i, id) => `${kind === 'lab' ? T('ekip') : T('üretici')} ${Number(i) + 1}${id ? ` ${id}` : ''}`;
+  // Whose windows and decisions are shown: the country of the game, or another one that a person plays too.
+  const seat = () => (play.game.players().includes(play.seat) ? play.seat : play.game.tag);
+  const fromSeat = (line) => { const own = play.game.tag, now = play.as || own, by = seat(); return by === now ? line : [`${T('ülke')} ${by}`, line, `${T('ülke')} ${now}`]; };
+  const seatsHtml = () => { const { game } = play, all = game.players(); return all.length < 2 ? '' : `<div class="seats" role="group" aria-label="${T('Kimin gözünden?')}">${all.map(t => `<button class="btn btn-sm ${t === seat() ? 'on' : ''}" type="button" aria-pressed="${t === seat()}" data-p="seat" data-v="${escapeHtml(t)}" title="${escapeHtml(game.countryName(t))}">${flagHtml(game.rulerOf(t), t, swatchLook(t))}<span>${escapeHtml(game.countryName(t))}</span></button>`).join('')}</div>`; };
+  // The windows that the mod adds to a country or a state.
+  const ownWindows = (on) => play.game.windows(seat(), on).map(w => button('screen', w.id, escapeHtml(w.name), { icon: 'window' })).join('');
   function doneLines() { const { did, points, cut } = play; return cut < points.length ? did.filter(x => !x.from || points.indexOf(x.from) < cut) : did; }
   // line: how a scenario says the same.
   function act(label, run, line = '') {
     if (!play.game) return;
     closeFilm();  // it ends where the world is no longer
     mark(label);
-    if (line) noteDone(line); else if (label) noteDone(`# ${label} (${T('senaryo bunu yapamaz')})`);
+    if (line) for (const l of [].concat(line)) noteDone(l); else if (label) noteDone(`# ${label} (${T('senaryo bunu yapamaz')})`);
     run(play.game);
     handleStops(false);
     drawScreens(true);
@@ -5072,7 +5083,8 @@
   }
 
   // Colour codes of the game's texts (a section sign and a letter); everything else is shown as it is.
-  const paint = (s) => escapeHtml(s).replace(/\u00a3[\w|]+ ?/g, '').replace(/\u00a7([A-Za-z])([\s\S]*?)(?=\u00a7|$)/g, '<span class="c-$1">$2</span>').replace(/\u00a7!/g, '').replace(/\\n/g, '\n');
+  const paint = (s) => escapeHtml(s).replace(/\u00a3[\w|]+ ?/g, '').replace(/\u00a7([A-Za-z])([\s\S]*?)(?=\u00a7|$)/g, '<span class="c-$1">$2</span>').replace(/\u00a7!/g, '').replace(/\\n/g, '\n').replace(/@([A-Z][A-Z0-9]{2})\b/g, flagIn);
+  const flagIn = (m, t) => (play.game && play.data.play.tags.includes(t) ? `<span class="flag-in">${flagHtml(play.game.rulerOf(t), t, swatchLook(t))}</span>` : m);  // @TAG stands for a flag
   const effectsHtml = (list) => `<ul class="fx">${list.map(x => `<li class="${x.raw ? 'raw' : x.tone || ''}"${x.raw ? ` title="${T('Bu komut gösterilir ama hesaplanmaz')}"` : ''}>${paint(x.t)}${x.kids && x.kids.length ? effectsHtml(x.kids) : ''}</li>`).join('')}</ul>`;
   // Conditions with their answer; where the studio cannot know it, the player decides.
   const needsHtml = (list) => `<ul class="needs">${list.map(x => {
@@ -5110,7 +5122,7 @@
     const news = e.type === 'news_event', left = play.game.world.ask.length - 1;
     const sprite = spriteOf(e.picture), pic = sprite ? `<img class="hoi4-ev-pic" src="${assetUrl('event_pic', sprite, true)}" alt="" />` : e.picture ? eventPicture({ picture: e.picture }, false) : '';
     const html = `<div class="${news ? 'hoi4-ev-news' : 'hoi4-ev-country'}" role="dialog" tabindex="-1" aria-label="${escapeHtml(play.game.plain(e.title))}">
-      <div class="hoi4-ev-meta"><span><b class="mono">${escapeHtml(e.id)}</b>${e.from ? ` · ${T('Gönderen: {0}', escapeHtml(e.from))}` : ''}${play.game.calledBy ? ` · ${T('Çağıran: {0}', causeText(play.game.calledBy))}` : ''}</span><span>${dayText(play.game.world.day)}${left ? ` · ${T('{0} event daha', left)}` : ''}</span></div>
+      <div class="hoi4-ev-meta"><span>${e.to ? `<b class="ev-to">${flagHtml(play.game.rulerOf(e.to), e.to, swatchLook(e.to))} ${T('{0} için', escapeHtml(play.game.countryName(e.to)))}</b> · ` : ''}<b class="mono">${escapeHtml(e.id)}</b>${e.from ? ` · ${T('Gönderen: {0}', escapeHtml(e.from))}` : ''}${play.game.calledBy ? ` · ${T('Çağıran: {0}', causeText(play.game.calledBy))}` : ''}</span><span>${dayText(play.game.world.day)}${left ? ` · ${T('{0} event daha', left)}` : ''}</span></div>
       <div class="hoi4-ev-hdr">${paint(e.title)}</div>
       <div class="hoi4-ev-body">${pic}<div class="hoi4-ev-desc">${paint(e.desc)}</div>
         <div class="hoi4-ev-opts">${e.options.map(o => `<button class="hoi4-ev-opt-btn" type="button" data-p="answer" data-v="${o.i}">${paint(o.label)}${o.unsure ? ' (?)' : ''}</button>${o.lines.length ? effectsHtml(o.lines) : ''}`).join('')
@@ -5587,7 +5599,8 @@
         <div class="row" style="justify-content:space-between;">${nationHtml(t, c.name)}<span class="pill">${RELATIONS[c.relation][1]}</span></div>
         ${c.out ? `<div class="issue bad">${T('Teslim oldu')}</div>` : ''}
         <div class="stock facts">${facts.map(([name, v]) => `<span>${name}</span><b>${v}</b>`).join('')}</div>
-        ${play.data.play.map ? button('land', t, T('Haritada göster'), { icon: 'map' }) : ''}
+        <div class="row">${play.data.play.map ? button('land', t, T('Haritada göster'), { icon: 'map' }) : ''}${ownWindows(t)}</div>
+        ${t === game.tag || !game.exists(t) ? '' : game.players().includes(t) ? `<div class="col">${button('player', t, T('Bilgisayara geri ver'), { icon: 'cpu' })}<small class="muted">${T('Eventlerini, kararlarını ve pencerelerini sen yönetiyorsun. Odağıyla ordusuna bilgisayar bakar.')}</small></div>` : button('player', t, T('Bu ülkeyi de ben oynayayım'), { icon: 'people', title: T('Çok oyunculu modları tek başına denemek için: eventlerini, kararlarını ve pencerelerini sen yönetirsin.') })}
         ${list.length ? block(T('Diplomasi'), `<div class="col">${list.map(deal).join('')}</div>`) : ''}
         ${meddleHtml(t)}`, ''];
     },
@@ -5629,6 +5642,7 @@
         ${s.resources.length ? block(T('Kaynaklar'), `<div class="stock">${s.resources.map(r => `<span>${escapeHtml(r.name)}</span><b>${number.format(r.n)}</b>`).join('')}</div>`) : ''}
         ${block(T('Çekirdekler'), s.cores.length ? `<div class="legend">${s.cores.map(c => owner(c.tag, c.name)).join('')}</div>` : none())}
         ${s.focuses.length ? block(T('Bu eyaletten söz eden odaklar'), `<div class="col">${s.focuses.map(goal).join('')}</div>`) : ''}
+        ${watching() ? '' : ownWindows(s.id)}
         ${watching() ? '' : button('go', `slots:${s.id}`, T('Eyaleti dene'), { icon: 'flask', cls: 'btn-primary', title: T('Yapı yerleri, binalar, kaynaklar ve bu eyaletin her sayısı') })}
         ${s.sites.length && !watching() ? block(T('Buraya yap'), `<div class="col">${s.sites.map(site).join('')}</div>`) : ''}
         ${s.owner && !s.mine && game.exists(s.owner) ? watching() ? button('look', s.owner, T('Ülkeye bak'), { icon: 'flag' }) : button('go', `nation:${s.owner}`, T('Diplomasi'), { icon: 'scale' }) : ''}
@@ -5658,7 +5672,7 @@
     },
 
     decisions() {
-      const { game } = play, list = game.decisionList(), { day } = game.world;
+      const { game } = play, by = seat(), list = game.decisionList(by), { day } = game.world;
       const groups = new Map();
       for (const d of list) (groups.get(d.cat) || groups.set(d.cat, []).get(d.cat)).push(d);
       const card = (d) => {
@@ -5666,7 +5680,7 @@
         const time = d.until !== undefined ? T('{0} gün kaldı', d.until - day) : cost;
         let more = '';
         if (open) {
-          const x = game.decisionDetails(d.id);
+          const x = game.decisionDetails(d.id, by);
           more = (d.desc ? `<div style="white-space:pre-line;">${paint(d.desc)}</div>` : '') + (x.needs.length ? block(T('Koşullar'), needsHtml(x.needs)) : '')
             + (x.effects.length ? block(T('Etkisi'), effectsHtml(x.effects)) : '') + (x.modifiers.length ? block(T('Sürerken'), effectsHtml(x.modifiers)) : '')
             + (x.after.length ? block(T('Süre bitince'), effectsHtml(x.after)) : '') + (x.fail.length ? block(T('Başaramazsan'), effectsHtml(x.fail)) : '');
@@ -5675,9 +5689,9 @@
         return `<div class="play-card ${isOpen(d.state) ? 'can' : d.state === 'mission' ? 'hot' : ''}"><button class="top" type="button" data-p="unfold" data-v="${escapeHtml(d.id)}" aria-expanded="${open}">${icon}<span><b>${paint(d.name)}</b><small>${time}</small></span>${ic(open ? 'up' : 'down')}</button>${more}
           ${d.state === 'mission' || d.state === 'running' ? '' : button('decide', d.id, T('Kararı al'), { icon: 'stamp', cls: isOpen(d.state) ? 'btn-primary' : '', off: !isOpen(d.state), title: isOpen(d.state) ? '' : T('Koşulu sağlanmıyor veya Politik Güç yetmiyor') })}</div>`;
       };
-      const scales = game.balances(), extra = (cat) => scales.filter(b => b.cat === cat).map(balanceHtml).join('') + ((play.screens || new Map()).has(game.windowOf(cat)) ? button('screen', game.windowOf(cat), T('Ekranı aç'), { icon: 'window' }) : '');
+      const scales = by === game.tag ? game.balances() : [], extra = (cat) => scales.filter(b => b.cat === cat).map(balanceHtml).join('') + ((play.screens || new Map()).has(game.windowOf(cat)) ? button('screen', game.windowOf(cat), T('Ekranı aç'), { icon: 'window' }) : '');
       const body = [...groups].map(([cat, items]) => block(escapeHtml(game.plain(game.categoryName(cat))), `<div class="col">${extra(cat)}${items.map(card).join('')}</div>`)).join('');
-      return [T('Kararlar'), body || `<div class="note-box">${T('Şu an görünen karar yok. Yenileri odaklarla veya zamanla açılabilir.')}</div>`, ''];
+      return [T('Kararlar'), seatsHtml() + (body || `<div class="note-box">${T('Şu an görünen karar yok. Yenileri odaklarla veya zamanla açılabilir.')}</div>`), ''];
     },
 
     tools() {
@@ -6030,7 +6044,7 @@
     if (n.back && (!pic || pic.border)) css.push('left:0;top:0');
     else css.push(`left:${lengthCss(ax, n.x)};top:${lengthCss(ay, n.y)}`);
     if (ox || oy) css.push(`transform:translate(${-ox}%,${-oy}%)`);
-    if (n.clip) cls.push('clip');
+    if (n.scroll && n.h) cls.push('scroll'); else if (n.clip) cls.push('clip');
     if (pic && pic.bar) {
       const [w, h] = pic.size || [pic.w || 100, pic.h || 12], part = Math.max(0, Math.min(1, n.frame > 1 ? n.frame / 100 : n.frame)), fill = pic.w ? `background:${gfxCss(pic.file)} 0 0/${w}px ${h}px` : `background:rgb(${(pic.bar[0].length ? pic.bar[0] : [0.3, 0.7, 0.4]).slice(0, 3).map(x => Math.round((x <= 1 ? x * 255 : x))).join(',')})`;
       css.push(`width:${w}px;height:${h}px;background:#14181c`);
@@ -6045,13 +6059,14 @@
       if (frames > 1 || n.scale !== 1) css.push(`background-size:${pic.w * n.scale}px ${h}px`);
     } else {
       if (n.back) cls.push('w-back');
-      else if (n.kind === 'button') cls.push('w-plain');
+      else if (n.kind === 'button') { cls.push('w-plain'); if (!n.text && /close|cancel|exit/i.test(n.key.split('/').pop())) inner = ic('close'); }
       if (!n.back && n.w) css.push(`width:${lengthCss(0, n.w)}`);
       if (!n.back && n.h) css.push(`${n.kind === 'text' ? 'min-height' : 'height'}:${lengthCss(0, n.h)}`);
     }
     if (n.text) {
       const size = Number((/\d+/.exec(n.font) || [16])[0]);
       css.push(`font-size:${Math.max(11, Math.min(40, size))}px`);
+      if (/black|typewriter(?!.*invert)/i.test(n.font)) cls.push('w-ink');  // letters for paper
       if (n.kind === 'text') {
         cls.push('w-text');
         css.push(`text-align:${/cent/.test(n.align) ? 'center' : /right/.test(n.align) ? 'right' : 'left'}`);
@@ -6070,32 +6085,39 @@
     return `<button type="button" class="${cls.join(' ')} w-hit ${n.off ? 'off' : ''}" ${style} ${data} ${n.off ? 'aria-disabled="true"' : ''} ${n.clicks.includes('right') ? 'data-right' : ''} ${n.text ? '' : `aria-label="${escapeHtml(n.key.split('/').pop().replace(/_/g, ' '))}"`}>${inner}</button>`;
   }
 
+  const ALL_SCREENS = '*', screenOf = (el) => { const all = el.closest('[data-screen]'); return all ? all.dataset.screen : play.screen; };
   // `acted`: the player has just done something. A window that this opened is shown at once.
   function drawScreens(acted = false) {
     const { game } = play;
     if (!game || !game.hasWindows) { $('play-screens').hidden = true; playScreen.classList.add('hidden'); return; }
-    const now = new Map(game.windows().map(w => [w.id, w])), fresh = play.screens ? [...now.keys()].filter(id => !play.screens.has(id)) : [];
+    const by = seat(), now = new Map(game.windows(by).map(w => [w.id, w]));
+    if (/@/.test(play.screen) && game.window(play.screen, by)) { const [name, on] = play.screen.split('@'); for (const w of game.windows(by, on)) if (w.id === `${name}@${on}`) now.set(w.id, w); }
+    const fresh = play.screens ? [...now.keys()].filter(id => !play.screens.has(id)) : [];
     play.screens = now;
     $('play-screens').hidden = false;
     put($('play-screens').lastChild, String(now.size || ''));
-    if (fresh.length && acted) play.screen = fresh[0];
+    // Of several new ones the largest is what was asked for: the others are mostly a single button.
+    const parts = (n) => (n.kids || []).reduce((sum, k) => sum + parts(k), 1);
+    if (fresh.length && acted && play.screen !== ALL_SCREENS) play.screen = fresh.length === 1 ? fresh[0] : fresh.map(id => [id, parts(game.window(id, by).root)]).sort((a, b) => b[1] - a[1])[0][0];
     else if (fresh.length && !play.screen) toast(T('Yeni ekran açıldı: {0}', now.get(fresh[0]).name));
-    if (play.screen && !now.has(play.screen)) play.screen = playScreen.classList.contains('hidden') || !now.size ? '' : [...now.keys()][0];
-    const shown = play.screen && game.window(play.screen), box = playScreen.querySelector('.screen-stage > div');
+    if (play.screen && !now.has(play.screen) && !(play.screen === ALL_SCREENS && now.size > 1)) play.screen = playScreen.classList.contains('hidden') || !now.size ? '' : [...now.keys()][0];
+    const together = play.screen === ALL_SCREENS ? [...now.keys()].map(id => game.window(id, by)).filter(Boolean) : null, shown = together ? { skipped: together.flatMap(w => w.skipped) } : play.screen && game.window(play.screen, by), box = playScreen.querySelector('.screen-stage > div');
     const wasHidden = playScreen.classList.contains('hidden');
     let fit = wasHidden || box.owner !== play.screen;
     playScreen.classList.toggle('hidden', !shown);
     press($('play-screens'), Boolean(shown));
     if (!shown) { box.shown = box.drawn = ''; tipFor(null); return; }
-    const tabs = [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join(''), row = playScreen.querySelector('.screen-tabs');
+    const tabs = seatsHtml() + [...now.values()].map(w => `<button class="btn btn-sm ${w.id === play.screen ? 'on' : ''}" type="button" aria-pressed="${w.id === play.screen}" data-p="screen" data-v="${escapeHtml(w.id)}">${escapeHtml(w.name)}</button>`).join('') + (now.size > 1 ? `<button class="btn btn-sm ${together ? 'on' : ''}" type="button" aria-pressed="${Boolean(together)}" data-p="screen" data-v="${ALL_SCREENS}" title="${T('Bütün açık ekranlar, oyundaki yerlerinde')}">${T('Hepsi birlikte')}</button>` : ''), row = playScreen.querySelector('.screen-tabs');
     if (row.shown !== tabs && !underFinger()) { row.shown = tabs; row.innerHTML = tabs; }
     put(playScreen.querySelector('.screen-note'), shown.skipped.length ? T('Bu ekrandaki şu parçalar çizilemiyor: {0}', shown.skipped.join(', ')) : '');
-    const html = partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
+    const html = together ? `<div class="w-all">${together.map(w => `<div data-screen="${escapeHtml(w.id)}">${partHtml(w.root)}</div>`).join('')}</div>` : partHtml({ ...shown.root, x: null, y: null, at: 'upper_left', origo: 'upper_left', middle: false });
     if (box.shown !== html && !underFinger()) {
       const held = box.contains(document.activeElement) ? document.activeElement.dataset.w : '';
       fit = fit || box.drawn !== play.screen;  // filled only now, after a finger was lifted
       box.shown = html;
+      const far = [...box.querySelectorAll('.w.scroll')].filter(e => e.scrollTop || e.scrollLeft).map(e => [e.dataset.w, e.scrollTop, e.scrollLeft]);
       box.innerHTML = html;
+      for (const e of far.length ? box.querySelectorAll('.w.scroll') : []) { const was = far.find(f => f[0] === e.dataset.w); if (was) [, e.scrollTop, e.scrollLeft] = was; }
       box.drawn = play.screen;
       if (held) { const again = [...box.querySelectorAll('button[data-w]')].find(b => b.dataset.w === held); if (again) again.focus({ preventScroll: true }); }
     }
@@ -6120,7 +6142,7 @@
   function tipFor(el) {
     const tip = playScreen.querySelector('.screen-tip'), stage = tip.parentNode;
     if (!el || !play.game) { tip.innerHTML = ''; return; }
-    tip.innerHTML = play.game.windowTip(play.screen, el.dataset.w).map(x => `${x.ok === undefined ? '' : x.ok === false ? '\u2717 ' : x.ok ? '\u2713 ' : '? '}${paint(x.t)}`).join('\n');
+    tip.innerHTML = play.game.windowTip(screenOf(el), el.dataset.w, seat()).map(x => `${x.ok === undefined ? '' : x.ok === false ? '\u2717 ' : x.ok ? '\u2713 ' : '? '}${paint(x.t)}`).join('\n');
     const a = el.getBoundingClientRect(), b = stage.getBoundingClientRect(), left = Math.max(8, Math.min(b.width - tip.offsetWidth - 8, a.left - b.left)), under = a.bottom - b.top + 6;
     tip.style.left = `${left}px`;
     tip.style.top = `${under + tip.offsetHeight > b.height ? Math.max(4, a.top - b.top - tip.offsetHeight - 6) : under}px`;
@@ -6131,8 +6153,8 @@
   function useScreen(el, how) {
     play.held = false;
     if (el.classList.contains('off')) { tipFor(el.closest('[data-tip]')); return; }
-    const { w } = el.dataset, id = play.screen;
-    act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how), `${T('pencere')} ${id} ${play.game.buttonCalled(id, w)}${how === 'left' ? '' : ` ${how}`}`);
+    const { w } = el.dataset, id = screenOf(el), by = seat();
+    act(T('Ekran: {0}', (play.screens.get(id) || {}).name || id), g => g.clickWindow(id, w, how, by), fromSeat(`${T('pencere')} ${id} ${play.game.buttonCalled(id, w, by)}${how === 'left' ? '' : ` ${how}`}`));
     if (noHover.matches) tipFor(null);
   }
   playScreen.addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) useScreen(b, e.shiftKey ? 'shift' : e.ctrlKey || e.metaKey ? 'control' : e.altKey ? 'alt' : 'left'); });
@@ -7285,6 +7307,7 @@
     ['project', T('proje ID'), T('özel projeyi başlatır')], ['halt', T('proje dur ID'), T('özel projeyi durdurur')], ['prize', T('ödül 1 ID'), T('bekleyen deneme ödülünü seçer')], ['agency', T('teşkilat ID'), T('istihbarat teşkilatını kurar veya geliştirir')], ['mission', T('ajan 1 build_intel_network TAG'), T('ajana görev verir')], ['plan', T('operasyon ID TAG'), T('operasyonu başlatır')], ['cipher', T('şifre TAG'), T('o ülkenin şifresini çözmeye başlar')],
     ['guests', T('gönüllü TAG 3'), T('gönüllü tümen gönderir')], ['attache', T('ataşe TAG'), T('ataşe gönderir')],
     ['fire', T('görevden al ID'), T('danışmanı görevden alır')], ['make', T('üret infantry_equipment_1'), T('üretim hattı açar')], ['train', T('eğit 2 Piyade'), T('tümen eğitir')], ['trade', T('ticaret steel 1'), T('kaynak alır, eksi sayı bırakır')], ['adopt', T('doktrin ID'), T('doktrin adımını benimser')],
+    ['player', T('oyuncu TAG'), T('o ülkeyi de sen oynarsın: eventleri, kararları ve pencereleri sana gelir, sonuna kapat yazılırsa geri verir')],
     ['press', T('pencere EKRAN DÜĞME'), T('modun kendi penceresinde bir düğmeye basar')],
   ];
   function runLine(line) {
@@ -7868,7 +7891,9 @@
     again() { $('play-new').click(); },
     assume(v, el) { act('', g => g.assume(v, el.dataset.to === '' ? null : el.dataset.to === '1')); },
     unfold(v) { play.open = play.open === v ? '' : v; drawPlay(true); },
-    decide: (v) => act(T('Karar'), g => g.takeDecision(v), `${T('al')} ${v}`),
+    decide(v) { const by = seat(); act(T('Karar'), g => g.takeDecision(v, false, by), fromSeat(`${T('al')} ${v}`)); },
+    seat(v) { play.seat = v; play.screens = null; drawScreens(); drawPlay(true); },
+    player(v) { const on = !play.game.players().includes(v); act(on ? T('{0} de sende', play.game.countryName(v)) : T('{0} bilgisayarda', play.game.countryName(v)), g => g.setPlayer(v, on), `${T('oyuncu')} ${v}${on ? '' : ` ${T('kapat')}`}`); },
     war: () => { const t = play.inputs.war || drawerBody.querySelector('[data-keep="war"]').value; act(T('Savaş'), g => g.setWar(t, true), `${T('savaş')} ${t}`); },
     peace: (v) => act(T('Barış'), g => g.setWar(v, false), `${T('barış')} ${v}`),
     adjust(v) {

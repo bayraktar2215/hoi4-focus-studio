@@ -5653,6 +5653,7 @@
         ${autoHtml('tech', r.auto, T('Araştırılacakları bilgisayar seçsin'))}
         <div class="col">${r.slots.map(slot).join('')}</div>
         ${r.bonuses.length ? block(T('Araştırma bonusları'), effectsHtml(r.bonuses.map(b => ({ t: `${b.name}: ${b.share ? share(b.share) : ''}${b.ahead ? ` ${T('{0} yıl erken', fine.format(b.ahead))}` : ''} ×${b.n}`, tone: 'good' })))) : ''}
+        ${(r.clubs || []).length ? block(T('Ortak araştırma'), effectsHtml(r.clubs.map(c => ({ t: T('{0}: bir teknolojiyi bilen her üye için {1}', c.name, share(c.gain)), tone: 'good', kids: [...(c.cats.length ? [{ t: c.cats.join(', ') }] : []), { t: T('Üyeler: {0}', c.members.join(', ')) }] })))) : ''}
         ${game.institutionTabs().projects ? button('go', 'projects', T('Özel projeler'), { icon: 'institute' }) : ''}`, ''];
     },
 

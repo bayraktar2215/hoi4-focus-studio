@@ -962,9 +962,11 @@ check('without a mod: the map shows who rules the sky and the sea', async (p) =>
 
 // The answer of a route, with something changed in it.
 const changed = (p, path, change) => p.route((u) => u.pathname === path, async (route) => {
-  const res = await route.fetch(), json = await res.json();
-  change(json);
-  await route.fulfill({ json });
+  try {
+    const res = await route.fetch(), json = await res.json();
+    change(json);
+    await route.fulfill({ json });
+  } catch (e) { if (!/disposed|closed/.test(e.message)) throw e; }  // the check was over before the answer came
 });
 const misspelt = (json) => { const f = Object.values(json.trees).flatMap(t => t.focuses).find(x => /add_political_power/.test(x.reward)); f.reward = f.reward.replace('add_political_power', 'add_politcal_power'); };
 const typed = async (p, line) => {

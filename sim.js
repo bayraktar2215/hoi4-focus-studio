@@ -22,6 +22,10 @@
     }
   }
 
+  // The game does not mind capitals in its own words. These few are looked for by name all over this file.
+  const JOINTS = { IF: 'if', ELSE: 'else', ELSE_IF: 'else_if', LIMIT: 'limit' };
+  const joint = (key) => { const c = key.charCodeAt(0) | 32; return (c === 105 || c === 101 || c === 108) && key.length < 8 ? JOINTS[key.toUpperCase()] || key : key; };
+
   // A script becomes a list of { k: key, op, v: word or list }; a bare word in a list has no key.
   function parse(text) {
     text = String(text || '');
@@ -36,7 +40,7 @@
       if (c === 35) continue;
       if (c === 123) {
         const kids = [];
-        list.push({ k: key === null ? '' : key, op: op || '=', v: kids });
+        list.push({ k: key === null ? '' : joint(key), op: op || '=', v: kids });
         stack.push(list); list = kids; key = null; op = '';
       } else if (c === 125) {
         bare();
@@ -72,7 +76,10 @@
 
   // Commands of the script language that are not simulated here. What is in no list is most likely misspelt.
   // Modifiers that the engine reads somewhere, and moments (on_actions) that it calls. A test compares both with the code.
-  const ACTING = new Set(`agency_upgrade_time ai_badass_factor ai_focus_aggressive_factor ai_focus_peaceful_factor ai_get_ally_desire_factor ai_join_ally_desire_factor air_accidents air_accidents_factor
+  const ACTING = new Set(`acclimatization_cold_climate_gain_factor acclimatization_hot_climate_gain_factor ai_desired_divisions_factor air_cas_present_factor air_training_xp_gain_factor can_master_build_for_us drift_defence_factor
+    extra_trade_to_overlord_factor faction_influence_contribution_factor faction_subject_contribution_gain local_resource_gain_efficiency_per_infrastructure naval_invasion_penalty navy_max_range_factor
+    opinion_gain_monthly opinion_gain_monthly_factor opinion_gain_monthly_same_ideology opinion_gain_monthly_same_ideology_factor overlord_trade_cost_factor peace_score_ratio_transferred_to_overlord
+    research_sharing_per_country_bonus research_sharing_per_country_bonus_factor agency_upgrade_time ai_badass_factor ai_focus_aggressive_factor ai_focus_peaceful_factor ai_get_ally_desire_factor ai_join_ally_desire_factor air_accidents air_accidents_factor
     air_ace_generation_chance_factor air_agility_factor air_attack_factor air_bombing_targetting air_cas_efficiency air_close_air_support_org_damage_factor air_defence_factor air_detection air_escort_efficiency
     air_fuel_consumption_factor air_home_defence_factor air_intercept_efficiency air_interception_detect_factor air_maximum_speed_factor air_mission_efficiency air_nav_efficiency air_night_penalty
     air_range_factor air_strategic_bomber_bombing_factor air_strategic_bomber_defence_factor air_superiority_detect_factor air_superiority_efficiency air_weather_penalty amphibious_invasion
@@ -112,9 +119,9 @@
     state_production_speed_buildings_factor state_resources_factor static_anti_air_damage_factor static_anti_air_hit_chance_factor strategic_bomb_visibility subjects_autonomy_gain
     supply_combat_penalties_on_core_factor supply_consumption_factor supply_factor surrender_limit terrain_penalty_reduction trade_opinion_factor training_time_army_factor training_time_factor
     truck_attrition_factor unit_upkeep_attrition_factor war_stability_factor war_support_factor war_support_weekly war_support_weekly_factor weekly_manpower winter_attrition winter_attrition_factor`.split(/\s+/));
-  const ACTING_KINDS = /^(?:(?:boost_ideology|propaganda|control_trade|diplomatic_pressure)_mission_factor|(?:civilian|army|navy|airforce)_intel_(?:factor|to_others|decryption_bonus)|\w+_cost_factor|\w+_drift|(?:state_)?(?:repair|production)_speed_\w+_factor|(?:state_|local_)resources_\w+_factor|state_resource_(?:cost_)?\w+|\w+_doctrine_cost_factor|experience_gain_\w+?(?:_factor)?|special_project_\w*speed_factor|modifier_army_sub_unit_\w+_(?:attack|defence|max_org)_factor|army_(?:infantry|armor|artillery)_(?:attack|defence)_factor|military_industrial_organization_(?:research_bonus|task_capacity|size_up_requirement|funds_gain|design_team_assign_cost|design_team_change_cost|industrial_manufacturer_assign_cost|policy_cost|policy_cooldown)|(?:cavalry|motorized|mechanized|rocket|special_forces)_(?:attack|defence)_factor)$/;
+  const ACTING_KINDS = /^(?:country_resource_\w+|(?:sp|specialization)_\w+_speed_factor|\w+_acceptance|(?:marines|mountaineers|paratroopers|rangers)_special_forces_contribution_factor|(?:boost_ideology|propaganda|control_trade|diplomatic_pressure)_mission_factor|(?:civilian|army|navy|airforce)_intel_(?:factor|to_others|decryption_bonus)|\w+_cost_factor|\w+_drift|(?:state_)?(?:repair|production)_speed_\w+_factor|(?:state_|local_)resources_\w+_factor|state_resource_(?:cost_)?\w+|\w+_doctrine_cost_factor|experience_gain_\w+?(?:_factor)?|special_project_\w*speed_factor|modifier_army_sub_unit_\w+_(?:attack|defence|max_org)_factor|army_(?:infantry|armor|artillery)_(?:attack|defence)_factor|military_industrial_organization_(?:research_bonus|task_capacity|size_up_requirement|funds_gain|design_team_assign_cost|design_team_change_cost|industrial_manufacturer_assign_cost|policy_cost|policy_cooldown)|(?:cavalry|motorized|mechanized|rocket|special_forces)_(?:attack|defence)_factor)$/;
   // Wars are fought by states and not by provinces, so what acts in them is close to the game and not the same.
-  const ROUGHLY = /^(?:army_|navy_|naval_|air_|land_night|attack_bonus|defense_bonus|breakthrough|offence|defence|cas_|combat_|dig_in|max_dig|max_plan|planning|attrition|enemy_a|heat_|winter_|out_of_supply|supply_|terrain_|special_forces|modifier_army|cavalry|motorized|mechanized|rocket|convoy_|fuel_|max_fuel|base_fuel|surrender_|max_surrender|resistance|compliance|industry_air)/;
+  const ROUGHLY = /^(?:acclimatization_|ai_desired_|\w+_acceptance$|drift_defence|extra_trade_to_|overlord_trade_|opinion_gain_|faction_(?:influence|subject)_|army_|navy_|naval_|air_|land_night|attack_bonus|defense_bonus|breakthrough|offence|defence|cas_|combat_|dig_in|max_dig|max_plan|planning|attrition|enemy_a|heat_|winter_|out_of_supply|supply_|terrain_|special_forces|modifier_army|cavalry|motorized|mechanized|rocket|convoy_|fuel_|max_fuel|base_fuel|surrender_|max_surrender|resistance|compliance|industry_air)/;
   const HEARD = new Set(`on_annex on_army_leader_lost_combat on_army_leader_won_combat on_assume_faction_leadership on_before_peace_conference_start on_border_war_lost on_capitulation on_capitulation_immediate on_civil_war_end
     on_civil_war_end_before_annexation on_create_faction on_daily on_declare_war on_exile_government_reinstated on_faction_formed on_force_government on_fully_decrypted_cipher on_generate_wargoal
     on_government_change on_government_exiled on_guarantee on_join_faction on_justifying_wargoal_pulse on_leave_faction on_monthly on_naval_invasion on_new_term_election on_nuke_drop on_offer_join_faction
@@ -633,7 +640,7 @@
       const gain = DAILY_POWER + mod(t, 'political_power_gain'), factor = mod(t, 'political_power_factor');
       const focus = mindOf(t).focus ? FOCUS_POWER : palettes.length ? steadyCost(t) : 0;
       const orgs = t === tag && haveOrgs ? orgCosts(country(t)) : 0;  // what designers and makers cost a day
-      const upkeep = mod(t, 'political_power_cost');
+      const upkeep = mod(t, 'political_power_cost') + (country(t).rel ? talks(t) : 0);
       return { gain, factor, stability: effect, focus, orgs, upkeep, daily: gain * Math.max(0, 1 + factor + effect) - focus - orgs - upkeep };
     }
     /* The people of a country grow by a share of what they were, which is kept for the whole country and not in every
@@ -747,6 +754,16 @@
     /* ----- scopes, numbers and variables */
 
     function scopeKey(key) {
+      if (/^var:.*\./i.test(key)) {  // var:global.x, var:ROOT.x and var:FROM.x.owner: whose variable it is stands before its name
+        const words3 = key.slice(4).split('.');
+        let i = 0;
+        while (i < words3.length - 1 && (/^global$/i.test(words3[i]) || scopeKey(words3[i]))) i++;
+        if (i) {
+          const v = number(words3.slice(0, i + 1).join('.')), next = i + 1 < words3.length ? scopeKey(words3.slice(i + 1).join('.')) : null;
+          if (typeof v !== 'function' || (i + 1 < words3.length && !next)) return null;
+          return (c) => { const s = v(c); return s === null || s === undefined ? undefined : next ? next(into(c, s)) : s; };
+        }
+      }
       if (key.includes('.')) {
         const names = key.toUpperCase().split('.');
         let senders = 0;
@@ -1378,12 +1395,19 @@
       try { return run(); } finally { depth--; }
     }
 
+    // The word as this file writes it: the game reads Has_War and has_war alike. Names of the mod and of countries stay as they are.
+    function spelt(k, table, own) {
+      if (table[k] || own[k] !== undefined || isTag(k)) return k;
+      const small = k.toLowerCase();
+      return small !== k && (table[small] || SILENT.has(small) || NOTED.has(small) || own[small] !== undefined) ? small : k;
+    }
+
     const conditionCache = new Map();
     function condition(e) {
       const known = conditionCache.get(e);
       if (known) return known;
       let f = null, asks = false;
-      const { k, v, op } = e;
+      const { v, op } = e, k = spelt(e.k, TRIGGERS, play.triggers);
       if (TRIGGERS[k]) { try { f = TRIGGERS[k](v, op, e); } catch (_) { f = damaged(e); } asks = !['AND', 'OR', 'NOT', 'and', 'or', 'not', 'if', 'count_triggers', 'hidden_trigger', 'custom_trigger_tooltip'].includes(k); }
       else if (BUILDING_KEYS.has(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => builtBy(t, k)); const s = stateOf(c.s); return s && !s.made ? storeys(s, k) : null; }, v);
       else if (resourceNames.includes(k) && !isList(v)) f = check(op, c => { if (typeof c.s === 'string') return known(c, (x, t) => resourcesOf(t)[k] || 0); const s = stateOf(c.s); return s && !s.made ? depositOf(s, k).all : null; }, v);
@@ -1719,15 +1743,49 @@
       'show_unit_leaders_tooltip', 'unlock_mio_policy_tooltip', 'unlock_military_industrial_organization_tooltip', 'activate_shine_on_focus', 'deactivate_shine_on_focus', 'print_variables',
       'add_history_entry', 'add_raid_history_entry', 'add_unit_medal_to_latest_entry', 'force_update_map_mode', 'mark_technology_tree_layout_dirty', 'set_power_balance_gfx', 'select_tech_tree_icon_origin',
       'activate_mission_tooltip', 'character_list_tooltip', 'unlock_mio_trait_tooltip', 'ai_message', 'career_profile_step_missiolini',
-      'create_entity', 'destroy_entity', 'set_entity_animation', 'set_entity_movement', 'set_entity_position', 'set_entity_rotation', 'set_entity_scale']);
+      'randomize_weather', 'create_entity', 'destroy_entity', 'set_entity_animation', 'set_entity_movement', 'set_entity_position', 'set_entity_rotation', 'set_entity_scale']);
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_mines',
-      'add_daily_mastery', 'add_mastery_bonus', 'give_market_access',
-      'set_party_name', 'add_trait', 'generate_scientist_character',
-      'add_breakthrough_progress', 'add_breakthrough_points', 'set_equipment_fraction',
-      'add_intel', 'create_intelligence_agency', 'upgrade_intelligence_agency', 'add_operation_token', 'modify_tech_sharing_bonus']);
+      'add_daily_mastery', 'add_mastery_bonus',
+      'set_party_name', 'country_lock_all_division_template', 'starting_train_buffer', 'strategic_province_location', 'strategic_state_location']);
+
+    /* Railways are laid from state to state. Those that the game starts with are not read: a connection that is not known here is asked. */
+    let homes = null;  // province -> its state
+    const homeOf = (p) => { if (!homes) { homes = new Map(); for (const s of baseStates.values()) for (const x of provincesOf(s)) homes.set(x, s.id); } return homes.get(String(p)); };
+    function trackOf(v) {
+      const one = (k) => { const e = find(v, `${k}_state`) || find(v, `${k}_province`); if (!e) return null; const n = scopeKey(e.v), is = e.k.endsWith('_state'); return (c) => (is ? n && n(c) : homeOf(e.v)); };
+      const from = one('start'), to = one('target'), path = words(get(v, 'path', []));
+      return (c, over = (id) => friends(landlord(c), holder(id))) => {
+        const out = [], put = (id) => { if (id !== undefined && stateOf(id) && !out.includes(id)) out.push(id); };
+        if (path.length) { for (const p of path) put(homeOf(p)); return out; }
+        const a = from && from(c), b = to && to(c);
+        if (!stateOf(a) || !stateOf(b)) return out;
+        const before = new Map([[a, 0]]), list = [a];
+        for (const id of ground ? list : NONE) { if (id === b) break; for (const n of nearTo.get(id) || NONE) if (!before.has(n) && (n === b || over(n))) { before.set(n, id); list.push(n); } }
+        if (!before.has(b)) return ground && a !== b ? out : (put(a), put(b), out);
+        for (let id = b; id; id = before.get(id)) out.unshift(id);
+        return out;
+      };
+    }
+    const layTrack = (v, add) => { const way = trackOf(v), level = number(get(v, 'level', '1')); return (c) => {
+      const list = way(c), n = clamp(Math.round(valueOf(level, c) || 1), 1, 5);
+      if (!list.length) problem(T('Demiryolunun geçeceği eyaletler bulunamadı.'));
+      for (const id of list) { const s = writeState(id), now = s.b.rail_way || 0; if (add ? now < n : now !== n) s.b = { ...s.b, rail_way: n }; }
+      if (moving) stir();
+    }; };
+    const byRail = (v) => { const way = trackOf(v); return (c) => { const list = way(c, id => (stateOf(id).b.rail_way || 0) > 0); return list.length && list.every(id => (stateOf(id).b.rail_way || 0) > 0) ? true : null; }; };
+    // How well a doctrine is known: kept by the name of the sub-doctrine, the track or the folder that a script gives.
+    const mastered = (v) => ['sub_doctrine', 'subdoctrine', 'grand_doctrine', 'track', 'folder'].map(k => get(v, k)).find(Boolean) || '';
+    Object.assign(TRIGGERS, {
+      has_railway_connection: byRail, has_railway_level: v => { const id = scopeKey(get(v, 'state', 'THIS')), n = Number(get(v, 'level', '1')); return (c) => { const s = stateOf(id && id(c)); return s && (s.b.rail_way || 0) >= n ? true : null; }; },
+      can_build_railway: v => { const way = trackOf(v); return (c) => (way(c).length > 0 ? true : ground ? false : null); },
+      has_mastery: v => { const of = mastered(v), e = find(v, 'amount') || find(v, 'value') || { op: '=', v: '1' }, n = number(e.v); return (c) => ((((here(c).ms || NOTHING)[of] || 0) >= (valueOf(n, c) || 0) && e.op !== '<' && e.op !== '<=') || null); },
+    });
 
     const EFFECTS = {
+      build_railway: v => layTrack(v, true), set_railway_level: v => layTrack(v, false),
+      add_mastery: v => { const of = mastered(v), n = number(get(v, 'amount', get(v, 'value', '0'))); return (c) => { const x = here(c); x.ms = { ...x.ms, [of]: Math.max(0, ((x.ms || NOTHING)[of] || 0) + (valueOf(n, c) || 0)) }; }; },
+      modify_tech_sharing_bonus: v => { const id = get(v, 'id', ''), n = number(get(v, 'bonus', get(v, 'research_sharing_per_country_bonus', '0'))); return (c) => { W.shr = { ...W.shr, [id]: round2(((W.shr || NOTHING)[id] || 0) + (valueOf(n, c) || 0)) }; }; },
       add_equipment_to_stockpile: v => { const id = get(v, 'type', ''), n = number(get(v, 'amount', '0')); return (c) => { const x = here(c), some = Math.round(valueOf(n, c) || 0), t = landlord(c); if (full && t !== tag) x.pot = clamp((x.pot || 0) + some * ((gearOf(newestModel(t, id)) || {}).cost || inherited(id, 'cost') || 0), 0, 40000); else putStock(x, id, some); }; },
       send_equipment: v => { const id = get(v, 'type', get(v, 'equipment', '')), n = number(get(v, 'amount', '0')), t = toTag(get(v, 'target', '')); return (c) => { const x = t(c), some = takeStock(here(c), id, Math.round(valueOf(n, c) || 0)); if (x && some) putStock(country(x), id, some); }; },
       add_equipment_production: v => (c) => {
@@ -1918,8 +1976,9 @@
       ...Object.fromEntries([['compliance', 'cmp'], ['resistance', 'rst']].flatMap(([k, at]) => [['add', 1], ['set', 0]].map(([how, more]) => [`${how}_${k}`, (v) => { const n = number(v); return (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) s[at] = clamp((more ? s[at] || 0 : 0) + (valueOf(n, c) || 0), 0, 100); }; }]))),
       set_demilitarized_zone: v => (c) => { const s = typeof c.s === 'number' ? writeState(c.s) : null; if (s) { if (v === 'no') delete s.dmz; else s.dmz = 1; } },
       give_guarantee: v => { const t = toTag(v); return (c) => { const x = t(c); if (!x) return; here(c).v[`guarantee@${x}`] = 1; onAction('on_guarantee', landlord(c), x); }; },
-      // Of the plans for the computer only one counts here: whether it attacks a country on land.
-      add_ai_strategy: v => { const t = toTag(get(v, 'id', get(v, 'tag', ''))), front = get(v, 'type', '') === 'front_control', order = get(v, 'execute_order', ''); return (c) => { const x = front && order ? t(c) : ''; if (!x) return; if (order === 'no') here(c).post[x] = 'hold'; else delete here(c).post[x]; }; },
+      // Of the plans for the computer those count that name another country, see spite, and the size of the army.
+      add_ai_strategy: v => { const kind = get(v, 'type', ''), id = get(v, 'id', get(v, 'tag', '')), n = number(get(v, 'value', '0')), front = EFFECTS.set_front(v), to = isTag(id) || scopeKey(id) ? toTag(id) : null; return (c) => { front(c); const x = here(c), some = valueOf(n, c); if (some) x.ai = [...(x.ai || NONE), [`${kind}@${to ? to(c) : id}`, some]]; }; },
+      set_front: v => { const t = toTag(get(v, 'id', get(v, 'tag', ''))), front = get(v, 'type', '') === 'front_control', order = get(v, 'execute_order', ''); return (c) => { const x = front && order ? t(c) : ''; if (!x) return; if (order === 'no') here(c).post[x] = 'hold'; else delete here(c).post[x]; }; },
       diplomatic_relation: v => {
         const t = toTag(get(v, 'country', '')), what = { non_aggression_pact: 'pact', guarantee: 'guarantee' }[get(v, 'relation', '')], on = get(v, 'active', 'yes') !== 'no';
         return (c) => { const x = t(c); if (!what || !x) return; if (on) { here(c).v[`${what}@${x}`] = 1; if (what === 'guarantee') onAction('on_guarantee', landlord(c), x); } else { delete here(c).v[`${what}@${x}`]; if (what === 'pact') delete country(x).v[`pact@${landlord(c)}`]; } pacts++; };
@@ -2289,7 +2348,7 @@
     function effect(e) {
       const known = effectCache.get(e);
       if (known) return known;
-      const { k, v } = e;
+      const { v } = e, k = spelt(e.k, EFFECTS, play.effects);
       let f = null;
       if (EFFECTS[k] && !(isList(v) && (k === 'owner' || k === 'controller'))) try { f = EFFECTS[k](v, e); } catch (_) { f = damaged(e); }
       else if (SILENT.has(k)) f = nothing;
@@ -2958,7 +3017,7 @@
         return;
       }
     }
-    const projectSpeed = (t, on) => { const d = projectOf(on.id); return Math.max(0.05, 1 + ESTIMATE.bySkill * (skillIn(t, on.m, d.spec) - 1) * Math.max(0, 1 + mod(t, 'scientist_research_bonus_factor')) + mod(t, 'special_project_speed_factor') + mod(t, `${d.spec}_speed_factor`)); };
+    const projectSpeed = (t, on) => { const d = projectOf(on.id); return Math.max(0.05, 1 + ESTIMATE.bySkill * (skillIn(t, on.m, d.spec) - 1) * Math.max(0, 1 + mod(t, 'scientist_research_bonus_factor')) + mod(t, 'special_project_speed_factor') + mod(t, `${d.spec}_speed_factor`) + mod(t, `${on.id}_speed_factor`)); };
     function gainSkill(t, id, spec, n) {
       const p = writePerson(t, id);
       p.x[spec] = (p.x[spec] || 0) + n * Math.max(0, 1 + mod(t, 'scientist_xp_gain_factor'));
@@ -3200,7 +3259,7 @@
         if (MISSIONS[m] === 1) busy.add(at);
         const have = net[at] || 0, works = (key) => (0.3 + 0.7 * have / 100) * Math.max(0, 1 + mod(t, `${key}_mission_factor`)) * Math.max(0, 1 + mod(at, 'foreign_subversive_activites'));
         if (m === 'build_intel_network') net[at] = round2(Math.min(100, have + (ESTIMATE.network + mod(t, 'intel_network_gain')) * Math.max(0, 1 + mod(t, 'intel_network_gain_factor')) * (1 - have / 130) / Math.max(0.5, danger(at, t) ** 0.5)));
-        else if (m === 'boost_ideology') { if (c.gov) shiftSupport(country(at), c.gov, 0.03 * works('boost_ideology')); }
+        else if (m === 'boost_ideology') { if (c.gov) shiftSupport(country(at), c.gov, 0.03 * works('boost_ideology') * Math.max(0, 1 - mod(at, 'drift_defence_factor'))); }
         else if (m === 'propaganda') { const x = country(at); x.ws = clamp(x.ws - 0.0004 * works('propaganda'), 0, 1); x.st = clamp(x.st - 0.0002 * works('propaganda'), 0, 1); }
         else if (m === 'control_trade' || m === 'diplomatic_pressure') likes(at, t, 0.1 * works(m));
         else if (m === 'root_out_resistance') for (const s of heldBy(t)) { const x = stateOf(s); if (x.rst > 0 && (at === t || x.cores.includes(at))) writeState(s).rst = round2(Math.max(0, x.rst - 0.12 * Math.max(0, 1 + mod(t, 'root_out_resistance_effectiveness_factor')))); }
@@ -3479,6 +3538,7 @@
     // The ideologies that somebody can lead the country with.
     const leadsFor = (t, id) => [...all(manAst(id), 'country_leader').map(e => get(e.v, 'ideology', '')), ...Object.values(country(t).leads).filter(l => l.id === id && l.ideology).map(l => l.ideology)];
     const amountOf = (v) => number(isList(v) ? get(v, 'value', '0') : v), amountIn = (n, c) => valueOf(n, c) || 0;
+    const weighs = (t) => Math.max(0, 1 + mod(t, 'faction_influence_contribution_factor') + (country(t).lord ? mod(t, 'faction_subject_contribution_gain') : 0));  // how much what a member does counts
     const toFaction = (act) => (c) => { const f = pactOf(landlord(c)); if (f) act(f, c); else problem(T('Ülke bir ittifakta değil.')); };
     const learnField = (v, act) => { const n = number(get(v, 'level', get(v, 'experience', '1'))), spec = get(v, 'specialization', ''); return toPerson(v, (t, id, c) => { for (const k of fieldsOf(spec)) act(t, id, k, amountIn(n, c)); }); };
     Object.assign(EFFECTS, {
@@ -3521,7 +3581,7 @@
       create_faction_from_template: v => c => fromMold(landlord(c), v), add_faction_goal: v => toFaction(f => aim(f, v)), faction_add_goal: v => toFaction(f => aim(f, v)), remove_faction_goal: v => toFaction(f => dropWish(f, v)), faction_remove_goal: v => toFaction(f => dropWish(f, v)),
       complete_faction_goal: v => toFaction((f) => { if (!((f.g || NOTHING)[v] || NOTHING).ok) fulfil(f, v); }), set_faction_manifest: v => toFaction((f) => { if (!aims.has(v) && aims.size) problem(T('Böyle bir ittifak hedefi yok: {0}', v)); f.man = v; }), set_faction_rule: v => toFaction(f => setRule(f, v)),
       add_faction_initiative: v => { const n = number(v); return toFaction((f, c) => { f.ini = Math.max(0, (f.ini || 0) + amountIn(n, c)); }); }, add_faction_power_projection: v => { const n = number(v); return toFaction((f, c) => { f.pow = Math.max(0, (f.pow || 0) + amountIn(n, c)); }); },
-      add_faction_influence_score: v => { const n = number(v); return toFaction((f, c) => { const t = landlord(c); f.inf = { ...f.inf, [t]: Math.max(0, ((f.inf || NOTHING)[t] || 0) + amountIn(n, c)) }; }); },
+      add_faction_influence_score: v => { const n = number(v); return toFaction((f, c) => { const t = landlord(c), some = amountIn(n, c); f.inf = { ...f.inf, [t]: Math.max(0, ((f.inf || NOTHING)[t] || 0) + (some > 0 ? some * weighs(t) : some)) }; }); },
       add_faction_influence_ratio: v => { const n = number(v); return toFaction((f, c) => { const t = landlord(c), total = Object.values(f.inf || NOTHING).reduce((a, b) => a + b, 0); f.inf = { ...f.inf, [t]: Math.max(0, ((f.inf || NOTHING)[t] || 0) + total * amountIn(n, c)) }; }); },
       add_faction_goal_slot: v => { const n = amountOf(v), k = get(v, 'category', ''); return toFaction((f, c) => { f.room = { ...f.room, [k]: ((f.room || NOTHING)[k] || 0) + amountIn(n, c) }; }); }, set_faction_upgrade: v => toFaction((f, c) => { f.mem = { ...f.mem, [landlord(c)]: v }; }), set_faction_member_upgrade_min: v => toFaction((f) => { f.least = fieldOr(v, 'upgrade'); }),
     });
@@ -4336,15 +4396,17 @@
     }
     const local = (s, key) => (loud || s.dyn || s.sm ? stateMods(s)[key] || 0 : 0);
 
-    const PER_FACTORY = RULE('BASE_FACTORY_SPEED', 5), PER_PROJECT = RULE('MAX_CIV_FACTORIES_PER_LINE', 15);  // production of a civilian factory in a day, factories on one building
+    const PER_FACTORY = RULE('POWERED_FACTORY_SPEED', RULE('BASE_FACTORY_SPEED', 5)), PER_PROJECT = RULE('MAX_CIV_FACTORIES_PER_LINE', 15);  // production of a civilian factory in a day, factories on one building
 
     const PER_ROAD = RULE('INFRA_MAX_CONSTRUCTION_COST_EFFECT', 1) / 5;
 
+    // No law makes the people live on nothing. Without the files of the game or the mod this is known for the ready-made world only.
+    const LEAST_GOODS = RULE('MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_PERCENT', play.readyMade ? 0.1 : 0), LEAST_WORKS = RULE('MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_VALUE', play.readyMade ? 1 : 0);
     // Newer laws set a share that factors change; older ones and most mods add up the factors themselves.
     function consumerGoods(t) {
       const m = modifiersOf(t), f = factoriesOf(t), base = m.consumer_goods_expected_value || 0;
-      const part = clamp(base ? base * m.goods : m.consumer_goods_factor || 0, 0, 1);
-      return { share: part, factories: Math.min(f.civ, Math.floor((f.civ + f.mil) * part + 1e-9)) };
+      const part = clamp(Math.max(LEAST_GOODS, base ? base * m.goods : m.consumer_goods_factor || 0), 0, 1);
+      return { share: part, factories: Math.min(f.civ, Math.max(LEAST_WORKS, Math.floor((f.civ + f.mil) * part + 1e-9))) };
     }
     const spareFactories = (t) => Math.max(0, factoriesOf(t).civ - consumerGoods(t).factories - (t === tag ? imports() : 0) - Math.max(0, Math.round(mod(t, 'civilian_factory_use'))) - spyFactories(t) - (W.att ? attachesFrom(t) * ATTACHE.works : 0) - (W.agents ? planWorks(t) : 0));
     // Places for buildings that share them: those of the category and of scripts, then the shares of technologies and laws.
@@ -4365,17 +4427,19 @@
       const y = yards.get(b), s = stateOf(id);
       if (!y || !s) return T('Bilinmeyen bina');
       if (s.no) return T('Geçilmez eyalet');
-      if (s.owner !== t) return T('Eyalet senin değil');
+      if (!buildsFor(t, s.owner)) return T('Eyalet senin değil');
       if (s.con) return T('Eyalet işgal altında');
       if (y.coast && ground && !coastal(id)) return T('Kıyı gerekir');
       if (allowedBy(t, y) < 1) return T('Teknoloji gerekir: {0}', y.tech.map(([x]) => plain(text(x) || x)).join(', '));
       if (y.shared && slotsOf(s) - usedSlots(s) - queued(id, b, true, t) < 1) return T('Boş yapı yeri yok');
       return room(b, id, t, at) > 0 ? '' : allowedBy(t, y) < (y.max || 99) && allowedBy(t, y) < 99 ? T('Daha yükseği için yeni teknoloji gerekir') : T('En yüksek düzeyde');
     }
+    // At home, and in the land of a dependency whose status says so.
+    const buildsFor = (t, owner) => owner === t || (Boolean(owner) && country(owner).lord === t && mod(owner, 'can_master_build_for_us') > 0);
     // How many more levels of a building fit into a state, with what is already in the queue. at: the province
     function room(b, id, t = tag, at = '') {
       const y = yards.get(b), s = stateOf(id);
-      if (!y || !s || s.owner !== t || s.con || s.no) return 0;
+      if (!y || !s || !buildsFor(t, s.owner) || s.con || s.no) return 0;
       if (y.coast && ground && !coastal(id)) return 0;
       const most = Math.min(y.max || 99, allowedBy(t, y));
       if (y.prov) {
@@ -4420,7 +4484,7 @@
       for (const q of list) {
         const s = stateOf(q.s);
         if (only && String(q.s) !== String(only)) continue;
-        if (!s || s.owner !== t || !yards.has(q.b)) continue;
+        if (!s || !buildsFor(t, s.owner) || !yards.has(q.b)) continue;
         const n = q.was ? Math.min(q.n, s.b[q.was] || 0) : q.n;
         if (!n) continue;
         if (q.was) buildUp(q.s, q.was, -n);
@@ -4433,7 +4497,7 @@
       let left = spareFactories(t);
       for (let i = 0; i < c.que.length && left > 0; i++) {
         const q = c.que[i], n = Math.min(left, PER_PROJECT), s = stateOf(q.s);
-        if (!s || s.owner !== t || !yards.has(q.b) || (q.was && !s.b[q.was])) { c.que.splice(i--, 1); continue; }
+        if (!s || !buildsFor(t, s.owner) || !yards.has(q.b) || (q.was && !s.b[q.was])) { c.que.splice(i--, 1); continue; }
         if (s.con) continue;  // occupied: it waits
         left -= n;
         q.p += n * buildSpeed(q.b, q.s, t) * days;
@@ -4475,11 +4539,12 @@
     // What a state gives of a resource: what lies there, more of it from modifiers, and then the shares.
     function depositOf(s, k) {
       const m = stateMods(s), base = (s.r && s.r[k]) || 0, add = (m[`state_resource_${k}`] || 0) + (m[`temporary_state_resource_${k}`] || 0) - (m[`state_resource_cost_${k}`] || 0);
-      const factor = (m.state_resources_factor || 0) + (m.local_resources_factor || 0) + (m[`state_resources_${k}_factor`] || 0), roads = PER_LEVEL * (s.b.infrastructure || 0);
+      const factor = (m.state_resources_factor || 0) + (m.local_resources_factor || 0) + (m[`state_resources_${k}_factor`] || 0), roads = (PER_LEVEL + (m.local_resource_gain_efficiency_per_infrastructure || 0)) * (s.b.infrastructure || 0);
       return { base, add, factor, roads, all: Math.max(0, (base + add) * Math.max(0, 1 + factor + roads)) };
     }
     // Who digs a resource of a state: who holds it, unless the right was given to a country that is still there.
     function digger(s, k, h) { const t = s.rg && (s.rg[k] || s.rg['*']); return t && t !== h && exists(t) !== false ? t : h; }
+    const wideResources = resourceNames.map(k => [k, `country_resource_${k}`, `country_resource_cost_${k}`]);  // what a country gets without digging for it
     function resourcesOf(t) {
       if (countedAt !== moves) recount();
       const known = riches.get(t);
@@ -4497,18 +4562,36 @@
       }
       for (const k in sum) sum[k] = Math.floor(sum[k] * Math.max(0, m + mod(t, `local_resources_${k}_factor`)));
       for (const k in c.res) sum[k] = (sum[k] || 0) + c.res[k];
+      for (const [k, more, less] of wideResources) { const n = mod(t, more) - mod(t, less); if (n) sum[k] = Math.max(0, Math.floor((sum[k] || 0) + n + 1e-9)); }
       riches.set(t, sum);
       return sum;
     }
     // Every civilian factory that is given for trade brings this much of a resource. What the others sell is not
     // simulated: it is taken to be half of what lies in their states, which is what the usual trade law gives.
     const PER_TRADE = 8, SOLD = 0.5;
-    const perTrade = () => Math.max(1, PER_TRADE + Math.floor(mod(tag, 'resource_trade_cost_bonus_per_factory')));  // what one factory buys
+    let subjectsAt = -1, subjectsPay = 1;
+    const perTrade = () => Math.max(1, Math.floor((PER_TRADE + Math.floor(mod(tag, 'resource_trade_cost_bonus_per_factory'))) * fromSubjects()));  // what one factory buys
+    // Dependencies sell to their overlord for fewer factories: how much more one factory brings, by the part of what is dug abroad that is theirs.
+    function fromSubjects() {
+      if (subjectsAt === moves) return subjectsPay;
+      let all = 0, own = 0;
+      for (const id of baseStates.keys()) {
+        const s = stateOf(id);
+        if (!s.r || s.owner === tag || !s.owner) continue;
+        let n = 0;
+        for (const k in s.r) n += s.r[k];
+        all += n;
+        const less = country(s.owner).lord === tag ? mod(s.owner, 'overlord_trade_cost_factor') : 0;
+        own += less ? n / Math.max(0.2, 1 + less) : n;
+      }
+      subjectsAt = moves;
+      return subjectsPay = all ? own / all : 1;
+    }
     const imports = (c = country(tag)) => { let n = 0; for (const k in c.imp) n += c.imp[k]; return n; };
     const refuses = (a, b) => { const x = peek(a), y = peek(b); return Boolean((x && x.emb && x.emb[b]) || (y && y.emb && y.emb[a])); };  // no trade under an embargo
     function market(resource) {
       let n = 0;
-      for (const id of baseStates.keys()) { const s = stateOf(id); if (s.r && s.r[resource] && s.owner !== tag && !country(tag).wars.includes(s.owner) && !refuses(s.owner, tag)) n += s.r[resource]; }
+      for (const id of baseStates.keys()) { const s = stateOf(id); if (s.r && s.r[resource] && s.owner !== tag && !country(tag).wars.includes(s.owner) && !refuses(s.owner, tag)) n += s.r[resource] * (country(s.owner).lord === tag ? Math.max(0, 1 + mod(s.owner, 'extra_trade_to_overlord_factor')) : 1); }
       return Math.floor(n * SOLD * Math.max(0, 1 + mod(tag, 'trade_opinion_factor') * 0.5));  // who is liked is sold more
     }
     function trade(resource, step) {
@@ -4530,7 +4613,10 @@
     /* ----- production: equipment and what is in stock */
 
     const LINE_SPEED = { mil: RULE('BASE_FACTORY_SPEED_MIL', 4.5), nav: RULE('BASE_FACTORY_SPEED_NAV', 2.5) };
-    const LINE_MAX = { mil: RULE('MAX_MIL_FACTORIES_PER_LINE', 150), nav: RULE('MAX_NAV_FACTORIES_PER_LINE', 15) };
+    const LINE_MAX = { mil: RULE('MAX_MIL_FACTORIES_PER_LINE', 150), nav: RULE('DEFAULT_MAX_NAV_FACTORIES_PER_LINE', RULE('MAX_NAV_FACTORIES_PER_LINE', 15)) };
+    // Transports, great ships and floating harbours have limits of their own where the rules name them.
+    const NAV_LINES = [[/^convoy/, 'CONVOY'], [/^ship_hull_(?:heavy|super_heavy|carrier|cruiser)|^(?:battleship|battle_cruiser|carrier|SH_battleship|heavy_cruiser)/, 'CAPITAL_SHIP'], [/^floating_harbor/, 'FLOATING_HARBOR']].map(([test, k]) => [test, RULE(`${k}_MAX_NAV_FACTORIES_PER_LINE`, 0)]).filter(x => x[1]);
+    const lineMost = (g) => (g.kind === 'nav' && (NAV_LINES.find(x => x[0].test(g.of) || x[0].test(g.id)) || NONE)[1]) || LINE_MAX[g.kind];
     const LINE_START = RULE('BASE_FACTORY_START_EFFICIENCY_FACTOR', 10) / 100, LINE_TOP = RULE('BASE_FACTORY_MAX_EFFICIENCY_FACTOR', 50) / 100;
     const LINE_GAIN = RULE('BASE_FACTORY_EFFICIENCY_GAIN', 1), LACK = Math.abs(RULE('PRODUCTION_RESOURCE_LACK_PENALTY', -0.05));
     const parts = new Map(), gear = new Map();  // modules of designs; every kind of equipment
@@ -4649,7 +4735,7 @@
     function sizeLine(i, n) {
       const l = country(tag).lines[i];
       if (!l) return false;
-      const now = clamp(n, 0, LINE_MAX[gearOf(l.e).kind]);
+      const now = clamp(n, 0, lineMost(gearOf(l.e)));
       if (now > l.n) l.f = (l.f * l.n + firstEfficiency() * (now - l.n)) / now;
       l.n = now;
       worked = null;
@@ -4685,7 +4771,7 @@
         const list = [...newest.values()].filter(g => g.kind === kind).map((g, i) => ({ g, w: need[g.of] || air.get(g) || sea.get(g) || (kind === 'mil' && i === 0 ? 0.001 : 0) })).filter(x => x.w).sort((a, b) => b.w - a.w).slice(0, kind === 'nav' ? 4 : 11);
         const sum = list.reduce((n, x) => n + x.w, 0);
         let left = f[kind];
-        for (const [i, x] of list.entries()) { x.n = clamp(i === list.length - 1 ? left : Math.round(f[kind] * x.w / sum), 1, Math.min(LINE_MAX[kind], Math.max(1, left - (list.length - 1 - i)))); if (x.n > left) x.n = left; left -= x.n; }
+        for (const [i, x] of list.entries()) { x.n = clamp(i === list.length - 1 ? left : Math.round(f[kind] * x.w / sum), 1, Math.min(gearOf(x.e) ? lineMost(gearOf(x.e)) : LINE_MAX[kind], Math.max(1, left - (list.length - 1 - i)))); if (x.n > left) x.n = left; left -= x.n; }
         for (const x of list) {
           const same = c.lines.findIndex(l => l.e === x.g.id), at = same < 0 ? c.lines.findIndex(l => gearOf(l.e).of === x.g.of) : same;
           if (at < 0) { if (x.n) makeLine(x.g.id, x.n); continue; }
@@ -4716,6 +4802,8 @@
     const armyKnown = Object.keys(units).length > 0 || Object.keys(orders).length > 0;
     const count = (list) => { const n = {}; for (const e of list || []) if (e.k) n[e.k] = (n[e.k] || 0) + 1; return n; };
     function template(v, x) { const name = get(v, 'name', ''); if (name) { here(x).tpl[name] = { r: count(get(v, 'regiments', [])), s: count(get(v, 'support', [])) }; mights.clear(); } }
+    const ELITES = { marine: 'marines_special_forces_contribution_factor', mountaineers: 'mountaineers_special_forces_contribution_factor', paratrooper: 'paratroopers_special_forces_contribution_factor', ranger: 'rangers_special_forces_contribution_factor' };
+    const eliteWeight = (id) => { for (const k in ELITES) if (id.startsWith(k)) return Math.max(0, 1 + mod(tag, ELITES[k])); return 1; };
     function needOf(name, c = country(tag)) {
       const t = c.tpl[name] || { r: {}, s: {} }, out = { mp: 0, days: 0, gear: {}, size: 0, elite: 0 };
       for (const list of [t.r, t.s]) for (const id in list) {
@@ -4723,7 +4811,7 @@
         if (!u) continue;
         out.mp += (u.mp || 0) * list[id];
         out.days = Math.max(out.days, u.days || 0);
-        if (list === t.r) { out.size += list[id]; if (sortsOf(id).includes('special_forces')) out.elite += list[id]; }
+        if (list === t.r) { out.size += list[id]; if (sortsOf(id).includes('special_forces')) out.elite += list[id] * eliteWeight(id); }
         for (const k in u.need) out.gear[k] = (out.gear[k] || 0) + u.need[k] * list[id];
       }
       return out;
@@ -4820,10 +4908,34 @@
         note('army', T('Göreve hazır: {0}', `${t.t}${t.n > 1 ? ` ×${t.n}` : ''}`));
       }
     }
+    /* What the computer is told to want: the mod's own files in common/ai_strategy, looked at once a week, and add_ai_strategy.
+       Kept as sums by `type@id`. */
+    const strategies = Object.values(play.strategies || {}).map((body) => {
+      const ast = parse(body), told = all(ast, 'ai_strategy').map(({ v }) => [`${get(v, 'type', '')}@${get(v, 'id', get(v, 'tag', ''))}`, number(get(v, 'value', '0'))]);
+      return { may: conditions(get(ast, 'allowed', [])), on: conditions(get(ast, 'enable', [])), told };
+    });
+    const wishes = new Map();
+    function plansFor(t) {
+      const known = wishes.get(t), week = Math.floor(W.day / 7), own = country(t).ai || NONE;
+      if (known && known.week === week && known.own === own) return known.sums;
+      const sums = {}, was = looking;
+      looking = true;
+      for (const s of strategies) { const c = self(t); if (s.may(c) === true && s.on(c) === true) for (const [k, n] of s.told) sums[k] = (sums[k] || 0) + (valueOf(n, c) || 0); }
+      looking = was;
+      for (const [k, n] of own) sums[k] = (sums[k] || 0) + n;
+      wishes.set(t, { week, own, sums });
+      return sums;
+    }
+    const aimFor = (t, kind, id = 'infantry') => (strategies.length || country(t).ai ? plansFor(t)[`${kind}@${id}`] || 0 : 0);
+    // Above zero it wants to fight another country, below zero it wants its friendship.
+    const spite = (t, x) => (strategies.length || country(t).ai ? ['conquer', 'antagonize', 'declare_war', 'contain', 'prepare_for_war'].reduce((n, k) => n + aimFor(t, k, x), 0) - ['alliance', 'befriend', 'protect', 'support', 'dont_defend_ally_borders'].reduce((n, k) => n + aimFor(t, k, x), 0) : 0);
+    // How large an army the computer wants, against the usual size: its strategies and its spirits say so.
+    const WISHED = RULE('WANTED_UNITS_INDUSTRY_FACTOR', 0.4) / 0.4, MOST_WISHED = Math.min(400, RULE('WANTED_UNITS_MAX_WANTED_CAP', 400));
+    const wishFor = (t) => WISHED * Math.max(0, 1 + mod(t, 'ai_desired_divisions_factor')) * (aimFor(t, 'build_army') <= -100 ? 0 : clamp(1 + aimFor(t, 'build_army') / 200, 0, 3));
     function planArmy() {
       const c = country(tag), names = Object.keys(c.tpl).filter(k => !c.tpl[k].by);
       if (c.trn.length || !names.length) return;
-      const name = names.reduce((a, b) => ((c.div[b] || 0) > (c.div[a] || 0) ? b : a)), need = needOf(name), { mil } = factoriesOf(tag), most = 12 + 3 * mil - divisions(c);
+      const name = names.reduce((a, b) => ((c.div[b] || 0) > (c.div[a] || 0) ? b : a)), need = needOf(name), { mil } = factoriesOf(tag), most = Math.floor((12 + 3 * mil) * wishFor(tag)) - divisions(c);
       if (!need.mp || most < 1) return;
       // As many as the store can arm, but not all of it: the front needs weapons too.
       const armed = Math.min(...Object.keys(need.gear).map(k => inStock(c, k) / need.gear[k])), n = Math.min(most, Math.ceil(mil / (c.wars.length ? 4 : 8)), Math.floor(manpower(tag) / need.mp / 2), Math.max(armed >= 0.5 ? 1 : 0, Math.floor(armed * 0.7)));
@@ -5579,7 +5691,7 @@
       const list = own.sea ? Object.entries(own.sea).map(([z, w]) => [Number(z), w]) : null;
       c.sea = {};
       for (const [z, w] of spread(list || want, 6)) c.sea[z] = [w, 0];
-      for (const [z, w] of spread(list || hunt, 4)) (c.sea[z] || (c.sea[z] = [0, 0]))[1] = w;
+      for (const [z, w] of spread(list || hunt, Math.max(1, Math.round(4 * (1 + mod(t, 'navy_max_range_factor')))))) (c.sea[z] || (c.sea[z] = [0, 0]))[1] = w;
     }
     // How easily two fleets find each other.
     const spotting = (t, y) => clamp(1 + [[t, y], [y, t]].reduce((n, [me, foe]) => n + mod(me, 'naval_detection') + mod(me, 'spotting_chance') + mod(me, 'night_spotting_chance') * 0.3 + mod(foe, 'navy_visibility') * 0.5 + mod(foe, 'spotting_chance_against'), 0), 0.2, 3);
@@ -5940,7 +6052,7 @@
     }
 
     /* supply: what a state can carry, and whether anything reaches it */
-    const carries = (id, t) => { const s = stateOf(id), b = s.b.infrastructure; return (6 + 4 * (b === undefined ? 1 : b) + worthOf(s) / 5) * (holder(id) === t || friends(t, holder(id)) ? (s.owner === holder(id) ? 1 : 0.7) : 0.6) * Math.max(0.2, 1 - mod(t, 'supply_consumption_factor')) * Math.max(0.1, 1 + mod(t, 'supply_factor')) + (loud || s.dyn || s.sm ? localFood(s, id, t) : 0); };
+    const carries = (id, t) => { const s = stateOf(id), b = s.b.infrastructure; return (6 + 4 * (b === undefined ? 1 : b) + 2 * (s.b.rail_way || 0) + worthOf(s) / 5) * (holder(id) === t || friends(t, holder(id)) ? (s.owner === holder(id) ? 1 : 0.7) : 0.6) * Math.max(0.2, 1 - mod(t, 'supply_consumption_factor')) * Math.max(0.1, 1 + mod(t, 'supply_factor')) + (loud || s.dyn || s.sm ? localFood(s, id, t) : 0); };
     // What modifiers of the state itself add, in divisions.
     const localFood = (s, id, t) => { const m = stateMods(s); return Math.max(-20, (m.local_supplies || 0) + (holder(id) === t ? m.local_supplies_for_controller || 0 : atWar(t, holder(id)) ? m.enemy_local_supplies || 0 : 0)); };
     function fed(t, id) {
@@ -5978,7 +6090,7 @@
       const f = { aa: 0, sa: 0, ha: 0, de: 0, br: 0, hp: 0, hpNow: 0, og: 0, ogNow: 0, wd: 0, hd: 0, ap: 0, ar: 0, n: 0 }, land = terrainOf(target), s = stateOf(target), great = Boolean(foe) && isGreat(foe);
       for (const x of list) {
         const { t, id, a } = x, m = modifiersOf(t), lead = leadOf(t, foe), fed2 = foodOf(t, attacks ? id : target, a), hungry = 0.6 * (1 - fed2) * (1 - lead.food), food = clamp(1 - (hungry && (m.out_of_supply_factor || m.supply_combat_penalties_on_core_factor) ? hungry * Math.max(0, 1 + (m.out_of_supply_factor || 0) + (s.cores.includes(t) ? m.supply_combat_penalties_on_core_factor || 0 : 0)) : hungry), 0.1, 1), dry = dryness(country(t)), core = s.cores.includes(t), sea = attacks && ground && !(nearTo.get(target) || NONE).includes(id);
-        const own = 1 + (attacks ? lead.a : lead.d) + (lead.on[land] || 0) + (attacks ? (m.army_attack_factor || 0) + (m.offence || 0) + (m.land_night_attack || 0) * 0.5 : (m.army_defence_factor || 0) + (m.defence || 0)) + (m[landWord(s, t, attacks)] || 0) + (foe ? against(m, attacks, foe, great, s) : 0) + ((m.recon_factor || 0) + (m.coordination_bonus || 0)) * 0.1 + (sea ? (m.amphibious_invasion || 0) + (foe ? stateMods(s).amphibious_invasion_against || 0 : 0) : !attacks && coastal(target) && landedOn(target) ? m.amphibious_invasion_defence || 0 : 0);
+        const own = 1 + (attacks ? lead.a : lead.d) + (lead.on[land] || 0) + (attacks ? (m.army_attack_factor || 0) + (m.offence || 0) + (m.land_night_attack || 0) * 0.5 : (m.army_defence_factor || 0) + (m.defence || 0)) + (m[landWord(s, t, attacks)] || 0) + (foe ? against(m, attacks, foe, great, s) : 0) + ((m.recon_factor || 0) + (m.coordination_bonus || 0)) * 0.1 + (sea ? (m.amphibious_invasion || 0) - (m.naval_invasion_penalty || 0) + (foe ? stateMods(s).amphibious_invasion_against || 0 : 0) : !attacks && coastal(target) && landedOn(target) ? m.amphibious_invasion_defence || 0 : 0);
         const kinds = kindMods(m), piercing = attacks ? Math.max(0, 1 + (m.breakthrough_factor || 0) + (foe ? (m[great ? 'army_breakthrough_against_major_factor' : 'army_breakthrough_against_minor_factor'] || 0) + (m[`breakthrough_bonus_against@${foe}`] || 0) : 0)) : 1, hard = (HARD_GROUND[land] || 0) * Math.max(0, 1 - (m.terrain_penalty_reduction || 0));
         const ready = attacks ? Math.min((0.3 + (m.max_planning || 0)) * Math.max(0, 1 + (m.max_planning_factor || 0)), a.g * 0.02 * (1 + (m.planning_speed || 0))) : Math.min((5 + (m.max_dig_in || 0)) * Math.max(0, 1 + (m.max_dig_in_factor || 0)), a.g * (1 + (m.dig_in_speed || 0)) * Math.max(0, 1 + (m.dig_in_speed_factor || 0))) * 0.02;
         for (const name in a.d) {
@@ -6002,7 +6114,7 @@
     function exchange(A, D, target) {
       const x = A.length ? A[0].t : '', y = D.length ? D[0].t : holder(target), a = force(A, target, true, y), d = force(D, target, false, x);
       const sky = x && D.length ? airOver(x, y, target) : CLEAR, [up, down] = sky.up >= 0 ? [x, y] : [y, x];
-      const air = sky.up * 0.2 * (sky.up ? Math.max(0, 1 + mod(up, 'army_bonus_air_superiority_factor')) * Math.max(0, 1 + mod(down, 'enemy_army_bonus_air_superiority_factor')) : 1), helpA = fromAbove(sky.mine, sky.up, d.aa, target) * (sky.mine ? Math.max(0, 1 - mod(y, 'cas_damage_reduction')) * Math.max(0, 1 + mod(x, 'ground_attack_factor') + mod(x, 'air_close_air_support_org_damage_factor') * 0.5) : 1), helpD = fromAbove(sky.theirs, -sky.up, a.aa, target) * (sky.theirs ? Math.max(0, 1 - mod(x, 'cas_damage_reduction')) * Math.max(0, 1 + mod(y, 'ground_attack_factor') + mod(y, 'air_close_air_support_org_damage_factor') * 0.5) : 1);
+      const air = sky.up * 0.2 * (sky.up ? Math.max(0, 1 + mod(up, 'army_bonus_air_superiority_factor')) * Math.max(0, 1 + mod(down, 'enemy_army_bonus_air_superiority_factor')) : 1), helpA = fromAbove(sky.mine, sky.up, d.aa, target) * (sky.mine ? Math.max(0, 1 - mod(y, 'cas_damage_reduction')) * Math.max(0, 1 + mod(x, 'ground_attack_factor') + mod(x, 'air_close_air_support_org_damage_factor') * 0.5 + mod(x, 'air_cas_present_factor')) : 1), helpD = fromAbove(sky.theirs, -sky.up, a.aa, target) * (sky.theirs ? Math.max(0, 1 - mod(x, 'cas_damage_reduction')) * Math.max(0, 1 + mod(y, 'ground_attack_factor') + mod(y, 'air_close_air_support_org_damage_factor') * 0.5 + mod(y, 'air_cas_present_factor')) : 1);
       const room = PLACES * ((WIDTH[terrainOf(target)] || 70) + 35 * (new Set(A.map(x => x.id)).size - 1)), inA = Math.min(1, room * joins(x) / a.wd), inD = Math.min(1, room * joins(y) / Math.max(1, d.wd));
       const blows = (by, inBy, to, guard, more) => { const n = (by.sa * (1 - to.hd) + by.ha * to.hd) * inBy * (1 + more) * (to.ar > by.ap ? 0.6 : 1), low = Math.min(n, guard); return (HIT_LOW * low + HIT_HIGH * (n - low)) / 10 * 24; };
       const onD = blows(a, inA, d, d.de * inD * (1 - Math.max(0, air)), air + helpA), onA = blows(d, inD, a, a.br * inA * (1 + Math.min(0, air)), helpD - air);
@@ -6466,6 +6578,10 @@
     function conference(winners, losers) {
       const sum = winners.reduce((n, t) => n + country(t).sc + 1, 0), pot = losers.reduce((n, t) => n + wholePrice(t, ''), 0);
       const deal = { w: winners.map(t => [t, Math.max(2, Math.round(pot * (country(t).sc + 1) / sum))]), l: losers, d: W.day };
+      for (const w of deal.w) {
+        const { lord } = country(w[0]), over = lord && deal.w.find(x => x[0] === lord), n = over ? Math.floor(w[1] * clamp(mod(w[0], 'peace_score_ratio_transferred_to_overlord'), 0, 1)) : 0;
+        if (n > 0) { w[1] -= n; over[1] += n; }
+      }
       for (const t of winners) for (const x of losers) soon('on_before_peace_conference_start', t, x);
       heed();
       for (const t of winners) for (const x of losers) soon('on_peaceconference_started', t, x);
@@ -6615,12 +6731,13 @@
     const dailyArms = (t) => factoriesOf(t).mil * LINE_SPEED.mil * Math.max(0.1, 1 + mod(t, 'industrial_capacity_factory')) * 0.6 * (1 - country(t).hurt);
     const menOf = (t) => { const c = country(t), used = () => { let n = 0; for (const id in c.arm) for (const k in c.arm[id].d) n += mightOf(t, k).mp * c.arm[id].d[k]; return n; }; return t === tag ? manpower(tag) : Math.max(0, peopleOf(t) * Math.max(mod(t, 'conscription'), 0.05) * (full ? Math.max(0.1, 1 + mod(t, 'conscription_factor')) : 1) + (full ? c.mp : 0) - used() - c.dead); };
     // What the land and whoever holds it add to the wear of foreign troops, and heat to that of all.
+    const used = (n) => (n ? 0.5 * clamp(n, -1, 1) : 0);  // troops that get used to a climate sooner suffer less of it
     function wearIn(id, t) {
-      const h = holder(id), m = modifiersOf(t), s = stateOf(id), here = stateMods(s), hot = /desert|jungle/.test(terrainOf(id)) ? (m.heat_attrition || 0) + (m.heat_attrition_factor || 0) : 0;
+      const h = holder(id), m = modifiersOf(t), s = stateOf(id), here = stateMods(s), hot = /desert|jungle/.test(terrainOf(id)) ? (m.heat_attrition || 0) + (m.heat_attrition_factor || 0) - used(m.acclimatization_hot_climate_gain_factor) : 0;
       return hot + (h === t ? here.attrition_for_controller || 0 : atWar(h, t) ? mod(h, 'enemy_attrition') + (here.enemy_attrition || 0) : 0);
     }
     function recover(t, c, busy, i) {
-      const alone = t !== tag || lumped(), own = modifiersOf(t), better = Math.max(0.1, 1 + (own.army_morale_factor || 0) + (own.army_org_regain || 0)), place = loud ? (id) => Math.max(0, 1 + (stateMods(stateOf(id)).local_org_regain || 0)) : () => 1, calm = own.army_morale || 0, wear = Math.max(0, 1 + (own.attrition || 0) + (own.unit_upkeep_attrition_factor || 0) + (own.truck_attrition_factor || 0) * 0.3 + (isWinter() ? (own.winter_attrition || 0) + (own.winter_attrition_factor || 0) : 0)), refit = W.day % 3 === 0, look = (W.day + i) % 3 === 0;
+      const alone = t !== tag || lumped(), own = modifiersOf(t), better = Math.max(0.1, 1 + (own.army_morale_factor || 0) + (own.army_org_regain || 0)), place = loud ? (id) => Math.max(0, 1 + (stateMods(stateOf(id)).local_org_regain || 0)) : () => 1, calm = own.army_morale || 0, wear = Math.max(0, 1 + (own.attrition || 0) + (own.unit_upkeep_attrition_factor || 0) + (own.truck_attrition_factor || 0) * 0.3 + (isWinter() ? (own.winter_attrition || 0) + (own.winter_attrition_factor || 0) - used(own.acclimatization_cold_climate_gain_factor) : 0)), refit = W.day % 3 === 0, look = (W.day + i) % 3 === 0;
       const grace = 72 / Math.max(24, 72 + (own.no_supply_grace || 0));  // hours that troops hold out without supply; three days are usual
       if (alone) c.pot = Math.min((c.pot || 0) + dailyArms(t), 40000);
       const out = raids.get(t);
@@ -6667,8 +6784,8 @@
       let sum = 0, n = 0;
       for (const id in c.arm) { const k = sizeOf(c.arm[id]); sum += c.arm[id].h * k; n += k; }
       if (n && sum / n < 0.85) return;
-      const name = usualTemplate(t), m = mightOf(t, name), most = full ? 5 + Math.floor(factoriesOf(t).mil / 25) : 5, some = Math.min(most, Math.floor((c.pot || 0) / m.cost), Math.floor(menOf(t) / m.mp)), home = chief(t);
-      if (some < 1 || !home || n > 400) return;
+      const name = usualTemplate(t), m = mightOf(t, name), most = full ? 5 + Math.floor(factoriesOf(t).mil / 25) : 5, some = Math.min(Math.round(most * Math.min(2, wishFor(t))), Math.floor((c.pot || 0) / m.cost), Math.floor(menOf(t) / m.mp)), home = chief(t);
+      if (some < 1 || !home || n >= MOST_WISHED) return;
       c.pot -= some * m.cost;
       post(t, home, { [name]: some }, 0.4, 1);
       if (t === tag) { c.mp -= some * m.mp; c.div[name] = (c.div[name] || 0) + some; }
@@ -6697,7 +6814,7 @@
         const home = chief(t), name = usualTemplate(t), m = mightOf(t, name), first = startArmy(t) ?? guess(t);
         if (!home) continue;
         c.pot = Math.min(c.pot + 30 * dailyArms(t) * MIL_SHARE, 40000);
-        const some = Math.min(6, Math.floor(c.pot / m.cost), Math.min(first * 3 + 6 + (full ? factoriesOf(t).mil : 0), Math.floor(peopleOf(t) * 0.03 / 12000)) - n, Math.floor(menOf(t) / m.mp));
+        const some = Math.min(6, Math.floor(c.pot / m.cost), Math.min((first * 3 + 6 + (full ? factoriesOf(t).mil : 0)) * wishFor(t), Math.floor(peopleOf(t) * 0.03 / 12000)) - n, Math.floor(menOf(t) / m.mp));
         if (some < 1) continue;
         c.pot -= some * m.cost;
         post(t, home, { [name]: some }, 1, 1);
@@ -7277,7 +7394,7 @@
         const o = country(x);
         if (course && x !== tag && !allied(x, tag)) continue;
         if (o.gone || o.out || allied(t, x) || pact(t, x) || truce(t, x) || (o.lord && allied(t, o.lord))) continue;
-        const v = strengthWith(t, x) / Math.max(1, strengthWith(x, t)) * (1 + Math.min(1, claimsOn(t, x) * 0.3)) * (natureOf(x) === kind ? 0.55 : 1) * (land.length ? 1 : 0.6);
+        const v = strengthWith(t, x) / Math.max(1, strengthWith(x, t)) * (1 + Math.min(1, claimsOn(t, x) * 0.3)) * (natureOf(x) === kind ? 0.55 : 1) * (land.length ? 1 : 0.6) * clamp(1 + spite(t, x) / 100, 0, 4);
         if (v > top) { top = v; best = x; }
       }
       if (best) { if (c.v[`wargoal@${best}`]) startWar(t, best); else justify(t, best); }
@@ -7296,7 +7413,7 @@
       if (luck() > 0.25 * Math.max(0, 1 + mod(t, 'ai_get_ally_desire_factor') / 100)) return;
       const c = country(t), list = [...bordersOf(t).land, ...bordersOf(t).sea].filter(x => !country(x).fac && !country(x).lord && natureOf(x) === kind && !country(x).wars.length && !atWar(x, t));
       if (!list.length) return;
-      const x = list[Math.floor(luck() * list.length)];
+      const dear = list.reduce((a, b) => (spite(t, b) < spite(t, a) ? b : a)), x = spite(t, dear) < 0 ? dear : list[Math.floor(luck() * list.length)];
       if (x !== tag) { if (W.threat > 10) enter(x, c.fac, true); } else if (!W.ai && !W.mail.length && W.day - (W.asked || -999) > 200) { W.asked = W.day; letter('join', t); }
     }
     function letter(k, from) { if (W.ai) return; W.mail.push({ k, from, d: W.day }); stops.push({ kind: 'mail' }); }
@@ -7316,21 +7433,37 @@
         add(T('Çekingenlik'), what === 'pact' ? -10 : -45);
         if (c.gov && me.gov) add(natureOf(t) === natureOf(tag) ? T('Aynı yönetim') : T('Farklı yönetim'), natureOf(t) === natureOf(tag) ? 30 : what === 'pact' ? -10 : -30);
         add(T('Sana bakışı'), clamp(like, -100, 100) / 2);
+        const taste = me.gov ? mod(t, `${groupOf(me.gov)}_acceptance`) : 0;  // some countries like to deal with an ideology, whatever their own is
+        add(T('İdeolojine yakınlık'), Math.abs(taste) <= 1 ? taste * 100 : taste);
         if (enemy) add(T('Ortak düşman'), 50);
         add(T('Dünya gerginliği'), W.threat * (what === 'pact' ? 0.2 : 0.45));
         add(what === 'ask' ? T('Gücün') : T('Senin gücün'), clamp(Math.log2(Math.max(0.05, ratio)) * 14, -30, 30));
         if (what === 'pact' && EAGER[natureOf(t)] > 0.05 && ratio < 0.7) add(T('Senin topraklarını istiyor'), -40);
         if (what === 'join' && me.wars.length && !enemy) add(T('Savaştasın'), -35);
+        add(T('Yapay zekâ stratejisi'), clamp(-spite(t, tag), -200, 200) / 2);
       }
       return { why, sum: why.reduce((n, x) => n + x[1], 0) };
     }
-    const COSTS = { attache: ATTACHE.cost, justify: 50, guarantee: 25, pact: 25, join: 25, ask: 25, faction: 50 };
+    // What a month of better relations brings, and what it costs a day.
+    const LIKING = 10, TALKS = RULE('BASE_IMPROVE_RELATION_SAME_IDEOLOGY_GROUP_MAINTAIN_COST', 0.2), TALKS_OTHER = RULE('BASE_IMPROVE_RELATION_DIFFERENT_IDEOLOGY_GROUP_MAINTAIN_COST', 0.4);
+    function monthlyLiking(t, x) {
+      const m = modifiersOf(t), like = groupOf(country(t).gov) === groupOf(country(x).gov);
+      return Math.max(0, (LIKING + (m.opinion_gain_monthly || 0) + (like ? m.opinion_gain_monthly_same_ideology || 0 : 0)) * Math.max(0, 1 + (m.opinion_gain_monthly_factor || 0) + (like ? m.opinion_gain_monthly_same_ideology_factor || 0 : 0)));
+    }
+    const talks = (t) => (country(t).rel || NONE).reduce((n, x) => n + (groupOf(country(t).gov) === groupOf(country(x).gov) ? TALKS : TALKS_OTHER), 0);
+    function talkDay(t) {
+      const c = country(t);
+      c.rel = c.rel.filter(x => exists(x) !== false && !atWar(t, x) && (country(x).op[t] || { n: 0 }).n < 100);
+      for (const x of c.rel) likes(x, t, monthlyLiking(t, x) / 30);
+    }
+    const COSTS = { improve: RULE('BASE_IMPROVE_RELATION_COST', 10), attache: ATTACHE.cost, justify: 50, guarantee: 25, pact: 25, join: 25, ask: 25, faction: 50 };
     // What the played country can do with another one: { id, name, cost, ready, why: reason when it is not, answer }
     function dealings(t) {
       const me = country(tag), c = country(t), out = [];
       if (t === tag || exists(t) === false) return out;
       const add = (id, name, stop = '', answer = null, cost = COSTS[id] || 0) => out.push({ id, name, cost, stop: stop || (cost > me.pp ? T('Politik Güç yetmiyor') : answer && answer.sum <= 0 ? T('Kabul etmez') : ''), answer });
       const lead = me.fac && W.fac[me.fac] && W.fac[me.fac].lead === tag;
+      if ((me.rel || NONE).includes(t)) add('unimprove', T('İlişkileri geliştirmeyi bırak')); else if (!atWar(tag, t)) add('improve', T('İlişkileri geliştir (ayda {0})', signed(round2(monthlyLiking(tag, t)))), (c.op[tag] || NOTHING).n >= 100 ? T('Sana bakışı daha iyi olamaz') : '');
       if (atWar(tag, t)) { add('peace', T('Beyaz barış öner'), rivalOf(tag) === t ? T('İç savaş bir taraf kazanınca biter') : c.fac && W.fac[c.fac] && W.fac[c.fac].lead !== t && atWar(tag, W.fac[c.fac].lead) ? T('İttifakının lideri karar verir') : me.out ? T('Teslim oldun') : '', opinionOn('peace', t)); return out; }
       if (c.lord === tag) { add('free', T('Bağımsızlık ver')); return out; }
       if (!allied(tag, t)) {
@@ -7360,6 +7493,8 @@
       if (!what || what.stop) return false;
       me.pp -= what.cost;
       if (id === 'justify') justify(tag, t);
+      if (id === 'improve') me.rel = [...(me.rel || NONE), t];
+      if (id === 'unimprove') me.rel = me.rel.filter(x => x !== t);
       if (id === 'stop') delete W.just[tag];
       if (id === 'guests') sendGuests(tag, t, guestRoom(tag, t));
       if (id === 'guests-back') recallGuests(tag, t);
@@ -7529,6 +7664,23 @@
       return best;
     };
     const techKeys = new Map([...techs.values()].map(t => [t, (t.cats || []).map(x => `research@${x}`)]));
+    /* Groups that share what they know: every other member that has a technology makes it quicker to study. */
+    const clubOf = once((id) => { const ast = parse((play.sharing || NOTHING)[id]); return { id, name: get(ast, 'name', id), more: Number(get(ast, 'research_sharing_per_country_bonus', '0')) || 0, cats: words(get(ast, 'categories', [])), may: conditions(get(ast, 'available', [])) }; });
+    const inClub = (x, id) => (country(x).grp || NONE).includes(id) && clubOf(id).may(self(x)) !== false;
+    const membersOf = (id) => Object.keys(W.c).filter(x => (W.c[x].grp || NONE).length && inClub(x, id));
+    const techIds = new Map([...techs].map(([id, t]) => [t, id]));
+    const clubGain = (t, id) => Math.max(0, clubOf(id).more + ((W.shr || NOTHING)[id] || 0) + mod(t, 'research_sharing_per_country_bonus')) * Math.max(0, 1 + mod(t, 'research_sharing_per_country_bonus_factor'));
+    function together(t, x) {
+      const { grp } = country(t);
+      if (!grp || !grp.length) return 0;
+      let sum = 0;
+      for (const id of grp) {
+        const { cats } = clubOf(id);
+        if ((cats.length && !cats.some(k => k === x.folder || (x.cats || NONE).includes(k))) || !inClub(t, id)) continue;
+        for (const o of membersOf(id)) if (o !== t && (country(o).tech || NOTHING)[techIds.get(x)]) sum += clubGain(t, id);
+      }
+      return sum;
+    }
     const speeds = new Map();
     let speedsOf = null;
     function techSpeed(t, bonus = 0) {
@@ -7540,7 +7692,7 @@
         for (const k of techKeys.get(t)) base += m[k] || 0;
         speeds.set(t, base += 1 + (m.research_speed_factor || 0));
       }
-      return Math.max(0.1, base + bonus);
+      return Math.max(0.1, base + bonus + together(tag, t));
     }
     const techNeed = (t) => (t.cost || 1) * TECH_DAYS;
     // Every year ahead of its time makes a technology 200 % slower; the penalty shrinks as time goes by.
@@ -7919,10 +8071,11 @@
       me.pp = clamp(me.pp + politicalPower(tag).daily, -1000, 2000);
       me.cp = clamp(me.cp + commandGain(tag), 0, mostCommand(tag));
       const drift = modifiersOf(tag);
+      if (me.rel && me.rel.length) talkDay(tag);
       fewer();
       fuelDay(tag, me, W.day % 3 === 0 || !me.fu);
       if (docs.size) {
-        for (let k = 0; k < 3; k++) { const n = (k === 0 && armyKnown ? 0.05 : 0.03) + (me.drill[k] && (!me.fu || me.fu[0] > 0) ? DRILL_GAIN : 0) + (drift[`experience_gain_${FIELDS[k]}`] || 0); learnFrom(tag, k, n); }
+        for (let k = 0; k < 3; k++) { const n = (k === 0 && armyKnown ? 0.05 : 0.03) + (me.drill[k] && (!me.fu || me.fu[0] > 0) ? DRILL_GAIN * (k === 2 ? Math.max(0, 1 + (drift.air_training_xp_gain_factor || 0)) : 1) : 0) + (drift[`experience_gain_${FIELDS[k]}`] || 0); learnFrom(tag, k, n); }
         if (W.day % 7 === 3 && (W.ai || W.auto.doctrine)) { planDrill(me); planDoctrines(tag); }
       }
       for (const [g, key] of drifts) if (drift[key]) shiftSupport(me, g, drift[key]);
@@ -8009,7 +8162,7 @@
       readNations(start);
       forget();
       log.length = 0; owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; stops = [];
-      modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear(); passed.clear();
+      wishes.clear(); modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear(); passed.clear();
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
@@ -8184,13 +8337,17 @@
       encryption_factor: T('Şifreleme'), decryption_factor: T('Şifre çözme'), encryption: T('Şifreleme'), decryption: T('Şifre çözme'), civilian_intel_factor: T('Sivil istihbarat'), army_intel_factor: T('Kara istihbaratı'), navy_intel_factor: T('Deniz istihbaratı'), airforce_intel_factor: T('Hava istihbaratı'), operative_slot: T('Ajan yeri'), training_time_army_factor: T('Eğitim süresi'),
       civilian_factory_use: T('Kullanılan sivil fabrika'), special_project_speed_factor: T('Özel proje hızı'), breakthrough_progress_factor: T('Buluş hızı'), military_industrial_organization_research_bonus: T('Kuruluşların araştırma bonusu'), military_industrial_organization_task_capacity: T('Kuruluşların iş sayısı'), military_industrial_organization_funds_gain: T('Kuruluşların fon kazancı'), military_industrial_organization_size_up_requirement: T('Kuruluşların büyüme bedeli'), military_industrial_organization_design_team_assign_cost: T('Tasarımın günlük bedeli'), military_industrial_organization_industrial_manufacturer_assign_cost: T('Üretimin günlük bedeli'),
       air_superiority_efficiency: T('Avcı uçaklarının etkisi'), air_cas_efficiency: T('Yakın destek uçaklarının etkisi'), air_attack_factor: T('Hava saldırısı'), air_defence_factor: T('Hava savunması'), air_strategic_bomber_bombing_factor: T('Stratejik bombardıman'),
+      drift_defence_factor: T('İdeolojik savunma'), research_sharing_per_country_bonus: T('Ortak araştırma'), research_sharing_per_country_bonus_factor: T('Ortak araştırma kazancı'), opinion_gain_monthly: T('Aylık ilişki kazancı'), opinion_gain_monthly_factor: T('İlişki geliştirme hızı'),
+      acclimatization_cold_climate_gain_factor: T('Soğuğa alışma'), acclimatization_hot_climate_gain_factor: T('Sıcağa alışma'), navy_max_range_factor: T('Donanma menzili'), air_cas_present_factor: T('Yakın desteğin etkisi'), naval_invasion_penalty: T('Çıkarma cezası'),
+      extra_trade_to_overlord_factor: T('Efendiye satılan kaynak'), overlord_trade_cost_factor: T('Efendinin ödediği ticaret bedeli'), peace_score_ratio_transferred_to_overlord: T('Barışta efendiye geçen puan'), faction_influence_contribution_factor: T('İttifaktaki nüfuz'),
     };
     // Some numbers are better when they fall.
-    const LOWER = /consumer_goods|_time|cost|justify|attrition|penalty|consumption/, NEUTRAL = /_drift$|^power_balance_|^min_export$/;
+    const LOWER = /consumer_goods|_time|cost|justify|attrition|penalty|consumption|transferred_to_overlord/, NEUTRAL = /_drift$|^power_balance_|^min_export$/;
     // Names that hold the name of a building or a resource.
     const WITH_NAMES = [
       [/^(?:state_)?production_speed_(\w+)_factor$/, buildingName, T('{0} yapım hızı')], [/^(?:state_)?repair_speed_(\w+)_factor$/, buildingName, T('{0} onarım hızı')],
       [/^(?:temporary_)?state_resource_(?!cost_)(\w+)$/, resourceName, '{0}'], [/^state_resource_cost_(\w+)$/, resourceName, T('{0} gideri')], [/^(?:state|local)_resources_(\w+)_factor$/, resourceName, T('{0} kazancı')],
+      [/^country_resource_(?!cost_)(\w+)$/, resourceName, '{0}'], [/^country_resource_cost_(\w+)$/, resourceName, T('{0} gideri')],
       [/^state_(\w+)_max_level_terrain_limit$/, buildingName, T('{0} arazi sınırı')],
     ];
     function ownWords(key) { for (const [test, name, words3] of WITH_NAMES) { const m = test.exec(key); if (m && (name === resourceName || BUILDING_KEYS.has(m[1]))) return words3.replace('{0}', name(m[1])); } return ''; }
@@ -8205,7 +8362,7 @@
         const name = MODIFIER_NAMES[e.k] !== undefined ? MODIFIER_NAMES[e.k] : plain(text(`MODIFIER_${e.k.toUpperCase()}`) || text(e.k))
           || ownWords(e.k) || ( /_drift$/.test(e.k) ? T('Günlük {0} desteği', ideologyName(e.k.slice(0, -6))) : e.k.replace(/_/g, ' '));
         if (!name) continue;
-        const flat = /_gain$|_drift$|^max_(?!planning|\w+_factor$)|_slots?$|_range$|^(temporary_)?state_resource_/.test(e.k) || Math.abs(n) >= 5;
+        const flat = /_gain$|_drift$|^max_(?!planning|\w+_factor$)|_slots?$|_range$|^(temporary_)?(state|country)_resource_/.test(e.k) || Math.abs(n) >= 5;
         out.push(line(`${name}: ${flat ? signed(n) : share(n)}`, NEUTRAL.test(e.k) ? '' : tone(LOWER.test(e.k) ? -n : n)));
       }
       return out;
@@ -8281,6 +8438,8 @@
       ...Object.fromEntries(['create_corps_commander', 'create_field_marshal', 'create_navy_leader'].map(k => [k, v => [line(T('Yeni komutan: {0}', text(get(v, 'name', '')) || get(v, 'name', '')), 'good')]])),
       ...Object.fromEntries(['add_corps_commander_role', 'add_field_marshal_role', 'add_naval_commander_role'].map(k => [k, v => [line(T('Yeni komutan: {0}', personName(get(v, 'character', ''))), 'good')]])),
       load_oob: () => [line(T('Yeni birlikler gelir'), 'good')],
+      build_railway: (v, c) => [line(T('Demiryolu döşenir (düzey {0})', get(v, 'level', '1')), 'good')], add_mastery: (v, c) => [line(`${T('Doktrin ustalığı')}, ${plain(text(mastered(v)) || mastered(v).replace(/_/g, ' '))}: ${signed(constant(get(v, 'amount', get(v, 'value', '0')), c))}`, 'good')],
+      modify_tech_sharing_bonus: (v, c) => [line(`${T('Ortak araştırma')}, ${plain(text(clubOf(get(v, 'id', '')).name) || get(v, 'id', ''))}: ${share(constant(get(v, 'bonus', '0'), c))}`, 'good')], add_to_tech_sharing_group: v => [line(T('Ortak araştırma grubuna katılır: {0}', plain(text(clubOf(String(v)).name) || String(v))), 'good')],
       add_opinion_modifier: (v, c) => [line(T('{0} ile ilişki: {1}', nameOf(get(v, 'target', ''), c), text(get(v, 'modifier', '')) || get(v, 'modifier', '')))],
       add_named_threat: v => [line(`${T('Dünya gerginliği')}: ${signed(Number(get(v, 'threat', '0')))}`, 'bad')], set_cosmetic_tag: v => [line(T('Yeni ülke adı: {0}', text(`${v}_${W ? country(tag).gov : ''}`) || text(v) || v))],
       random: (v, c) => [line(T('%{0} ihtimalle:', get(v, 'chance', '100')), '', describe(without(v, 'chance'), c))],
@@ -8443,12 +8602,13 @@
     let strangers = null, strangersAt = -1;
     // How far a word of the mod is simulated: 'full', 'near' (much like the game), 'shown' (told, without a consequence),
     // 'asked' (the player answers), 'none', 'unknown' (no word of the game).
-    function grade(kind, name) {
+    function grade(kind, word) {
+      const name = kind === 'effect' ? spelt(word, EFFECTS, play.effects || NOTHING) : kind === 'trigger' ? spelt(word, TRIGGERS, play.triggers || NOTHING) : word;
       if (kind === 'modifier') return !ACTING.has(name) && !ACTING_KINDS.test(name) ? 'none' : ROUGHLY.test(name) ? 'near' : 'full';
       if (kind === 'moment') return HEARD.has(name.replace(/_[A-Z][A-Z0-9]{2}$/, '')) ? 'full' : 'none';
       if (kind === 'effect') return NOTED.has(name) ? 'shown' : SILENT.has(name) || EFFECTS[name] || WORDS.has(name.toLowerCase()) || /^(?:(?:global_)?every|random)_/.test(name) && !OTHER_EFFECTS.has(name) ? 'full' : OTHER_EFFECTS.has(name) ? 'none' : 'unknown';
       if (TRIGGERS[name]) return 'full';  // also where the list of the others still names it
-      return OTHER_TRIGGERS.has(name) ? 'asked' : BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
+      return WORDS.has(name.toLowerCase()) ? 'full' : OTHER_TRIGGERS.has(name) ? 'asked' : BUILDING_KEYS.has(name) || ideologies.includes(name) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
     }
     const WORDS = new Set('and or not if else else_if limit hidden_trigger hidden_effect custom_trigger_tooltip custom_override_tooltip count_triggers random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop meta_effect meta_trigger capital_scope any_of all_of any_of_scopes all_of_scopes random_scope_in_array break'.split(' '));
     function strangeNames() {
@@ -8930,7 +9090,7 @@
         };
       },
       buildings: () => [...yards].map(([id, y]) => ({ id, name: buildingName(id), cost: y.cost })),
-      sites: (b) => ownedBy(tag).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: buildDays(b, id) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
+      sites: (b) => [tag, ...everyCountry().filter(t => t !== tag && buildsFor(tag, t))].flatMap(ownedBy).map(id => ({ id, name: stateName(id), room: room(b, id), level: stateOf(id).b[b] || 0, days: buildDays(b, id) })).filter(s => s.room > 0).sort((a, b2) => a.days - b2.days || b2.room - a.room),
       order, convert, setLevel, unorder(i) { country(tag).que.splice(i, 1); }, hurry(i) { const { que } = country(tag); if (que[i]) que.unshift(...que.splice(i, 1)); },
       setAuto(what, on) { W.auto[what] = on; country(tag).planned = ''; if (!on) return; if (what === 'arms' && gear.size) planMaking(); if (what === 'army' && armyKnown) planArmy(); if (what === 'build') planBuilding(); if (what === 'tech' && techs.size) planResearch(); if (what === 'gov') govern(); if (what === 'doctrine' && docs.size) { planDrill(country(tag)); planDoctrines(tag); } },
       hasGear: gear.size > 0, hasArmy: armyKnown, get perTrade() { return perTrade(); }, trade,
@@ -8978,7 +9138,7 @@
       finishAt(id) { const { owner } = stateOf(id); if (country(owner)) finishWorks(country(owner), owner, id); },
       repair(id, key = '') { const s = writeState(id); if (!s || !s.dm) return; for (const k of Object.keys(s.dm)) if (!key || k === key || k.startsWith(`${key}@`)) { mend(s, k, 0); if ((yards.get(k.split('@')[0]) || NOTHING).prov) tallyUp(s, k.split('@')[0]); } works++; },
       setHand(on) { W.hand = on ? 1 : 0; if (!on && country(tag).wars.length) assignCommanders(); if (!on) for (const id in country(tag).arm) release(id); }, setStance(foe, what) { country(tag).post[foe] = what; }, setLive(on) { W.live = on ? 1 : 0; usables.clear(); sought.clear(); allowedJobs.clear(); }, setHistory(on) { W.hist = Boolean(on); if (on) Object.assign(W, { past: deedsBefore(W.day), late: [] }); }, get hasHistory() { return readDeeds().length > 0; },
-      peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
+      aims: plansFor, peaceView, peaceCost, makePeace(terms) { if (W.deal) settle(W.deal, terms); }, dealings, deal, justifying: () => W.just[tag] || null,
       get letter() { const m = W.mail[0]; return m ? { ...m, name: countryName(m.from), faction: country(m.from).fac } : null; }, reply,
       countryView(t) {
         const c = country(t), like = (c.op[tag] || { n: 0 }).n;
@@ -9012,13 +9172,13 @@
       stateView(id) {
         const s = stateOf(id);
         if (!s) return null;
-        const own = s.owner === tag && !s.con, used = usedSlots(s);
+        const own = s.owner === tag && !s.con, works = own || (!s.con && buildsFor(tag, s.owner)), used = usedSlots(s);
         return {
           rule: taken(s) && !s.cores.includes(holder(id)) ? { cmp: s.cmp || 0, rst: s.rst || 0, restless: (s.rst || 0) >= RESTLESS } : null,
-          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: headsIn(s), category: kindName(s.cat), slots: own ? slotsOf(s) : s.slots, used,
+          id, name: stateName(id), owner: s.owner, ownerName: s.owner ? countryName(s.owner) : '', mine: own, cores: s.cores.map(t => ({ tag: t, name: countryName(t) })), manpower: headsIn(s), category: kindName(s.cat), slots: works ? slotsOf(s) : s.slots, used, builds: works,
           buildings: Object.entries(s.b).filter(([, n]) => n).map(([b, n]) => ({ id: b, name: buildingName(b), n })), resources: Object.entries(s.r || {}).filter(([, n]) => n).map(([r, n]) => ({ id: r, name: resourceName(r), n })),
-          sites: own ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
-          queue: own ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: grove().focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
+          sites: works ? [...yards.keys()].map(b => ({ b, name: buildingName(b), room: room(b, id), days: buildDays(b, id) })).filter(x => x.room > 0) : [],
+          queue: works ? country(tag).que.filter(q => q.s === id).map(q => ({ name: buildingName(q.b), n: q.n })) : [], focuses: grove().focuses.filter(f => statesOf(f).includes(id)).map(f => ({ id: f.id, title: f.title, status: status(f) })),
         };
       },
       // One state with everything that can be tried on it, and where each number comes from.
@@ -9074,6 +9234,7 @@
         const lab = fillLab(), c = country(tag);
         return {
           auto: Boolean(W.auto.tech), known: Object.keys(c.tech).filter(id => techs.has(id)).length, total: techs.size, speed: 1 + mod(tag, 'research_speed_factor'),
+          clubs: (country(tag).grp || NONE).map(id => ({ id, name: plain(text(clubOf(id).name) || clubOf(id).name), gain: clubGain(tag, id), members: membersOf(id).map(countryName), cats: clubOf(id).cats.map(k => plain(text(k) || k.replace(/_/g, ' '))) })),
           slots: lab.map((l, i) => (l.t ? { i, org: l.m || '', orgName: l.m ? plain(orgName(tag, l.m)) : '', id: l.t, name: text(l.t) || l.t, share: clamp(l.p / techNeed(techs.get(l.t)), 0, 1), days: techDays(l.t, l) } : { i, id: '', saved: l.f || 0 })),
           bonuses: c.bon.map(b => ({ name: plain(text(b.name)) || [...b.cats, ...b.techs].map(x => text(x) || x).join(', '), n: b.n, share: b.b, ahead: b.a })),
         };

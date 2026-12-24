@@ -2601,8 +2601,8 @@ check('the trace names every kind of change, and says so when it has no name for
 
 check('unknown commands with a block are flagged, and those that hold others are not', () => {
   const g = followed([]);
-  g.run('add_timd_ideas = { idea = x days = 5 } build_railway = { level = 1 } add_stabilty = 0.1 every_owned_state = { limit = { state = 99 } add_manpower = 1 } BBB = { set_country_flag = z } hidden_effect = { set_country_flag = y }');
-  eq(g.trail.list[0].kids.map(k => [k.k, k.none || 0]), [['add_timd_ideas', 1], ['build_railway', 1], ['add_stabilty', 1], ['every_owned_state', 0], ['BBB', 0], ['hidden_effect', 0]]);
+  g.run('add_timd_ideas = { idea = x days = 5 } remove_mines = { region = 1 } add_stabilty = 0.1 every_owned_state = { limit = { state = 99 } add_manpower = 1 } BBB = { set_country_flag = z } hidden_effect = { set_country_flag = y }');
+  eq(g.trail.list[0].kids.map(k => [k.k, k.none || 0]), [['add_timd_ideas', 1], ['remove_mines', 1], ['add_stabilty', 1], ['every_owned_state', 0], ['BBB', 0], ['hidden_effect', 0]]);
 });
 
 check('after the last command that is written down the others leave no mark', () => {
@@ -2617,6 +2617,117 @@ check('a change is named once, by the command inside', () => {
   g.watch(['gold']);
   g.complete('A'); g.complete('B');
   eq(g.watchList()[0].by.map(x => [x.a, x.b, x.s]), [[0, 5, 'set_variable = { gold = 5 }'], [5, 10, 'add_to_variable = { gold = 5 }']]);
+});
+
+/* ----- words, rules and systems that larger mods use ----- */
+
+check('capitals make no difference in the words of the game, only in names', () => {
+  const g = start([], { play: { effects: { My_Reward: 'add_political_power = 7' }, triggers: { My_Test: 'always = yes' } } });
+  g.run('IF = { LIMIT = { Has_War = yes } add_political_power = 100 } ELSE_IF = { limit = { Has_War = no My_Test = yes } Add_Political_Power = 10 } ELSE = { add_political_power = 1000 }');
+  eq(pp(g), 10);
+  g.run('My_Reward = yes');
+  eq([pp(g), g.strangeNames().length], [17, 0]);
+  eq([g.grade('effect', 'IF'), g.grade('trigger', 'ELSE'), g.grade('trigger', 'else_if'), g.grade('trigger', 'Has_War'), g.grade('effect', 'Add_Political_Powr')], ['full', 'full', 'full', 'full', 'unknown']);
+});
+
+check('var: leads to what another scope or the whole world keeps', () => {
+  const g = start([], { play: { states: [1, 2].map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 2 ? 'AAA' : 'BBB', cores: [], b: {} })) } });
+  g.run('set_variable = { global.seat^0 = BBB } var:global.seat^0 = { set_country_flag = sits }');
+  eq(g.test('BBB = { has_country_flag = sits }'), true, 'global');
+  g.run('BBB = { set_variable = { friend = ROOT } } set_variable = { target = BBB } var:target = { var:ROOT.target = { set_country_flag = back } var:BBB.friend = { set_country_flag = friend } }');
+  eq([g.test('BBB = { has_country_flag = back }'), g.test('has_country_flag = friend')], [true, true]);
+  g.run('set_variable = { global.place = 2 } var:global.place.owner = { set_country_flag = landlord }');
+  eq([g.test('BBB = { has_country_flag = landlord }'), g.strangeNames().length], [true, 0]);
+});
+
+check('what the engine does is not said to be shown only', () => {
+  const g = start([]);
+  for (const k of ['add_trait', 'add_breakthrough_points', 'create_intelligence_agency', 'add_intel', 'modify_tech_sharing_bonus', 'build_railway', 'add_mastery']) eq(g.grade('effect', k), 'full', k);
+  eq([g.grade('effect', 'country_lock_all_division_template'), g.grade('effect', 'randomize_weather')], ['shown', 'full']);
+});
+
+const dug = (more) => ({ states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 }, r: { steel: 10 } }], resources: ['steel', 'oil'], ...more });
+check('a country gets resources that lie in no state', () => {
+  const g = start([], { play: dug({ dynamic: { works: 'country_resource_steel = found country_resource_oil = 3 country_resource_cost_steel = 2' }, ideas: { drill: { cat: 'country', body: 'modifier = { country_resource_oil = 4 }' } } }) });
+  const have = () => ['steel', 'oil'].map((k) => { g.run(`set_variable = { have = resource@${k} }`); return g.country('AAA').v.have; });
+  eq(have(), [10, 0]);
+  g.run('set_variable = { found = 20 } add_dynamic_modifier = { modifier = works } add_ideas = drill');
+  eq(have(), [28, 7]);
+  g.run('set_variable = { found = -100 }');
+  eq(have()[0], 0, 'never below nothing');
+  eq(g.grade('modifier', 'country_resource_tungsten'), 'full');
+});
+
+check('the rules of a mod set the speed of its factories, its naval lines and the least that the people need', () => {
+  const works = (defines, more = {}) => start([], { play: { defines, states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 10 } }], ...more } }).economy();
+  eq([works({}).goods.factories, works({ MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_PERCENT: 0.3 }).goods.factories, works({ MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_VALUE: 2 }).goods.factories], [0, 3, 2]);
+  const days = (defines) => { const g = start([], { play: { defines, buildings: {}, states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', slots: 20, owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 10 } }], stateCats: { city: 'local_building_slots = 20' } } }); g.order('industrial_complex', 1, 1); for (let n = 1; n < 2000; n++) { g.play(1); if (g.stateOf(1).b.industrial_complex > 10) return n; } return 0; };
+  const slow = days({ BASE_FACTORY_SPEED: 5 }), fast = days({ BASE_FACTORY_SPEED: 4, POWERED_FACTORY_SPEED: 15 });
+  holds(slow > 0 && Math.abs(slow / fast - 3) < 0.1, `${slow} and ${fast} days`);
+});
+
+const fiveStates = (more = {}, n = 5) => ({ ids: Array.from({ length: n }, (_, i) => i + 1), states: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner: i < n - 1 ? 'AAA' : 'BBB', cores: [], b: {}, p: `${10 * (i + 1)} ${10 * (i + 1) + 1}` })), ...more });
+check('a railway is laid through the states of its provinces, and only what is known to stand is said to stand', () => {
+  const g = start([], { play: fiveStates() });
+  const rails = () => [1, 2, 3, 4].map(id => g.stateOf(id).b.rail_way || 0);
+  eq(g.test('has_railway_connection = { start_province = 10 target_province = 31 }'), null);
+  g.run('build_railway = { path = { 10 11 21 20 31 } }');
+  eq(rails(), [1, 1, 1, 0]);
+  g.run('build_railway = { level = 3 path = { 30 40 } } build_railway = { level = 2 path = { 30 40 } }');
+  eq(rails(), [1, 1, 3, 3]);
+  eq([g.test('has_railway_level = { level = 3 state = 3 }'), g.test('has_railway_level = { level = 2 state = 1 }')], [true, null]);
+  g.run('build_railway = { path = { 999 } }');
+  eq(g.problems.size, 1);
+});
+
+const TOGETHER = { sharing: { club: 'id = club name = CLUB research_sharing_per_country_bonus = 0.1 categories = { industry } available = { has_government = neutrality }' }, techs: { tools: { cats: ['industry'], year: 1936, cost: 1 }, guns: { cats: ['weapons'], year: 1936, cost: 1 } } };
+check('members of a group study quicker what another member knows', () => {
+  const g = start([], { history: 'set_research_slots = 1 set_politics = { ruling_party = neutrality }', play: { ...TOGETHER, tags: ['AAA', 'BBB', 'CCC'] } });
+  const days = (id) => g.techOffers().find(t => t.id === id).days;
+  eq([days('tools'), days('guns')], [100, 100]);
+  g.run('add_to_tech_sharing_group = club BBB = { set_technology = { tools = 1 guns = 1 } add_to_tech_sharing_group = club set_politics = { ruling_party = neutrality } } CCC = { set_technology = { tools = 1 } add_to_tech_sharing_group = club set_politics = { ruling_party = democratic } }');
+  eq([days('tools'), days('guns')], [91, 100], 'one member, and the other is not of the right kind');
+  g.run('modify_tech_sharing_bonus = { id = club bonus = 0.15 }');
+  eq(days('tools'), 80);
+  eq(g.research().clubs.map(c => [c.id, c.members.length, c.gain]), [['club', 2, 0.25]]);
+  g.run('remove_from_tech_sharing_group = club');
+  eq(days('tools'), 100);
+});
+
+check('better relations cost a little every day and grow every month', () => {
+  const g = start([], { play: { ...fiveStates(), ideas: { charm: { cat: 'country', body: 'modifier = { opinion_gain_monthly = 10 opinion_gain_monthly_factor = 0.5 }' } } } });
+  g.run('add_political_power = 100');
+  holds(g.deal('BBB', 'improve'), 'begun');
+  eq(Math.round(pp(g)), 90);
+  g.play(30);
+  const like = () => Math.round(g.countryView('BBB').opinion);
+  eq(like(), 10);
+  g.run('add_ideas = charm');
+  g.play(30);
+  eq(like(), 40);
+  holds(g.deal('BBB', 'unimprove'), 'ended');
+  g.play(30);
+  eq(like(), 40);
+});
+
+check('the strategies of the mod and of scripts decide whom the computer likes and how large its army gets', () => {
+  const g = start([], { play: { ...fiveStates(), strategies: { cap: 'enable = { has_country_flag = full } ai_strategy = { type = build_army id = infantry value = -1000 }', love: 'enable = { tag = BBB } ai_strategy = { type = alliance id = AAA value = 100 }' } } });
+  eq([g.aims('AAA'), g.aims('BBB')], [{}, { 'alliance@AAA': 100 }]);
+  g.run('set_country_flag = full add_ai_strategy = { type = antagonize id = BBB value = 50 }');
+  g.play(8);
+  eq(g.aims('AAA'), { 'build_army@infantry': -1000, 'antagonize@BBB': 50 });
+  holds(g.dealings('BBB').find(x => x.id === 'join').answer.why.some(x => x[1] === 50), 'it wants an alliance');
+});
+
+check('a dependency gives its overlord a part of what the peace brings, and lets it build', () => {
+  const play = fiveStates({ autonomy: { autonomy_ward: 'id = autonomy_ward modifier = { can_master_build_for_us = 1 }' }, stateCats: { city: 'local_building_slots = 6' } });
+  const g = start([], { play });
+  eq(g.stateView(5).sites, []);
+  g.run('set_autonomy = { target = BBB autonomy_state = autonomy_ward }');
+  holds(g.stateView(5).sites.some(x => x.b === 'infrastructure') && g.sites('infrastructure').some(x => x.id === 5), 'in the land of a dependency');
+  eq(g.order('infrastructure', 5, 1), 1);
+  g.play(1);
+  eq([g.stateView(5).queue.length, g.stateView(5).mine], [1, false]);
 });
 
 let failed = 0;

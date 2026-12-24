@@ -1954,7 +1954,11 @@ DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREA
            "DEFAULT_INITIAL_ATTACH_POLICY_COOLDOWN", "DEFAULT_INITIAL_POLICY_ATTACH_COST", "DEFAULT_INITIAL_TASK_CAPACITY",
            "DESIGN_TEAM_RESEARCH_BONUS", "ITERATION_REWARD_DEFAULT_WEIGHT", "SPECIAL_FORCES_CAP_BASE", "SPECIAL_FORCES_CAP_MIN",
            "WAR_SUPPORT_DEFENSIVE_WAR", "WAR_SUPPORT_OFFNSIVE_WAR", "WAR_SUPPORT_TENSION_IMPACT", "POPULATION_YEARLY_GROWTH_BASE",
-           "VOLUNTEERS_DIVISIONS_REQUIRED", "VOLUNTEERS_PER_COUNTRY_ARMY", "VOLUNTEERS_PER_TARGET_PROVINCE", "BASE_SEND_ATTACHE_COST", "BASE_SEND_ATTACHE_CIC_COST"}
+           "VOLUNTEERS_DIVISIONS_REQUIRED", "VOLUNTEERS_PER_COUNTRY_ARMY", "VOLUNTEERS_PER_TARGET_PROVINCE", "BASE_SEND_ATTACHE_COST", "BASE_SEND_ATTACHE_CIC_COST",
+           "POWERED_FACTORY_SPEED", "MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_PERCENT", "MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_VALUE",
+           "DEFAULT_MAX_NAV_FACTORIES_PER_LINE", "CONVOY_MAX_NAV_FACTORIES_PER_LINE", "CAPITAL_SHIP_MAX_NAV_FACTORIES_PER_LINE", "FLOATING_HARBOR_MAX_NAV_FACTORIES_PER_LINE",
+           "WANTED_UNITS_INDUSTRY_FACTOR", "WANTED_UNITS_MAX_WANTED_CAP", "BASE_IMPROVE_RELATION_COST", "BASE_IMPROVE_RELATION_SAME_IDEOLOGY_GROUP_MAINTAIN_COST",
+           "BASE_IMPROVE_RELATION_DIFFERENT_IDEOLOGY_GROUP_MAINTAIN_COST"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -2640,6 +2644,9 @@ def _play_library(ref: str, bundle: dict) -> dict:
         "gameRules": {name: usual for name, body in blocks("common/game_rules").items() if (usual := usual_option(body))},
         "palettes": joined("palettes", "common/continuous_focus", read_palettes),
         "scorers": blocks("common/scorers/country"),
+        "sharing": {m[1]: body for body in joined("sharing", "common/technology_sharing", lambda text, _rel: [squeeze(b) for k, b in blocks_in(text) if k == "technology_sharing_group"])
+                    if (m := re.search(r'\bid\s*=\s*"?([\w.\-]+)', body))},
+        "strategies": blocks("common/ai_strategy", whose=True),
         "chances": blocks("common/mtth"),
         "collections": blocks("common/collections"),
         "constants": {k: v for part in read("constants", "common/script_constants", parse_constants) for k, v in part.items()},
@@ -2991,6 +2998,8 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         "nations": nations,
         "armies": armies,
         "defines": library["defines"],
+        "sharing": library["sharing"],
+        "strategies": {k: v for k, v in library["strategies"].items() if k in library["own"]["common/ai_strategy"]},  # the game's own count with what is in the engine
         "gameRules": {k: v for k, v in library["gameRules"].items() if k in words},
         "constants": {k: v for k, v in library["constants"].items() if k in words or k.split(".")[0] in words},
         "autonomy": library["autonomy"],

@@ -3619,11 +3619,14 @@
       const c = self(t), list = palettes.length ? paletteOf(t).filter(x => !steadyStop(x, t)) : NONE, i = list.length ? pick(list.map(x => Math.max(0, x.ai(c)))) : -1;
       if (i >= 0) carryOn(list[i].id, t);
     }
+    // The focuses that the computer takes before all others for the played country: the way that a study is to try.
+    const wayFirst = new Set(options.first || NONE);
     function chooseFocus(t = tag) {
-      const c = self(t), { last } = mindOf(t);
+      const c = self(t), { last } = mindOf(t), way = t === tag && wayFirst.size > 0;
       let best = null, top = 0;
       for (const f of reachable(t)) {
         if ((t !== tag && toCome(t, f)) || f.ready(c) === false) continue;
+        if (way) { if (wayFirst.has(f.id)) return f; if (f.rivals.some(r => wayFirst.has(r.id))) continue; }  // nor what would close it
         let w = f.ai(c);
         if (last && f.parents.some(g => g.some(p => p.id === last))) w *= 1.5;
         const roll = random() * w;
@@ -8157,7 +8160,8 @@
       if (kind === 'modifier') return !ACTING.has(name) && !ACTING_KINDS.test(name) ? 'none' : ROUGHLY.test(name) ? 'near' : 'full';
       if (kind === 'moment') return HEARD.has(name.replace(/_[A-Z][A-Z0-9]{2}$/, '')) ? 'full' : 'none';
       if (kind === 'effect') return NOTED.has(name) ? 'shown' : SILENT.has(name) || EFFECTS[name] || WORDS.has(name.toLowerCase()) || /^(?:(?:global_)?every|random)_/.test(name) && !OTHER_EFFECTS.has(name) ? 'full' : OTHER_EFFECTS.has(name) ? 'none' : 'unknown';
-      return OTHER_TRIGGERS.has(name) ? 'asked' : TRIGGERS[name] || BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
+      if (TRIGGERS[name]) return 'full';  // also where the list of the others still names it
+      return OTHER_TRIGGERS.has(name) ? 'asked' : BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
     }
     const WORDS = new Set('and or not if else else_if limit hidden_trigger hidden_effect custom_trigger_tooltip custom_override_tooltip count_triggers random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop meta_effect meta_trigger capital_scope any_of all_of any_of_scopes all_of_scopes random_scope_in_array break'.split(' '));
     function strangeNames() {
@@ -8796,13 +8800,13 @@
   /* ------------------------------------------------------------------ study */
 
   // Lets the computer play the tree many times: how often and when each focus is finished.
-  function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, calm = false, progress = null, words = null } = {}) {
+  function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, calm = false, first = [], progress = null, words = null } = {}) {
     // Production and training cost time, and matter to a tree only where its scripts ask for them.
     const armed = /has_equipment|has_army_size|num_divisions|has_manpower/.test(JSON.stringify([data.focuses, data.events, ...['decisions', 'triggers', 'effects', 'onActions', 'ideas', 'guis', 'characters', 'bops', 'techs'].map(k => data.play[k])]));
     // Wars are not fought here: whether a tree works does not hang on the luck of a front, and a study takes seconds, not minutes.
-    const game = createGame(data, { T: speaker(words), ai: true, quiet: true, unarmed: !armed, war: false, calm });  // calm: only the mod and the played country, like the game on the screen
-    const done = {}, events = {}, rulers = {}, touched = new Set();
-    const end = dayOf(until), idle = [];
+    const game = createGame(data, { T: speaker(words), ai: true, quiet: true, unarmed: !armed, war: false, calm, first });  // calm: only the mod and the played country, like the game on the screen
+    const done = {}, events = {}, rulers = {}, ideas = {}, sums = {}, touched = new Set();
+    const end = dayOf(until), idle = [], add = (key, n) => { if (Number.isFinite(n)) sums[key] = (sums[key] || 0) + n; };
     for (let r = 0; r < runs; r++) {
       game.reset({ seed: seed + r * 7919, assume });
       const W = game.world;
@@ -8815,10 +8819,14 @@
       for (const id in W.fired) events[id] = (events[id] || 0) + 1;
       rulers[c.gov] = (rulers[c.gov] || 0) + 1;
       for (const x of game.touched()) touched.add(x);
+      const v = game.view();
+      for (const x of v.ideas) ideas[x.id] = (ideas[x.id] || 0) + 1;
+      for (const [key, n] of Object.entries({ pp: c.pp, stability: v.stability, support: v.warSupport, ...v.factories, manpower: v.manpower, states: v.states })) add(key, n);
+      for (const key in c.v) add(`var:${key}`, c.v[key]);
       if (progress) progress(r + 1, runs);
     }
     return {
-      runs, until, rulers, events, touched: [...touched], idle: idle.reduce((a, b) => a + b, 0) / Math.max(1, runs), missing: [...game.missing.values()], problems: [...game.problems.keys()],
+      runs, until, rulers, events, ideas, sums, touched: [...touched], idle: idle.reduce((a, b) => a + b, 0) / Math.max(1, runs), missing: [...game.missing.values()], problems: [...game.problems.keys()],
       focuses: game.focuses.map(f => ({ id: f.id, n: (done[f.id] || {}).n || 0, average: done[f.id] ? Math.round(done[f.id].sum / done[f.id].n) : 0, first: (done[f.id] || {}).first || 0, last: (done[f.id] || {}).last || 0 })),
     };
   }

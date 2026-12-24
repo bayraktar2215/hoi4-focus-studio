@@ -530,6 +530,40 @@ check('the AI trial shows on every card how often a focus is taken', async (p) =
   eq([shares.length, shares.filter(n => n === 100).length, shares.filter(n => n > 0 && n < 100).length], [5, 3, 2]);
 });
 
+check('two trials are laid side by side: along two paths, and before and after a change to the mod', async (p) => {
+  await playMod(p);
+  await p.click('#play-report');
+  const run = async (path) => {
+    await p.fill('[data-keep="studyPath"]', path);
+    await p.evaluate(() => { play.study = null; });
+    await p.click('[data-p="study"]');
+    await p.waitForFunction(() => play.study, null, { timeout: 20000 });
+  };
+  const taken = () => p.evaluate(() => Object.fromEntries(play.study.focuses.map(f => [f.id, f.n / play.study.runs])));
+  const compared = () => p.evaluate(() => [...document.querySelectorAll('.diff-row')].slice(1).map(r => [...r.children].map(x => x.textContent.trim())));
+  await run('DMO_state_industry');
+  eq([(await taken()).DMO_state_industry, (await taken()).DMO_free_market], [1, 0]);
+  eq(await compared(), [], 'nothing to compare with yet');
+  await p.click('[data-p="study-keep"]');
+  await run('DMO_free_market');
+  const rows = await compared();
+  eq(rows.filter(([name]) => /State Industry|Free Market/.test(name)), [['State Industry', '100%', '0%'], ['Free Market', '0%', '100%']]);
+  // The kept one outlives the page, and the same games end the same.
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && play.game);
+  await p.evaluate(() => { if (play.panel !== 'report') openPanel('report'); });
+  await run('DMO_state_industry');
+  eq([await compared(), await p.evaluate(() => /no difference/i.test(document.getElementById('drawer').textContent))], [[], true]);
+  // A focus that the mod no longer has, and a path that is not there.
+  await p.evaluate(() => { const x = keptStudy('DMO'); keepStudy('DMO', { ...x, focuses: [...x.focuses, { id: 'DMO_gone', n: 5, average: 706700 }] }); drawPanel(true); });
+  eq((await compared()).filter(([name]) => name === 'DMO_gone').length, 1);
+  await p.fill('[data-keep="studyPath"]', 'nowhere');
+  await p.click('[data-p="study"]');
+  eq(await p.evaluate(() => play.workers.length), 0);
+  await p.click('[data-p="study-forget"]');
+  eq(await p.evaluate(() => [keptStudy('DMO'), localStorage.getItem(keptKey('DMO'))]), [null, null]);
+});
+
 check('time stops when the play tab is left, and its page is fully translated', async (p) => {
   await playMod(p);
   await p.keyboard.press(' ');

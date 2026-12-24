@@ -464,6 +464,9 @@
     .edge.lit { stroke: #c9a24c; stroke-width: 2.8; }
     .fc-progress { position: absolute; left: 0; right: 0; bottom: 37px; height: 4px; background: rgba(8,11,15,.7); pointer-events: none; }
     .fc-progress i { display: block; height: 100%; background: var(--blue); transform-origin: 0 0; }
+    .diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr); gap: 8px; padding: 2px 0; font-size: 12.5px; align-items: baseline; overflow-wrap: anywhere; }
+    .diff-row > :nth-child(n+2) { text-align: right; } .diff-row b.up { color: var(--green); } .diff-row b.down { color: var(--red); }
+    .diff-head { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--soft); }
     .fc-share { display: inline-block; padding: 1px 4px; border-radius: 5px; background: rgba(79,209,224,.18); color: var(--cyan); font-weight: 700; } .fc-share.none { background: rgba(242,127,120,.2); color: var(--red); }
 
     @media (min-width: 701px) {
@@ -4293,7 +4296,7 @@
     lands: { dates: [], countries: [] }, landsOf: '',    // the countries of the ready-made world, and where they were read
     tree: null, begin: null, told: 0,                    // the ready-made tree; how a new game starts; the news shown so far
     screens: null, screen: '',                           // the mod's windows that are open now, and the one shown
-    seed: 1, study: null, workers: [], progress: 0,
+    seed: 1, study: null, past: new Map(), workers: [], progress: 0,  // past: the trial before this one, by country
     trees: [], full: false, mine: true,                  // the trees of all countries; whether the others play them, and with the drafts in them
     extra: false,                                        // whether the content of the game or of the ready-made world plays along with the mod
     eye: '', rush: 0, cam: true, camAt: 0, camOn: null, chart: [], metric: 0, probe: -1, sight: null,      // watching: the country looked at, the camera, the figures of every month
@@ -4498,6 +4501,7 @@
     if (play.game) play.before = packGame(true);  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
+    if (play.study && play.game) play.past.set(play.game.tag, play.study);
     Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || treeless() || state.loading, nodes: watching() ? [] : playNodes(), shown: [], study: null });
     renderTree();
     if (state.loading || (!play.nodes.length && !treeless())) return;     // showMod() calls again
@@ -7140,6 +7144,8 @@
     const { study, game, workers } = play, runs = play.inputs.runs || '100', until = play.inputs.until || '1945.1.1';
     const pick = (name, list, value) => `<select class="select" data-keep="${name}" style="flex:1 1 110px;" aria-label="${name === 'runs' ? T('Oyun sayısı') : T('Bitiş')}">${list.map(([v, label]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
     let out = `<p class="muted" style="margin:0 0 7px;">${T('Bilgisayar ülkeyi baştan defalarca oynar. Hangi odakların ne sıklıkta ve ne zaman bittiğini görürsün.')}</p>
+      <input class="input" list="study-focuses" placeholder="${T('Önce şu odağa git (isteğe bağlı)')}" spellcheck="false" ${keep('studyPath')} aria-label="${T('Önce şu odağa git (isteğe bağlı)')}" style="margin-bottom:7px;" />
+      <datalist id="study-focuses">${game.focuses.slice(0, 1500).map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(game.plain(x.title))}</option>`).join('')}</datalist>
       <div class="row">${pick('runs', ['20', '100', '500'].map(n => [n, T('{0} oyun', n)]), runs)}${pick('until', ['1939.9.1', '1942.1.1', '1945.1.1', '1949.1.1'].map(d => [d, T('{0} yılına dek', d.slice(0, 4))]), until)}
       ${workers.length ? button('unstudy', '', T('Durdur'), { icon: 'close' }) : button('study', '', T('Dene'), { icon: 'cpu', cls: 'btn-primary' })}</div>`;
     if (workers.length) out += `<div class="bars" style="margin-top:8px;"><i style="width:${Math.round(play.progress * 100)}%;background:var(--gold)"></i></div>`;
@@ -7152,6 +7158,7 @@
       const silent = play.data.events.filter(e => !study.events[e.id]);
       out += `<div class="stat-grid" style="margin-top:10px;"><div class="stat"><b>${taken.length}/${study.focuses.length}</b>${T('en az bir kez biten odak')}</div><div class="stat"><b>${number.format(study.idle)}</b>${T('odaksız geçen gün')}</div></div>
         <p style="margin:8px 0;">${T('Bitişte yönetim: {0}', heads)}</p>
+        ${differenceHtml(study, name)}
         ${never.length ? `<div class="issue bad"><b>${T('{0} odak hiç alınmadı', never.length)}</b><div class="col" style="margin-top:6px;gap:2px;">${never.slice(0, 60).map(f => `<button class="share-row" style="grid-template-columns:1fr;" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}${why(f) ? `<br><small>${why(f)}</small>` : ''}</span></button>`).join('')}</div></div>` : `<div class="issue good">${T('Her odak en az bir oyunda alındı.')}</div>`}
         ${silent.length ? section('play-silent', 'news', T('Hiç çıkmayan eventler'), String(silent.length), false, `<div class="chip-wrap">${silent.slice(0, 120).map(e => `<span class="chip"><button type="button" data-p="fire-id" data-v="${escapeHtml(e.id)}" title="${T('Bu eventi şimdi çıkar')}">${escapeHtml(e.id)}</button></span>`).join('')}</div>`) : ''}
         <div class="col" style="margin-top:8px;gap:1px;">${taken.map(f => `<button class="share-row" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}</span><b>${share(f)}</b><small>${dayText(f.average)}</small></button>`).join('')}</div>`;
@@ -7159,12 +7166,66 @@
     return block(T('Yapay zeka denemesi'), out);
   }
 
+  /* What came out differently than in an earlier trial: before and after a change to the mod, or along two paths. Every
+     trial plays the same games, day by day with the same luck, so that a difference comes from the change alone. */
+  const keptKey = (tag) => `${STORAGE_KEY}:study:${tag}`;
+  const keptStudies = new Map();
+  function keptStudy(tag) {
+    if (!keptStudies.has(tag)) { let x = null; try { x = JSON.parse(localStorage.getItem(keptKey(tag))); } catch (_) { /* none */ } keptStudies.set(tag, x && x.sums && Array.isArray(x.focuses) ? x : null); }
+    return keptStudies.get(tag);
+  }
+  function keepStudy(tag, x) {
+    keptStudies.set(tag, x);
+    try { if (x) localStorage.setItem(keptKey(tag), JSON.stringify({ ...x, touched: [] })); else localStorage.removeItem(keptKey(tag)); } catch (_) { toast(T('Tarayıcının yeri doldu: sonuç yalnızca bu sayfada duruyor'), true); }
+  }
+  const studyName = (x) => [x.path ? T('{0} yolu', play.game.plain(play.game.focusName(x.path))) : T('Serbest'), { draft: T('Taslak'), world: T('Hazır') }[x.src] || T('Mod'), new Date(x.at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].join(' · ');
+  function differenceHtml(now, name) {
+    const { game } = play, kept = keptStudy(game.tag), old = kept && kept.at !== now.at ? kept : play.past.get(game.tag);
+    const save = button('study-keep', '', T('Bunu kıyas noktası yap'), { icon: 'save', title: T('Sonraki denemeler bununla karşılaştırılır. Sayfayı kapatsan da kalır.') });
+    if (!old || old.at === now.at) return `<div class="row" style="margin:0 0 8px;">${kept ? `<span class="muted" style="flex:1;">${T('Kıyas noktası bu deneme. Modunu değiştir veya başka bir yol seç, sonra yeniden dene.')}</span>` : save}</div>`;
+    const figures = { pp: [T('Politik Güç'), fine], stability: [T('İstikrar'), percent], support: [T('Savaş Desteği'), percent], civ: [T('Sivil fabrika'), fine], mil: [T('Askeri fabrika'), fine], nav: [T('Tersane'), fine], manpower: [T('İnsan Gücü'), number], states: [T('Eyalet sayısı'), fine] };
+    const write = (format, v) => (typeof format === 'function' ? format(v) : format.format(v));
+    const row = (label, a, b, cls = '') => `<div class="diff-row"><span>${label}</span><small>${a}</small><b class="${cls}">${b}</b></div>`;
+    const averages = (x, key) => (x.sums[key] || 0) / x.runs, sizes = [];
+    for (const key of new Set([...Object.keys(figures), ...[...Object.keys(old.sums), ...Object.keys(now.sums)].filter(k => k.startsWith('var:'))])) {
+      const a = averages(old, key), b = averages(now, key), [label, format] = figures[key] || [`<span class="mono">${escapeHtml(key.slice(4))}</span>`, fine], was = write(format, a), is = write(format, b);
+      if (was !== is) sizes.push(row(label, was, is, b > a ? 'up' : 'down'));
+    }
+    const part = (x, n) => Math.round((n || 0) / x.runs * 100), before = new Map(old.focuses.map(f => [f.id, f])), today = new Map(now.focuses.map(f => [f.id, f])), moved = [];
+    for (const id of new Set([...today.keys(), ...before.keys()])) {
+      const a = before.get(id), b = today.get(id);
+      if (!a || !b) { moved.push([1e6, row(name(id), a ? `${part(old, a.n)}%` : '', b ? T('Yeni') : T('Silinmiş'), b ? 'up' : 'down')]); continue; }
+      const from = part(old, a.n), to = part(now, b.n), days = a.n && b.n ? b.average - a.average : 0;
+      if (from !== to) moved.push([Math.abs(to - from) * 10, row(name(id), T('%{0}', from), T('%{0}', to), to > from ? 'up' : 'down')]);
+      else if (Math.abs(days) >= 1) moved.push([Math.abs(days) / 10, row(name(id), dayText(a.average), days > 0 ? T('{0} gün geç', number.format(days)) : T('{0} gün erken', number.format(-days)), days > 0 ? 'down' : 'up')]);
+    }
+    const counts = (label, key, title) => {
+      const rows = [...new Set([...Object.keys(old[key]), ...Object.keys(now[key])])].map(id => [part(old, old[key][id]), part(now, now[key][id]), id]).filter(([a, b]) => a !== b).sort((x, y) => Math.abs(y[1] - y[0]) - Math.abs(x[1] - x[0]));
+      return rows.length ? `<div class="diff-head">${label}</div>${rows.slice(0, 20).map(([a, b, id]) => row(title(id), T('%{0}', a), T('%{0}', b), b > a ? 'up' : 'down')).join('')}` : '';
+    };
+    const lists = [
+      sizes.length ? `<div class="diff-head">${T('Bitişte ortalama')}</div>${sizes.slice(0, 40).join('')}` : '',
+      moved.length ? `<div class="diff-head">${T('Odaklar')}</div>${moved.sort((x, y) => y[0] - x[0]).slice(0, 40).map(x => x[1]).join('')}` : '',
+      counts(T('Milli ruhlar, yasalar, danışmanlar'), 'ideas', id => escapeHtml(game.plain(game.ideaName(id)))), counts(T('Eventler'), 'events', id => `<span class="mono">${escapeHtml(id)}</span>`), counts(T('Bitişte yönetim'), 'rulers', id => escapeHtml(game.ideologyName(id))),
+    ].filter(Boolean);
+    const unlike = old.until !== now.until || old.calm !== now.calm || old.runs !== now.runs;
+    return `<div class="play-card" style="margin-bottom:10px;"><b>${T('Karşılaştırma')}</b>
+      <div class="diff-row muted"><span></span><small>${escapeHtml(studyName(old))}</small><small>${escapeHtml(studyName(now))}</small></div>
+      ${unlike ? `<div class="issue">${T('İki deneme aynı ayarla yapılmadı (oyun sayısı, bitiş veya dünya). Farkın bir kısmı bundan gelebilir.')}</div>` : ''}
+      ${lists.length ? lists.join('') : `<div class="issue good">${T('Hiçbir fark yok: aynı oyunlar aynı sonucu verdi.')}</div>`}
+      <div class="row" style="margin-top:8px;">${save}${kept ? button('study-forget', '', T('Kıyas noktasını sil'), { icon: 'trash' }) : ''}</div></div>`;
+  }
+
   function stopStudy() { play.workers.forEach(w => w.terminate()); play.workers = []; }
   function startStudy() {
     const total = Number(play.inputs.runs || 100), until = play.inputs.until || '1945.1.1';
     const count = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1, Math.ceil(total / 5))), parts = [], shares = [];
-    const assume = { ...play.game.assumptions }, seed = newSeed();
+    const { tag } = play.game, assume = { ...play.game.assumptions }, seed = 1, path = (play.inputs.studyPath || '').trim();  // always the same games, so that two trials can be compared
+    if (path && !play.game.byId.has(path)) { toast(T('Böyle bir {0} yok: {1}.', T('odak'), path), true); return; }
+    const way = path ? [...focusPath(path, new Map(play.nodes.map(n => [n.id, n])))] : [];
+    const about = { path, until, calm: play.calm, src: play.src };
     stopStudy();
+    if (play.study) play.past.set(tag, play.study);
     play.study = null;
     play.progress = 0;
     let first = 0;
@@ -7178,11 +7239,11 @@
         shares[i] = data.result ? runs : (data.progress || 0) * runs;
         play.progress = shares.reduce((a, b) => a + (b || 0), 0) / total;
         if (data.result) parts.push(data.result);
-        if (parts.length === count) { stopStudy(); play.study = mergeStudies(parts); showShares(); }
+        if (parts.length === count) { stopStudy(); play.study = { ...mergeStudies(parts), ...about, at: Date.now() }; showShares(); }
         drawPlay(true);
       };
       play.workers.push(worker);
-      worker.postMessage({ data: forWorker(), options: { runs, until, assume, calm: play.calm, words: DICT, seed: seed + first * 7919 } });
+      worker.postMessage({ data: forWorker(), options: { runs, until, assume, calm: play.calm, first: way, words: DICT, seed: seed + first * 7919 } });
       first += runs;
     }
     drawPlay(true);
@@ -7191,7 +7252,7 @@
     const sum = (key) => parts.reduce((all, p) => { for (const [k, n] of Object.entries(p[key])) all[k] = (all[k] || 0) + n; return all; }, {});
     const runs = parts.reduce((n, p) => n + p.runs, 0);
     return {
-      runs, events: sum('events'), rulers: sum('rulers'), touched: [...new Set(parts.flatMap(p => p.touched))], idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
+      runs, events: sum('events'), rulers: sum('rulers'), ideas: sum('ideas'), sums: sum('sums'), touched: [...new Set(parts.flatMap(p => p.touched))], idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
       focuses: parts[0].focuses.map((f, i) => {
         const all = parts.map(p => p.focuses[i]), n = all.reduce((a, x) => a + x.n, 0);
         return { id: f.id, n, average: n ? Math.round(all.reduce((a, x) => a + x.average * x.n, 0) / n) : 0 };
@@ -7837,6 +7898,8 @@
       openPanel('tools');
     },
     unstudy() { stopStudy(); drawPlay(true); },
+    'study-keep'() { if (play.study) { keepStudy(play.game.tag, play.study); drawPanel(true); } },
+    'study-forget'() { keepStudy(play.game.tag, null); drawPanel(true); },
   };
   for (const el of [hud, playNow, playEvent, playScreen, mapView, $('play-dock'), drawer, playSuper]) {
     el.addEventListener('click', (e) => {

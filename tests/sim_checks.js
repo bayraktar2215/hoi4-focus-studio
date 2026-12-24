@@ -148,6 +148,11 @@ check('events: delay, immediate, options with a condition, and what they do', ()
   eq(g.problems.size, 1, 'a missing event is reported');
 });
 
+check('a condition that is computed does not count among those that the player answers', () => {
+  const g = start([]);
+  eq(['has_attache_from', 'num_volunteers', 'is_fully_decrypted', 'network_strength', 'has_naval_control', 'no_such_word'].map(k => g.grade('trigger', k)), ['full', 'full', 'full', 'full', 'asked', 'unknown']);
+});
+
 check('what is within reach holds the trees that a script here can load, not those of other countries', () => {
   const wood = (id) => ({ head: `id = ${id}`, focuses: [focus(`${id}_1`), focus(`${id}_2`)] });
   const g = start([focus('A', { reward: 'load_focus_tree = second' })], { more: { woods: { second: wood('second'), foreign: wood('foreign') } }, play: { loads: ['second'] } });
@@ -315,6 +320,16 @@ check('the trial plays many games and finds the focus that is never taken', () =
   const r = Sim.study({ ...{ play: { tag: 'AAA', start: 'set_stability = 0.5', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, ideologies: {}, categories: {}, decisions: [], states: [], tags: ['AAA'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] } },
     head: '', events: [], start: '1936.1.1', focuses: [focus('A'), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], aiWillDo: 'factor = 0', extra: ['ai_will_do = { factor = 0 }'] })] }, { runs: 20, until: '1936.6.1' });
   eq(r.focuses.map(f => [f.id, f.n]), [['A', 20], ['B', 20], ['C', 0]]);
+});
+
+check('trials play the same games again, follow the way they are given, and tell how the games ended', () => {
+  const data = madeOf([focus('A', { reward: 'add_stability = 0.1 set_variable = { gold = 7 }' }), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], reward: 'add_ideas = calm_spirit' })], { play: { ideas: { calm_spirit: { cat: 'country', body: '' } } } });
+  const about = { runs: 12, until: '1936.6.1', calm: true }, taken = (r) => r.focuses.map(f => f.n);
+  const free = Sim.study(data, about);
+  eq(Sim.study(data, about), free, 'the same twice');
+  eq(taken(free)[1] > 0 && taken(free)[2] > 0, true, 'both ways are gone');
+  eq([taken(Sim.study(data, { ...about, first: ['A', 'B'] })), taken(Sim.study(data, { ...about, first: ['A', 'C'] }))], [[12, 12, 0], [12, 0, 12]]);
+  eq([Math.round(free.sums.stability / 12 * 100), free.sums['var:gold'] / 12, free.sums.civ / 12, free.ideas.calm_spirit], [60, 7, 4, taken(free)[2]]);
 });
 
 /* ----- government, economy, research, balances of power and windows of the mod */

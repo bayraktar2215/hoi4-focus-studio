@@ -1550,6 +1550,18 @@ check('the switch for more than the mod goes with its game, and closed files wit
   await p.evaluate(() => { closeFiles(['events/DMO_events.txt'], false); });
 });
 
+check('scenarios that are being written stay with their country when another one is opened', async (p) => {
+  await playMod(p);
+  // The answer comes when no game stands, then when another country is open.
+  await p.evaluate(() => { writeTests(); choosePlay(sourceFor('DMN'), 'DMN'); play.game = null; play.testing.onmessage({ data: { result: [{ id: 'DMO_a', name: 'a', text: '# a' }] } }); });
+  eq(await p.evaluate(() => [state.scenarios.DMO.tests.map(x => x.of), (state.scenarios.DMN || { tests: [] }).tests.length, play.testing]), [['DMO_a'], 0, null]);
+  await p.evaluate(() => { switchTab('play'); });
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.game.tag === 'DMN');
+  await p.evaluate(() => { choosePlay('mod', 'DMO'); switchTab('play'); });
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.game.tag === 'DMO');
+  await p.evaluate(() => { state.scenarios.DMO.tests = []; scenarioStore.touch('DMO'); return scenarioStore.saveNow(); });
+});
+
 check('a phone fits every page of the laboratory', async (p) => {
   await playMod(p);
   for (const page of ['slots', 'tests', 'tools']) {

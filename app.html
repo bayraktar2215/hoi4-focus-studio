@@ -5846,10 +5846,12 @@
     openPanel('tests');
     runTests([x], fill);
   }
+  const stillPlays = (tag) => Boolean(play.game) && play.game.tag === tag;  // a worker may answer when another country is open, or none yet
   const newTest = (name, text) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, text });
   // The scenarios run in a worker, each in a fresh quiet world built from what the page has.
   function runTests(list = scenarios(), fill = '') {
     if (!list.length) return;
+    const { tag } = play.game;
     if (play.testing) play.testing.terminate();
     const worker = play.testing = new Worker('/sim.js'), end = () => { worker.terminate(); if (play.testing === worker) play.testing = null; drawLab(); };
     worker.onerror = (e) => { toast(e.message || 'sim.js', true); end(); };
@@ -5857,9 +5859,9 @@
       if (m.progress !== undefined) return;
       if (m.error) toast(m.error, true); else for (const r of m.result) play.tests.set(r.id, r);
       end();
-      if (!fill || m.error || !play.game) return;
+      if (!fill || m.error) return;
       const x = list[0], more = m.result[0].more.filter(q => fill === true || q.startsWith(`? ${fill} = {`)).slice(0, 40);
-      if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(play.game.tag); runTests([x]); }
+      if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(tag); if (stillPlays(tag)) runTests([x]); }
     };
     worker.postMessage({ data: forWorker(list.map(x => x.text).join('\n')), tests: true, options: { list: list.map(({ id, name, text, start, seed }) => ({ id, name, text, start, seed, write: Boolean(fill) })), words: DICT } });
     drawLab();
@@ -5908,9 +5910,9 @@
   }
   // A focus is tried once in a worker; what it has changed becomes the questions.
   function writeTest(kind, id, name) {
-    const worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
+    const { tag } = play.game, worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
     worker.onerror = (e) => end(e.message || 'sim.js');
-    worker.onmessage = ({ data: m }) => { if (m.progress !== undefined) return; end(m.error); if (m.result && play.game) keepScenario({ ...newTest(name, m.result), of: id }); };
+    worker.onmessage = ({ data: m }) => { if (m.progress !== undefined) return; end(m.error); if (m.result && stillPlays(tag)) keepScenario({ ...newTest(name, m.result), of: id }); };
     worker.postMessage({ data: forWorker(), write: true, options: { kind, id, words: DICT } });
   }
   // One for every focus that has none yet: what the mod does today, so that a later mistake shows.
@@ -5922,14 +5924,14 @@
     worker.onerror = (e) => end(e.message || 'sim.js');
     worker.onmessage = ({ data: m }) => {
       if (m.progress !== undefined) return;
-      if (m.result && play.game && play.game.tag === tag) {
+      if (m.result) {
         const doc = state.scenarios[tag] || (state.scenarios[tag] = { tests: [] });
         doc.tests.push(...m.result.map((x, i) => ({ ...newTest(x.name, x.text), id: `${Date.now().toString(36)}${i}`, of: x.id })));
         scenarioStore.touch(tag);
         toast(T('{0} senaryo yazıldı', m.result.length));
       }
       end(m.error);
-      if (m.result) runTests();
+      if (m.result && stillPlays(tag)) runTests();
     };
     worker.postMessage({ data: forWorker(), write: true, options: { items, words: DICT } });
     drawLab();

@@ -26,7 +26,11 @@ function Wait-For([scriptblock]$what, [int]$seconds = 90) {
 $source = "C:\studio-source"
 & git clone --quiet --no-local $here $source
 & git -C $source checkout --quiet -B main
-& "$here\install_vds.ps1" @options -Repository $source -Branch main
+# As the README says it, only into another folder and from this copy: the text goes through Invoke-Expression and the
+# question about a domain name is answered with Enter.
+$text = (Get-Content "$here\install_vds.ps1" -Raw).Replace('"C:\FocusStudio"', "`"$root`"").Replace("= 8765", "= 8799").Replace('"https://github.com/bayraktar2215/hoi4-focus-studio.git"', "`"$source`"")
+function Read-Host { "" }
+Invoke-Expression $text
 Check "the page answers with its key" ((Invoke-WebRequest "http://127.0.0.1:8799/?token=$((Get-Content "$root\studio\.studio_token" -Raw).Trim())" -UseBasicParsing).Content -like "*</html>*")
 $owner = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.ExecutablePath -like "$root*" } | ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid } | Select-Object -Unique
 Check "it runs as LOCAL SERVICE ($owner)" ("$owner" -eq "S-1-5-19")
@@ -54,7 +58,13 @@ Ask "/api/update" "POST" @{ go = 1 } | Out-Null
 Check "the old version is back" (Wait-For { $u = Ask "/api/update"; $u.now -eq $next -and $u.last.ok -eq $false })
 Set-Content "$root\studio\drafts\note.txt" "mine"
 $key = Get-Content "$root\studio\.studio_token" -Raw
-& "$here\install_vds.ps1" @options -Repository $source -Branch main -Domain "studio.example.invalid"
+if ((Get-Service W3SVC -ErrorAction SilentlyContinue).Status -eq "Running") {
+    $said = try { & "$here\install_vds.ps1" @options -Domain "studio.example.invalid"; "" } catch { "$_" }
+    Check "it says that IIS is in the way" ($said -like "*IIS*Stop-Service W3SVC*" -and -not (Test-Path "$root\caddy\Caddyfile"))
+    Check "the studio runs all the same" ((Ask "/api/update").now -eq $next)
+    Stop-Service W3SVC
+}
+& "$here\install_vds.ps1" @options -Domain "studio.example.invalid"
 Check "a second run keeps drafts and key" ((Test-Path "$root\studio\drafts\note.txt") -and $key -eq (Get-Content "$root\studio\.studio_token" -Raw))
 Check "Caddy listens on 80 and 443" (Wait-For { (Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort -Unique).Count -eq 2 } 30)
 & "$here\install_vds.ps1" @options -Remove

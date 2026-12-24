@@ -170,6 +170,22 @@ function Install-FocusStudio {
 
     if ($Domain -or (Test-Path $webFile)) {
         Step "HTTPS"
+        foreach ($i in 1..10) {  # our own Caddy was stopped a moment ago
+            $busy = Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $busy) { break }
+            Start-Sleep -Seconds 1
+        }
+        if ($busy) {
+            $who = (Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+            $iis = Get-Service W3SVC -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Running" }
+            if ($iis) {
+                throw ("The web server of Windows (IIS) uses port $($busy.LocalPort). If you do not need it, run the next line and then this installer again. / " +
+                    "Windows'un web sunucusu (IIS) $($busy.LocalPort) numarali portu kullaniyor. Gerekmiyorsa alttaki satiri, sonra bu kurulumu yeniden calistir:" +
+                    "`n`n  Stop-Service W3SVC; Set-Service W3SVC -StartupType Disabled`n")
+            }
+            throw ("Another program ($who) uses port $($busy.LocalPort). Stop it and run this again. / " +
+                "$($busy.LocalPort) numarali portu baska bir program ($who) kullaniyor. Onu durdurup yeniden calistir.")
+        }
         if (-not (Test-Path $caddy)) {
             $zip = Join-Path $Root "caddy.zip"
             Get-Release "caddyserver/caddy" "^caddy_[\d.]+_windows_amd64\.zip$" $zip
@@ -183,11 +199,6 @@ function Install-FocusStudio {
             [IO.File]::WriteAllText($webFile, ($lines -join "`n"), (New-Object Text.UTF8Encoding $false))
         } else {
             $Domain = (Get-Content $webFile | Where-Object { $_ -match "^\S+\.\S+ \{$" } | Select-Object -First 1) -replace " \{$", ""
-        }
-        $busy = Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($busy) {
-            throw ("Another program uses port $($busy.LocalPort) (process $($busy.OwningProcess)). Stop it and run this again. / " +
-                "$($busy.LocalPort) numarali portu baska bir program kullaniyor. Onu durdurup yeniden calistir.")
         }
         if (-not (Resolve-DnsName -Name $Domain -ErrorAction SilentlyContinue)) {
             Write-Warning "$Domain has no address yet. Point it to this server at your domain provider; HTTPS then starts by itself."

@@ -16,21 +16,60 @@ A focus tree and event editor for Hearts of Iron IV mods that runs in your brows
 - Select several focuses and move them together; drop `.txt`, `.json` and image files on the page
 - Imports `.txt` trees and creates game-ready `.txt` + `.yml` files for `focus_tree`, `shared_focus` and `joint_focus`
 - If the same draft changes on two devices, it asks which one to keep and backs up the other
+- Connects to your mod's **GitHub repository** and keeps its copy up to date; it only reads, and sends nothing there
+- Runs on your computer, on a [Windows server](#on-a-windows-server) or in [Google Colab](#in-google-colab), and updates itself with one button
 - English and Turkish interface
 
 ## Requirements
 
 - Python 3.10 or newer
-- Optional: `git` (to read branches), `pip install pillow` (smaller icons and PNG/JPG → DDS conversion)
+- Optional: `git` (to read branches and to connect a GitHub repository), `pip install pillow` (smaller icons and PNG/JPG → DDS conversion)
 
 ## Start
 
 1. Download this repository.
-2. On Windows, double-click `run_studio.cmd`. On other systems, run `python server.py --open` in a terminal.
-3. The mods on your computer are listed. Type a number; your choice is saved to `config.json`. Press Enter instead to try the demo mod.
+2. On Windows, double-click `run_studio.cmd`. On other systems, run `python launch.py --open` in a terminal.
+3. The mods on your computer are listed. Type a number, or the address of your mod on GitHub; your choice is saved to `config.json`. Press Enter instead to try the demo mod.
 4. The studio opens in your browser. A help window explains the rest the first time; press `?` to see it again.
 
-`run_studio.cmd` also restarts the server if it stops.
+`launch.py` (which `run_studio.cmd` starts) also restarts the server if it stops, and after an update.
+
+### Connect your mod's GitHub
+
+The cloud button at the top right takes the address of the repository, such as `github.com/you/your-mod`. The studio downloads a copy into `mods/`, shows every branch, and looks for changes every five minutes while you use it. Nothing is ever sent to the repository.
+
+A private repository also needs a GitHub key:
+
+- **Your own repository, or your own fork:** a [fine-grained key](https://github.com/settings/personal-access-tokens/new). Choose only that repository, and under Permissions > Contents choose Read-only.
+- **Somebody else's repository that you may contribute to:** a [classic key](https://github.com/settings/tokens/new) with the `repo` scope. GitHub offers nothing narrower for this, and such a key opens every repository you can reach, so give it an end date.
+
+The key stays on the computer the studio runs on, in the file `.github_key`. It is never shown again, and it is used only for the repository you connected.
+
+### Update the studio
+
+When there is a new version, an **Update** button appears at the top. One click installs it and starts the studio again; drafts, settings and the connected mod stay. If the new version does not start, the old one comes back by itself and the window says why. If you changed the studio's own files, it leaves them alone and tells you.
+
+### On a Windows server
+
+The studio then runs day and night and opens from your phone too. On the server, open PowerShell with **Run as administrator** and paste:
+
+```
+irm https://raw.githubusercontent.com/bayraktar2215/hoi4-focus-studio/main/install_vds.ps1 | iex
+```
+
+It installs the studio into `C:\FocusStudio` with its own Python and git, starts it together with Windows, and prints a link with your access key. How that link opens from outside depends on what you have:
+
+- **A domain name:** point it to the server first, then type it when you are asked. HTTPS is set up by itself with [Caddy](https://caddyserver.com). If your provider has a firewall of its own, open ports 80 and 443 there.
+- **No domain name:** install [Tailscale](https://tailscale.com/download) on the server and on your devices, sign in on all of them, and run the command again. The link opens only on your own devices.
+- **Neither:** the link opens only on the server itself, over Remote Desktop.
+
+The same command repairs an installation and adds a domain name later. To take the studio off the server, download `install_vds.ps1` and run it with `-Remove`; your drafts stay in the folder.
+
+### In Google Colab
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bayraktar2215/hoi4-focus-studio/blob/main/colab.ipynb)
+
+Run the cell of the notebook; the studio opens below it. Drafts are kept in your Google Drive, and the key of a private mod goes into Colab's **Secrets** as `GITHUB_KEY`. On the free plan Google [does not allow](https://research.google.com/colaboratory/faq.html) using a notebook mainly for a web interface and may end the session without warning; the paid plans lift this. For steady use a server is the better place.
 
 ## Play without the game
 
@@ -160,6 +199,8 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | Setting | Meaning |
 | --- | --- |
 | `modPath` | The mod folder, the one that contains `common/national_focus`. On Windows use `/`, or write `\\`. |
+| `modRepo` | The mod's repository on GitHub, written by the cloud button: `{"repo": "you/your-mod", "branch": "main", "auto": true}`. It comes before `modPath`; `auto: false` stops the regular look for changes. |
+| `updateCheck` | `false`: the studio does not ask GitHub for new versions by itself. |
 | `gamePath` | The folder of the installed game, used by the **Play** tab. Empty: Steam's folders are searched. `false`: the game's files are not read. They are never changed. |
 | `readyWorld` | `false` turns the ready-made world off: without the game, the studio only knows what your mod contains. |
 | `language` | `auto` (the browser's language), `en` or `tr`. Everyone can pick their own language at the top right. |
@@ -173,13 +214,14 @@ All of them are optional and live in `config.json`. See `config.example.json` fo
 | `promptRules` | A rules file to mention in the summary of changes in the **Export** window |
 | `storageKey` | The name drafts are kept under in the browser. Don't change it later. |
 
-You can also use `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
+You can also use `--mod`, `--no-mod`, `--mod-repo`, `--mod-branch`, `--config`, `--data`, `--host`, `--port` and `--open` on the command line.
 
 ## Security
 
-- The access key is written to `.studio_token` on the first start. Anyone who knows it can read and change the drafts. To renew it, delete the file and restart the server.
-- The server does not encrypt. To reach it over the internet, use a tool that provides HTTPS, such as Tailscale; don't open the port directly.
-- `config.json`, `drafts/` and `.studio_token` are never added to git.
+- The access key is written to `.studio_token` on the first start. Anyone who knows it, or has a link that contains it, can use the whole studio: read and change the drafts, connect another mod and install updates. To renew it, delete the file and restart the server.
+- The server does not encrypt. To reach it over the internet, use a tool that provides HTTPS, such as Tailscale or Caddy (`install_vds.ps1` sets up either); don't open the port directly.
+- On a Windows server the studio runs under an account without rights on the rest of the server, and only administrators and that account can read its folder.
+- `config.json`, `drafts/`, `mods/`, `.studio_token` and `.github_key` are never added to git.
 
 ## Good to know
 

@@ -1,5 +1,6 @@
 """The mod from GitHub, new versions of the studio, and the launcher. A small server on this computer stands in for GitHub."""
 import base64
+import contextlib
 import http.client
 import http.server
 import io
@@ -195,12 +196,12 @@ class ModLinkTest(WithGitHub):
         self.push(work, {"events/a.txt": "four\n"}, "fourth")
         self.assertTrue(link.update())
         self.assertEqual((a.read_text(), (link.copy / "events" / "mine.txt").read_text()), ("four\n", "mine"))
-        a.write_text("my own\n")
+        a.write_bytes(b"my own\n")
         self.push(work, {"events/a.txt": "five\n"}, "fifth")
         self.trouble("senin değişikliklerin var", link.update)
         self.assertEqual(a.read_text(), "my own\n")
         self.assertIsNotNone(link.error)
-        a.write_text("four\n")
+        a.write_bytes(b"four\n")
         self.assertTrue(link.update())
         self.assertEqual((a.read_text(), link.error), ("five\n", None))
 
@@ -348,7 +349,8 @@ sys.exit({code})
 class UpdateTest(WithGitHub):
     def studio(self, code=2, files=None):
         """A studio on the stand-in, reduced to what an update needs, and a clone of it."""
-        self.work = self.repo("ada/studio", {"server.py": GOOD.format(n=1, code=code), "app.html": "1", "version.txt": "$Format:%H$\n", **(files or {})})
+        self.work = self.repo("ada/studio", {"server.py": GOOD.format(n=1, code=code), "app.html": "1", "version.txt": "$Format:%H$\n",
+                                            ".gitattributes": (ROOT / ".gitattributes").read_text(encoding="utf-8"), **(files or {})})
         run("clone", "-q", str(self.tmp / "hub" / "ada/studio.git"), str(self.tmp / "studio"), cwd=self.tmp)
         return github.Updates(self.tmp / "studio", "ada/studio")
 
@@ -503,8 +505,11 @@ class ColabTest(WithGitHub):
         whole = colab_studio.command
         with mock.patch.dict(sys.modules, {"google": google, "google.colab": colab}), mock.patch.dict(os.environ, {"PYTHONPATH": str(site)}), \
                 mock.patch.object(colab_studio, "PORT", 20000 + os.getpid() % 2000), mock.patch.object(Path, "mkdir"), \
+                contextlib.redirect_stdout(io.StringIO()) as told, \
                 mock.patch.object(colab_studio, "command", lambda mod, branch, _home, _cache: whole(mod, branch, home, self.tmp / "cache")):
             colab_studio.run("ada/mod", "main", True, 700)
+        self.assertIn("MyDrive", told.getvalue())
+        self.assertNotIn(KEY, told.getvalue())
         self.assertEqual(shown[0], "/content/drive")
         height, state = shown[1]
         self.assertEqual((height, state["connected"], state["branch"], state.get("error")), ("700", True, "main", None))

@@ -17,20 +17,59 @@ Hearts of Iron IV modları için tarayıcıda çalışan odak ağacı ve event d
 - Birden fazla odağı seçip birlikte taşıma; `.txt`, `.json` ve görselleri sayfaya sürükleyip bırakma
 - Arayüz Türkçe ve İngilizce
 - Aynı taslak iki cihazda değişirse hangisinin kalacağını sorar, diğerini yedekler
+- Modunun **GitHub deposuna** bağlanır ve kopyasını güncel tutar; yalnızca okur, oraya hiçbir şey göndermez
+- Bilgisayarında, bir [Windows sunucusunda](#windows-sunucusunda-vds) veya [Google Colab'da](#google-colabda) çalışır, tek düğmeyle güncellenir
 
 ## Gerekenler
 
 - Python 3.10 veya üstü
-- İsteğe bağlı: `git` (dalları okumak için), `pip install pillow` (daha küçük ikonlar ve PNG/JPG → DDS çevirme)
+- İsteğe bağlı: `git` (dalları okumak ve GitHub deposu bağlamak için), `pip install pillow` (daha küçük ikonlar ve PNG/JPG → DDS çevirme)
 
 ## Kurulum
 
 1. Bu depoyu indir.
-2. Windows'ta `run_studio.cmd` dosyasına çift tıkla; diğer sistemlerde terminalde `python server.py --open` çalıştır.
-3. Bilgisayarındaki modlar listelenir. Numarasını yaz; seçimin `config.json` dosyasına kaydedilir. Yalnızca denemek için Enter'a bas, örnek mod açılır.
+2. Windows'ta `run_studio.cmd` dosyasına çift tıkla; diğer sistemlerde terminalde `python launch.py --open` çalıştır.
+3. Bilgisayarındaki modlar listelenir. Numarasını ya da modunun GitHub adresini yaz; seçimin `config.json` dosyasına kaydedilir. Yalnızca denemek için Enter'a bas, örnek mod açılır.
 4. Stüdyo tarayıcıda açılır. İlk açılıştaki yardım penceresi gerisini anlatır; sonra `?` ile yeniden açabilirsin.
 
-`run_studio.cmd`, sunucu kapanırsa yeniden de başlatır.
+`launch.py` (`run_studio.cmd` bunu çalıştırır), sunucu kapanırsa ve güncellemeden sonra onu yeniden de başlatır.
+
+### Modunun GitHub'ını bağla
+
+Sağ üstteki bulut düğmesine deponun adresini yaz, örneğin `github.com/sen/modun`. Stüdyo bir kopyasını `mods/` klasörüne indirir, bütün dalları gösterir ve sen kullandıkça beş dakikada bir değişikliklere bakar. Depoya hiçbir zaman bir şey gönderilmez.
+
+Özel depo için bir de GitHub anahtarı gerekir:
+
+- **Kendi depon veya kendi fork'un:** [fine-grained anahtar](https://github.com/settings/personal-access-tokens/new). Yalnızca o depoyu seç, Permissions > Contents için Read-only seç.
+- **Katkı yetkin olan, başkasının deposu:** `repo` izinli [classic anahtar](https://github.com/settings/tokens/new). GitHub bunun için daha darını sunmuyor ve bu anahtar erişebildiğin bütün depoları açar; bu yüzden bir bitiş tarihi ver.
+
+Anahtar stüdyonun çalıştığı bilgisayarda, `.github_key` dosyasında kalır. Bir daha gösterilmez ve yalnızca bağladığın depo için kullanılır.
+
+### Stüdyoyu güncelle
+
+Yeni sürüm çıkınca üstte **Güncelle** düğmesi belirir. Tek tıkla kurulur ve stüdyo yeniden açılır; taslaklar, ayarlar ve bağlı mod kalır. Yeni sürüm açılmazsa eskisi kendiliğinden geri gelir ve pencere nedenini söyler. Stüdyonun kendi dosyalarını değiştirdiysen onlara dokunmaz, sana haber verir.
+
+### Windows sunucusunda (VDS)
+
+Stüdyo böylece gece gündüz açık kalır, telefonundan da açılır. Sunucuda PowerShell'i **Yönetici olarak çalıştır** ile aç ve yapıştır:
+
+```
+irm https://raw.githubusercontent.com/bayraktar2215/hoi4-focus-studio/main/install_vds.ps1 | iex
+```
+
+Stüdyoyu kendi Python'u ve git'iyle `C:\FocusStudio` klasörüne kurar, Windows ile birlikte açılmasını sağlar ve erişim anahtarını içeren bir bağlantı yazar. Bağlantının dışarıdan nasıl açılacağı elindekine bağlı:
+
+- **Alan adın varsa:** önce onu sunucuya yönlendir, sonra sorulduğunda yaz. HTTPS, [Caddy](https://caddyserver.com) ile kendiliğinden kurulur. Sağlayıcının ayrı bir güvenlik duvarı varsa 80 ve 443 portlarını orada da aç.
+- **Alan adın yoksa:** sunucuya ve cihazlarına [Tailscale](https://tailscale.com/download) kur, hepsinde giriş yap ve komutu yeniden çalıştır. Bağlantı yalnızca kendi cihazlarında açılır.
+- **İkisi de yoksa:** bağlantı yalnızca sunucunun kendisinde, Uzak Masaüstü ile açılır.
+
+Aynı komut kurulumu onarır, sonradan alan adı da ekler. Stüdyoyu sunucudan kaldırmak için `install_vds.ps1` dosyasını indirip `-Remove` ile çalıştır; taslakların klasörde kalır.
+
+### Google Colab'da
+
+[![Colab'da aç](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bayraktar2215/hoi4-focus-studio/blob/main/colab.ipynb)
+
+Defterdeki hücreyi çalıştır, stüdyo altında açılır. Taslakların Google Drive'ında durur, özel modun anahtarı Colab'ın **Secrets** bölümüne `GITHUB_KEY` adıyla girilir. Google ücretsiz planda defteri ağırlıklı olarak bir web arayüzü için kullanmaya [izin vermiyor](https://research.google.com/colaboratory/faq.html) ve oturumu uyarmadan kapatabilir; ücretli planlarda bu kısıt yok. Sürekli kullanım için sunucu daha doğru yer.
 
 ## Oyunu açmadan oyna
 
@@ -160,6 +199,8 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | Ayar | Anlamı |
 | --- | --- |
 | `modPath` | Mod klasörü. `common/national_focus` bunun içinde olmalı. Windows'ta `/` kullan ya da `\\` yaz. |
+| `modRepo` | Modun GitHub deposu, bulut düğmesi yazar: `{"repo": "sen/modun", "branch": "main", "auto": true}`. `modPath`'ten önce gelir; `auto: false` düzenli bakmayı kapatır. |
+| `updateCheck` | `false` ise stüdyo yeni sürüm için kendiliğinden GitHub'a sormaz. |
 | `gamePath` | Kurulu oyunun klasörü, **Oyna** sekmesi kullanır. Boşsa Steam klasörlerinde aranır. `false` ise oyunun dosyaları okunmaz. Hiçbiri değiştirilmez. |
 | `readyWorld` | `false` yaparsan oyun bulunmadığında hazır dünya kullanılmaz, stüdyo yalnızca modunun içindekileri bilir. |
 | `language` | `auto` (tarayıcının dili), `tr` veya `en`. Herkes sağ üstten kendi dilini seçebilir. |
@@ -173,13 +214,14 @@ Hepsi isteğe bağlıdır ve `config.json` içindedir. Örnek için `config.exam
 | `promptRules` | **Dışa Aktar** penceresindeki değişiklik özetinde anılacak kural dosyası |
 | `storageKey` | Taslakların tarayıcıda tutulduğu ad. Sonradan değiştirme. |
 
-Komut satırından `--mod`, `--no-mod`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
+Komut satırından `--mod`, `--no-mod`, `--mod-repo`, `--mod-branch`, `--config`, `--data`, `--host`, `--port` ve `--open` ile de verilebilir.
 
 ## Güvenlik
 
-- Erişim anahtarı ilk açılışta `.studio_token` dosyasına yazılır. Anahtarı bilen herkes taslakları okuyup değiştirebilir. Yenilemek için dosyayı silip sunucuyu yeniden başlat.
-- Sunucu şifreleme yapmaz. İnternetten erişeceksen Tailscale gibi HTTPS sağlayan bir araç kullan; portu doğrudan dışarı açma.
-- `config.json`, `drafts/` ve `.studio_token` git'e eklenmez.
+- Erişim anahtarı ilk açılışta `.studio_token` dosyasına yazılır. Anahtarı bilen ya da onu içeren bir bağlantısı olan herkes stüdyonun tamamını kullanabilir: taslakları okuyup değiştirir, başka mod bağlar, güncelleme kurar. Yenilemek için dosyayı silip sunucuyu yeniden başlat.
+- Sunucu şifreleme yapmaz. İnternetten erişeceksen Tailscale veya Caddy gibi HTTPS sağlayan bir araç kullan (`install_vds.ps1` ikisini de kurabilir); portu doğrudan dışarı açma.
+- Windows sunucusunda stüdyo, sunucunun geri kalanında yetkisi olmayan bir hesapla çalışır; klasörünü yalnızca yöneticiler ve o hesap okuyabilir.
+- `config.json`, `drafts/`, `mods/`, `.studio_token` ve `.github_key` git'e eklenmez.
 
 ## Bilmen gerekenler
 

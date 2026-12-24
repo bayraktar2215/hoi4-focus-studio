@@ -1730,7 +1730,7 @@ def read_game_tables(folder: str, ext: str, parse) -> dict[str, str]:
     return from_game(folder, build) if GAME_ROOT else {}
 
 
-_DOC_NAME_RE = re.compile(r"^#{1,4}[ \t]+`?([a-z][a-z0-9_]+)`?[ \t]*$|<h\d[^>]*>\s*([a-z][a-z0-9_]+)\s*</h\d>", re.MULTILINE)
+_DOC_NAME_RE = re.compile(r"^#{1,4}[ \t]+`?([a-z][a-z0-9_]+)`?[ \t\r]*$|<h\d[^>]*>\s*([a-z][a-z0-9_]+)\s*</h\d>", re.MULTILINE)
 
 
 def game_words() -> dict[str, list[str]]:

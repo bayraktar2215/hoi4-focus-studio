@@ -71,16 +71,16 @@ Check "Caddy listens on 80 and 443" (Wait-For { (Get-NetTCPConnection -State Lis
 Check "removed" (-not (Get-ScheduledTask "Focus Studio*") -and -not (Get-Process python, caddy -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root*" }) -and (Test-Path "$root\studio\drafts\note.txt"))
 
 # The two starters for a computer at home.
-Set-Content "$root\home.json" '{"openBrowser": false, "updateCheck": false, "modPath": "examples/demo_mod"}' -Encoding ASCII
 Copy-Item "$here\*" (New-Item -ItemType Directory "C:\studio home").FullName -Recurse
+Set-Content "C:\studio home\config.json" '{"openBrowser": false, "updateCheck": false, "modPath": "examples/demo_mod"}' -Encoding ASCII
 function Test-Page([int]$port) { try { Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { [bool]$_.Exception.Response } }
-$cmd = Start-Process cmd.exe -ArgumentList '/c ""C:\studio home\run_studio.cmd" --port 8797 --config C:\FocusStudioTest\home.json"' -PassThru
+$cmd = Start-Process cmd.exe -ArgumentList '/c ""C:\studio home\run_studio.cmd" --port 8797"' -PassThru -RedirectStandardOutput C:\cmd.txt -RedirectStandardError C:\cmd_errors.txt
 Check "run_studio.cmd opens the studio" (Wait-For { Test-Page 8797 } 40)
 & taskkill.exe /PID $cmd.Id /T /F | Out-Null
-$ps = Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "C:\studio home\start_studio.ps1" --port 8796 --config C:\FocusStudioTest\home.json' -PassThru
+$ps = Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "C:\studio home\start_studio.ps1" --port 8796' -PassThru -RedirectStandardOutput C:\ps.txt -RedirectStandardError C:\ps_errors.txt
 Check "start_studio.ps1 opens the studio" (Wait-For { Test-Page 8796 } 40)
 & taskkill.exe /PID $ps.Id /T /F | Out-Null
 $out = cmd.exe /c '"C:\studio home\run_studio.cmd" --no-such-option < nul' 2>&1
 Check "run_studio.cmd stops at a wrong option ($LASTEXITCODE)" ($LASTEXITCODE -eq 2)
-Write-Host "---- log"; Get-Content "$root\logs\studio.log" -Tail 40
+if ($failed) { foreach ($file in "$root\logs\studio.log", "C:\cmd.txt", "C:\cmd_errors.txt", "C:\ps.txt", "C:\ps_errors.txt") { Write-Host "---- $file"; Get-Content $file -Tail 40 } }
 if ($failed) { exit 1 }

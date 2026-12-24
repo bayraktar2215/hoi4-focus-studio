@@ -2556,6 +2556,17 @@ check('going forward again brings back what was watched, and what was undone is 
   eq([h.watchList()[0].by.length, h.trail.list.length, h.trail.no], [2, 2, last[1]]);
 });
 
+check('a value that is watched since a later day shows nothing of it after going back', () => {
+  const g = followed([]);
+  const first = [g.save(), g.trail.no];
+  g.play(10); g.watch(['political_power', 'gold']); g.play(5);
+  const last = [g.save(), g.trail.no], all = g.followed();
+  for (const [save, no] of [first, last, first]) {
+    g.load(save); g.unfollow(no, all);
+    for (const w of g.watchList()) eq([w.seen.every(x => x[0] <= g.world.day), w.seen[w.seen.length - 1][1]], [true, w.now], w.name);
+  }
+});
+
 check('a watched value changed by a script of another country has an author', () => {
   const g = Sim.createGame({ ...madeOf([], { play: { tag: 'Z0Z', start: '', onActions: [['on_monthly', 'effect = { if = { limit = { tag = BBB } AAA = { add_to_variable = { gold = 1 } } } }'], ['on_monthly_BBB', 'effect = { set_variable = { global.g = 7 } }']],
     states: ['AAA', 'BBB'].map((owner, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner, cores: [owner], b: {} })), nations: { AAA: [['', { cap: 1, gov: 'neutrality' }]], BBB: [['', { cap: 2, gov: 'neutrality' }]] } } }), trees: [] }, { seed: 1, live: true }).reset();

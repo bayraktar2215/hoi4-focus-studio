@@ -1696,7 +1696,7 @@ check('a watched variable shows its changes, a stop halts the time, and both are
   const at = await p.evaluate(() => [play.game.world.day - play.game.world.start < 200, play.halted.id, play.game.watchList()[0].by.length > 0]);
   eq(at, [true, 'DMO_treasury > 200', true]);
   eq(await p.evaluate(() => $('drawer-body').textContent.includes('on_monthly_DMO')), true);
-  await p.click('#drawer [data-halt="0"]');
+  await p.click('#drawer [data-halt="DMO_treasury > 200"]');
   const day = await p.evaluate(() => play.game.world.day);
   await p.evaluate(() => advance(play.game.world.day + 100, false));
   eq(await p.evaluate((d) => play.game.world.day - d, day), 100, 'a stop that is off does not halt');
@@ -1708,6 +1708,18 @@ check('a halt fires while its page is open, and its trace is the one that did it
   await p.evaluate(() => { PLAY_ACTIONS['halt-add']('zz_gold > 5'); openPanel('watch'); runLine('set_variable = { zz_gold = 9 }'); runLine('add_political_power = 1'); drawPanel(true); drawPanel(true); advance(play.game.world.day + 10, false); });
   const [id, first] = await p.evaluate(() => [play.halted && play.halted.id, play.halted && play.halted.no === play.game.trail.list.find(r => r.id.includes('zz_gold')).no]);
   eq([id, first], ['zz_gold > 5', true]);
+});
+
+check('a switch of a halt that is no longer there does nothing, and halts are taken away by name', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { for (const v of ['a > 1', 'b > 1', 'c > 1']) PLAY_ACTIONS['halt-add'](v); openPanel('watch'); });
+  eq(await p.evaluate(() => {
+    const old = document.querySelector('#drawer [data-halt="b > 1"]');
+    play.debug.halts = play.debug.halts.filter(h => h.v !== 'b > 1');  // another game came, the page still shows the list before
+    old.checked = false; old.dispatchEvent(new Event('input', { bubbles: true }));
+    PLAY_ACTIONS.unhalt('c > 1');
+    return [play.debug.halts, play.game.haltList().map(h => h.v)];
+  }), [[{ v: 'a > 1' }], ['a > 1']]);
 });
 
 check('a game that is made anew from changed files keeps its trace, and going back shows nothing of later days', async (p) => {

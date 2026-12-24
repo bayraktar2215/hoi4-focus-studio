@@ -5764,7 +5764,7 @@
           <div class="row">${button('watch-add', '', T('İzle'), { icon: 'eye', cls: 'btn-primary' })}${button('halt-add', '', T('Durak koy'), { icon: 'flag' })}</div>
           <small class="muted">${T('Örnek: {0}', ['<code>stability</code>', '<code>has_war = yes</code>', ...named.slice(0, 1).map(n => `<code>${escapeHtml(n)} > 5</code>`)].join(', '))}. ${T('Durak için event, odak veya karar adı da yazabilirsin.')}</small></div>
         ${hit ? `<div class="issue info"><b>${T('Oyun burada durdu: {0}', `<span class="mono">${escapeHtml(hit.id)}</span>`)}</b>${hit.a !== undefined ? `<div>${valueText(hit.a)} → ${valueText(hit.b)}</div>` : ''}<div class="chip-wrap">${hit.no ? button('trace-at', hit.no, T('İzi aç'), { cls: 'btn-xs' }) : ''}${button('go-on', '', T('Devam et'), { icon: 'play', cls: 'btn-xs' })}</div></div>` : ''}
-        ${block(T('Duraklar'), debug.halts.length ? `<div class="col" style="gap:6px;">${debug.halts.map((h, i) => { const k = now.get(h.v); return `<div class="list-row"><label class="switch" style="flex:1;min-width:0;"><input type="checkbox" data-halt="${i}" ${h.off ? '' : 'checked'} /><span><span class="mono" style="word-break:break-all;">${escapeHtml(h.v)}</span><br><small class="muted">${k ? `${KINDS[k.k]}${k.now !== null && k.now !== undefined ? ` · ${T('şu an {0}', valueText(k.now))}` : ''}` : T('Kapalı')}</small></span></label><button class="icon-btn x" type="button" data-p="unhalt" data-v="${i}" title="${T('Durağı kaldır')}">${ic('close')}</button></div>`; }).join('')}</div>` : `<span class="muted">${T('Durak yok.')}</span>`)}
+        ${block(T('Duraklar'), debug.halts.length ? `<div class="col" style="gap:6px;">${debug.halts.map(h => { const k = now.get(h.v); return `<div class="list-row"><label class="switch" style="flex:1;min-width:0;"><input type="checkbox" data-halt="${escapeHtml(h.v)}" ${h.off ? '' : 'checked'} /><span><span class="mono" style="word-break:break-all;">${escapeHtml(h.v)}</span><br><small class="muted">${k ? `${KINDS[k.k]}${k.now !== null && k.now !== undefined ? ` · ${T('şu an {0}', valueText(k.now))}` : ''}` : T('Kapalı')}</small></span></label><button class="icon-btn x" type="button" data-p="unhalt" data-v="${escapeHtml(h.v)}" title="${T('Durağı kaldır')}">${ic('close')}</button></div>`; }).join('')}</div>` : `<span class="muted">${T('Durak yok.')}</span>`)}
         ${block(T('İzlenenler'), list.length ? `<div class="col">${list.map(card).join('')}</div>` : `<span class="muted">${T('İzlenen bir şey yok.')}</span>`)}`, ''];
     },
 
@@ -8048,7 +8048,7 @@
       setDebug(true);
       if (play.panel !== 'watch') openPanel('watch'); else drawPanel(true);
     },
-    unhalt(v) { play.debug.halts.splice(Number(v), 1); setDebug(true); drawPanel(true); },
+    unhalt(v) { play.debug.halts = play.debug.halts.filter(h => h.v !== v); setDebug(true); drawPanel(true); },
     'go-on'() { play.halted = null; if (isSheet()) hidePanel(); startClock(); },
     where(v) {
       const word = (v || play.inputs.where || '').trim();
@@ -8143,7 +8143,7 @@
   drawer.addEventListener('input', (e) => {
     if (state.tab !== 'play' || !play.game) return;
     if (e.target.dataset.keep) play.inputs[e.target.dataset.keep] = e.target.value;
-    if (e.target.dataset.halt) { const h = play.debug.halts[Number(e.target.dataset.halt)]; h.off = !e.target.checked; setDebug(true); drawPanel(true); return; }
+    if (e.target.dataset.halt) { const h = play.debug.halts.find(x => x.v === e.target.dataset.halt); if (h) h.off = !e.target.checked; setDebug(true); drawPanel(true); return; }
     if (/^target:/.test(e.target.dataset.keep || '')) drawPlay(true);  // what an operation asks for depends on the country
     if (e.target.dataset.engage) { const [kind, i] = e.target.dataset.engage.split(':'), id = e.target.value; e.target.blur(); act(kind === 'lab' ? T('Tasarım ekibi') : T('Üretici'), g => g.engage(kind, Number(i), id), taskLine(kind, i, id)); return; }
     if (e.target.dataset.auto) {

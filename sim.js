@@ -8836,10 +8836,12 @@
         if (trail === null) return;
         const known = all !== null && all.who === trail.who, until = (list) => list.filter(x => x.no <= no);
         trail.list = until(known ? all.list : trail.list);
-        for (const [name, w] of watches) { const [seen, by] = (known && all.watches[name]) || [w.seen, w.by]; w.seen = seen.filter(x => x[2] <= no); w.by = by.filter(x => x.n <= no); }
+        for (const [name, w] of watches) { const [seen, by] = (known && all.watches[name]) || [w.seen, w.by]; w.seen = seen.filter(x => x[2] <= no && x[0] <= W.day); w.by = by.filter(x => x.n <= no); }
         for (const h of halts) h.by = h.by.filter(x => x.n <= no);
         if (all !== null) for (const [name, list] of all.causes) if (!causeBook.has(name)) causeBook.set(name, list);
         trail.no = no;
+        // A value also moves without a script, and some are watched only since a later day: what it is now ends the list.
+        for (const w of watches.values()) { const now = valueNow(w), last = w.seen[w.seen.length - 1]; if (!last || !Object.is(last[1], now)) w.seen.push([W.day, now, no]); }
       },
       scopeTitle(s) { const n = typeof s === 'string' && /^\d+$/.test(s) ? Number(s) : s; return typeof n === 'number' && !stateOf(n) ? String(n) : plain(scopeName(n)); },
       decisionTitle(id) { const d = decisions.get(id) || [...decisions.values()].find(x => x.key === id); return d ? plain(decisionName(d)) : id; },

@@ -545,6 +545,17 @@ check('the mod adds to diplomacy and to the peace table, and its songs are heard
   eq(await p.evaluate(() => play.song), null);
 });
 
+check('the look over the files ends quietly when another country is opened meanwhile', async (p) => {
+  await playMod(p);
+  eq(await p.evaluate(async () => {
+    const { data } = play;
+    Object.assign(play, { checkOf: '', trialOf: null });
+    const over = lookOver();
+    play.data = null;
+    try { await over; return play.trialOf; } catch (e) { return e.message; } finally { play.data = data; }
+  }), null);
+});
+
 check('a phone shows the government, the economy and the windows of the mod', async (p) => {
   await playMod(p);
   for (const name of ['gov', 'economy']) {

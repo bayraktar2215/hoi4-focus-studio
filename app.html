@@ -7056,7 +7056,7 @@
       } catch (e) { play.check = { failed: e.message, issues: [] }; }
       foundMore();
     }
-    if (!tried() || play.trialOf === data) return;
+    if (!tried() || play.data !== data || play.trialOf === data) return;  // another country may have been opened meanwhile
     play.trialOf = data;
     play.trial = null;
     const worker = new Worker('/sim.js'), done = (trial) => { worker.terminate(); if (play.trialOf !== data) return; play.trial = trial; foundMore(); };

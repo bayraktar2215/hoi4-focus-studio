@@ -5863,7 +5863,7 @@
     let room = most;
     return section('lab-reach', 'eye', T('Kapsama'), percent(Math.floor(part * 1000) / 1000), left.length > 0, `<p class="muted" style="margin:0 0 8px;">${T('Oynadığın oyun, senaryolar ve otomatik oyunlar modun neresine dokundu? Dokunulmayan yerde bir hata varsa henüz görünmemiştir.')}</p>
       ${rows.map(([k, n, rest]) => `<div class="list-row"><span>${names[k]}</span><b>${number.format(n - rest.length)}/${number.format(n)}</b></div>${meter(1 - rest.length / n)}`).join('')}
-      ${left.length ? `<div class="col" style="margin-top:10px;">${rows.filter(([, , rest]) => rest.length).map(([k, , rest]) => { const shown = rest.slice(0, Math.max(0, room)); room -= shown.length; return shown.length ? block(T('Dokunulmayan: {0}', names[k]), `<div class="chips">${shown.map(chip).join('')}</div>`) : ''; }).join('')}
+      ${left.length ? `<div class="col" style="margin-top:10px;">${rows.filter(([, , rest]) => rest.length).map(([k, , rest]) => { const shown = rest.slice(0, Math.max(0, room)); room -= shown.length; return shown.length ? block(T('Dokunulmayan: {0}', names[k]), `<div class="row" style="gap:5px;flex-wrap:wrap;">${shown.map(chip).join('')}</div>`) : ''; }).join('')}
         <div class="row">${button('reach-write', '', T('Dokunulmayanlar için senaryo yaz'), { icon: 'flask', cls: 'btn-primary', off: Boolean(play.testing) })}${left.length > most ? button('reach-more', '', T('{0} tane daha', left.length - most), { icon: 'down' }) : ''}</div></div>` : ''}`);
   }
   // A focus is tried once in a worker; what it has changed becomes the questions.

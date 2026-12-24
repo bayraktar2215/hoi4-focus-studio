@@ -1032,7 +1032,18 @@ TST_other = { }
                 line = text[:text.index("add_political_power")].count("\n") + 1
                 found = get("/api/find?ref=WORKTREE&word=add_politcal_power&word=nowhere_to_be_seen&word=.*")[1]
                 self.assertEqual(found, {"add_politcal_power": [["common/national_focus/DMO_focus.txt", line]], "nowhere_to_be_seen": []})
-                for path in ("/api/version", "/api/check", "/api/find"):
+                # every place of a name, with the blocks around it; a longer name that holds it is not one
+                where = get("/api/where?ref=WORKTREE&word=DMO_events.1")[1]
+                self.assertEqual([(p[0], p[3]) for p in where["places"]], [
+                    ("common/national_focus/DMO_focus.txt", ["focus_tree DMO_focus", "focus DMO_new_constitution", "completion_reward", "country_event DMO_events.1"]),
+                    ("events/DMO_events.txt", ["country_event DMO_events.1"])])
+                rel, line, code, _around = where["places"][1]
+                self.assertEqual((mod / rel).read_text(encoding="utf-8").splitlines()[line - 1].strip(), code)
+                self.assertEqual(where["more"], 0)
+                self.assertTrue(any(p[0].endswith(".yml") for p in get("/api/where?ref=WORKTREE&word=DMO_state_industry")[1]["places"]))
+                for word in (".*", "", "a%20b", "nowhere_to_be_seen"):
+                    self.assertEqual(get(f"/api/where?ref=WORKTREE&word={word}")[1], {"places": [], "more": 0}, word)
+                for path in ("/api/version", "/api/check", "/api/find", "/api/where"):
                     self.assertGreaterEqual(get(f"{path}?ref=WORKTREE", token=False)[0], 400, path)
             finally:
                 srv.shutdown()

@@ -1662,6 +1662,54 @@ check('a special project asks what its prototype shall bring, the agency grows a
   for (const x of [/^project DMO_storm_signals/m, /^prize 1/m, /scientist = /, /^create_intelligence_agency = yes$/m, /^agency DMO_code_room$/m]) eq(x.test(text), true, `${x} in ${text}`);
 });
 
+check('the trace shows what a focus did, who called an event, and goes back with the game', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_new_constitution'); openPanel('log'); });
+  await p.click('#drawer .to-trace');
+  eq(await p.evaluate(() => { const c = document.querySelector('#drawer .trace [aria-expanded="true"]').parentNode; return [c.textContent.includes('A New Constitution'), [...c.querySelectorAll('code')].map(x => x.textContent)]; }), [true, ['add_political_power = 120', 'country_event = { id = DMO_events.1 days = 3 }']]);
+  await p.evaluate(() => advance(play.game.world.day + 10, false));
+  eq(await p.evaluate(() => [play.game.pending.id, $('play-event').textContent.includes('Called by: Focus: A New Constitution')]), ['DMO_events.1', true]);
+  await p.evaluate(() => { PLAY_ACTIONS.answer('0'); if (play.panel !== 'trace') openPanel('trace'); });
+  await p.fill('#drawer [data-keep="traceFind"]', 'add_stability');
+  eq(await p.$$eval('#drawer .trace', e => e.length), 1);
+  await p.fill('#drawer [data-keep="traceFind"]', '');
+  const all = await p.evaluate(() => play.game.trail.list.length);
+  await p.evaluate(() => goTo(1));
+  eq(await p.evaluate((n) => play.game.trail.list.length < n, all), true);
+  await p.evaluate(() => goTo(play.points.length - 1));
+  eq(await p.evaluate(() => play.game.trail.list.length), all);
+});
+
+check('a watched variable shows its changes, a stop halts the time, and both are kept', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.show.level = 'off'; openPanel('watch'); });
+  await p.fill('#play-watch', 'DMO_treasury');
+  await p.press('#play-watch', 'Enter');
+  await p.fill('#play-watch', 'DMO_treasury > 200');
+  await p.click('#drawer [data-p="halt-add"]');
+  await p.evaluate(() => advance(play.game.world.day + 300, false));
+  const at = await p.evaluate(() => [play.game.world.day - play.game.world.start < 200, play.halted.id, play.game.watchList()[0].by.length > 0]);
+  eq(at, [true, 'DMO_treasury > 200', true]);
+  eq(await p.evaluate(() => $('drawer-body').textContent.includes('on_monthly_DMO')), true);
+  await p.click('#drawer [data-halt="0"]');
+  const day = await p.evaluate(() => play.game.world.day);
+  await p.evaluate(() => advance(play.game.world.day + 100, false));
+  eq(await p.evaluate((d) => play.game.world.day - d, day), 100, 'a stop that is off does not halt');
+  eq(await p.evaluate(() => { const d = keptDebug(); return [d.watch, d.halts]; }), [['DMO_treasury'], [{ v: 'DMO_treasury > 200', off: true }]]);
+});
+
+check('a phone fits the pages of the debugger, and a name leads to its lines in the mod', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_state_industry'); PLAY_ACTIONS['watch-add']('DMO_treasury'); PLAY_ACTIONS['halt-add']('stability'); advance(play.game.world.day + 40, false); });
+  await p.evaluate(() => PLAY_ACTIONS.where('DMO_treasury'));
+  await p.waitForSelector('#drawer mark');
+  eq(await p.evaluate(() => [...new Set([...document.querySelectorAll('#drawer mark')].map(m => m.textContent))]), ['DMO_treasury']);
+  for (const page of ['log', 'trace', 'watch', 'where']) {
+    await p.evaluate((v) => { if (play.panel !== v) openPanel(v); document.querySelectorAll('#drawer .trace [aria-expanded="false"]').forEach(b => PLAY_ACTIONS['trace-open'](b.dataset.v)); }, page);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
 check('what the player gives up or cannot be repeated is written down, and a state finds its own steps', async (p) => {
   await playMod(p);
   const [one, two] = await p.evaluate(() => play.nodes.filter(n => play.game.status(play.game.byId.get(n.id)) === 'open').map(n => n.id));

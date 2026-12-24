@@ -2151,6 +2151,56 @@ def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, l
     return found
 
 
+_NESTED_RE = re.compile(r'"[^"\n]*"|([\w.:@^?\-]+)\s*[=<>]+\s*\{|[{}]')
+_OWN_ID_RE = re.compile(r"\s*(?:[\w.]+\s*=\s*[^\s{}]+\s+){0,6}?id\s*=\s*([\w.\-]+)")
+_NAMED_BLOCKS = {"focus", "shared_focus", "joint_focus", "country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event", "focus_tree"}
+MOST_PLACES = 300
+
+
+def where_used(ref: str, files: dict[str, str], word: str) -> dict:
+    """Every place where a name stands: {places: [[file, line, the line itself, [the blocks around it]]], more}. A block
+    with an id, such as a focus or an event, goes by it: "focus DMO_a"."""
+    pattern = re.compile(r"(?<![\w.])" + re.escape(word) + r"(?![\w.])")
+    texts = sorted((rel, v) for rel, v in files.items() if rel.endswith((".txt", ".yml", ".gui", ".gfx")))
+    places, more, raw_word = [], 0, word.encode()
+    for at in range(0, len(texts), 200):
+        for (rel, _v), raw in zip(texts[at : at + 200], read_many(ref, texts[at : at + 200])):
+            if raw_word not in raw:
+                continue
+            text = raw.decode("utf-8-sig", errors="replace")
+            code = text if rel.endswith(".yml") else strip_comments(text)
+            hits = [m.start() for m in pattern.finditer(code)]
+            if not hits:
+                continue
+            more += max(0, len(hits) - (MOST_PLACES - len(places)))
+            hits = hits[: MOST_PLACES - len(places)]
+            around: list[list[str]] = []
+            if rel.endswith(".yml"):
+                around = [[] for _hit in hits]
+            else:  # the brackets that are open at each of them
+                stack: list[str] = []
+                tokens = _NESTED_RE.finditer(code)
+                token = next(tokens, None)
+                for hit in hits:
+                    while token and token.start() < hit:
+                        if token[1]:
+                            own = _OWN_ID_RE.match(code, token.end()) if token[1] in _NAMED_BLOCKS else None
+                            stack.append(f"{token[1]} {own[1]}" if own else token[1])
+                        elif token[0] == "{":
+                            stack.append("")
+                        elif token[0] == "}" and stack:
+                            stack.pop()
+                        token = next(tokens, None)
+                    around.append([name for name in stack if name][-6:])
+            line, seen = 1, 0
+            for hit, blocks in zip(hits, around):
+                line += code.count("\n", seen, hit)
+                seen = hit
+                start, end = code.rfind("\n", 0, hit) + 1, code.find("\n", hit)
+                places.append([rel, line, code[start : end if end >= 0 else None].strip()[:200], blocks])
+    return {"places": places, "more": more}
+
+
 def play_library(ref: str, bundle: dict) -> dict:
     """Everything the play tab may need from a source; kept with the bundle, so made once per change."""
     with bundle.setdefault("playLock", threading.Lock()):
@@ -3612,12 +3662,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"version": f"{commit_key}{build_ref_bundle(ref, commit_key, look=True).get('_builtAt', 0.0)}"}, cache="no-store")
             return
 
-        if path in ("/api/check", "/api/find"):
+        if path in ("/api/check", "/api/find", "/api/where"):
             bundle = build_ref_bundle(ref, commit_key)
             files = file_versions(ref, CHECKED_FOLDERS)
             now = hashlib.blake2b(repr(sorted(files.items())).encode(), digest_size=8).hexdigest()
             if path == "/api/check":
                 self.send_cached_json(("check", ref, now, asset_version(bundle)), lambda: check_mod(ref, bundle, files), cache="no-cache")
+                return
+            if path == "/api/where":
+                word = qs.get("word", [""])[0]
+                if not re.fullmatch(r"[\w.\-]{2,120}", word):
+                    self.send_json(200, {"places": [], "more": 0})
+                    return
+                self.send_cached_json(("where", ref, now, word), lambda: where_used(ref, files, word), cache="no-cache")
                 return
             words = tuple(w for w in dict.fromkeys(qs.get("word", [])) if re.fullmatch(r"[\w.\-]{2,120}", w))[:60]
             self.send_cached_json(("find", ref, now, words), lambda: find_words(ref, files, list(words)) if words else {}, cache="no-cache")

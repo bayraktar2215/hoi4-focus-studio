@@ -2348,6 +2348,112 @@ check('what the engine says it simulates is in its code, and nothing of the game
   eq([g.grade('modifier', 'stability_factor'), g.grade('modifier', 'army_attack_factor'), g.grade('modifier', 'cannot_use_abilities'), g.grade('effect', 'add_political_power'), g.grade('effect', 'no_such_thing'), g.grade('moment', 'on_daily_GER')], ['full', 'near', 'none', 'full', 'unknown', 'full']);
 });
 
+// What a record says, short: [command, what it changed, [what stands in it]]
+const told = (n) => [n.kind ? `${n.kind} ${n.id}` : n.k, n.n || [], n.kids.map(told)];
+const followed = (focuses, about = {}, hooks = false) => { const g = start(focuses, about); g.follow('AAA', { hooks }); return g; };
+
+check('the trace says what each line changed, which branch ran and why', () => {
+  const g = followed([focus('A', { reward: 'add_political_power = 100 if = { limit = { has_war = yes } add_stability = 0.1 } else_if = { limit = { has_stability > 0.4 } set_variable = { gold = 7 } add_to_variable = { gold = 3 } } else = { add_political_power = 1 }' })]);
+  g.complete('A');
+  const [r] = g.trail.list;
+  eq(g.trail.list.length, 1);
+  eq([r.kind, r.id, r.day], ['focus', 'A', g.world.day]);
+  eq(told(r)[2].map(k => k[0]), ['add_political_power', 'if']);
+  eq(r.kids[0].n.length, 1);
+  const branch = r.kids[1];
+  eq(branch.arms.map(a => a.ok), [false, true]);
+  eq(branch.arms[0].why.map(w => w.ok), [false]);
+  eq(branch.kids.map(k => [k.k, k.n]), [['set_variable', ['gold: 0 → 7']], ['add_to_variable', ['gold: 7 → 10']]]);
+});
+
+check('the trace tells what did not work: no such scope, nothing that fits, a command that is unknown', () => {
+  const g = followed([]);
+  g.run('every_owned_state = { limit = { state = 99 } add_manpower = 5 } random_owned_state = { add_manpower = 5 } 999 = { add_manpower = 5 } add_stabilty = 0.1 set_temp_variable = { a = 4 }');
+  const [every, one, gone, wrong, temp] = g.trail.list[0].kids;
+  eq(every.hits, [0, 1, 0]);
+  eq(one.hits, [1, 1, 1]);
+  eq(one.kids.length, 1);
+  eq([gone.lost || wrong.none, wrong.none], [1, 1]);
+  eq(temp.n.length, 1);
+});
+
+check('a followed game goes on like any other', () => {
+  const about = { play: { ...twoLands(), onActions: [['on_daily', 'effect = { random_list = { 50 = { add_political_power = 1 } 50 = { add_to_variable = { x = 1 } } } random_owned_state = { add_manpower = 1 } }'], ['on_monthly', 'effect = { random = { chance = 40 add_stability = 0.01 } }']] }, events: [event('e.1', { options: [{ label: 'a', effect: 'random_list = { 1 = { add_stability = 0.01 } 1 = { add_war_support = 0.01 } }' }] })] };
+  const lives = [0, 1, 2, 3].map(how => {
+    const g = start([focus('A', { reward: 'country_event = { id = e.1 days = 3 random_days = 5 }' })], about);
+    if (how) g.follow('AAA', { hooks: how > 1 });
+    if (how === 3) { g.watch(['x', 'stability', 'x > 5']); g.halt(['x > 9', 'e.1', 'A', 'stability']); }
+    g.begin('A');
+    for (let i = 0; i < 120; i++) { g.day(); while (g.pending) g.answer(0); }
+    return g.save();
+  });
+  eq(lives.map(s => s === lives[0]), [true, true, true, true]);
+});
+
+check('an event knows what called it, and the trace why one did not happen', () => {
+  const g = followed([focus('A', { reward: 'country_event = { id = e.1 days = 2 } country_event = e.2 country_event = e.3' })], { events: [event('e.1'), event('e.2', { extra: ['trigger = { has_war = yes }'] })] });
+  g.complete('A');
+  eq(g.trail.list[0].kids.flatMap(k => k.kids).map(k => [k.id, k.stayed, (k.why || []).length]), [['e.2', 'trigger', 1], ['e.3', 'missing', 0]]);
+  g.play(3);
+  eq([g.pending.id, g.calledBy.kind, g.calledBy.id], ['e.1', 'focus', 'A']);
+  g.answer(0);
+  const last = g.trail.list[g.trail.list.length - 1];
+  eq([last.kind, last.id, last.i, last.by.id], ['option', 'e.1', 0, 'A']);
+});
+
+check('daily on_actions are written down only on request', () => {
+  const about = { play: { onActions: [['on_daily', 'effect = { add_political_power = 1 }']] } };
+  const quiet = followed([], about), all = followed([], about, true);
+  quiet.play(5);
+  all.play(5);
+  eq([quiet.trail.list.length, all.trail.list.length], [0, 5]);
+  all.play(200);
+  if (all.trail.list.length > 60) throw new Error(`${all.trail.list.length} records`);
+});
+
+check('a watched value tells who changed it and when', () => {
+  const g = followed([focus('A', { reward: 'add_to_variable = { gold = 5 }' })], { play: { onActions: [['on_monthly', 'effect = { add_to_variable = { gold = 1 } }']] } });
+  g.watch(['gold', 'gold > 5']);
+  g.complete('A');
+  g.play(40);
+  const [gold, more] = g.watchList();
+  eq(gold.by.map(x => [x.a, x.b, x.kind, x.id]), [[0, 5, 'focus', 'A'], [5, 6, 'hook', 'on_monthly']]);
+  eq([gold.now, gold.seen.map(x => x[1]), more.when, more.now], [6, [0, 5, 6], true, true]);
+  g.watch(['gold > 5']);
+  eq(g.watchList().map(w => w.name), ['gold > 5']);
+});
+
+check('halts stop the time once when a condition comes true, a value changes, or something named happens', () => {
+  const g = followed([focus('A')], { events: [event('e.1')], play: { onActions: [['on_daily', 'effect = { add_to_variable = { x = 1 } }']] } });
+  eq(g.halt(['x > 3', 'e.1', 'A', 'flagged']).map(h => h.k), ['when', 'event', 'focus', 'value']);
+  const stopsOf = (days) => { const out = []; for (let i = 0; i < days; i++) { g.day(); out.push(...g.takeStops().filter(s => s.kind === 'halt').map(s => [i, s.id])); } return out; };
+  eq(stopsOf(10), [[3, 'x > 3']]);
+  g.run('country_event = e.1');
+  g.complete('A');
+  eq(g.takeStops().filter(s => s.kind === 'halt').map(s => s.id), ['e.1', 'A']);
+  g.answer(0);
+  g.run('set_variable = { flagged = 2 }');
+  eq(stopsOf(2), [[0, 'flagged']]);
+});
+
+check('going back takes the trace and the watched values back', () => {
+  const g = followed([focus('A', { reward: 'set_variable = { gold = 5 }' }), focus('B', { reward: 'set_variable = { gold = 9 }' })]);
+  g.watch(['gold']);
+  g.complete('A');
+  g.play(2);
+  const saved = g.save(), { no } = g.trail;
+  g.play(1);
+  g.complete('B');
+  g.play(1);
+  const all = g.trail.list.slice();
+  g.load(saved);
+  g.unfollow(no, all);
+  eq([g.trail.list.map(r => r.id), g.watchList()[0].now, g.watchList()[0].by.length], [['A'], 5, 1]);
+  g.follow(null);
+  g.complete('B');
+  eq([g.trail.list, g.watchList()], [[], []]);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

@@ -1783,10 +1783,10 @@
       set_state_flag: v => setFlag(writable, v), clr_state_flag: v => clearFlag(writable, v), modify_state_flag: v => changeFlag(writable, v),
       country_event: v => fireLater(v), news_event: v => fireLater(v), state_event: v => fireLater(v),
       hidden_effect: v => effects(v),
-      random: v => { const n = number(get(v, 'chance', '100')), f = effects(without(v, 'chance')); return (c) => { if (random() * 100 < valueOf(n, c)) f(c); }; },
+      random: v => { const n = number(get(v, 'chance', '100')), f = effects(without(v, 'chance')); return (c) => { const need = valueOf(n, c), hit = random() * 100 < need; if (rec !== null) rec.luck = [need, hit ? 1 : 0]; if (hit) f(c); }; },
       random_list: (v) => {
         const items = v.filter(e => isList(e.v) && e.k).map(e => ({ w: weight([{ k: 'base', op: '=', v: e.k }, ...all(e.v, 'modifier')]), f: effects(without(e.v, 'modifier')) }));
-        return (c) => { const i = pick(items.map(x => x.w(c) || 0)); if (i >= 0) items[i].f(c); };
+        return (c) => { const odds = items.map(x => x.w(c) || 0), i = pick(odds); if (rec !== null) rec.drawn = [i, odds]; if (i >= 0) items[i].f(c); };
       },
       set_politics: v => (c) => { const t = landlord(c), x = country(t), g = get(v, 'ruling_party'); if (g) setRuler(t, groupOf(g)); const e = get(v, 'elections_allowed'); if (e) x.elections = e === 'yes'; const f = get(v, 'election_frequency'); if (f) x.every = Number(f); const l = get(v, 'last_election'); if (l) x.voted = dayOf(l); },
       set_popularities: v => (c) => { const x = here(c); x.pop = {}; for (const e of v) if (e.k) x.pop[groupOf(e.k)] = Number(e.v) || 0; },
@@ -2294,13 +2294,16 @@
           const when = conditions(get(v, 'limit', [])), run = effects(without(v, 'limit', 'prioritize', 'tooltip', 'random_select_amount', 'include_invisible', ...list[2])), one = list[0] === 'random_';
           const count = Number(get(v, 'random_select_amount', '1'));
           f = (c) => {
-            let items = (list[1](c) || []).map(s => into(c, s)).filter(x => when(x) !== false);
+            const every = (list[1](c) || []).map(s => into(c, s));
+            let items = every.filter(x => when(x) !== false);
+            const fit = items.length;
             if (one) { const some = []; while (some.length < count && items.length) some.push(items.splice(Math.floor(random() * items.length), 1)[0]); items = some; }
+            if (rec !== null) rec.hits = [fit, every.length, items.length];
             for (const x of items) run(x);
           };
         } else if (to) {
           const run = effects(v);
-          f = (c) => { const s = to(c); if (s !== undefined && s !== null && (typeof s === 'string' || stateOf(s))) run(into(c, s)); };
+          f = (c) => { const s = to(c); if (s !== undefined && s !== null && (typeof s === 'string' || stateOf(s))) { if (rec !== null && typeof s === 'string' && s.length === 3 && !exists(s)) rec.ghost = 1; run(into(c, s)); } else if (rec !== null) rec.lost = 1; };
         } else if (play.effects[k] !== undefined) {
           let body = null;
           f = v === 'no' ? nothing : (c) => {
@@ -2318,19 +2321,173 @@
       if (!isList(ast) || !ast.length) return nothing;
       const known = effectsCache.get(ast);
       if (known) return known;
-      const steps = [];
+      const steps = [], parts = [], from = origin;
       for (let i = 0; i < ast.length; i++) {
         const e = ast[i];
         if (!e.k || e.k === 'limit') continue;
         if (e.k === 'else' || e.k === 'else_if') continue;
-        if (e.k !== 'if') { steps.push(effect(e)); continue; }
-        const arms = isList(e.v) ? armsOf(e.v).map(a => [conditions(a.limit), effects(a.body)]) : [];
+        if (e.k !== 'if') { steps.push(effect(e)); parts.push([e, null]); continue; }
+        const arms = isList(e.v) ? armsOf(e.v).map(a => [conditions(a.limit), effects(a.body), a.limit]) : [];
         steps.push((c) => { for (const [when, run] of arms) if (when(c) === true) { run(c); return; } });
+        parts.push([e, arms]);
       }
-      const f = steps.length === 1 ? steps[0] : (c) => { for (const s of steps) s(c); };
+      const only = steps[0], bare = steps.length === 1 ? only : (c) => { for (const s of steps) s(c); };
+      const f = (c) => { if (trail === null) bare(c); else if (rec !== null) follow(parts, steps, c); else if (from && hushed === '' && landlord(c) === trail.who) record('script', from, trail.who, () => follow(parts, steps, c)); else bare(c); };
       effectsCache.set(ast, f);
       return f;
     }
+
+    /* ----- the trace: what a script did, command by command -----
+
+       While a game is followed, every script that runs for the country somebody looks at leaves a record: { no, day, kind,
+       id, by: what called it, kids }. In it stands a node for every command: { k: its name, s: its source, at: its scope,
+       n: what it changed, kids, and what is special about it: arms: the branches of an `if` that were looked at, hits:
+       how many of a list were meant, lost: no such scope, luck and drawn: how the dice fell }. All of this stands outside
+       the world, changes nothing in it and draws no random number: a followed game goes on like any other. */
+    let trail = null;           // { who, hooks, list, no }; null: nobody follows, and scripts run without a detour
+    let rec = null;             // the node that the next one belongs to
+    let page = null;            // of the record being written: { root, size, looks }
+    let hushed = '';            // the daily, weekly or monthly on_action that runs
+    let causes = new WeakMap(); // an event on its way -> what called it
+    const OFTEN = /^on_(?:daily|weekly|monthly)(?:_|$)/, MOST_NODES = 500, MOST_LOOKS = 200, MOST_RECORDS = 200, MOST_HOOKS = 40;
+    const watches = new Map();  // name -> { read, seen: [[day, value]], by: [{ day, a, b, s, kind, id, no }] }
+    let halts = [];             // { id, k, v, read, was }: where the player wants the time to stop
+
+    const causeNow = () => (page !== null ? { no: page.light ? 0 : page.root.no, day: W.day, kind: page.root.kind, id: page.root.id, i: page.root.i, part: page.root.part } : hushed ? { no: 0, day: W.day, kind: 'hook', id: hushed } : null);
+    const causeOf = (job) => (trail !== null && causes.get(job)) || (rec !== null ? causeNow() : null);
+    function record(kind, id, t, run, more) {
+      if (trail === null || (rec === null && t !== trail.who)) return run();
+      const home = rec, old = page, quiet = hushed, node = { kind, id, t, ...more, kids: [] };
+      if (home !== null) { if (page.size < MOST_NODES) { page.size++; home.kids.push(node); } }
+      else {
+        node.no = ++trail.no;
+        node.day = W.day;
+        page = { root: node, size: 0, looks: 0, light: Boolean(node.light) };
+      }
+      rec = node;
+      if (!node.light && kind !== 'hook') hushed = '';
+      try { return run(); } finally {
+        rec = home; page = old; hushed = quiet;
+        if (home === null && !node.light && (node.kids.length || kind === 'option' || node.shown)) keep(node);
+      }
+    }
+    function keep(node) {
+      const { list } = trail;
+      list.push(node);
+      if (node.kind === 'hook' && OFTEN.test(node.id)) { const often = list.filter(x => x.kind === 'hook' && OFTEN.test(x.id)); if (often.length > MOST_HOOKS) list.splice(list.indexOf(often[0]), 1); }
+      if (list.length > MOST_RECORDS) list.shift();
+    }
+    // An event that was called and did not happen.
+    function stayed(job, why, asks) {
+      if (trail === null || (rec === null && job.to !== trail.who)) return;
+      const by = causeOf(job), node = { kind: 'event', id: job.id, t: job.to, by, stayed: why, ...(asks ? { why: asks() } : {}), kids: [] };
+      if (rec !== null) { if (page.size < MOST_NODES) { page.size++; rec.kids.push(node); } } else if (by) { node.no = ++trail.no; node.day = W.day; keep(node); }
+    }
+    function follow(parts, steps, c) {
+      const home = rec, book = page;
+      for (let i = 0; i < steps.length; i++) {
+        if (book.size >= MOST_NODES) { book.root.cut = 1; steps[i](c); continue; }
+        const [e, arms] = parts[i], node = { k: e.k, s: '', at: c.s, kids: [] };
+        book.size++;
+        home.kids.push(node);
+        rec = node;
+        try {
+          if (arms !== null) {
+            node.arms = [];
+            for (const [when, run, limit] of arms) {
+              const r = when(c);
+              node.arms.push({ ok: r, ...(limit.length && !book.light ? { why: judge(limit, c) } : { bare: limit.length ? 0 : 1 }) });
+              if (r === true) { run(c); break; }
+            }
+          } else {
+            const holds = isList(e.v) && (!EFFECTS[e.k] || HOLDERS.has(e.k)) || (EFFECTS[e.k] === undefined && play.effects[e.k] !== undefined);
+            const old = holds || book.light || book.looks >= MOST_LOOKS ? null : lookNear(e, c), was = watches.size && !holds ? valuesNow() : null;
+            steps[i](c);
+            node.s = isList(e.v) && node.kids.length ? '' : source(e).slice(0, 300);
+            if (old !== null) { book.looks++; const seen = new Set(), all2 = (x) => { for (const k of x.kids) { for (const n of k.n || NONE) seen.add(n); all2(k); } }; all2(node); node.n = changesNear(old, c).filter(n => !seen.has(n)); }
+            else if (!holds && !book.light) node.short = 1;
+            if (was !== null) blame(was, node, e);
+            if (!holds && !(node.n || NONE).length && !node.kids.length) { if (NOTED.has(e.k) || (!EFFECTS[e.k] && !SILENT.has(e.k) && !play.effects[e.k])) node.none = 1; else if (SILENT.has(e.k)) node.quiet = 1; }
+          }
+        } finally { rec = home; }
+      }
+    }
+    // Commands that only hold others: what changes in them is said there.
+    const HOLDERS = new Set('hidden_effect random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop random_scope_in_array meta_effect capital_scope'.split(' '));
+    // What a command may have changed: the countries and states of its scopes and those that it names. To look at the
+    // whole world for every command would take too long.
+    const namedBy = new Map();
+    function lookNear(e, c) {
+      let named2 = namedBy.get(e);
+      if (!named2) { const s = source(e); namedBy.set(e, named2 = [[...new Set(s.match(/\b[A-Z][A-Z0-9]{2}\b/g) || NONE)].filter(t => t !== 'NOT' && t !== 'AND'), [...new Set(s.match(/\b\d+\b/g) || NONE)].map(Number).filter(n => stateOf(n)).slice(0, 12)]); }
+      const ts = new Set([landlord(c), trail.who, ...named2[0]]), ids = new Set(named2[1]);
+      for (const s of [c.s, c.r, c.f, c.p && c.p.s]) if (typeof s === 'number') ids.add(s); else if (typeof s === 'string' && s.length === 3) ts.add(s);
+      const old = { c: {}, s: {}, n: Object.keys(W.c).length, t: { ...c.t }, tg: { ...c.o.tg }, rest: {} };
+      for (const t of ts) old.c[t] = W.c[t] ? JSON.stringify(W.c[t]) : '';
+      for (const id of ids) old.s[id] = W.s[id] ? JSON.stringify(W.s[id]) : '';
+      for (const k of WORLD_PARTS) old.rest[k] = JSON.stringify(W[k]);
+      return old;
+    }
+    const WORLD_PARTS = ['gf', 'gv', 'fac', 'threat', 'q', 'ask'];
+    function changesNear(old, c) {
+      const was = { c: {}, s: {} }, now = { c: [], s: [] }, out = [];
+      for (const t in old.c) if (W.c[t] && JSON.stringify(W.c[t]) !== old.c[t]) { now.c.push(t); if (old.c[t]) was.c[t] = JSON.parse(old.c[t]); }
+      if (Object.keys(W.c).length !== old.n) for (const t in W.c) if (W.c[t].was && !(t in old.c)) now.c.push(t);
+      for (const id in old.s) if (W.s[id] && JSON.stringify(W.s[id]) !== old.s[id]) { now.s.push(id); if (old.s[id]) was.s[id] = JSON.parse(old.s[id]); }
+      let other = false;
+      for (const k of WORLD_PARTS) { const s = JSON.stringify(W[k]); if (s !== old.rest[k]) other = true; was[k] = s === old.rest[k] ? W[k] : JSON.parse(old.rest[k]); }
+      if (now.c.length || now.s.length || other) out.push(...changes(was, now));
+      const part = (a, b, name, show) => { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) out.push(`${name} ${k}: ${show(a[k])} → ${show(b[k])}`); };
+      const plainly = (x) => (x === undefined || x === null ? '−' : isList(x) ? `[${x.length}]` : typeof x === 'number' ? num(x) : typeof x === 'object' ? '…' : String(x));
+      part(old.t, c.t, T('geçici'), plainly);
+      part(old.tg, c.o.tg || NOTHING, T('hedef'), x => (x === undefined || x === null ? '−' : plain(scopeName(x))));
+      return out;
+    }
+
+    /* what is watched, and where the time stops */
+
+    // A condition, or null: the name of a value. `my_variable > 5` is meant as check_variable would read it.
+    function asked(text2) {
+      const ast = parse(text2), [e] = ast;
+      if (!ast.length || (ast.length === 1 && !e.k)) return null;
+      return ast.length === 1 && !isList(e.v) && !TRIGGERS[e.k] && !BUILDING_KEYS.has(e.k) && !resourceNames.includes(e.k) && play.triggers[e.k] === undefined && !ideologies.includes(e.k) ? parse(`check_variable = { ${text2} }`) : ast;
+    }
+    function readerOf(text2) {
+      const ast = asked(text2);
+      if (ast) return () => conditions(ast)(self(trail.who));
+      const n = number(text2);
+      return () => { const x = valueOf(n, self(trail.who)); return x === undefined ? null : isList(x) ? x.length : x; };
+    }
+    const readSafely = (w) => { try { return w.read(); } catch (_) { return null; } };
+    const valuesNow = () => { const out = []; for (const w of watches.values()) out.push(readSafely(w)); return out; };
+    function blame(was, node, e) {
+      let i = 0;
+      for (const w of watches.values()) {
+        const a = was[i++], b = readSafely(w);
+        if (a === b) continue;
+        w.by.push({ day: W.day, a, b, s: source(e).slice(0, 200), at: node.at, ...causeNow() });
+        if (w.by.length > 200) w.by.splice(0, 50);
+      }
+    }
+    // Once a day: what the watched values are now, and whether the time is to stop.
+    function endOfDay() {
+      for (const [, w] of watches) {
+        const v = readSafely(w), last = w.seen[w.seen.length - 1];
+        if (last && last[1] === v) continue;
+        w.seen.push([W.day, v]);
+        if (w.seen.length > 600) w.seen = w.seen.filter((_, i) => i % 2 || i > 500);
+      }
+      for (const h of halts) {
+        if (!h.read) continue;
+        const v = readSafely(h), hit = h.k === 'when' ? v === true && h.was !== true : v !== h.was;
+        if (hit) stops.push({ kind: 'halt', id: h.id, a: h.was, b: v });
+        h.was = v;
+      }
+    }
+    function reached(kind, id, t) { if (halts.length && trail !== null && t === trail.who) for (const h of halts) if (h.k === kind && h.v === id) stops.push({ kind: 'halt', id: h.id }); }
+    const settleHalts = () => { for (const h of halts) if (h.read) h.was = readSafely(h); };
+    // What a line in the list of halts means: a condition, an event, a focus, a decision, or a value that changes.
+    const haltKind = (v) => (asked(v) ? 'when' : events.has(v) ? 'event' : grove().byId.has(v) ? 'focus' : decisions.has(v) || seekers.has(v) ? 'decision' : 'value');
 
     /* ----- things of a country: people, organizations, special projects, its agency, and what a faction wants -----
 
@@ -3292,7 +3449,7 @@
       const ast = parse((ev.extra || []).join('\n'));
       e = {
         id, type: ev.type, title: ev.title || '', desc: ev.desc || '', picture: ev.picture || '', once: Boolean(ev.fireOnlyOnce),
-        when: conditions(get(ast, 'trigger', [])), now: effects(get(ast, 'immediate', [])), after: effects(get(ast, 'after', [])),
+        when: conditions(get(ast, 'trigger', [])), asks: get(ast, 'trigger', NONE), now: effects(get(ast, 'immediate', [])), after: effects(get(ast, 'after', [])),
         hidden: get(ast, 'hidden') === 'yes', major: get(ast, 'major') === 'yes', toSender: get(ast, 'fire_for_sender') !== 'no', seenBy: find(ast, 'show_major') ? conditions(get(ast, 'show_major', [])) : null, super: SUPER.test(`${id} ${ev.picture || ''} ${ev.titleKey || ''}`),
         titles: all(ast, 'title'), descs: all(ast, 'desc'),
         mean: ev.isTriggeredOnly ? null : weight(get(ast, 'mean_time_to_happen', undefined), 1),
@@ -3332,6 +3489,7 @@
         const wait = (valueOf(days, c) || 0) * 24 + (valueOf(hours, c) || 0)
           + Math.floor(random() * ((valueOf(rd, c) || 0) * 24 + (valueOf(rh, c) || 0) + (valueOf(rand, c) || 0) + (rd || rh || rand ? 1 : 0)));
         const job = { id, to: landlord(c), from: c.r, ...(c.f !== c.r || c.more.length ? { more: [c.f, ...c.more].slice(0, 4) } : {}), ...(c.o.tg ? { tg: { ...c.o.tg } } : {}), at: W.day * 24 + W.hour + wait };
+        if (trail !== null) causes.set(job, causeNow());
         if (wait <= 0) { fire(job); return; }
         let i = W.q.length;
         while (i > 0 && W.q[i - 1].at > job.at) i--;
@@ -3351,28 +3509,30 @@
     function fire(job) {
       const { id, to } = job;
       const e = eventOf(id);
-      if (!e) { if (outside.has(id)) passOver(id); else problem(T('Event bulunamadı: {0}', id)); return; }
-      if (e.once && W.fired[id]) return;
+      if (!e) { stayed(job, outside.has(id) ? 'outside' : 'missing'); if (outside.has(id)) passOver(id); else problem(T('Event bulunamadı: {0}', id)); return; }
+      if (e.once && W.fired[id]) { stayed(job, 'once'); return; }
       const c = eventContext(job);
-      if (e.when(c) === false) return;
+      if (e.when(c) === false) { stayed(job, 'trigger', () => judge(e.asks, c)); return; }
       W.fired[id] = W.day;
+      reached('event', id, to);
       nested(() => {
-        e.now(c);
+        record('event', id, to, () => e.now(c), { by: causeOf(job), shown: e.hidden ? 0 : 1 });
         if (e.hidden || !e.options.length) return;
         // Great news go to every country: `show_major` says which, and `fire_for_sender = no` leaves out whoever sent it.
         const all = e.major && e.type === 'news_event' && (to === tag || !e.seenBy || e.seenBy(new Ctx(tag, tag, to)) !== false);
         if (to === tag && e.major && !e.toSender) return;
         if (e.super && (watched || (W.ai && (all || to === tag))) && firstToday(id)) tell({ k: 'mod', a: to, title: titleOf(e, c), text: plain(fill(variant(e.descs, e.desc, c), c)), pic: e.picture });
         if (to === tag || all) {
-          if (watched) { const i = answer(e, c); if (!e.super) note('news', titleOf(e, c), { t: to }); if (i >= 0) e.options[i].run(c); e.after(c); }
+          if (watched) { const i = answer(e, c); if (!e.super) note('news', titleOf(e, c), { t: to }); if (i >= 0) optionOf(e, i, c, to, job); }
           else if (W.ai) choose(job, -1, c);
-          else { W.ask.push({ id, to, from: job.from, ...(job.more ? { more: job.more } : {}), ...(c.tg ? { tg: c.tg } : {}) }); stops.push({ kind: 'event', id }); }
+          else { const asked = { id, to, from: job.from, ...(job.more ? { more: job.more } : {}), ...(c.tg ? { tg: c.tg } : {}) }; W.ask.push(asked); if (trail !== null) causes.set(asked, causeOf(job)); stops.push({ kind: 'event', id }); }
         } else {
           const i = answer(e, c);
-          if (i >= 0) { note('other', `${countryName(to)}: ${titleOf(e, c)} → ${plain(e.options[i].label)}`); e.options[i].run(c); e.after(c); }
+          if (i >= 0) { note('other', `${countryName(to)}: ${titleOf(e, c)} → ${plain(e.options[i].label)}`); optionOf(e, i, c, to, job); }
         }
       });
     }
+    const optionOf = (e, i, c, to, job) => record('option', e.id, to, () => { e.options[i].run(c); e.after(c); }, { i, by: causeOf(job) });
     const titleOf = (e, c) => plain(fill(variant(e.titles, e.title, c), c)) || e.id;
     const firstToday = (id) => { if (shownOn !== W.day) { shownOn = W.day; shown.clear(); } return !shown.has(id) && Boolean(shown.add(id)); };
     const answer = (e, c) => pick(e.options.map(o => (o.when(c) === false ? 0 : Math.max(0, o.ai(c)))));
@@ -3382,8 +3542,7 @@
       if (!o) return;
       note('event', `${titleOf(e, c)}: ${plain(variant(o.names, o.label, c))}`, { id: job.id });
       W.hist2.push([W.day, 'e', job.id, i]);
-      o.run(c);
-      e.after(c);
+      optionOf(e, i, c, job.to, job);
     }
     // What the event window shows.
     function eventView(job) {
@@ -3552,7 +3711,7 @@
         W.hist2.push([W.day, 'f', id]);
         note('start', T('Odak başladı: {0}', plain(f.title)), { id });
       }
-      f.select(c);
+      record('focus', id, t, () => f.select(c), { part: 'begin' });
       return true;
     }
     // Focuses may say that they cannot be given up.
@@ -3576,7 +3735,8 @@
       if (!f || c.done[f.id]) return;
       const m = ownMind(t);
       if (m.focus && m.focus.id === f.id) m.focus = null;
-      if (how === 'bypassed') { m.byp[f.id] = 1; f.skipped(self(t)); } else { f.reward(self(t)); if (f.jointly) doneTogether(f, t); }
+      reached('focus', f.id, t);
+      if (how === 'bypassed') { m.byp[f.id] = 1; record('focus', f.id, t, () => f.skipped(self(t)), { part: 'bypass' }); } else record('focus', f.id, t, () => { f.reward(self(t)); if (f.jointly) doneTogether(f, t); });
       c.done[f.id] = W.day || 1;
       advanceFrontier(f, t);
       m.last = f.id;
@@ -3729,7 +3889,8 @@
       else if (isGreat(t)) note('other', `${countryName(t)}: ${plain(decisionName(d, t))}`, { t });
       const days = d.lasts === null ? 0 : valueOf(d.lasts, c);
       if (d.lasts !== null) { m.dec[id] = days < 0 ? 1e9 : W.day + days; if (d.numbers.length) touch(t); }
-      d.run(c);
+      reached('decision', d.key, t);
+      record('decision', id, t, () => d.run(c));
       if (d.lasts === null) rest(d, t);
       if (t === tag) sought.clear();
       return true;
@@ -3741,7 +3902,7 @@
       delete m.dec[id];
       if (d.numbers.length) touch(t);
       rest(d, t);
-      if (normally) { if (t === tag) note('decision', T('Karar bitti: {0}', plain(decisionName(d)))); d.end(at(d, t)); }
+      if (normally) { if (t === tag) note('decision', T('Karar bitti: {0}', plain(decisionName(d)))); record('decision', id, t, () => d.end(at(d, t)), { part: 'end' }); }
     }
     function startMission(id, t = tag) {
       const d = decisionOf(id), m = ownMind(t);
@@ -3758,14 +3919,14 @@
       const m = mindOf(t);
       for (const id in m.dec) {
         const d = decisionOf(id), c = at(d, t);
-        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { endDecision(id, false, t); d.stop(c); }
+        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { endDecision(id, false, t); record('decision', id, t, () => d.stop(c), { part: 'cancel' }); }
         else if (W.day >= m.dec[id] || (d.endsWhen && d.endsWhen(c) === true)) endDecision(id, true, t);
       }
       for (const id in m.mis) {
         const d = decisionOf(id), c = at(d, t), over = () => { delete m.mis[id]; };
-        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { over(); d.stop(c); }
-        else if (!d.selectable && d.goal && d.ready(c) === true) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('mission', T('Görev tamamlandı: {0}', plain(decisionName(d)))); d.run(c); }
-        else if (W.day >= m.mis[id]) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('fail', T('Görev başarısız: {0}', plain(decisionName(d)))); d.fail(c); if (t === tag) stops.push({ kind: 'fail', id }); }
+        if ((d.cancelsWhen && d.cancelsWhen(c) === true) || (d.hides && d.shown(c) === false)) { over(); record('decision', id, t, () => d.stop(c), { part: 'cancel' }); }
+        else if (!d.selectable && d.goal && d.ready(c) === true) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('mission', T('Görev tamamlandı: {0}', plain(decisionName(d)))); reached('decision', d.key, t); record('decision', id, t, () => d.run(c)); }
+        else if (W.day >= m.mis[id]) { over(); m.taken[id] = 1; rest(d, t); if (t === tag) note('fail', T('Görev başarısız: {0}', plain(decisionName(d)))); record('decision', id, t, () => d.fail(c), { part: 'fail' }); if (t === tag) stops.push({ kind: 'fail', id }); }
       }
     }
     function startMissions(t, list) {
@@ -7487,7 +7648,15 @@
       if (!telling) told2 = 0;
       if (telling > 25 || ++told2 > 3000) { problem(T('Birbirini durmadan çağırıyor: {0}', name)); return; }
       telling++;
-      try { hearIt(name, list, to, from, more, vars); } finally { telling--; }
+      try {
+        if (trail === null) hearIt(name, list, to, from, more, vars);
+        else if (!OFTEN.test(name)) record('hook', name, to, () => hearIt(name, list, to, from, more, vars));
+        else {  // each day anew: written down only on request, or as far as it concerns what is watched
+          const before = hushed;
+          hushed = name;
+          try { if (rec === null && to === trail.who && (trail.hooks || watches.size)) record('hook', name, to, () => hearIt(name, list, to, from, more, vars), { light: trail.hooks ? 0 : 1 }); else hearIt(name, list, to, from, more, vars); } finally { hushed = before; }
+        }
+      } finally { telling--; }
     }
     function hearIt(name, list, to, from, more, vars) {
       const x = to === tag && from === tag && !more ? self() : new Ctx(to, to, from, null, more);
@@ -7612,6 +7781,10 @@
     }
     function day() {
       if (W.over) return;
+      passDay();
+      if (trail !== null) endOfDay();
+    }
+    function passDay() {
       const me = country(tag);
       if (W.deal && (W.ai || W.day > W.deal.d + 30)) settle(W.deal, null);
       W.day++;
@@ -7858,6 +8031,7 @@
         for (const id in c.men) enlist2(id, c);
       }
       if (warKnown) muster();
+      if (trail !== null) { for (const w of watches.values()) { w.seen = w.seen.filter(x => x[0] <= W.day); w.by = w.by.filter(x => x.day <= W.day); } settleHalts(); }
       return api;
     }
 
@@ -8267,13 +8441,14 @@
         for (const k in f.r || NOTHING) if ((g.r || NOTHING)[k] !== f.r[k]) say(T('İttifak kuralı: {0}', plain(localOf(t, (pactRules.get(f.r[k]) || { key: f.r[k] }).key))));
       }
     }
-    function changes(old) {
+    // near: the countries and states to look at, when it is known that nothing else has changed.
+    function changes(old, near = null) {
       const out = [], keys = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])];
       const show = (x) => (isList(x) ? `[${x.length}]` : typeof x === 'number' ? num(x) : x === true ? T('Evet') : x === false ? T('Hayır') : String(x)), percent = (x) => T('%{0}', num(x * 100)), whole = (x) => Math.round(x).toLocaleString('en-US');
       const list = (say, name, a, b, label = (x) => x) => { for (const k of keys(a, b)) { const was = Boolean((a || {})[k] !== undefined), is = (b || {})[k] !== undefined; if (was !== is) say(`${is ? '+' : '−'} ${name}: ${label(k)}`); } };
       const values = (say, a, b, mark = '') => { for (const k of keys(a, b)) if (JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k])) say(`${mark}${k}: ${show((a || {})[k] ?? 0)} → ${(b || {})[k] === undefined ? '−' : show(b[k])}`); };
       const asKeys = (l) => Object.fromEntries((l || []).map(x => [x, 1]));
-      for (const t in W.c) {
+      for (const t of near ? near.c : Object.keys(W.c)) {
         if (!old.c[t] && W.c[t].was) { out.push(T('Yeni ülke: {0}, {1} eyalet, {2} tümen', countryName(t), ownedBy(t).length, Object.values(W.c[t].arm).reduce((n, x) => n + sizeOf(x), 0))); continue; }
         const a = old.c[t] || JSON.parse(JSON.stringify(blank(t))), b = W.c[t], say = (s) => out.push(t === tag ? s : `${countryName(t)}: ${s}`);
         const move = (name, x, y, how = num) => { if (Math.abs((y || 0) - (x || 0)) > 1e-9) say(`${name}: ${how(x || 0)} → ${how(y || 0)}`); };
@@ -8301,7 +8476,7 @@
         if (a.bon.length < b.bon.length) say(T('Araştırma bonusu'));
         for (const id of keys(a.men, b.men)) if (a.men[id] !== b.men[id]) say(`${b.men[id] === 1 ? '+' : '−'} ${T('karakter')}: ${text(id) || id}`);
       }
-      for (const id in W.s) {
+      for (const id of near ? near.s : Object.keys(W.s)) {
         const n = Number(id), a = old.s[id] || baseStates.get(n), b = W.s[id], say = (s) => out.push(`${stateName(n)}: ${s}`);
         if (!a) continue;
         if (a.owner !== b.owner) say(`${countryName(a.owner)} → ${countryName(b.owner)}`);
@@ -8529,6 +8704,28 @@
         return !f ? null : { tip: tip ? describe(tip.v, self()) : [], notes: [f.stays && T('Başlayınca bırakılamaz'), f.exiled && T('Teslim olduktan sonra da alınabilir'), f.anyway && T('Koşulu sağlanmasa da atlanabilir'), f.jointly && T('Ortak odak: katılan bütün ülkeler için biter'), war.length && T('Savaşa yol açar: {0}', war.join(', '))].filter(Boolean) };
       },
       takeStops() { const s = stops; stops = []; return s; },
+      // Follows what the scripts do for one country; `hooks`: also what runs each day, week and month. null: no longer.
+      follow(who, o = {}) {
+        if (who === null) { trail = null; watches.clear(); halts = []; return; }
+        if (trail === null || trail.who !== who) { trail = { who, hooks: false, list: [], no: trail === null ? 0 : trail.no }; for (const w of watches.values()) Object.assign(w, { seen: [], by: [] }); settleHalts(); }
+        if (o.hooks !== undefined) trail.hooks = Boolean(o.hooks);
+      },
+      get trail() { return trail === null ? { list: NONE, no: 0, hooks: false } : trail; },
+      // Back to where record `no` was the last one; `all`: the records of a time that the player only looks back from.
+      unfollow(no, all = null) { if (trail !== null) { trail.list = (all || trail.list).filter(x => x.no <= no); trail.no = no; } },
+      scopeTitle(s) { const n = typeof s === 'string' && /^\d+$/.test(s) ? Number(s) : s; return typeof n === 'number' && !stateOf(n) ? String(n) : plain(scopeName(n)); },
+      decisionTitle(id) { const d = decisions.get(id) || [...decisions.values()].find(x => x.key === id); return d ? plain(decisionName(d)) : id; },
+      // What called the event that waits for an answer.
+      get calledBy() { return (trail !== null && W.ask.length && causes.get(W.ask[0])) || null; },
+      watch(names) {
+        for (const name of watches.keys()) if (!names.includes(name)) watches.delete(name);
+        for (const name of names) if (!watches.has(name)) { const w = { read: null, seen: [], by: [] }; try { w.read = readerOf(name); } catch (_) { w.read = () => null; } watches.set(name, w); w.seen.push([W.day, readSafely(w)]); }
+      },
+      watchList() { return [...watches].map(([name, w]) => ({ name, now: readSafely(w), when: Boolean(asked(name)), seen: w.seen, by: w.by })); },
+      halt(list) {
+        halts = list.map(v => { const k = haltKind(v), h = { id: v, k, v, read: null, was: null }; if (k === 'when' || k === 'value') { try { h.read = readerOf(v); h.was = readSafely(h); } catch (_) { h.read = null; } } return h; });
+        return halts.map(h => ({ v: h.v, k: h.k, now: h.read ? h.was : null }));
+      },
       complete(id) { finish(grove().byId.get(id), 'done'); },
       answer(i) { if (W.ask.length && i < eventOf(W.ask[0].id).options.length) { choose(W.ask.shift(), i); sought.clear(); } },
       get pending() { return W.ask.length ? eventView(W.ask[0]) : null; },
@@ -8543,7 +8740,7 @@
           blocs: Object.keys(W.fac).filter(n => n !== c.fac && W.fac[n].in.length && !W.fac[n].in.some(x => atWar(x, t))).map(n => [n, plain(n)]),
         };
       },
-      run(script, scope = tag) { effects(parse(script))(new Ctx(scope, tag, tag, null)); sought.clear(); freshen(); },
+      run(script, scope = tag) { const c = new Ctx(scope, tag, tag, null); record('line', script.slice(0, 200), trail === null ? tag : trail.who, () => effects(parse(script))(c)); sought.clear(); freshen(); },
       test(script, scope = tag) { return conditions(parse(script))(new Ctx(scope, tag, tag, null)); },
       why(script, scope = tag) { return judge(parse(script), new Ctx(scope, tag, tag, null)); },
       assume(id, value) { if (value === null) delete W.as[id]; else W.as[id] = value; unknown.delete(id); usables.clear(); sought.clear(); allowedJobs.clear(); findHidden(); },

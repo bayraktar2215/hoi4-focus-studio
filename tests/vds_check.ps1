@@ -26,11 +26,11 @@ function Wait-For([scriptblock]$what, [int]$seconds = 90) {
 $source = "C:\studio-source"
 & git clone --quiet --no-local $here $source
 & git -C $source checkout --quiet -B main
-# As the README says it, only into another folder and from this copy: the text goes through Invoke-Expression and the
-# question about a domain name is answered with Enter.
+# As the README says it, only into another folder and from this copy: a window of PowerShell runs the text through
+# Invoke-Expression, and the question about a domain name is answered with Enter.
 $text = (Get-Content "$here\install_vds.ps1" -Raw).Replace('"C:\FocusStudio"', "`"$root`"").Replace("= 8765", "= 8799").Replace('"https://github.com/bayraktar2215/hoi4-focus-studio.git"', "`"$source`"")
-function Read-Host { "" }
-Invoke-Expression $text
+Set-Content C:\install.txt $text -Encoding ASCII
+& powershell.exe -NoProfile -Command "function Read-Host { '' }; Get-Content C:\install.txt -Raw | Invoke-Expression"
 Check "the page answers with its key" ((Invoke-WebRequest "http://127.0.0.1:8799/?token=$((Get-Content "$root\studio\.studio_token" -Raw).Trim())" -UseBasicParsing).Content -like "*</html>*")
 $owner = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.ExecutablePath -like "$root*" } | ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid } | Select-Object -Unique
 Check "it runs as LOCAL SERVICE ($owner)" ("$owner" -eq "S-1-5-19")
@@ -69,5 +69,18 @@ Check "a second run keeps drafts and key" ((Test-Path "$root\studio\drafts\note.
 Check "Caddy listens on 80 and 443" (Wait-For { (Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort -Unique).Count -eq 2 } 30)
 & "$here\install_vds.ps1" @options -Remove
 Check "removed" (-not (Get-ScheduledTask "Focus Studio*") -and -not (Get-Process python, caddy -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root*" }) -and (Test-Path "$root\studio\drafts\note.txt"))
+
+# The two starters for a computer at home.
+Set-Content "$root\home.json" '{"openBrowser": false, "updateCheck": false, "modPath": "examples/demo_mod"}' -Encoding ASCII
+Copy-Item "$here\*" (New-Item -ItemType Directory "C:\studio home").FullName -Recurse
+function Test-Page([int]$port) { try { Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { [bool]$_.Exception.Response } }
+$cmd = Start-Process cmd.exe -ArgumentList '/c ""C:\studio home\run_studio.cmd" --port 8797 --config C:\FocusStudioTest\home.json"' -PassThru
+Check "run_studio.cmd opens the studio" (Wait-For { Test-Page 8797 } 40)
+& taskkill.exe /PID $cmd.Id /T /F | Out-Null
+$ps = Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "C:\studio home\start_studio.ps1" --port 8796 --config C:\FocusStudioTest\home.json' -PassThru
+Check "start_studio.ps1 opens the studio" (Wait-For { Test-Page 8796 } 40)
+& taskkill.exe /PID $ps.Id /T /F | Out-Null
+$out = cmd.exe /c '"C:\studio home\run_studio.cmd" --no-such-option < nul' 2>&1
+Check "run_studio.cmd stops at a wrong option ($LASTEXITCODE)" ($LASTEXITCODE -eq 2)
 Write-Host "---- log"; Get-Content "$root\logs\studio.log" -Tail 40
 if ($failed) { exit 1 }

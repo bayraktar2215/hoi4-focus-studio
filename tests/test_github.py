@@ -387,9 +387,8 @@ class UpdateTest(WithGitHub):
     def test_a_version_that_does_not_start_is_taken_back(self):
         for broken, why, patience in (("def (", "SyntaxError", 30), ("import time; time.sleep(60)", "No answer", 1)):
             with self.subTest(why):
-                shutil.rmtree(self.tmp / "hub", ignore_errors=True)
-                shutil.rmtree(self.tmp / "work", ignore_errors=True)
-                shutil.rmtree(self.tmp / "studio", ignore_errors=True)
+                for folder in ("hub", "work", "studio"):
+                    github.remove_folder(self.tmp / folder)
                 updates = self.studio()
                 now, bad = updates.current(), self.push(self.work, {"server.py": broken}, "Oops")
                 updates.install()
@@ -547,12 +546,14 @@ class LauncherTest(unittest.TestCase):
                 self.assertIn(f":{port}/?token=", text)
                 self.assertIsNone(proc.poll())
             finally:
-                proc.terminate()
+                if os.name == "nt":  # there a program cannot be asked to end; install_vds.ps1 ends both too
+                    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False)
+                else:
+                    proc.terminate()
                 proc.wait(10)
-            if os.name != "nt":  # there a program cannot be asked to end, and install_vds.ps1 ends both
-                time.sleep(0.2)
-                with self.assertRaises(OSError, msg="the server ends with its launcher"):
-                    socket.create_connection(("127.0.0.1", port), timeout=2)
+            time.sleep(0.2)
+            with self.assertRaises(OSError, msg="the server ends with its launcher"):
+                socket.create_connection(("127.0.0.1", port), timeout=2)
 
 
 if __name__ == "__main__":

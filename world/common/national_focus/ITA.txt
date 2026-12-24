@@ -18,7 +18,7 @@ focus_tree = {
 		y = 1
 		cost = 10
 		prerequisite = { focus = ITA_new_colony }
-		completion_reward = { 5060 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 2 instant_build = yes } add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
+		completion_reward = { 159 = { add_extra_state_shared_building_slots = 3 add_building_construction = { type = arms_factory level = 2 instant_build = yes } add_building_construction = { type = industrial_complex level = 1 instant_build = yes } } }
 	}
 	focus = {
 		id = ITA_our_sea

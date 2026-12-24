@@ -2,27 +2,27 @@ division_template = { name = "Infantry Division" regiments = { infantry = { x = 
 division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
 division_template = { name = "Armoured Division" regiments = { light_armor = { x = 0 y = 0 } light_armor = { x = 0 y = 1 } light_armor = { x = 0 y = 2 } light_armor = { x = 0 y = 3 } light_armor = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } motorized = { x = 1 y = 2 } motorized = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
 units = {
-	division = { location = 42 division_template = "Infantry Division" }
-	division = { location = 42 division_template = "Infantry Division" }
-	division = { location = 42 division_template = "Infantry Division" }
-	division = { location = 42 division_template = "Infantry Division" }
-	division = { location = 42 division_template = "Infantry Division" }
-	division = { location = 44 division_template = "Infantry Division" }
-	division = { location = 44 division_template = "Infantry Division" }
+	division = { location = 45 division_template = "Infantry Division" }
 	division = { location = 45 division_template = "Infantry Division" }
 	division = { location = 45 division_template = "Infantry Division" }
 	division = { location = 46 division_template = "Infantry Division" }
 	division = { location = 46 division_template = "Infantry Division" }
 	division = { location = 47 division_template = "Infantry Division" }
 	division = { location = 47 division_template = "Infantry Division" }
-	division = { location = 47 division_template = "Infantry Division" }
+	division = { location = 48 division_template = "Infantry Division" }
+	division = { location = 48 division_template = "Infantry Division" }
 	division = { location = 49 division_template = "Infantry Division" }
 	division = { location = 49 division_template = "Infantry Division" }
 	division = { location = 50 division_template = "Infantry Division" }
-	division = { location = 50 division_template = "Cavalry Division" }
-	division = { location = 50 division_template = "Cavalry Division" }
-	division = { location = 51 division_template = "Cavalry Division" }
-	division = { location = 51 division_template = "Armoured Division" }
+	division = { location = 50 division_template = "Infantry Division" }
+	division = { location = 52 division_template = "Infantry Division" }
+	division = { location = 52 division_template = "Infantry Division" }
+	division = { location = 53 division_template = "Infantry Division" }
+	division = { location = 53 division_template = "Infantry Division" }
+	division = { location = 54 division_template = "Cavalry Division" }
+	division = { location = 54 division_template = "Cavalry Division" }
+	division = { location = 55 division_template = "Cavalry Division" }
+	division = { location = 55 division_template = "Armoured Division" }
 }
 air_wings = { 9 = { fighter_equipment_0 = { owner = CZE amount = 228 } tac_bomber_equipment_0 = { owner = CZE amount = 152 } } }
 instant_effect = {

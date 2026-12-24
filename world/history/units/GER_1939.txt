@@ -8,32 +8,25 @@ units = {
 	division = { location = 10 division_template = "Infantry Division" }
 	division = { location = 10 division_template = "Infantry Division" }
 	division = { location = 10 division_template = "Infantry Division" }
+	division = { location = 10 division_template = "Infantry Division" }
 	division = { location = 11 division_template = "Infantry Division" }
 	division = { location = 11 division_template = "Infantry Division" }
-	division = { location = 12 division_template = "Infantry Division" }
+	division = { location = 13 division_template = "Infantry Division" }
 	division = { location = 13 division_template = "Infantry Division" }
 	division = { location = 15 division_template = "Infantry Division" }
 	division = { location = 15 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
-	division = { location = 16 division_template = "Infantry Division" }
+	division = { location = 17 division_template = "Infantry Division" }
+	division = { location = 17 division_template = "Infantry Division" }
+	division = { location = 17 division_template = "Infantry Division" }
 	division = { location = 17 division_template = "Infantry Division" }
 	division = { location = 17 division_template = "Infantry Division" }
 	division = { location = 18 division_template = "Infantry Division" }
 	division = { location = 18 division_template = "Infantry Division" }
-	division = { location = 18 division_template = "Infantry Division" }
-	division = { location = 18 division_template = "Infantry Division" }
-	division = { location = 18 division_template = "Infantry Division" }
-	division = { location = 19 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
 	division = { location = 20 division_template = "Infantry Division" }
-	division = { location = 21 division_template = "Infantry Division" }
-	division = { location = 21 division_template = "Infantry Division" }
-	division = { location = 21 division_template = "Infantry Division" }
+	division = { location = 20 division_template = "Infantry Division" }
 	division = { location = 21 division_template = "Infantry Division" }
 	division = { location = 22 division_template = "Infantry Division" }
 	division = { location = 22 division_template = "Infantry Division" }
@@ -44,6 +37,8 @@ units = {
 	division = { location = 23 division_template = "Infantry Division" }
 	division = { location = 23 division_template = "Infantry Division" }
 	division = { location = 23 division_template = "Infantry Division" }
+	division = { location = 23 division_template = "Infantry Division" }
+	division = { location = 24 division_template = "Infantry Division" }
 	division = { location = 24 division_template = "Infantry Division" }
 	division = { location = 24 division_template = "Infantry Division" }
 	division = { location = 24 division_template = "Infantry Division" }
@@ -52,6 +47,8 @@ units = {
 	division = { location = 25 division_template = "Infantry Division" }
 	division = { location = 25 division_template = "Infantry Division" }
 	division = { location = 25 division_template = "Infantry Division" }
+	division = { location = 25 division_template = "Infantry Division" }
+	division = { location = 26 division_template = "Infantry Division" }
 	division = { location = 26 division_template = "Infantry Division" }
 	division = { location = 26 division_template = "Infantry Division" }
 	division = { location = 26 division_template = "Infantry Division" }
@@ -65,17 +62,19 @@ units = {
 	division = { location = 28 division_template = "Infantry Division" }
 	division = { location = 28 division_template = "Infantry Division" }
 	division = { location = 28 division_template = "Infantry Division" }
-	division = { location = 28 division_template = "Infantry Division" }
-	division = { location = 28 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
 	division = { location = 29 division_template = "Infantry Division" }
+	division = { location = 29 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
 	division = { location = 30 division_template = "Infantry Division" }
+	division = { location = 30 division_template = "Infantry Division" }
+	division = { location = 30 division_template = "Infantry Division" }
+	division = { location = 31 division_template = "Infantry Division" }
 	division = { location = 31 division_template = "Infantry Division" }
 	division = { location = 31 division_template = "Infantry Division" }
 	division = { location = 31 division_template = "Infantry Division" }
@@ -89,6 +88,7 @@ units = {
 	division = { location = 33 division_template = "Infantry Division" }
 	division = { location = 33 division_template = "Infantry Division" }
 	division = { location = 33 division_template = "Infantry Division" }
+	division = { location = 34 division_template = "Infantry Division" }
 	division = { location = 34 division_template = "Cavalry Division" }
 	division = { location = 34 division_template = "Motorized Division" }
 	division = { location = 34 division_template = "Motorized Division" }
@@ -98,10 +98,10 @@ units = {
 	division = { location = 36 division_template = "Motorized Division" }
 	division = { location = 37 division_template = "Armoured Division" }
 	division = { location = 37 division_template = "Armoured Division" }
-	division = { location = 326 division_template = "Armoured Division" }
-	division = { location = 326 division_template = "Armoured Division" }
-	division = { location = 326 division_template = "Armoured Division" }
-	division = { location = 326 division_template = "Armoured Division" }
+	division = { location = 354 division_template = "Armoured Division" }
+	division = { location = 354 division_template = "Armoured Division" }
+	division = { location = 354 division_template = "Armoured Division" }
+	division = { location = 354 division_template = "Armoured Division" }
 	fleet = { task_force = {
 		ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship }
 		ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser }

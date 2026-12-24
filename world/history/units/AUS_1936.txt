@@ -5,12 +5,12 @@ units = {
 	division = { location = 38 division_template = "Infantry Division" }
 	division = { location = 38 division_template = "Infantry Division" }
 	division = { location = 38 division_template = "Infantry Division" }
-	division = { location = 38 division_template = "Infantry Division" }
 	division = { location = 39 division_template = "Infantry Division" }
 	division = { location = 39 division_template = "Infantry Division" }
-	division = { location = 39 division_template = "Infantry Division" }
-	division = { location = 41 division_template = "Cavalry Division" }
-	division = { location = 41 division_template = "Motorized Division" }
+	division = { location = 41 division_template = "Infantry Division" }
+	division = { location = 42 division_template = "Infantry Division" }
+	division = { location = 43 division_template = "Cavalry Division" }
+	division = { location = 44 division_template = "Motorized Division" }
 }
 air_wings = { 4 = { fighter_equipment_0 = { owner = AUS amount = 24 } tac_bomber_equipment_0 = { owner = AUS amount = 16 } } }
 instant_effect = {

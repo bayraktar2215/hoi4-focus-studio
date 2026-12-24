@@ -1,4 +1,4 @@
-capital = 5655
+capital = 315
 oob = "CUB_1936"
 set_stability = 0.35
 set_war_support = 0.05

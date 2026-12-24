@@ -1,4 +1,4 @@
-capital = 5343
+capital = 1032
 oob = "PRC_1936"
 set_stability = 0.6
 set_war_support = 0.6

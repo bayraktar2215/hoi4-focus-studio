@@ -2601,8 +2601,8 @@ check('the trace names every kind of change, and says so when it has no name for
 
 check('unknown commands with a block are flagged, and those that hold others are not', () => {
   const g = followed([]);
-  g.run('add_timd_ideas = { idea = x days = 5 } build_railway = { level = 1 } add_stabilty = 0.1 every_owned_state = { limit = { state = 99 } add_manpower = 1 } BBB = { set_country_flag = z } hidden_effect = { set_country_flag = y }');
-  eq(g.trail.list[0].kids.map(k => [k.k, k.none || 0]), [['add_timd_ideas', 1], ['build_railway', 1], ['add_stabilty', 1], ['every_owned_state', 0], ['BBB', 0], ['hidden_effect', 0]]);
+  g.run('add_timd_ideas = { idea = x days = 5 } remove_mines = { region = 1 } add_stabilty = 0.1 every_owned_state = { limit = { state = 99 } add_manpower = 1 } BBB = { set_country_flag = z } hidden_effect = { set_country_flag = y }');
+  eq(g.trail.list[0].kids.map(k => [k.k, k.none || 0]), [['add_timd_ideas', 1], ['remove_mines', 1], ['add_stabilty', 1], ['every_owned_state', 0], ['BBB', 0], ['hidden_effect', 0]]);
 });
 
 check('after the last command that is written down the others leave no mark', () => {
@@ -2617,6 +2617,280 @@ check('a change is named once, by the command inside', () => {
   g.watch(['gold']);
   g.complete('A'); g.complete('B');
   eq(g.watchList()[0].by.map(x => [x.a, x.b, x.s]), [[0, 5, 'set_variable = { gold = 5 }'], [5, 10, 'add_to_variable = { gold = 5 }']]);
+});
+
+/* ----- words, rules and systems that larger mods use ----- */
+
+check('capitals make no difference in the words of the game, only in names', () => {
+  const g = start([], { play: { effects: { My_Reward: 'add_political_power = 7' }, triggers: { My_Test: 'always = yes' } } });
+  g.run('IF = { LIMIT = { Has_War = yes } add_political_power = 100 } ELSE_IF = { limit = { Has_War = no My_Test = yes } Add_Political_Power = 10 } ELSE = { add_political_power = 1000 }');
+  eq(pp(g), 10);
+  g.run('My_Reward = yes');
+  eq([pp(g), g.strangeNames().length], [17, 0]);
+  eq([g.grade('effect', 'IF'), g.grade('trigger', 'ELSE'), g.grade('trigger', 'else_if'), g.grade('trigger', 'Has_War'), g.grade('effect', 'Add_Political_Powr')], ['full', 'full', 'full', 'full', 'unknown']);
+});
+
+check('var: leads to what another scope or the whole world keeps', () => {
+  const g = start([], { play: { states: [1, 2].map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 2 ? 'AAA' : 'BBB', cores: [], b: {} })) } });
+  g.run('set_variable = { global.seat^0 = BBB } var:global.seat^0 = { set_country_flag = sits }');
+  eq(g.test('BBB = { has_country_flag = sits }'), true, 'global');
+  g.run('BBB = { set_variable = { friend = ROOT } } set_variable = { target = BBB } var:target = { var:ROOT.target = { set_country_flag = back } var:BBB.friend = { set_country_flag = friend } }');
+  eq([g.test('BBB = { has_country_flag = back }'), g.test('has_country_flag = friend')], [true, true]);
+  g.run('set_variable = { global.place = 2 } var:global.place.owner = { set_country_flag = landlord }');
+  eq([g.test('BBB = { has_country_flag = landlord }'), g.strangeNames().length], [true, 0]);
+});
+
+check('what the engine does is not said to be shown only', () => {
+  const g = start([]);
+  for (const k of ['add_trait', 'add_breakthrough_points', 'create_intelligence_agency', 'add_intel', 'modify_tech_sharing_bonus', 'build_railway', 'add_mastery']) eq(g.grade('effect', k), 'full', k);
+  eq([g.grade('effect', 'country_lock_all_division_template'), g.grade('effect', 'randomize_weather')], ['shown', 'full']);
+});
+
+const dug = (more) => ({ states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 }, r: { steel: 10 } }], resources: ['steel', 'oil'], ...more });
+check('a country gets resources that lie in no state', () => {
+  const g = start([], { play: dug({ dynamic: { works: 'country_resource_steel = found country_resource_oil = 3 country_resource_cost_steel = 2' }, ideas: { drill: { cat: 'country', body: 'modifier = { country_resource_oil = 4 }' } } }) });
+  const have = () => ['steel', 'oil'].map((k) => { g.run(`set_variable = { have = resource@${k} }`); return g.country('AAA').v.have; });
+  eq(have(), [10, 0]);
+  g.run('set_variable = { found = 20 } add_dynamic_modifier = { modifier = works } add_ideas = drill');
+  eq(have(), [28, 7]);
+  g.run('set_variable = { found = -100 }');
+  eq(have()[0], 0, 'never below nothing');
+  eq(g.grade('modifier', 'country_resource_tungsten'), 'full');
+});
+
+check('the rules of a mod set the speed of its factories, its naval lines and the least that the people need', () => {
+  const works = (defines, more = {}) => start([], { play: { defines, states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 10 } }], ...more } }).economy();
+  eq([works({}).goods.factories, works({ MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_PERCENT: 0.3 }).goods.factories, works({ MINIMUM_NUMBER_OF_FACTORIES_TAKEN_BY_CONSUMER_GOODS_VALUE: 2 }).goods.factories], [0, 3, 2]);
+  const days = (defines) => { const g = start([], { play: { defines, buildings: {}, states: [{ id: 1, name: 'STATE_1', mp: 1000000, cat: 'city', slots: 20, owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 10 } }], stateCats: { city: 'local_building_slots = 20' } } }); g.order('industrial_complex', 1, 1); for (let n = 1; n < 2000; n++) { g.play(1); if (g.stateOf(1).b.industrial_complex > 10) return n; } return 0; };
+  const slow = days({ BASE_FACTORY_SPEED: 5 }), fast = days({ BASE_FACTORY_SPEED: 4, POWERED_FACTORY_SPEED: 15 });
+  holds(slow > 0 && Math.abs(slow / fast - 3) < 0.1, `${slow} and ${fast} days`);
+});
+
+const fiveStates = (more = {}, n = 5) => ({ ids: Array.from({ length: n }, (_, i) => i + 1), states: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner: i < n - 1 ? 'AAA' : 'BBB', cores: [], b: {}, p: `${10 * (i + 1)} ${10 * (i + 1) + 1}` })), ...more });
+check('a railway is laid through the states of its provinces, and only what is known to stand is said to stand', () => {
+  const g = start([], { play: fiveStates() });
+  const rails = () => [1, 2, 3, 4].map(id => g.stateOf(id).b.rail_way || 0);
+  eq(g.test('has_railway_connection = { start_province = 10 target_province = 31 }'), null);
+  g.run('build_railway = { path = { 10 11 21 20 31 } }');
+  eq(rails(), [1, 1, 1, 0]);
+  g.run('build_railway = { level = 3 path = { 30 40 } } build_railway = { level = 2 path = { 30 40 } }');
+  eq(rails(), [1, 1, 3, 3]);
+  eq([g.test('has_railway_level = { level = 3 state = 3 }'), g.test('has_railway_level = { level = 2 state = 1 }')], [true, null]);
+  g.run('build_railway = { path = { 999 } }');
+  eq(g.problems.size, 1);
+});
+
+const TOGETHER = { sharing: { club: 'id = club name = CLUB research_sharing_per_country_bonus = 0.1 categories = { industry } available = { has_government = neutrality }' }, techs: { tools: { cats: ['industry'], year: 1936, cost: 1 }, guns: { cats: ['weapons'], year: 1936, cost: 1 } } };
+check('members of a group study quicker what another member knows', () => {
+  const g = start([], { history: 'set_research_slots = 1 set_politics = { ruling_party = neutrality }', play: { ...TOGETHER, tags: ['AAA', 'BBB', 'CCC'] } });
+  const days = (id) => g.techOffers().find(t => t.id === id).days;
+  eq([days('tools'), days('guns')], [100, 100]);
+  g.run('add_to_tech_sharing_group = club BBB = { set_technology = { tools = 1 guns = 1 } add_to_tech_sharing_group = club set_politics = { ruling_party = neutrality } } CCC = { set_technology = { tools = 1 } add_to_tech_sharing_group = club set_politics = { ruling_party = democratic } }');
+  eq([days('tools'), days('guns')], [91, 100], 'one member, and the other is not of the right kind');
+  g.run('modify_tech_sharing_bonus = { id = club bonus = 0.15 }');
+  eq(days('tools'), 80);
+  eq(g.research().clubs.map(c => [c.id, c.members.length, c.gain]), [['club', 2, 0.25]]);
+  g.run('remove_from_tech_sharing_group = club');
+  eq(days('tools'), 100);
+});
+
+check('better relations cost a little every day and grow every month', () => {
+  const g = start([], { play: { ...fiveStates(), ideas: { charm: { cat: 'country', body: 'modifier = { opinion_gain_monthly = 10 opinion_gain_monthly_factor = 0.5 }' } } } });
+  g.run('add_political_power = 100');
+  holds(g.deal('BBB', 'improve'), 'begun');
+  eq(Math.round(pp(g)), 90);
+  g.play(30);
+  const like = () => Math.round(g.countryView('BBB').opinion);
+  eq(like(), 10);
+  g.run('add_ideas = charm');
+  g.play(30);
+  eq(like(), 40);
+  holds(g.deal('BBB', 'unimprove'), 'ended');
+  g.play(30);
+  eq(like(), 40);
+});
+
+check('the strategies of the mod and of scripts decide whom the computer likes and how large its army gets', () => {
+  const g = start([], { play: { ...fiveStates(), strategies: { cap: 'enable = { has_country_flag = full } ai_strategy = { type = build_army id = infantry value = -1000 }', love: 'enable = { tag = BBB } ai_strategy = { type = alliance id = AAA value = 100 }' } } });
+  eq([g.aims('AAA'), g.aims('BBB')], [{}, { 'alliance@AAA': 100 }]);
+  g.run('set_country_flag = full add_ai_strategy = { type = antagonize id = BBB value = 50 }');
+  g.play(8);
+  eq(g.aims('AAA'), { 'build_army@infantry': -1000, 'antagonize@BBB': 50 });
+  holds(g.dealings('BBB').find(x => x.id === 'join').answer.why.some(x => x[1] === 50), 'it wants an alliance');
+});
+
+check('a dependency gives its overlord a part of what the peace brings, and lets it build', () => {
+  const play = fiveStates({ autonomy: { autonomy_ward: 'id = autonomy_ward modifier = { can_master_build_for_us = 1 }' }, stateCats: { city: 'local_building_slots = 6' } });
+  const g = start([], { play });
+  eq(g.stateView(5).sites, []);
+  g.run('set_autonomy = { target = BBB autonomy_state = autonomy_ward }');
+  holds(g.stateView(5).sites.some(x => x.b === 'infrastructure') && g.sites('infrastructure').some(x => x.id === 5), 'in the land of a dependency');
+  eq(g.order('infrastructure', 5, 1), 1);
+  g.play(1);
+  eq([g.stateView(5).queue.length, g.stateView(5).mine], [1, false]);
+});
+
+check('a variable can be compared with a country, however that country is written', () => {
+  const g = start([]);
+  g.run('set_variable = { global.host = THIS } set_variable = { mine = ROOT } BBB = { set_variable = { other = PREV } }');
+  const right = ['global.host = THIS', 'global.host = AAA', 'mine = ROOT', 'BBB.other = THIS', 'var = global.host value = THIS compare = equals'], wrong = ['global.host = BBB', 'mine = BBB', 'var = mine value = THIS compare = not_equals'];
+  eq(right.map(x => g.test(`check_variable = { ${x} }`)), right.map(() => true));
+  eq(wrong.map(x => g.test(`check_variable = { ${x} }`)), wrong.map(() => false));
+  eq([g.test('BBB = { check_variable = { global.host = PREV } }'), g.test('BBB = { check_variable = { global.host = THIS } }')], [true, false], 'from another country');
+});
+
+const TABLE = {
+  states: [{ id: 1, name: 'STATE_1', mp: 1000, cat: 'city', owner: 'AAA', cores: ['AAA'], b: {} }, { id: 2, name: 'STATE_2', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }, { id: 3, name: 'STATE_3', mp: 1000, cat: 'city', owner: 'BBB', cores: ['BBB'], b: {} }],
+  loc: { STATE_1: 'Alpha', STATE_2: 'Beta', STATE_3: 'Gamma', AAA: 'Aland', BBB: 'Beland', who: '[This.GetFlag] [This.GetName]', nobody: 'Chosen: [?ROOT.chosen.GetName]' },
+  guis: {
+    ask: 'context_type = selected_country_context window_name = "ask_window" visible = { ROOT = { is_ai = no } NOT = { tag = ROOT } } effects = { ask_send_click = { set_variable = { ROOT.chosen = THIS } country_event = { id = t.1 } } } dynamic_lists = { lands = { array = owned_states value = land change_scope = yes entry_container = "land_entry" } }',
+    mark: 'context_type = selected_state_context window_name = "mark_window" effects = { mark_it_click = { set_state_flag = marked ROOT = { set_country_flag = has_marked } } } triggers = { mark_it_click_enabled = { NOT = { is_owned_by = ROOT } } }',
+    note: 'context_type = player_context window_name = "note_window" effects = { note_ok_click = { set_country_flag = read } }',
+  },
+  windows: {
+    ask_window: 'name = "ask_window" gridboxType = { name = "lands" slotsize = { width = 100 height = 20 } } buttonType = { name = "ask_send" buttonText = "Ask" }',
+    land_entry: 'name = "land_entry" instantTextBoxType = { name = "land_name" text = "[This.GetName]" }',
+    mark_window: 'name = "mark_window" buttonType = { name = "mark_it" buttonText = "Mark" }',
+    note_window: 'name = "note_window" instantTextBoxType = { name = "note_title" text = "who" } instantTextBoxType = { name = "note_text" text = "nobody" } buttonType = { name = "note_ok" buttonText = "Read" }',
+  },
+};
+const windowTexts = (g, id, by) => { const out = []; (function walk(n) { if (n.text) out.push(n.text); (n.kids || []).forEach(walk); })(g.window(id, by).root); return out; };
+check('windows of a country and of a state act on what was opened, and lists of the game fill them', () => {
+  const g = start([], { play: TABLE, events: [event('t.1')] });
+  eq([g.windows().map(w => w.id), g.windows('AAA', 'BBB').map(w => w.id), g.windows('AAA', 'AAA'), g.windows('AAA', 2).map(w => w.id)], [['note'], ['ask@BBB'], [], ['mark@2']]);
+  eq([g.window('ask'), g.window('mark@99'), g.window('note@BBB')], [null, null, null], 'nothing without what it is about');
+  eq(windowTexts(g, 'ask@BBB'), ['Beta', 'Gamma', 'Ask'], 'the states it owns');
+  eq(windowTexts(g, 'note').slice(0, 2), ['@AAA Aland', 'Chosen: ?'], 'a flag, and a country that nobody chose yet');
+  eq([g.plain('@AAA Aland'), g.windows()[0].name], ['Aland', 'Aland']);
+  g.clickWindow('ask@BBB', 'ask_send');
+  eq([windowTexts(g, 'note')[1], g.pending], ['Chosen: Beland', null], 'the computer answered for the other one');
+  eq([g.clickWindow('mark@1', 'mark_it'), g.clickWindow('mark@2', 'mark_it')], [false, true]);
+  eq([g.test('2 = { has_state_flag = marked }'), g.test('has_country_flag = has_marked')], [true, true]);
+});
+
+check('a person can play a second country: its events, decisions and windows are asked for', () => {
+  const play = { ...TABLE, categories: { c: '' }, decisions: [['c', 'both', 'allowed = { is_ai = no } cost = 20 complete_effect = { set_country_flag = done }'], ['c', 'alone', 'visible = { any_other_country = { is_ai = no } } cost = 0 complete_effect = { }']] };
+  const events = [event('t.1', { options: [{ label: 'yes', effect: 'FROM = { set_country_flag = agreed }' }, { label: 'no', effect: 'set_country_flag = refused' }] })], data = madeOf([], { play, events }), g = Sim.createGame(data, { seed: 1 }).reset();
+  eq([g.players(), g.test('BBB = { is_ai = yes }'), g.decisionList().map(d => d.id)], [['AAA'], true, ['both']]);
+  eq([g.setPlayer('BBB'), g.setPlayer('AAA'), g.setPlayer('XXX')], [true, false, false]);
+  eq([g.players(), g.test('BBB = { is_ai = no }'), g.decisionList().map(d => d.id)], [['AAA', 'BBB'], true, ['both', 'alone']]);
+  g.clickWindow('ask@BBB', 'ask_send');
+  eq([g.pending.id, g.pending.to, g.pending.from], ['t.1', 'BBB', 'Aland'], 'it is asked');
+  g.answer(1);
+  eq([g.test('BBB = { has_country_flag = refused }'), g.test('has_country_flag = agreed')], [true, false]);
+  eq([g.takeDecision('both', false, 'BBB'), g.decisionList('BBB').find(d => d.id === 'both').state], [false, 'blocked'], 'its own purse');
+  g.run('BBB = { add_political_power = 100 }');
+  eq([g.takeDecision('both', false, 'BBB'), g.test('BBB = { has_country_flag = done }'), g.test('has_country_flag = done')], [true, true, false]);
+  g.clickWindow('note', 'note_ok', 'left', 'BBB');
+  eq([g.test('BBB = { has_country_flag = read }'), g.test('has_country_flag = read')], [true, false]);
+  const saved = g.save(), again = Sim.createGame(data, { seed: 1 }).reset();
+  again.load(saved);
+  eq(again.players(), ['AAA', 'BBB'], 'kept in a saved game');
+  g.run('BBB = { country_event = t.1 }');
+  g.setPlayer('BBB', false);
+  eq([g.players(), g.pending, g.test('BBB = { is_ai = yes }')], [['AAA'], null, true], 'given back, and what it was asked is answered');
+});
+
+check('the days of a second player pass too, and a scenario can play it', () => {
+  const play = { ...TABLE, categories: { c: '' }, decisions: [['c', 'gift', 'allowed = { tag = BBB } cost = 0 complete_effect = { set_country_flag = given }']], onActions: [['on_daily', 'effect = { add_to_variable = { days = 1 } }']] };
+  const data = madeOf([], { play, events: [event('t.1', { options: [{ label: 'yes', effect: 'set_country_flag = agreed' }] })] }), g = Sim.createGame(data, { seed: 1 }).reset();
+  g.setPlayer('BBB');
+  g.play(5);
+  eq([g.country('AAA').v.days, g.country('BBB').v.days, g.country('BBB').pp > 5], [5, 5, true]);
+  const run = (text) => Sim.runScenarios(data, { list: [{ id: 'x', name: 'x', text }] })[0], ok = (text) => run(text).steps.map(s => s.ok);
+  eq(ok('player BBB\ncountry BBB\ntake gift\n? has_country_flag = given\nwindow note note_ok\n? has_country_flag = read\ncountry AAA\n?! has_country_flag = read\nplayer BBB off\n? BBB = { is_ai = yes }').every(Boolean), true);
+  eq(run('oyuncu XXX').ok, false, 'there is no such country');
+});
+
+check('the mod sets prices and wishes at the peace table', () => {
+  const peace = (more) => { const g = atWar({ mine: 14, theirs: 2, play: more }); g.setWar('BBB', true); g.setStance('BBB', 'attack'); until(g, () => g.world.deal || g.world.over); return g; };
+  const plain = peace({}).peaceView().losers[0], price = (v, id) => v.states.find(s => s.id === id).price;
+  const g = peace({ peacePrices: {
+    half: 'category = ideology peace_action_type = take_states enable = { ROOT = { tag = ROOT.FROM } ROOT.FROM.FROM = { tag = BBB } ROOT.FROM.FROM.FROM = { state = 4 } } cost_multiplier = 0.5',
+    cheap: 'peace_action_type = { puppet liberate } enable = { ROOT = { tag = AAA } } cost_multiplier = 0.1', never: 'peace_action_type = force_government enable = { ROOT = { tag = BBB } } cost_multiplier = 9',
+  } }), v = g.peaceView().losers[0];
+  eq([price(v, 4), price(v, 5), v.puppet, v.change], [Math.max(1, Math.round(price(plain, 4) / 2)), price(plain, 5), Math.round(plain.puppet / 10), plain.change]);
+  eq(g.peaceCost({ BBB: { take: [4] } }), price(v, 4), 'the cost of the terms');
+  holds(g.peaceCost({ BBB: { take: [4], puppet: true } }) < g.peaceCost({ BBB: { take: [4], gov: true } }), 'the rest as a puppet is cheap');
+  // The computer: AAA is played by it here.
+  const alone = (wishes) => { const x = atWar({ mine: 14, theirs: 2, play: { peaceWishes: wishes }, options: { ai: true } }); x.setWar('BBB', true); until(x, () => !x.view().wars.length || x.world.over); return x; };
+  const yoke = alone({ y: 'peace_action_type = { puppet } enable = { ROOT = { tag = AAA } } ai_desire = 90', n: 'peace_action_type = take_states enable = { always = yes } ai_desire = 10' });
+  eq([yoke.relationTo('BBB'), [5, 6].map(id => yoke.ownerOf(id))], ['subject', ['BBB', 'BBB']], 'it would rather have a puppet');
+  const none = alone({ y: 'peace_action_type = puppet enable = { always = yes } ai_desire = -200', n: 'peace_action_type = take_states enable = { always = yes } ai_desire = -200', g: 'peace_action_type = force_government enable = { always = yes } ai_desire = -200' });
+  eq([none.relationTo('BBB') === 'subject', [4, 5, 6].map(id => none.ownerOf(id))], [false, ['BBB', 'BBB', 'BBB']], 'it wants nothing');
+});
+
+check('an ideology of the mod is played like the one it names', () => {
+  const like = (key) => { const g = start([], { play: { ...fiveStates(), ideologies: { odd: `types = { oddest = { } } ${key} = yes`, neutrality: '' } }, history: 'set_politics = { ruling_party = odd } set_popularities = { odd = 100 }' }); g.run('add_political_power = 500 BBB = { set_politics = { ruling_party = odd } }'); return g; };
+  const why = (g) => g.dealings('BBB').find(x => x.id === 'justify').stop;
+  eq([why(like('ai_fascist')), why(like('ai_democratic')) !== ''], ['', true], 'democracies have to be provoked');
+});
+
+const MOTIONS = {
+  gift: 'allowed = { always = yes } visible = { ROOT = { is_ai = no } NOT = { tag = ROOT } } selectable = { ROOT = { has_country_flag = rich } } requires_acceptance = no cost = 10 command_power = 5 complete_effect = { set_variable = { ROOT.to = THIS } add_political_power = 7 ROOT = { set_country_flag = given } }',
+  deal: 'visible = { NOT = { tag = ROOT } } cost = 0 on_sent_effect = { ROOT = { set_country_flag = asked } } complete_effect = { set_country_flag = agreed } reject_effect = { set_country_flag = refused ROOT = { add_political_power = -1 } } ai_acceptance = { mood = { base = -5 modifier = { add = 20 has_country_flag = friendly } } } ai_desire = { base = -1000 }',
+};
+check('diplomatic actions of the mod are sent, answered and can be refused', () => {
+  const loc = { GIFT_TITLE: 'A gift', GIFT_ACTION_DESC: 'For $friends$', mood: 'Mood', DEAL_REQUEST_DESC: 'Will you?' }, data = madeOf([], { play: { ...fiveStates(), motions: MOTIONS, loc } });
+  const g = Sim.createGame(data, { seed: 1 }).reset(), way = (id) => g.dealings('BBB').find(x => x.id === `motion:${id}`);
+  eq([way('gift').name, way('gift').stop !== '', way('gift').cost, way('gift').command, g.deal('BBB', 'motion:gift')], ['A gift', true, 10, 5, false]);
+  g.run('set_country_flag = rich add_political_power = 50 add_command_power = 20');
+  const before = [pp(g), g.country('AAA').cp, g.country('BBB').pp];
+  eq([way('gift').stop, way('gift').answer, g.deal('BBB', 'motion:gift')], ['', null, true]);
+  eq([before[0] - pp(g), before[1] - g.country('AAA').cp, g.country('BBB').pp - before[2]], [10, 5, 7], 'what it costs, and what it does to the other one');
+  eq([g.test('has_country_flag = given'), g.test('check_variable = { to = BBB }')], [true, true]);
+  // The computer answers by its reasons; a refusal has effects of its own.
+  eq(way('deal').answer, { why: [['Mood', -5]], sum: -5 });
+  g.deal('BBB', 'motion:deal');
+  eq([g.test('has_country_flag = asked'), g.test('BBB = { has_country_flag = refused }'), g.test('BBB = { has_country_flag = agreed }')], [true, true, false]);
+  g.run('BBB = { set_country_flag = friendly }');
+  g.deal('BBB', 'motion:deal');
+  eq(g.test('BBB = { has_country_flag = agreed }'), true);
+  // A person is asked.
+  g.setPlayer('BBB');
+  g.run('BBB = { clr_country_flag = agreed }');
+  g.deal('BBB', 'motion:deal');
+  eq([g.pending.to, g.pending.desc, g.pending.options.length, g.test('BBB = { has_country_flag = agreed }')], ['BBB', 'Will you?', 2, false]);
+  g.answer(0);
+  eq([g.pending, g.test('BBB = { has_country_flag = agreed }')], [null, true]);
+  // In a scenario, and among everything that a mod can do.
+  const run = (text) => Sim.runScenarios(data, { list: [{ id: 'x', name: 'x', text }] })[0].steps.map(s => s.ok);
+  eq(run('send gift BBB').every(Boolean), false, 'its conditions count');
+  eq(run('set_country_flag = rich\nadd_political_power = 50\nadd_command_power = 20\nsend gift BBB\n? has_country_flag = given\ncountry BBB\nsend deal AAA').every(Boolean), true);
+  eq(run('send nothing BBB').every(Boolean), false);
+});
+
+check('the computer sends an action of the mod when it wants to', () => {
+  const g = start([], { play: { ...fiveStates(), motions: { hello: 'visible = { NOT = { tag = ROOT } } requires_acceptance = no complete_effect = { set_country_flag = greeted ROOT = { add_to_variable = { sent = 1 } } } ai_desire = { base = 5 modifier = { add = -10 has_country_flag = greeted } }' } } });
+  g.setLive(true);
+  g.play(65);
+  eq([g.test('has_country_flag = greeted'), g.country('BBB').v.sent], [true, 1], 'once, then it does not want to any more');
+});
+
+check('ROOT.FROM.FROM is the same as FROM.FROM', () => {
+  const back = 'if = { limit = { KEY = { tag = BBB } } set_country_flag = found } KEY = { set_country_flag = reached }';
+  for (const key of ['FROM.FROM', 'ROOT.FROM.FROM', 'THIS.FROM.FROM']) {
+    const calls = (id, effect) => event(id, { options: [{ label: 'x', effect }] });
+    const g = start([], { play: { ...fiveStates(), tags: ['AAA', 'BBB', 'CCC'] }, events: [calls('a.0', 'AAA = { country_event = a.1 }'), calls('a.1', 'CCC = { country_event = a.2 }'), calls('a.2', back.replace(/KEY/g, key))] });
+    g.run('BBB = { country_event = a.0 }');
+    while (g.pending) g.answer(0);
+    eq([g.test('CCC = { has_country_flag = found }'), g.test('BBB = { has_country_flag = reached }')], [true, true], key);
+  }
+});
+
+check('buildings and resources can be counted for a whole country', () => {
+  const states = [{ id: 1, name: 'A', mp: 1, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 4 }, r: { steel: 6 } }, { id: 2, name: 'B', mp: 1, cat: 'city', owner: 'AAA', cores: ['AAA'], b: { industrial_complex: 3 } }];
+  const g = start([focus('A', { available: 'industrial_complex > 6' }), focus('B', { available: 'industrial_complex > 7' })], { play: { states, resources: ['steel'], buildings: { industrial_complex: 'max_level = 20' } } });
+  eq([status(g, 'A', 'B'), g.test('1 = { industrial_complex > 3 }'), g.test('1 = { industrial_complex > 4 }')], ['open blocked', true, false]);
+  eq([g.test('steel > 1'), g.test('steel > 900')], [true, false]);
+});
+
+check('songs and sounds that a script starts are told once, and not while it is only looked at', () => {
+  const g = start([focus('A', { reward: 'play_song = "march" BBB = { play_song = march } sound_effect = bell' })]);
+  g.describe('play_song = march sound_effect = bell');
+  eq(g.takeStops().filter(s => s.kind === 'sound'), []);
+  g.complete('A');
+  eq(g.takeStops().filter(s => s.kind === 'sound').map(s => [s.of, s.id]), [['songs', 'march'], ['effects', 'bell']]);
 });
 
 let failed = 0;

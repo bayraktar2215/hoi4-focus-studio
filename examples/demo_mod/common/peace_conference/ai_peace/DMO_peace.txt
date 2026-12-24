@@ -1,0 +1,12 @@
+peace_ai_desires = {
+	DMO_rather_protect = {
+		peace_action_type = { puppet }
+		enable = { ROOT = { original_tag = DMO } }
+		ai_desire = 80
+	}
+	DMO_leave_the_land = {
+		peace_action_type = { take_states }
+		enable = { ROOT = { original_tag = DMO } }
+		ai_desire = -40
+	}
+}

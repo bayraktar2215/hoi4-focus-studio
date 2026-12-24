@@ -1,17 +1,18 @@
 # What changed hands before 14 August 1939, for games that start then: date | new owner | cities of lands.txt | cores
-1936.5.9 | ITA | Addis Ababa, Mekele, Gondar, Dese, Harar, Jima, Goba |
-1938.3.13 | GER | Vienna, Linz, Innsbruck | GER
-1938.10.1 | GER | Karlovy Vary, Opava | GER
+1936.5.9 | ITA | Addis Ababa, Mekele, Gondar, Debre Markos, Dese, Asayita, Harar, Nekemte, Jima, Awasa, Goba |
+1938.3.13 | GER | Vienna, Linz, Innsbruck, Bregenz, Eisenstadt, Graz | GER
+1938.10.1 | GER | Karlovy Vary, Cesky Krumlov, Opava | GER
 1938.10.2 | POL | Ostrava | POL
+1938.11.2 | HUN | Komarno |
 1939.3.14 | SLO | Bratislava, Kosice | SLO
 1939.3.15 | GER | Prague, Brno |
 1939.3.16 | HUN | Uzhgorod | HUN
 1939.3.23 | GER | Klaipeda | GER
-1939.4.7 | ITA | Tirana |
+1939.4.7 | ITA | Tirana, Gjirokaster, Shkoder |
 1939.7.23 | TUR | Antioch | TUR
-1937.12.13 | JAP | Beijing, Tianjin, Shijiazhuang, Taiyuan, Datong, Jinan, Qingdao, Xuzhou, Nanjing, Shanghai, Hangzhou, Hefei |
+1937.12.13 | JAP | Beijing, Shijiazhuang, Zhangjiakou, Taiyuan, Jinan, Yantai, Qingdao, Xuzhou, Nanjing, Suzhou, Shanghai, Hangzhou, Hefei |
 1938.10.27 | JAP | Wuhan, Guangzhou, Haikou |
-1937.12.13 | MEN | Hohhot |
+1937.12.13 | MEN | Hohhot, Dongsheng |
 
 # Countries as they stand then: tag | ruling ideology | supporters | leader | kind of rule | stability, war support |
 # conscription, economy, trade | divisions | planes, capital ships, escorts, submarines | more

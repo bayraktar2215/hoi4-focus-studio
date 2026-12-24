@@ -1,4 +1,4 @@
-capital = 5669
+capital = 306
 oob = "COL_1936"
 set_stability = 0.6
 set_war_support = 0.05

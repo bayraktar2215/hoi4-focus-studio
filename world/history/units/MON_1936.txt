@@ -1,15 +1,15 @@
 division_template = { name = "Brigade" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } } }
 division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
 units = {
-	division = { location = 739 division_template = "Brigade" }
-	division = { location = 739 division_template = "Cavalry Division" }
-	division = { location = 739 division_template = "Cavalry Division" }
-	division = { location = 744 division_template = "Cavalry Division" }
-	division = { location = 746 division_template = "Cavalry Division" }
-	division = { location = 748 division_template = "Cavalry Division" }
-	division = { location = 753 division_template = "Cavalry Division" }
+	division = { location = 845 division_template = "Brigade" }
+	division = { location = 845 division_template = "Cavalry Division" }
+	division = { location = 845 division_template = "Cavalry Division" }
+	division = { location = 849 division_template = "Cavalry Division" }
+	division = { location = 853 division_template = "Cavalry Division" }
+	division = { location = 856 division_template = "Cavalry Division" }
+	division = { location = 858 division_template = "Cavalry Division" }
 }
-air_wings = { 5278 = { fighter_equipment_0 = { owner = MON amount = 12 } tac_bomber_equipment_0 = { owner = MON amount = 8 } } }
+air_wings = { 330 = { fighter_equipment_0 = { owner = MON amount = 12 } tac_bomber_equipment_0 = { owner = MON amount = 8 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 630 producer = MON }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 21 producer = MON }

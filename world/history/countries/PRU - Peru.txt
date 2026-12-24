@@ -1,4 +1,4 @@
-capital = 5680
+capital = 303
 oob = "PRU_1936"
 set_stability = 0.45
 set_war_support = 0.1

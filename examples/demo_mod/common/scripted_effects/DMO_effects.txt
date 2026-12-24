@@ -32,3 +32,43 @@ DMO_weigh_treasury = {
 		max = 6
 	}
 }
+
+# The game of dice (common/scripted_guis/DMO_dice.txt): whoever comes to fifteen first has won.
+DMO_throw_dice = {
+	sound_effect = DMO_dice_cup
+	set_variable_to_random = {
+		var = DMO_dice_thrown
+		min = 1
+		max = 7
+		integer = yes
+	}
+	add_to_variable = { DMO_dice_points = DMO_dice_thrown }
+	if = {
+		limit = { check_variable = { DMO_dice_points > 14 } }
+		set_variable = { global.DMO_dice_winner = THIS }
+		set_global_flag = DMO_dice_over
+		play_song = "DMO_lake_song"
+		add_political_power = 25
+	}
+	else_if = {
+		limit = { check_variable = { global.DMO_dice_host = THIS } }
+		set_variable = { global.DMO_dice_turn = global.DMO_dice_guest }
+	}
+	else = {
+		set_variable = { global.DMO_dice_turn = global.DMO_dice_host }
+	}
+}
+
+DMO_clear_dice = {
+	for_each_scope_loop = {
+		array = global.DMO_dice_players
+		clear_variable = DMO_dice_points
+		clear_variable = DMO_dice_thrown
+	}
+	clear_array = global.DMO_dice_players
+	clear_variable = global.DMO_dice_host
+	clear_variable = global.DMO_dice_guest
+	clear_variable = global.DMO_dice_turn
+	clear_variable = global.DMO_dice_winner
+	clr_global_flag = DMO_dice_over
+}

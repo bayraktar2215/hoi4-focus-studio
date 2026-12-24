@@ -1,6 +1,7 @@
 """Run with: python -m unittest discover tests"""
 import base64
 import gzip
+import inspect
 import io
 import json
 import re
@@ -137,6 +138,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((code, body[:4] in (b"RIFF", b"\x89PNG")), (200, True))
         for bad in ("gfx/../descriptor.mod", "../../server.py", "common/ideas/DMO_ideas.txt", "gfx/nothing.tga"):
             self.assertIn(self.call("GET", f"/api/gfx?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
+        for bad in ("sound/../descriptor.mod", "../../server.py", "gfx/flags/DMO.tga", "sound/nothing.ogg", "music/a.txt"):
+            self.assertIn(self.call("GET", f"/api/sound?ref=WORKTREE&p={bad}")[0], (400, 403, 404), bad)
 
     # -------------------------------------------------------------- access
     def test_every_request_needs_the_token(self):
@@ -253,7 +256,7 @@ class ServerTest(unittest.TestCase):
 
     def test_nested_event_calls_are_not_events(self):
         events = self.call("GET", "/api/events")[1]["events"]
-        self.assertEqual([e["id"] for e in events], ["DMO_events.1", "DMO_events.2", "DMO_events.3", "DMO_events.4"])
+        self.assertEqual([e["id"] for e in events], [f"DMO_events.{n}" for n in range(1, 7)])
         self.assertIn("news_event = { id = DMO_events.2 hours = 6 }", events[0]["options"][1]["effect"])
 
     def test_braces_in_quotes_and_comments(self):
@@ -516,6 +519,54 @@ class GameFolderTest(unittest.TestCase):
         (self.mod / "gfx/interface/panel.dds").write_bytes(dds(bytes(4 * 32 * 4), size=(32, 4)))
         self.assertNotEqual(server.asset_version(server.build_ref_bundle("WORKTREE", "WORKTREE")), version)
         self.assertEqual(self.play()["pictures"]["GFX_panel"]["w"], 32)
+
+    def test_every_folder_that_is_asked_for_is_read(self):
+        named = set(re.findall(r'"((?:common|history|map|gfx|interface|events)(?:/[a-z_]+)*)"', inspect.getsource(server._play_library)))
+        named |= {*server.INSTITUTIONS.values(), *server.RULE_FILES.values()}
+        missing = {f for f in named if not any(f == s or f.startswith(s + "/") for s in server.SOURCE_FOLDERS)}
+        self.assertEqual(missing, set())
+
+    def test_rules_of_the_mod_for_the_computer_the_peace_and_diplomacy(self):
+        self.write(self.mod, {
+            "common/ai_strategy/t.txt": "TST_love = { enable = { tag = TST } ai_strategy = { type = befriend id = OTH value = 50 } }",
+            "common/technology_sharing/t.txt": "technology_sharing_group = { id = TST_minds name = TST_minds research_sharing_per_country_bonus = 0.1 available = { always = yes } }",
+            "common/peace_conference/cost_modifiers/t.txt": "peace_action_modifiers = { TST_cheap = { category = ideology peace_action_type = puppet enable = { ROOT = { TST_check = yes } } cost_multiplier = 0.5 } }",
+            "common/peace_conference/ai_peace/t.txt": "peace_ai_desires = { TST_greed = { peace_action_type = { take_states } enable = { always = yes } ai_desire = 60 } }",
+            "common/scripted_diplomatic_actions/t.txt": "scripted_diplomatic_actions = { TST_gift = { visible = { NOT = { tag = ROOT } } requires_acceptance = no complete_effect = { TST_give = yes } } }",
+            "common/scripted_triggers/t.txt": "TST_check = { has_war = no }", "common/scripted_effects/t.txt": "TST_give = { add_stability = 0.1 }",
+            "localisation/english/w_l_english.yml": 'l_english:\n TST_GIFT_TITLE:0 "A gift"\n TST_GIFT_ACTION_DESC:0 "For a friend"\n',
+        })
+        play = self.play()
+        self.assertEqual([list(play[k]) for k in ("strategies", "sharing", "peacePrices", "peaceWishes", "motions")], [["TST_love"], ["TST_minds"], ["TST_cheap"], ["TST_greed"], ["TST_gift"]])
+        self.assertTrue({"TST_check"} <= play["triggers"].keys() and {"TST_give"} <= play["effects"].keys())
+        self.assertEqual((play["loc"]["TST_GIFT_TITLE"], play["loc"]["TST_GIFT_ACTION_DESC"]), ("A gift", "For a friend"))
+
+    def test_songs_and_sounds_of_the_mod_are_found_and_sent(self):
+        self.write(self.mod, {
+            "music/t.asset": 'music = { name = "TST_march" file = "march.ogg" volume = 0.8 }\nmusic = { name = "TST_other" file = "march.ogg" }',
+            "sound/deep/t.asset": 'sound = { name = "TST_bell_file" file = "Bell.wav" }\nsoundeffect = { name = "TST_bell" sounds = { sound = TST_bell_file sound = TST_none } }',
+            "music/march.ogg": "OggS", "sound/deep/bell.wav": "RIFF",
+            "common/national_focus/x.txt": 'focus_tree = { id = t country = { factor = 0 modifier = { add = 10 tag = TST } } focus = { id = TST_a x = 0 y = 0 cost = 1 completion_reward = { play_song = "TST_march" sound_effect = TST_bell } } }',
+        })
+        self.assertEqual(self.play()["sounds"], {"songs": {"TST_march": {"files": ["music/march.ogg"], "v": 0.8}}, "effects": {"TST_bell": {"files": ["sound/deep/bell.wav", None], "v": 1}}})
+
+    def test_texts_that_only_a_window_names_are_found_and_every_flag_is_sent(self):
+        self.write(self.mod, {
+            "common/scripted_guis/t.txt": 'scripted_gui = { TST_bank = { context_type = selected_state_context window_name = "TST_bank_window" '
+                                          'properties = { level = { image = "[Root.GetPicture]" } } } }',
+            "common/scripted_localisation/t.txt": "defined_text = { name = GetMood text = { localization_key = TST_good } }\n"
+                                                  "defined_text = { name = GetPicture text = { localization_key = GFX_a } }\n"
+                                                  "defined_text = { name = GetNothing text = { localization_key = TST_bad } }",
+            "interface/t.gui": 'guiTypes = { containerWindowType = { name = "TST_bank_window" iconType = { name = "level" } '
+                               'instantTextBoxType = { name = "note" text = "[From.GetMood]" } } }',
+        })
+        for name in ("TST", "OTH_fascism", "ZZZ"):
+            (self.mod / "gfx/flags").mkdir(parents=True, exist_ok=True)
+            (self.mod / f"gfx/flags/{name}.tga").write_bytes(b"")
+        play = self.play()
+        self.assertEqual(sorted(play["scriptedTexts"]), ["GetMood", "GetPicture"])
+        self.assertIn("TST_bank", play["guis"])
+        self.assertEqual(sorted(f.rsplit("/", 1)[1] for f in play["flags"] if "TST" in f or "OTH" in f or "ZZZ" in f), [f"{n}.tga" for n in ("OTH_fascism", "TST") if n[:3] in {*play["tags"], "TST"}])
 
     def test_a_mod_without_a_map_has_none(self):
         bundle = server.build_ref_bundle("WORKTREE", "WORKTREE")
@@ -795,15 +846,31 @@ class ReadyWorldTest(unittest.TestCase):
         before = len(self.play()["states"])
         GameFolderTest.write(self.mod, {
             "common/country_tags/t.txt": 'TST = "countries/t.txt"', "common/countries/t.txt": "color = { 1 2 3 }",
-            "history/states/99-Ankara.txt": state(99, "STATE_99", "TST"), "history/states/3000-Nowhere.txt": state(3000, "STATE_3000", "TST"),
-            "history/countries/TST - Test.txt": "capital = 99 set_politics = { ruling_party = neutrality }",
+            "history/states/49-Turkey.txt": state(49, "STATE_49", "TST"), "history/states/3000-Nowhere.txt": state(3000, "STATE_3000", "TST"),
+            "history/countries/TST - Test.txt": "capital = 49 set_politics = { ruling_party = neutrality } oob = TST_army", "history/units/TST_army.txt":
+                'division_template = { name = "Guard" regiments = { infantry = { x = 0 y = 0 } } } units = { division = { location = 2 division_template = "Guard" } }',
+            "localisation/english/t_l_english.yml": '\ufeffl_english:\n VICTORY_POINTS_11:0 "Elsewhere"\n',
         })
         play = self.play("TST")
-        self.assertEqual(len(play["states"]), before)
+        self.assertEqual(len(play["states"]), before + 1)  # its own number has no land, but scripts can work with it
         mine = [s for s in play["states"] if s["owner"] == "TST"]
-        self.assertEqual([(s["id"], s["mp"]) for s in mine], [(99, 777)])
-        self.assertIn(99, [s[0] for s in server.map_info("WORKTREE", self.bundle(), "tr")["states"]])
-        self.assertEqual([c["at"]["1936.1.1.12"][0] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"] if c["tag"] == "TST"], [1])
+        self.assertEqual([(s["id"], s["mp"], s.get("ours")) for s in mine], [(49, 777, None), (3000, 777, None)])
+        self.assertTrue(all(s.get("ours") for s in play["states"] if s["owner"] != "TST"))
+        self.assertEqual(play["orders"]["TST_army"]["at"], {3000: {"Guard": 1}})  # by the provinces that the mod lists
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        ground = {s[0]: s[1] for s in info["states"]}
+        self.assertTrue(ground[49] and not ground[3000])
+        self.assertNotIn("Elsewhere", [t[2] for t in info["towns"]])  # that is a town of the game's map and not of ours
+        self.assertEqual([c["at"]["1936.1.1.12"][0] for c in server.ready_countries("WORKTREE", self.bundle(), "tr")["countries"] if c["tag"] == "TST"], [2])
+
+    def test_every_state_number_of_the_game_is_on_the_ready_made_map(self):
+        states = {s["id"]: s for s in self.play()["states"]}
+        self.assertEqual(sorted(states), list(range(1, 1082)))
+        self.assertEqual({n: states[n]["owner"] for n in (49, 64, 126, 16, 114, 361, 613)}, {49: "TUR", 64: "GER", 126: "ENG", 16: "FRA", 114: "ITA", 361: "USA", 613: "CHI"})
+        info = server.map_info("WORKTREE", self.bundle(), "tr")
+        self.assertTrue(all(provinces for _sid, provinces in info["states"]))
+        names = {s["name"]: s["id"] for s in states.values()}
+        self.assertEqual(names["STATE_49"], 49)
 
     def test_a_mod_with_its_own_map_keeps_only_its_own_states(self):
         server.configure({"gamePath": False}, DEMO, Path(self.tmp.name) / "data", Path(self.tmp.name) / "data" / ".studio_token")
@@ -1117,13 +1184,13 @@ class StartTest(unittest.TestCase):
         self.assertNotIn("Traceback", run.stderr)
 
     def test_the_repository_carries_no_pictures_or_sounds_but_its_own(self):
-        """A file of the game must never slip in. A new picture of our own is added to this list by hand."""
+        """A file of the game must never slip in. A new picture or sound of our own is added to this list by hand."""
         try:
             files = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("not a git checkout")
         media = re.compile(r"\.(dds|png|jpe?g|tga|bmp|gif|webp|ico|psd|ttf|otf|woff2?|fnt|ogg|wav|mp3|bank|mesh|anim|shader|gz|zip|7z|rar)$", re.I)
-        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp)|world/map/provinces\.gz")
+        own = re.compile(r"examples/demo_mod/(gfx/.*/DMO[^/]*|map/provinces\.bmp|music/DMO_lake_song\.ogg|sound/DMO_dice_cup\.wav)|world/map/provinces\.gz")
         self.assertEqual([f for f in files if media.search(f) and not own.fullmatch(f)], [])
 
     def test_it_starts_without_a_mod(self):

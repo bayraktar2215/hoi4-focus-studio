@@ -10,3 +10,16 @@ defined_text = {
 	}
 	text = { localization_key = DMO_treasury_fair }
 }
+
+defined_text = {
+	name = GetDMODiceState
+	text = {
+		trigger = { has_global_flag = DMO_dice_over }
+		localization_key = DMO_dice_won
+	}
+	text = {
+		trigger = { check_variable = { global.DMO_dice_turn = THIS } }
+		localization_key = DMO_dice_yours
+	}
+	text = { localization_key = DMO_dice_waiting }
+}

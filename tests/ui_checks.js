@@ -491,6 +491,71 @@ check('a window of the mod opens with its decision, and its buttons work', async
   eq(await game(p, g => g.windows().length), 0, 'closed by its own button');
 });
 
+check('two countries are played in one game: invitation, answer and the windows of both', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => openPanel('nation:DMN'));
+  await p.click('#drawer [data-p="player"]');
+  eq(await game(p, g => g.players()), ['DMO', 'DMN']);
+  await p.click('#drawer [data-p="screen"]');
+  await p.click('#play-screen button[data-w$="DMO_dice_ask"]');
+  eq(await p.evaluate(() => [play.game.pending.to, document.querySelector('#play-event .ev-to').textContent.endsWith('For Northern Kingdom')]), ['DMN', true]);
+  await p.click('#play-event [data-p="answer"]');
+  const seen = () => p.evaluate(() => [play.screen, document.querySelector('#play-screen .seats .on').dataset.v, document.querySelector('#play-screen [data-w$="DMO_dice_throw"]').classList.contains('off')]);
+  eq(await seen(), ['DMO_dice', 'DMO', false], 'the host begins');
+  await p.click('#play-screen button[data-w$="DMO_dice_throw"]');
+  await p.click('#play-screen .seats [data-v="DMN"]');
+  eq(await seen(), ['DMO_dice', 'DMN', false], 'then the guest');
+  await p.click('#play-screen button[data-w$="DMO_dice_throw"]');
+  eq(await seen(), ['DMO_dice', 'DMN', true]);
+  eq(await game(p, g => [g.country('DMO').v.DMO_dice_points > 0, g.country('DMN').v.DMO_dice_points > 0]), [true, true]);
+  eq(await p.evaluate(() => document.querySelectorAll('#play-screen .flag-in').length), 2, 'flags in a text');
+  // What was done runs again as a scenario.
+  const text = await p.evaluate(() => typedText()), done = await p.evaluate((text) => { const g = play.game, r = FocusSim.runScenarios(forWorker(), { list: [{ id: 'x', name: 'x', text, start: g.start, seed: play.seed }] })[0]; return r.steps.filter(s => !s.ok).length; }, text);
+  eq([text.split('\n').slice(0, 2), text.includes('country DMN\nwindow DMO_dice DMO_dice_throw\ncountry DMO'), done], [['player DMN', 'window DMO_dice_invite@DMN DMO_dice_ask'], true, 0], text);
+  // All windows at once, where they stand in the game.
+  await p.evaluate(() => { play.game.run('set_country_flag = DMO_treasury_open'); PLAY_ACTIONS.seat('DMO'); PLAY_ACTIONS.screen('*'); });
+  await p.click('#play-screen [data-screen="DMO_treasury"] button[data-w$="DMO_treasury_close"]', { force: true });
+  eq(await game(p, g => g.windows().map(w => w.id)), ['DMO_dice'], 'closed in the view of all');
+  await p.evaluate(() => closeScreen());
+  await p.click('#drawer [data-p="player"]');
+  eq(await p.evaluate(() => [play.game.players(), seat()]), [['DMO'], 'DMO'], 'given back');
+});
+
+check('the mod adds to diplomacy and to the peace table, and its songs are heard', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.game.run('add_political_power = 200'); openPanel('nation:DMN'); });
+  const card = (name) => p.evaluate((name) => { const c = [...document.querySelectorAll('#drawer .play-card')].find(c => c.querySelector('b').textContent === name); return c ? [c.classList.contains('can'), [...c.querySelectorAll('.top small')].map(x => x.textContent)] : null; }, name);
+  const press = (id) => p.click(`#drawer [data-p="deal"][data-v="DMN:motion:${id}"]`);
+  eq(await card('Send Smoked Fish'), [true, ['A barrel from the harbour. It makes the next question easier.', '15 Political Power']]);
+  eq(await card('Open the Ferry'), [true, ['Asks for a ferry between the two shores.', '25 Political Power']], 'also when it will be refused');
+  await press('DMO_send_smoked_fish');
+  eq((await card('Send Smoked Fish'))[0], false, 'one barrel at a time');
+  // Two people play: the other one is asked.
+  await p.evaluate(() => play.game.setPlayer('DMN'));
+  await press('DMO_open_the_ferry');
+  eq(await p.evaluate(() => [play.game.pending.to, document.querySelectorAll('#play-event .hoi4-ev-opt-btn').length, document.getElementById('play-event').textContent.includes('twice a day')]), ['DMN', 2, true]);
+  await p.click('#play-event [data-p="answer"]');
+  eq([await game(p, g => g.test('DMN = { has_country_flag = DMO_ferry_runs }')), await card('Open the Ferry')], [true, null]);
+  eq(await p.evaluate(() => typedText().split('\n').filter(l => l.startsWith('send'))), ['send DMO_send_smoked_fish DMN', 'send DMO_open_the_ferry DMN']);
+  // A song goes on until it is hushed.
+  await p.evaluate(() => act('x', g => g.run('play_song = DMO_lake_song sound_effect = DMO_dice_cup')));
+  await p.waitForFunction(() => play.song && !play.song.paused && play.song.currentTime > 0);
+  eq(await p.evaluate(() => document.getElementById('toast').textContent.includes('DMO_lake_song')), true);
+  await p.click('#toast button');
+  eq(await p.evaluate(() => play.song), null);
+});
+
+check('the look over the files ends quietly when another country is opened meanwhile', async (p) => {
+  await playMod(p);
+  eq(await p.evaluate(async () => {
+    const { data } = play;
+    Object.assign(play, { checkOf: '', trialOf: null });
+    const over = lookOver();
+    play.data = null;
+    try { await over; return play.trialOf; } catch (e) { return e.message; } finally { play.data = data; }
+  }), null);
+});
+
 check('a phone shows the government, the economy and the windows of the mod', async (p) => {
   await playMod(p);
   for (const name of ['gov', 'economy']) {
@@ -962,9 +1027,11 @@ check('without a mod: the map shows who rules the sky and the sea', async (p) =>
 
 // The answer of a route, with something changed in it.
 const changed = (p, path, change) => p.route((u) => u.pathname === path, async (route) => {
-  const res = await route.fetch(), json = await res.json();
-  change(json);
-  await route.fulfill({ json });
+  try {
+    const res = await route.fetch(), json = await res.json();
+    change(json);
+    await route.fulfill({ json });
+  } catch (e) { if (!/disposed|closed/.test(e.message)) throw e; }  // the check was over before the answer came
 });
 const misspelt = (json) => { const f = Object.values(json.trees).flatMap(t => t.focuses).find(x => /add_political_power/.test(x.reward)); f.reward = f.reward.replace('add_political_power', 'add_politcal_power'); };
 const typed = async (p, line) => {

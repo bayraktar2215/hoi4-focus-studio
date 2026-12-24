@@ -1,8 +1,8 @@
 division_template = { name = "Brigade" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } } }
 units = {
-	division = { location = 1844 division_template = "Brigade" }
+	division = { location = 2045 division_template = "Brigade" }
 }
-air_wings = { 5651 = { fighter_equipment_0 = { owner = ELS amount = 3 } tac_bomber_equipment_0 = { owner = ELS amount = 2 } } }
+air_wings = { 314 = { fighter_equipment_0 = { owner = ELS amount = 3 } tac_bomber_equipment_0 = { owner = ELS amount = 2 } } }
 instant_effect = {
 	add_equipment_to_stockpile = { type = infantry_equipment_0 amount = 90 producer = ELS }
 	add_equipment_to_stockpile = { type = artillery_equipment_1 amount = 3 producer = ELS }

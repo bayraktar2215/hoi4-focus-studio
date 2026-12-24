@@ -1,4 +1,4 @@
-capital = 5689
+capital = 301
 oob = "PAR_1936"
 set_stability = 0.45
 set_war_support = 0.25

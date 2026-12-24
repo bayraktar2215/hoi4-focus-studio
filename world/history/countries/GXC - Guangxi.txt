@@ -1,4 +1,4 @@
-capital = 5351
+capital = 594
 oob = "GXC_1936"
 set_stability = 0.5
 set_war_support = 0.4

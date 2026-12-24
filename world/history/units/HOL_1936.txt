@@ -1,14 +1,14 @@
 division_template = { name = "Infantry Division" regiments = { infantry = { x = 0 y = 0 } infantry = { x = 0 y = 1 } infantry = { x = 0 y = 2 } infantry = { x = 0 y = 3 } infantry = { x = 0 y = 4 } infantry = { x = 1 y = 0 } infantry = { x = 1 y = 1 } infantry = { x = 1 y = 2 } infantry = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } artillery = { x = 0 y = 1 } } }
 division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 y = 0 } cavalry = { x = 0 y = 1 } cavalry = { x = 0 y = 2 } cavalry = { x = 0 y = 3 } cavalry = { x = 0 y = 4 } cavalry = { x = 1 y = 0 } } support = { recon = { x = 0 y = 0 } } }
 units = {
-	division = { location = 238 division_template = "Infantry Division" }
-	division = { location = 238 division_template = "Infantry Division" }
-	division = { location = 239 division_template = "Infantry Division" }
-	division = { location = 239 division_template = "Infantry Division" }
-	division = { location = 240 division_template = "Infantry Division" }
-	division = { location = 241 division_template = "Infantry Division" }
-	division = { location = 1868 division_template = "Infantry Division" }
-	division = { location = 1870 division_template = "Cavalry Division" }
+	division = { location = 260 division_template = "Infantry Division" }
+	division = { location = 260 division_template = "Infantry Division" }
+	division = { location = 261 division_template = "Infantry Division" }
+	division = { location = 261 division_template = "Infantry Division" }
+	division = { location = 262 division_template = "Infantry Division" }
+	division = { location = 262 division_template = "Infantry Division" }
+	division = { location = 2070 division_template = "Infantry Division" }
+	division = { location = 2072 division_template = "Cavalry Division" }
 	fleet = { task_force = {
 		ship = { definition = battleship }
 		ship = { definition = heavy_cruiser }

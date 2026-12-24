@@ -1,928 +1,1400 @@
 # The land of the ready-made world, on 1 January 1936.
 #
-#   = owner | cores | number of states | where | people in millions | civilian factories, military ones, dockyards
+#   = owner | cores | where | people in millions | civilian factories, military ones, dockyards
 #       where: "Country" for all of a present-day country, "Country: A, B" for some of its regions,
-#       "Country [west east south north]" for the part inside these degrees.
-#       The number is "each" where every region is a state of its own. Of two lines that name a place, the more
-#       exact one wins (degrees, then regions, then countries), and of two alike the later one.
-#   + city | name | English name if it is another one | number in the game, if it is well known | more cores
-#       A state around a city. Where a block has fewer of these than states, the largest cities make up the rest.
+#       "Country [west east south north]" for the part inside these degrees. Of two lines that name a place, the
+#       more exact one wins (degrees, then regions, then countries), and of two alike the later one.
+#   + city | name | English name if it is another one | number in the game | more cores
+#       A state around a city. In a block that ends with "| regions" it is made of whole regions instead.
+#       The states are those of the game, each once, so that every number that a mod may name is on the map.
 #
 # Names and borders of regions come from Natural Earth (public domain). See build.py.
 
-= GER | GER | 26 | Germany; Poland: Lubusz, Lower Silesian, West Pomeranian, Opole, Warmian-Masurian; Russia: Kaliningrad | 67 | 34 26 9
+= GER | GER | Germany; Poland: Lubusz, Lower Silesian, West Pomeranian, Opole, Warmian-Masurian; Russia: Kaliningrad | 67 | 34 26 9
 + Berlin | Brandenburg | | 64
 + Leipzig | Saksonya | Sachsen | 65
-+ Magdeburg | Magdeburg-Anhalt
 + Erfurt | Türingen | Thüringen | 60
 + Hannover | Hannover | | 59
 + Bremen | Weser-Ems | | 56
-+ Hamburg | Hamburg
-+ Kiel | Schleswig-Holstein | | 58
-+ Rostock | Mecklenburg
-+ Szczecin | Pomeranya | Vorpommern
++ Hamburg | Holstein | | 58
++ Flensburg | Schleswig | | 909
++ Rostock | Mecklenburg | | 61
++ Szczecin | Pomeranya | Vorpommern | 62
 + Koszalin | Arka Pomeranya | Hinterpommern | 63
-+ Kaliningrad | Doğu Prusya | Ostpreussen | 5
-+ Olsztyn | Masurya | Masuren
-+ Zielona Gora | Neumark | | 68
++ Kaliningrad | Königsberg | | 763
++ Olsztyn | Masurya | Ermland-Masuren | 5
++ Zielona Gora | Ostmark | | 68
 + Wroclaw | Aşağı Silezya | Niederschlesien | 66
 + Opole | Yukarı Silezya | Oberschlesien | 67
 + Munster | Vestfalya | Westfalen | 57
-+ Dusseldorf | Ruhr
 + Koln | Renanya | Rheinland | 51
 + Koblenz | Moselland | | 42
-+ Saarbrucken | Saar-Pfalz
 + Frankfurt | Hessen | | 55
 + Stuttgart | Württemberg | | 50
-+ Freiburg | Baden
++ Freiburg | Baden | | 978
 + Nurnberg | Franken | | 54
 + Regensburg | Aşağı Bavyera | Niederbayern | 53
 + Munich | Yukarı Bavyera | Oberbayern | 52
 
-= AUS | AUS | 3 | Austria | 6.8 | 7 3 0
+= AUS | AUS | Austria | 6.8 | 7 3 0
 + Vienna | Aşağı Avusturya | Lower Austria | 4
 + Linz | Yukarı Avusturya | Upper Austria | 152
 + Innsbruck | Tirol | Tyrol | 153
++ Bregenz | Vorarlberg | | 848
++ Eisenstadt | Burgenland | | 975 | HUN
++ Graz | Steiermark-Karintiya | Steiermark-Kärnten | 976
 
-= CZE | CZE | 8 | Czech Republic; Slovakia; Ukraine: Transcarpathia | 15.1 | 13 9 0
+= CZE | CZE | Czech Republic; Slovakia; Ukraine: Transcarpathia | 15.1 | 13 9 0
 + Prague | Bohemya | Bohemia | 9
-+ Karlovy Vary | Südet Bölgesi | Sudetenland | 69
-+ Opava | Doğu Südet | Eastern Sudetenland | 74
++ Karlovy Vary | Kuzey Südet | North Sudetenland | 69
++ Cesky Krumlov | Güney Südet | South Sudetenland | 972
++ Opava | Silezya Südeti | Sudeten Silesia | 74
 + Ostrava | Zaolzie | | 72
 + Brno | Moravya | Moravia | 75
 + Bratislava | Batı Slovakya | Western Slovakia | 70 | SLO
 + Kosice | Doğu Slovakya | Eastern Slovakia | 71 | SLO
++ Komarno | Güney Slovakya | Southern Slovakia | 664 | SLO HUN
 + Uzhgorod | Karpat Rutenyası | Carpathian Ruthenia | 73 | HUN
 
-= POL | POL | 16 | Poland: Greater Poland, Kuyavian-Pomeranian, Lesser Poland, Lublin, Masovian, Podlachian, Pomeranian, Silesian, Subcarpathian, Łódź, Świętokrzyskie; Belarus: Brest, Grodno; Ukraine: Ivano-Frankivs'k, L'viv, Rivne, Ternopil', Volyn; Lithuania: Vilniaus | 34 | 14 8 2
+= POL | POL | Poland: Greater Poland, Kuyavian-Pomeranian, Lesser Poland, Lublin, Masovian, Podlachian, Pomeranian, Silesian, Subcarpathian, Łódź, Świętokrzyskie; Belarus: Brest, Grodno; Belarus [26 27.5 54.1 55.8]; Ukraine: Ivano-Frankivs'k, L'viv, Rivne, Ternopil', Volyn; Lithuania: Vilniaus | 34 | 14 8 2
 + Warsaw | Varşova | Warszawa | 10
-+ Gdansk | Danzig |  | 85 | GER
-+ Bydgoszcz | Pomorze
++ Plock | Plock | Płock | 98
++ Gdansk | Danzig | | 85 | GER
++ Bydgoszcz | Pomorze | | 807
 + Poznan | Poznan | | 86
 + Lodz | Lodz | | 87
-+ Katowice | Doğu Yukarı Silezya | Katowice
++ Katowice | Doğu Yukarı Silezya | Katowice | 762 | GER
 + Krakow | Krakow | | 88
-+ Kielce | Kielce
-+ Lublin | Lublin
-+ Rzeszow | Rzeszow
-+ Lvov | Lwow |  | 91 | UKR
-+ Ivano-Frankivsk | Stanislawow |  |  | UKR
-+ Rivne | Volhinya | Wolyn |  | UKR
-+ Brest | Polesye | Polesie |  | BLR
-+ Bialystok | Bialystok |  |  | BLR
-+ Vilnius | Vilno | Wilno |  | LIT
++ Kielce | Kielce | | 90
++ Lublin | Lublin | | 92
++ Lvov | Lwow | | 91 | UKR
++ Ivano-Frankivsk | Stanislawow | | 89 | UKR
++ Rivne | Volhinya | Wolyn | 93 | UKR
++ Brest | Polesye | Polesie | 94 | BLR
++ Navahrudak | Nowogrodek | | 95 | BLR
++ Vileyka | Wilejka | | 96 | BLR
++ Bialystok | Bialystok | | 97 | BLR
++ Vilnius | Vilno | Wilno | 784 | LIT
 
-= HUN | HUN | 3 | Hungary | 9 | 7 3 0
+= HUN | HUN | Hungary | 9 | 7 3 0
 + Budapest | Kuzey Macaristan | Northern Hungary | 43
-+ Debrecen | Doğu Macaristan | Eastern Hungary | 154
-+ Pecs | Transdanubya | Transdanubia | 155
++ Debrecen | Tisa Ötesi | Transtisza | 154
++ Gyor | Kuzey Transdanubya | North Transdanubia | 155
++ Kecskemet | Bács-Kiskun | | 973
++ Pecs | Güney Transdanubya | South Transdanubia | 974
 
-= ROM | ROM | 9 | Romania; Moldova; Ukraine: Chernivtsi; Ukraine [28 30.3 45 46.6]; Bulgaria: Dobrich, Silistra | 19.2 | 8 4 1
+= ROM | ROM | Romania; Moldova; Ukraine: Chernivtsi; Ukraine [28 30.3 45 46.6]; Bulgaria: Dobrich, Silistra | 19.2 | 8 4 1
 + Bucharest | Muntenya | Muntenia | 46
-+ Craiova | Oltenya | Oltenia
-+ Constanta | Dobruca | Dobrudja | 77 | BUL
++ Craiova | Oltenya | Oltenia | 81
++ Constanta | Kuzey Dobruca | Northern Dobruja | 971
++ Dobrich | Güney Dobruca | Dobrudja | 77 | BUL
 + Chisinau | Besarabya | Bessarabia | 78 | SOV
++ Izmayil | Güney Besarabya | Southern Bessarabia | 766 | SOV
 + Chernivtsi | Bukovina | Bucovina | 80
-+ Iasi | Moldova | Moldavia
-+ Cluj-Napoca | Kuzey Transilvanya | Northern Transylvania |  | HUN
-+ Brasov | Güney Transilvanya | Southern Transylvania
-+ Timisoara | Banat
++ Iasi | Moldova | Moldavia | 79
++ Cluj-Napoca | Kuzey Transilvanya | Northern Transylvania | 76 | HUN
++ Oradea | Crisana | | 83 | HUN
++ Brasov | Güney Transilvanya | Southern Transylvania | 84
++ Timisoara | Banat | | 82
 
-= BUL | BUL | 4 | Bulgaria | 6.2 | 4 2 1
+= BUL | BUL | Bulgaria | 6.2 | 4 2 1
 + Sofia | Sofya | Sofia | 48
-+ Plovdiv | Filibe | Plovdiv
-+ Varna | Varna
-+ Pleven | Plevne | Pleven
++ Plovdiv | Filibe | Plovdiv | 212
++ Burgas | Burgaz | Burgas | 211
++ Ruse | Kuzey Bulgaristan | Moesia | 801
 
-= YUG | YUG | 9 | Slovenia; Croatia; Bosnia and Herzegovina; Republic of Serbia; Montenegro; Kosovo; Macedonia | 15.2 | 7 4 1
-+ Ljubljana | Slovenya | Slovenia | 102
+= YUG | YUG | Slovenia; Croatia; Bosnia and Herzegovina; Republic of Serbia; Montenegro; Kosovo; Macedonia | 15.2 | 7 4 1
++ Ljubljana | Ljubljana | | 853
++ Maribor | Kuzey Slovenya | North Slovenia | 102
 + Zagreb | Hırvatistan | Croatia | 109 | CRO
-+ Split | Dalmaçya | Dalmatia |  | CRO
++ Split | Dalmaçya | Dalmatia | 103 | CRO
 + Sarajevo | Bosna | Bosnia | 104
++ Mostar | Hersek | Herzegovina | 804
 + Podgorica | Karadağ | Montenegro | 105
-+ Novi Sad | Voyvodina | Vojvodina |  | SER
++ Novi Sad | Voyvodina | Vojvodina | 45 | SER
++ Zrenjanin | Batı Banat | West Banat | 764 | SER
 + Belgrade | Sırbistan | Serbia | 107 | SER
-+ Pristina | Kosova | Kosovo
++ Kragujevac | Morava | | 108 | SER
++ Nis | Güney Sırbistan | Southern Serbia | 803 | SER
++ Pristina | Kosova | Kosovo | 802
 + Skopje | Makedonya | Macedonia | 106
++ Debar | Debre | Debar | 970
 
-= GRE | GRE | 7 | Greece | 6.9 | 4 2 2
+= GRE | GRE | Greece | 6.9 | 4 2 2
 + Athens | Attika | Attica | 47
-+ Patra | Mora | Peloponnese
-+ Larisa | Teselya | Thessaly
-+ Ioannina | Epir | Epirus
-+ Thessaloniki | Selanik | Central Macedonia
-+ Komotini | Batı Trakya | Western Thrace
-+ Iraklio | Girit | Crete
++ Patra | Mora | Peloponnese | 186
++ Ioannina | Epir | Epirus | 185
++ Thessaloniki | Selanik | Central Macedonia | 731
++ Komotini | Batı Trakya | Western Thrace | 184
++ Mytilini | Ege Adaları | Aegean Islands | 187
++ Iraklio | Girit | Crete | 182
 
-= ALB | ALB | 1 | Albania | 1 | 1 1 0
-+ Tirana | Arnavutluk | Albania | 44
+= ALB | ALB | Albania | 1 | 1 1 0
++ Tirana | Arnavutluk | Central Albania | 44
++ Gjirokaster | Güney Arnavutluk | Northern Epirus | 805
++ Shkoder | İşkodra | Shkodër | 934
 
-= TUR | TUR | 22 | Turkey | 16.2 | 7 4 1
-+ Istanbul | İstanbul | Istanbul
-+ Edirne | Trakya | Thrace
-+ Bursa | Bursa
-+ Izmir | İzmir | Izmir
-+ Denizli | Muğla-Denizli | Denizli
-+ Eskisehir | Eskişehir | Eskisehir
-+ Ankara | Ankara
-+ Zonguldak | Zonguldak
-+ Kastamonu | Kastamonu
-+ Antalya | Antalya
-+ Konya | Konya
-+ Adana | Çukurova | Cilicia
-+ Kayseri | Kayseri
-+ Sivas | Sivas
-+ Samsun | Samsun
-+ Trabzon | Trabzon
-+ Erzurum | Erzurum
-+ Kars | Kars
-+ Van | Van
-+ Diyarbakir | Diyarbakır | Diyarbakir
-+ Urfa | Urfa
-+ Malatya | Malatya-Elazığ | Malatya
+= TUR | TUR | Turkey | 16.2 | 7 4 1
++ Istanbul | İstanbul | Istanbul | 797
++ Edirne | Edirne | | 341
++ Izmit | İzmit | Izmit | 347
++ Bursa | Bursa | | 340
++ Izmir | İzmir | Izmir | 339
++ Afyon | Afyon | | 343
++ Ankara | Ankara | | 49
++ Kastamonu | Kastamonu | | 356
++ Antalya | Antalya | | 342
++ Konya | Konya | | 346
++ Mersin | Mersin | | 345
++ Kayseri | Kayseri | | 348
++ Sivas | Sivas | | 349
++ Amasya | Amasya | | 798
++ Samsun | Samsun | | 355
++ Trabzon | Trabzon | | 354
++ Tunceli | Tunceli | | 353
++ Malatya | Malatya | | 344
++ Diyarbakir | Diyarbakır | Diyarbakir | 350
++ Van | Van | | 800
++ Hakkari | Hakkâri | Hakkari | 352
 
-= ITA | ITA | 15 | Italy; San Marino; Vatican; Croatia: Istarska; Slovenia: Piran, Kranjska Gora, Bovec, Kobarid, Tolmin, Kanal, Brda, Nova Goriška, Šempeter-Vrtojba, Miren-Kostanjevica, Komen, Sežana, Hrpelje-Kozina, Koper, Izola, Cerkno, Ajdovščina, Divaca, Idrija, Vipava | 42.9 | 22 14 12
+= ITA | ITA | Italy; San Marino; Vatican; Croatia: Istarska; Slovenia: Piran, Kranjska Gora, Bovec, Kobarid, Tolmin, Kanal, Brda, Nova Goriška, Šempeter-Vrtojba, Miren-Kostanjevica, Komen, Sežana, Hrpelje-Kozina, Koper, Izola, Cerkno, Ajdovščina, Divaca, Idrija, Vipava | 42.9 | 22 14 12
 + Rome | Lazio | Latium | 2
-+ Turin | Piyemonte | Piedmont
-+ Genoa | Ligurya | Liguria
-+ Milan | Lombardiya | Lombardy
++ Turin | Piyemonte | Piedmont | 158
++ Milan | Lombardiya | Lombardy | 159
 + Bolzano | Güney Tirol | South Tyrol | 39 | AUS
-+ Venice | Veneto
-+ Trieste | İstirya | Istria
-+ Bologna | Emilia-Romagna
-+ Florence | Toskana | Tuscany
-+ Ancona | Marche-Abruzzo
-+ Naples | Campania
-+ Bari | Puglia | Apulia
-+ Catanzaro | Calabria
-+ Palermo | Sicilya | Sicily | 114
-+ Cagliari | Sardinya | Sardinia | 115
++ Trento | Trentino | | 850
++ Venice | Veneto | | 160
++ Trieste | Litorale | | 736
++ Pula | İstirya | Istria | 852 | CRO
++ Bologna | Emilia-Romagna | | 161
++ Florence | Toskana | Tuscany | 162
++ Pescara | Abruzzo | | 157
++ Naples | Campania | | 117
++ Bari | Puglia | Apulia | 849
++ Catanzaro | Calabria | | 156
++ Palermo | Sicilya | Sicily | 115
++ Cagliari | Sardinya | Sardinia | 114
 
-= ITA | GRE | 1 | Greece [26.2 29.8 35.3 37.6] | .14 | 0 0 0
+= ITA | ITA CRO | Croatia [15.05 15.6 43.95 44.3] | .02 | 0 0 0
++ Zadar | Zara | Zadar | 163
+
+= ITA | GRE | Greece [26.2 29.8 35.3 37.6] | .14 | 0 0 0
 + Rodos | Onikiada | Dodecanese | 164
 
-= ITA | LBA | 5 | Libya | .85 | 1 0 0
-+ Tripoli | Trablus | Tripolitania
-+ Surt | Sirte | Sirte
-+ Benghazi | Bingazi | Benghazi
-+ Tobruk | Derne-Tobruk | Tobruk
-+ Sebha | Fizan | Fezzan
+= ITA | LBA | Libya | .85 | 1 0 0
++ Tripoli | Trablus | Tripoli | 448
++ Mizdah | Trablusgarp | Tripolitania | 661
++ Surt | Sirte | | 662
++ El Agheila | El Agheila | | 449
++ Benghazi | Bingazi | Benghazi | 450
++ Darnah | Derne | Derna | 451
++ Jalu | Sirenayka | Cyrenaica | 663
++ Sebha | Libya Çölü | Libyan Desert | 273
 
-= ITA | ETH | 1 | Eritrea | .6 | 0 0 0
-+ Asmara | Eritre | Eritrea
+= ITA | ETH | Eritrea | .6 | 0 0 0
++ Asmara | Eritre | Eritrea | 550
 
-= ITA | SOM | 2 | Somalia | 1.1 | 0 0 0
-+ Mogadishu | İtalyan Somalisi | Italian Somaliland
-+ Bosaso | Migiurtinia
+= ITA | SOM | Somalia | 1.1 | 0 0 0
++ Mogadishu | İtalyan Somalisi | Italian Somaliland | 559
++ Kismaayo | Cubaland | Jubaland | 844
 
-= FRA | FRA | 21 | France; Monaco; Andorra | 41.5 | 36 14 14
+= FRA | FRA | France; Monaco; Andorra | 41.5 | 36 14 14
 + Ajaccio | Korsika | Corsica | 1
 + Paris | Ile de France | | 16
 + Strasbourg | Alsas-Loren | Alsace-Lorraine | 28
-+ Lille | Nord
-+ Amiens | Pikardi | Picardy
-+ Rouen | Yukarı Normandiya | Upper Normandy
-+ Caen | Aşağı Normandiya | Lower Normandy
-+ Rennes | Bretanya | Brittany
-+ Nantes | Loire
-+ Tours | Centre
-+ Reims | Champagne
-+ Nancy | Lorraine
-+ Dijon | Burgonya | Burgundy
-+ Besancon | Franche-Comté
-+ Lyon | Rhone
-+ Clermont-Ferrand | Auvergne
-+ Poitiers | Poitou
-+ Bordeaux | Akitanya | Aquitaine
-+ Toulouse | Midi-Pyrénées
-+ Montpellier | Languedoc
-+ Marseille | Provence
++ Lille | Nord-Pas-de-Calais | | 29
++ Amiens | Pikardi | Picardy | 785
++ Rouen | Normandiya | Normandy | 15
++ Rennes | Bretanya | Brittany | 14
++ Nantes | Loire | | 30
++ Orleans | Centre | | 24
++ Reims | Champagne | | 18
++ Dijon | Burgonya | Burgundy | 27
++ Besancon | Franche-Comté | | 17
++ Lyon | Rhone | | 20
++ Annecy | Savoya | Savoy | 735
++ Grenoble | Alpler | Alps | 32
++ Clermont-Ferrand | Auvergne | | 26
++ Limoges | Limousin | | 25
++ Poitiers | Poitou | | 23
++ Bordeaux | Akitanya | Aquitaine | 19
++ Pau | Atlantik Pireneleri | Pyrénées-Atlantiques | 806
++ Toulouse | Midi-Pyrénées | | 31
++ Rodez | Orta Güney | Centre-Sud | 33
++ Montpellier | Languedoc | | 22
++ Marseille | Bouches-du-Rhône | | 21
++ Nice | Var | | 851
 
-= SWI | SWI | 2 | Switzerland; Liechtenstein | 4.2 | 7 3 0
-+ Zurich | Doğu İsviçre | Eastern Switzerland
-+ Bern | Batı İsviçre | Western Switzerland
+= SWI | SWI | Switzerland; Liechtenstein | 4.2 | 7 3 0
++ Bern | İsviçre Platosu | Swiss Plateau | 3
++ Basel | Jura Dağları | Jura Mountains | 845
++ Chur | Doğu Alpler | Eastern Swiss Alps | 151
++ Sion | Batı Alpler | Western Swiss Alps | 847
++ Bellinzona | Ticino | | 846
 
-= BEL | BEL | 2 | Belgium | 8.3 | 10 4 2
+= BEL | BEL | Belgium | 8.3 | 10 4 2
 + Brussels | Flandre | Flanders | 6
++ Antwerpen | Anvers | Antwerp | 977
 + Liege | Valonya | Wallonia | 34
++ Arlon | Ardenler | Ardennes | 980
 
-= LUX | LUX | 1 | Luxembourg | .3 | 2 0 0
+= LUX | LUX | Luxembourg | .3 | 2 0 0
 + Luxembourg | Lüksemburg | Luxembourg | 8
 
-= HOL | HOL | 4 | Netherlands | 8.5 | 10 3 6
+= HOL | HOL | Netherlands | 8.5 | 10 3 6
 + Amsterdam | Holland | | 7
-+ Eindhoven | Brabant
-+ Arnhem | Gelderland
++ Eindhoven | Brabant | | 35
 + Groningen | Friesland | | 36
 
-= DEN | DEN | 2 | Denmark | 3.7 | 6 2 2
+= DEN | DEN | Denmark | 3.7 | 6 2 2
 + Copenhagen | Sjaelland | | 37
++ Odense | Fyn | | 911
++ Ronne | Bornholm | | 910
 + Arhus | Jutland | Jylland | 99
++ Esbjerg | Güney Jutland | Southern Jutland | 912
 
-= DEN | ICE | 1 | Iceland | .12 | 0 0 0
-+ Reykjavik | İzlanda | Iceland
+= DEN | ICE | Iceland | .12 | 0 0 0
++ Reykjavik | İzlanda | Iceland | 100
 
-= DEN | DEN | 3 | Greenland; Faroe Islands | .045 | 0 0 0
-+ Nuuk | Batı Grönland | Western Greenland
-+ Tasiilaq | Doğu Grönland | Eastern Greenland
-+ Torshavn | Faroe Adaları | Faroe Islands
+= DEN | DEN | Greenland; Faroe Islands | .045 | 0 0 0
++ Nuuk | Grönland | Greenland | 101
++ Torshavn | Faroe Adaları | Faroe Islands | 337
 
-= NOR | NOR | 8 | Norway | 2.9 | 5 1 3
+= NOR | NOR | Norway | 2.9 | 5 1 3
 + Oslo | Oslofjord | | 110
-+ Lillehammer | Østlandet
-+ Kristiansand | Sørlandet
-+ Bergen | Vestlandet
-+ Trondheim | Trøndelag
-+ Bodo | Nordland
-+ Tromso | Troms-Finnmark
-+ Longyearbyen | Svalbard
++ Lillehammer | Opplandene | | 920
++ Skien | Telemark | | 921
++ Kristiansand | Agder | | 922
++ Bergen | Vestlandet | | 142
++ Trondheim | Trøndelag | | 143
++ Mo i Rana | Helgeland | | 923
++ Bodo | Nordland | | 144
++ Tromso | Troms | | 924
++ Hammerfest | Finnmark | | 925
++ Olonkinbyen | Jan Mayen | | 914
 
-= SWE | SWE | 8 | Sweden | 6.25 | 9 4 3
-+ Stockholm | Stockholm | Svealand
-+ Goteborg | Götaland | West Götaland
-+ Malmo | Skåne
-+ Jonkoping | Småland
-+ Orebro | Bergslagen
-+ Sundsvall | Güney Norrland | Southern Norrland
-+ Umea | Västerbotten
-+ Lulea | Norrbotten
+= SWE | SWE | Sweden | 6.25 | 9 4 3
++ Stockholm | Södermanland | | 141
++ Goteborg | Västergötland | | 140
++ Uddevalla | Bohuslän | | 915
++ Malmo | Skåne | | 138
++ Jonkoping | Småland | | 139
++ Linkoping | Östergötland | | 913
++ Visby | Gotland | | 124
++ Karlstad | Värmland | | 919
++ Falun | Dalarna | | 916
++ Gavle | Gävleborg | | 38
++ Ostersund | Jämtland | | 917
++ Umea | Västerbotten | | 918
++ Lulea | Norrbotten | | 666
 
-= FIN | FIN | 8 | Finland; Aland; Russia [27.6 30.45 60.15 61.8]; Russia [29.5 32.2 61.5 62.8]; Russia [28.4 31.6 68.95 70.2] | 3.6 | 4 3 1
-+ Helsinki | Uusimaa
-+ Turku | Varsinais-Suomi
-+ Tampere | Pirkanmaa
-+ Vaasa | Pohjanmaa | Ostrobothnia
-+ Kuopio | Savo-Karelya | Savonia
+= FIN | FIN | Finland; Aland; Russia [27.6 30.45 60.15 61.8]; Russia [29.5 32.2 61.5 62.8]; Russia [28.4 31.6 68.95 70.2]; Russia [28.6 29.9 66.3 67.8] | 3.6 | 4 3 1
++ Helsinki | Uusimaa | | 111
++ Turku | Turku | | 926
++ Mariehamn | Åland | | 145
++ Tampere | Häme | | 927
++ Kouvola | Kymi | | 928
++ Mikkeli | Mikkeli | | 930
++ Vaasa | Vaasa | | 149
++ Kuopio | Kuopio | | 150
 + Vyborg | Karelya | Karelia | 146
-+ Oulu | Oulu
-+ Rovaniemi | Laponya | Lapland
++ Oulu | Oulu | | 929
++ Rovaniemi | Laponya | Lapland | 148
++ Salla | Salla | | 147
++ Pechenga | Petsamo | | 722
 
-= EST | EST | 1 | Estonia | 1.13 | 1 1 1
-+ Tallinn | Estonya | Estonia
+= EST | EST | Estonia | 1.13 | 1 1 1
++ Tallinn | Harju | | 812
++ Narva | Virumaa | | 813
++ Tartu | Tartu | | 191
++ Parnu | Pärnu | | 13
++ Kuressaare | Saaremaa | | 811
 
-= LAT | LAT | 2 | Latvia | 1.95 | 2 1 1
-+ Riga | Letonya | Latvia
-+ Daugavpils | Latgale
+= LAT | LAT | Latvia | 1.95 | 2 1 1
++ Riga | Riga | Rīga | 808
++ Valmiera | Vidzeme | | 12
++ Liepaga | Kurzeme | | 190
++ Jelgava | Zemgale | | 809
++ Daugavpils | Latgale | | 810
 
-= LIT | LIT | 2 | Lithuania | 2.5 | 2 1 0
-+ Kaunas | Litvanya | Lithuania
-+ Klaipeda | Memel |  | 188 | GER
+= LIT | LIT | Lithuania | 2.5 | 2 1 0
++ Kaunas | Kaunas | | 11
++ Klaipeda | Memel | | 188 | GER
++ Siauliai | Žemaitija | | 189
++ Marijampole | Sūduva | | 814
++ Panevezys | Aukštaitija | | 815
 
-= ENG | ENG | 15 | United Kingdom; Isle of Man; Jersey; Guernsey | 45.5 | 48 16 28
+= ENG | ENG | United Kingdom; Isle of Man; Jersey; Guernsey | 45.5 | 48 16 28
 + London | Büyük Londra | Greater London | 126
-+ Dover | Kent-Sussex | Southeast England
-+ Norwich | Doğu Anglia | East Anglia
-+ Bristol | Batı İngiltere | West Country
-+ Plymouth | Cornwall
-+ Southampton | Wessex
-+ Birmingham | Batı Midlands | West Midlands
-+ Nottingham | Doğu Midlands | East Midlands
-+ Cardiff | Galler | Wales
-+ Manchester | Lancashire
-+ Leeds | Yorkshire
-+ Newcastle | Kuzey İngiltere | Northern England
-+ Glasgow | Aşağı İskoçya | Lowlands
-+ Aberdeen | Aberdeenshire
-+ Inverness | Yukarı İskoçya | Highlands
++ Brighton | Sussex | | 127
++ Norwich | Doğu Anglia | East Anglia | 125
++ Bristol | Gloucestershire | | 338
++ Plymouth | Güneybatı İngiltere | South-West England | 123
++ Birmingham | Batı Midlands | West Midlands | 128
++ Nottingham | Doğu Midlands | East Midlands | 129
++ Cardiff | Galler | Wales | 122
++ Manchester | Lancashire | | 132
++ Leeds | Yorkshire | | 130
++ Newcastle | Northumberland | | 131
++ Carlisle | Cumbria | | 931
++ Douglas | Man Adası | Isle of Man | 932
++ Glasgow | Lanark | | 133
++ Edinburgh | Lothian | | 121
++ Aberdeen | Aberdeenshire | | 136
++ Inverness | Yukarı İskoçya | Scottish Highlands | 120
++ Lerwick | Shetland Adaları | Shetland Islands | 933
 
-= ENG | ENG IRE | 1 | United Kingdom [-8.3 -5.4 54.0 55.4] | 1.28 | 2 0 2
-+ Belfast | Kuzey İrlanda | Northern Ireland
+= ENG | ENG IRE | United Kingdom [-8.3 -5.4 54.0 55.4] | 1.28 | 2 0 2
++ Belfast | Kuzey İrlanda | Northern Ireland | 119
 
-= ENG | ENG MLT | 1 | Malta | .26 | 0 0 1
+= ENG | ENG MLT | Malta | .26 | 0 0 1
 + Valletta | Malta | | 116
 
-= ENG | ENG SPR | 1 | Gibraltar | .02 | 0 0 0
+= ENG | ENG SPR | Gibraltar | .02 | 0 0 0
 + Gibraltar | Cebelitarık | Gibraltar | 118
 
-= ENG | CYP | 1 | Cyprus; Northern Cyprus; Akrotiri Sovereign Base Area; Dhekelia Sovereign Base Area | .37 | 0 0 0
-+ Nicosia | Kıbrıs | Cyprus
+= ENG | CYP | Cyprus; Northern Cyprus; Akrotiri Sovereign Base Area; Dhekelia Sovereign Base Area | .37 | 0 0 0
++ Nicosia | Kıbrıs | Cyprus | 183
 
-= IRE | IRE | 3 | Ireland | 2.97 | 3 1 1
+= IRE | IRE | Ireland | 2.97 | 3 1 1
 + Dublin | Leinster | | 113
-+ Cork | Munster
-+ Galway | Connacht
++ Cork | Munster | | 135
++ Galway | Connacht | | 134
 
-= SPR | SPR | 15 | Spain | 24.5 | 11 4 5
-+ Madrid | Madrid
-+ Barcelona | Katalonya | Catalonia
-+ Valencia | Valensiya | Valencia
-+ Sevilla | Batı Endülüs | Western Andalusia
-+ Granada | Doğu Endülüs | Eastern Andalusia
-+ Zaragoza | Aragon
-+ Bilbao | Bask Bölgesi | Basque Country
-+ Santander | Asturias-Cantabria
-+ La Coruna | Galiçya | Galicia
-+ Valladolid | Eski Kastilya | Old Castile
-+ Badajoz | Extremadura
-+ Albacete | La Mancha-Murcia
-+ Palma | Balear Adaları | Balearic Islands
-+ Las Palmas | Kanarya Adaları | Canary Islands
-+ Ceuta | Ceuta
+= SPR | SPR | Spain | 24.5 | 11 4 5
++ Madrid | Madrid | | 41
++ Guadalajara | Guadalajara | | 793
++ Barcelona | Katalonya | Catalonia | 165
++ Zaragoza | Batı Aragon | Western Aragon | 166
++ Huesca | Doğu Aragon | Eastern Aragon | 794
++ Valencia | Valensiya | Valencia | 167
++ Murcia | Murcia | | 168
++ Granada | Granada | | 173
++ Sevilla | Sevilla | | 169
++ Cordoba | Córdoba | | 789
++ Ciudad Real | Ciudad Real | | 175
++ Badajoz | Extremadura | | 170
++ Salamanca | Salamanca | | 788
++ Valladolid | Valladolid | | 791
++ Leon | León | | 174
++ Burgos | Burgos | | 176
++ La Coruna | Galiçya | Galicia | 171
++ Oviedo | Asturias | | 790
++ Bilbao | Bask Bölgesi | Basque Country | 792
++ Pamplona | Navarra | | 172
++ Palma | Balear Adaları | Balearic Islands | 177
++ Las Palmas | Kanarya Adaları | Canary Islands | 178
 
-= SPR | MOR SPR | 1 | Morocco: Tanger - Tétouan; Morocco [-6 -2.2 34.85 35.6] | .95 | 0 0 0
-+ Tetouan | İspanyol Fası | Spanish Morocco
+= SPR | MOR SPR | Morocco: Tanger - Tétouan; Morocco [-6 -2.2 34.85 35.6]; Spain: Ceuta, Melilla | .95 | 0 0 0
++ Tetouan | İspanyol Fası | Spanish Morocco | 290
 
-= SPR | SPR | 2 | Western Sahara; Morocco: Laâyoune - Boujdour - Sakia El Hamra, Oued el Dahab | .03 | 0 0 0
-+ Laayoune | Saguia el-Hamra
-+ Dakhla | Rio de Oro
+= SPR | SPR | Western Sahara; Morocco: Laâyoune - Boujdour - Sakia El Hamra, Oued el Dahab | .03 | 0 0 0
++ Dakhla | Rio de Oro | | 699
 
-= SPR | SPR | 1 | Equatorial Guinea | .16 | 0 0 0
-+ Bata | İspanyol Ginesi | Spanish Guinea
+= SPR | SPR | Morocco [-10.35 -9.85 29.15 29.6] | .02 | 0 0 0
++ Sidi Ifni | Sidi Ifni | | 783
 
-= POR | POR | 5 | Portugal | 7.2 | 5 2 2
+= SPR | SPR | Equatorial Guinea | .16 | 0 0 0
++ Bata | İspanyol Ginesi | Spanish Guinea | 297
+
+= POR | POR | Portugal | 7.2 | 5 2 2
 + Lisbon | Lizbon | Lisbon | 112
-+ Porto | Kuzey Portekiz | Northern Portugal
-+ Beja | Alentejo
-+ Ponta Delgada | Azor Adaları | Azores
-+ Funchal | Madeira
++ Santarem | Santarém | | 795
++ Porto | Kuzey Portekiz | Northern Portugal | 180
++ Guarda | Guarda | | 181
++ Beja | Alentejo | | 179
++ Ponta Delgada | Azor Adaları | Azores | 698
++ Funchal | Madeira | | 697
 
-= POR | ANG | 4 | Angola | 3.5 | 0 0 0
-= POR | MZB | 4 | Mozambique | 4.2 | 0 0 0
-= POR | POR | 1 | Guinea Bissau | .37 | 0 0 0
-= POR | POR | 1 | Cape Verde | .17 | 0 0 0
-+ Praia | Yeşil Burun Adaları | Cape Verde
-= POR | POR | 1 | Sao Tome and Principe | .06 | 0 0 0
-= POR | POR | 1 | East Timor | .47 | 0 0 0
-+ Dili | Doğu Timor | East Timor
-= POR | POR | 1 | Macau S.A.R | .2 | 0 0 0
-+ Macau | Makao | Macau
+= POR | ANG | Angola | 3.5 | 0 0 0
++ Luanda | Luanda | | 540
++ Cabinda | Cabinda | | 796
++ Lubango | Güneybatı Angola | South West Angola | 892
++ Luena | Zambezi | Zambesi | 891
+= POR | MZB | Mozambique | 4.2 | 0 0 0
++ Maputo | Lourenço Marques | | 544
++ Beira | Manica ve Sofala | Manica and Sofala | 896
++ Nampula | Zambezia-Mozambik | Zambezia-Mozambique | 897
+= POR | POR | Guinea Bissau | .37 | 0 0 0
++ Bissau | Portekiz Ginesi | Portuguese Guinea | 296
+= POR | POR | Cape Verde | .17 | 0 0 0
++ Praia | Yeşil Burun Adaları | Cape Verde | 702
+= POR | POR | Sao Tome and Principe | .06 | 0 0 0
++ Sao Tome | São Tomé | | 705
+= POR | POR | East Timor | .47 | 0 0 0
++ Dili | Doğu Timor | East Timor | 721
+= POR | POR | Macau S.A.R | .2 | 0 0 0
++ Macau | Makao | Macau | 729
 
-= SOV | SOV | 62 | Russia; Baykonur Cosmodrome | 104 | 46 30 10
+= SOV | SOV | Russia; Baykonur Cosmodrome | 104 | 46 30 10
 + Moscow | Moskova | Moscow | 219
 + St. Petersburg | Leningrad | | 195
++ Luga | Luga | | 208
++ Volkhov | Volhov | Volkhov | 244
++ Tikhvin | Tihvin | Tikhvin | 264
++ Velikiy Novgorod | Novgorod | | 263
++ Pskov | Pskov | | 209
++ Nevel | Nevel | | 210
++ Sevastopol | Kırım | Crimea | 137
++ Murmansk | Murmansk | | 213
++ Segezha | Doğu Karelya | East Karelia | 215
++ Petrozavodsk | Olonets | | 216
++ Arkhangelsk | Arhangelsk | Arkhangelsk | 214
++ Kargopol | Kargopol | | 879
++ Kotlas | Kotlas | | 880
++ Vologda | Vologda | | 351
++ Smolensk | Smolensk | | 242
++ Roslavl | Roslavl | | 243
++ Tver | Kalinin | | 247
++ Rzhev | Rjev | Rzhev | 246
++ Kaluga | Kaluga | | 205
++ Tula | Tula | | 223
++ Bryansk | Bryansk | | 224
++ Orel | Orel | | 222
++ Kursk | Kursk | | 220
++ Belgorod | Belgorod | | 240
++ Voronezh | Voronej | Voronezh | 260
++ Lipetsk | Lipetsk | | 258
++ Tambov | Tambov | | 257
++ Ryazan | Ryazan | | 254
++ Ivanovo | İvanovo | Ivanovo | 253
++ Yaroslavl | Yaroslavl | | 248
++ Nizhny Novgorod | Gorki | Gorky | 252
++ Cheboksary | Çuvaşistan | Chuvashia | 256
++ Yoshkar Ola | Mari El | | 833
++ Kazan | Kazan | | 249
++ Izhevsk | Udmurtya | Udmurtia | 399
++ Kirov | Kirov | | 400
++ Syktyvkar | Komi | | 397
++ Pechora | Peçora | Pechora | 262
++ Naryan Mar | Nenets | | 825
++ Perm | Molotov | | 398
++ Berezniki | Kuzey Urallar | Northern Urals | 581
++ Yekaterinburg | Sverdlovsk | | 653
++ Chelyabinsk | Çelyabinsk | Chelyabinsk | 572
++ Zlatoust | Zlatoust | | 573
++ Magnitogorsk | Magnitogorsk | | 582
++ Ufa | Başkurdistan | Bashkiria | 651
++ Samara | Kuybışev | Kuybyshev | 251
++ Ulyanovsk | Ulyanovsk | | 250
++ Penza | Penza | | 255
++ Saratov | Saratov | | 239
++ Engels | Engels-Marxstadt | | 829
++ Balakovo | Balakovo | | 401
++ Orenburg | Çkalov | Chkalov | 652
++ Mikhaylovka | Mihaylovka | Mikhaylovka | 265
 + Volgograd | Stalingrad | | 217
-+ Sevastopol | Kırım | Crimea
-+ Murmansk | Murmansk
-+ Petrozavodsk | Doğu Karelya | East Karelia
-+ Arkhangelsk | Arhangelsk | Arkhangelsk
-+ Vologda | Vologda
-+ Pskov | Pskov
-+ Smolensk | Smolensk
-+ Tver | Kalinin
-+ Kaluga | Kaluga
-+ Tula | Tula
-+ Bryansk | Bryansk
-+ Kursk | Kursk
-+ Voronezh | Voronej | Voronezh
-+ Tambov | Tambov
-+ Ryazan | Ryazan
-+ Yaroslavl | Yaroslavl
-+ Nizhny Novgorod | Gorki | Gorky
-+ Kazan | Kazan
-+ Kirov | Kirov
-+ Syktyvkar | Komi
-+ Vorkuta | Vorkuta
-+ Perm | Molotov
-+ Yekaterinburg | Sverdlovsk
-+ Chelyabinsk | Çelyabinsk | Chelyabinsk
-+ Magnitogorsk | Magnitogorsk
-+ Ufa | Başkurdistan | Bashkiria
-+ Samara | Kuybışev | Kuybyshev
-+ Saratov | Saratov
-+ Penza | Penza
-+ Orenburg | Çkalov | Chkalov
-+ Astrakhan | Astrahan | Astrakhan
-+ Rostov | Rostov
-+ Krasnodar | Kuban
-+ Stavropol | Stavropol
-+ Groznyy | Kuzey Kafkasya | North Caucasus
-+ Makhachkala | Dağıstan | Dagestan
-+ Tyumen | Tümen | Tyumen
-+ Surgut | Hantı-Mansi | Khanty-Mansi
-+ Salekhard | Yamal
-+ Omsk | Omsk
-+ Novosibirsk | Novosibirsk
-+ Tomsk | Tomsk
-+ Barnaul | Altay | Altai
-+ Kemerovo | Kuzbass
-+ Krasnoyarsk | Krasnoyarsk
-+ Norilsk | Taymır | Taymyr
-+ Yeniseysk | Yenisey
-+ Irkutsk | İrkutsk | Irkutsk
-+ Ulan Ude | Buryatya | Buryatia
-+ Chita | Çita | Chita
-+ Yakutsk | Yakutistan | Yakutia
-+ Tiksi | Lena
-+ Magadan | Magadan
-+ Anadyr | Çukotka | Chukotka
-+ Petropavlovsk Kamchatskiy | Kamçatka | Kamchatka
-+ Khabarovsk | Habarovsk | Khabarovsk
-+ Blagoveshchensk | Amur
-+ Vladivostok | Vladivostok
-+ Okha | Kuzey Sahalin | Northern Sakhalin
++ Akhtubinsk | Ahtubinsk | Akhtubinsk | 402
++ Astrakhan | Astrahan | Astrakhan | 236
++ Elista | Kalmukya | Kalmykia | 237
++ Rostov | Rostov | | 218
++ Volgodonsk | Volgodonsk | | 238
++ Millerovo | Millerovo | | 245
++ Krasnodar | Kuban | | 234
++ Sochi | Soçi | Sochi | 233
++ Stavropol | Stavropol | | 235
++ Nalchik | Kabardey-Balkar | Kabardino-Balkaria | 827
++ Vladikavkaz | Kuzey Osetya | North Ossetia | 828
++ Groznyy | Çeçen-İnguş | Chechnya-Ingushetia | 821
++ Makhachkala | Dağıstan | Dagestan | 232
++ Tyumen | Tümen | Tyumen | 403
++ Tobolsk | Tobolsk | | 580
++ Surgut | Surgut | | 577
++ Salekhard | Salehard | Salekhard | 579
++ Nadym | Yamal | | 824
++ Omsk | Omsk | | 571
++ Novosibirsk | Novosibirsk | | 570
++ Tomsk | Tomsk | | 578
++ Barnaul | Altay | Altai Krai | 40
++ Gorno-Altaysk | Oyrot | Oyrot Region | 654
++ Abakan | Hakasya | Khakassia | 569
++ Krasnoyarsk | Krasnoyarsk | | 568
++ Yeniseysk | Yenisey | Yeniseisk | 576
++ Dudinka | Dudinka | | 516
++ Khatanga | Hatanga | Khatangsky | 878
++ Bratsk | Bratsk | | 567
++ Irkutsk | İrkutsk | Irkutsk | 566
++ Kirensk | Kirensk | | 575
++ Bodaybo | Bodaybo | | 565
++ Ulan Ude | Buryatya | Buryatia | 564
++ Chita | Çita | Chita | 563
++ Udachny | Udaçni | Udachny | 876
++ Yakutsk | Yakutistan | Yakutsk | 574
++ Verkhoyansk | Verhoyansk | Verkhoyansk | 877
++ Zyryanka | Kolıma | Kolyma | 644
++ Okhotsk | Ohotsk | Okhotsk | 562
++ Magadan | Magadan | | 874
++ Anadyr | Çukotka | Chukotka | 822
++ Provideniya | Çukçi Yarımadası | Chukchi Peninsula | 875
++ Petropavlovsk Kamchatskiy | Kamçatka | Kamchatka | 637
++ Khabarovsk | Habarovsk | Khabarovsk | 409
++ Birobidzhan | Birobican | Birobidzhan | 657
++ Nikolayevsk na Amure | Nikolayevsk | | 560
++ Blagoveshchensk | Amur | | 561
++ Vladivostok | Vladivostok | | 408
++ Okha | Kuzey Sahalin | North Sakhalin | 655
 
-= SOV | SOV BLR | 4 | Belarus | 5.2 | 3 1 0
-+ Minsk | Minsk
-+ Vitsyebsk | Vitebsk
-+ Mahilyow | Mogilev
-+ Homyel | Gomel
+= SOV | SOV BLR | Belarus | 5.2 | 3 1 0
++ Minsk | Minsk | | 206
++ Vitsyebsk | Vitebsk | | 207
++ Babruysk | Bobruysk | | 204
++ Homyel | Gomel | | 241
++ Mazyr | Mozır | Mozyr | 194
 
-= SOV | SOV UKR | 12 | Ukraine; Moldova: Transnistria, Stîngă Nistrului, Camenca, Grigoriopol | 29 | 14 7 2
+= SOV | SOV UKR | Ukraine; Moldova: Transnistria, Stîngă Nistrului, Camenca, Grigoriopol | 29 | 14 7 2
 + Kiev | Kiev | | 202
-+ Zhytomyr | Jitomir | Zhytomyr
-+ Vinnytsya | Vinnitsa
-+ Odessa | Odesa | Odessa
-+ Mykolayiv | Mikolayiv | Mykolaiv
-+ Kirovohrad | Kirovograd
-+ Dnipropetrovsk | Dnipropetrovsk
-+ Zaporizhzhya | Zaporijya | Zaporozhye
-+ Donetsk | Stalino
-+ Kharkiv | Harkov | Kharkov
-+ Poltava | Poltava
-+ Chernihiv | Çernigov | Chernigov
++ Zhytomyr | Jitomir | Zhytomyr | 201
++ Khmelnytskyy | Proskuriv | | 199
++ Vinnytsya | Vinnitsa | | 198
++ Cherkasy | Çerkası | Cherkasy | 203
++ Tiraspol | Balta-Tiraspol | | 834
++ Odessa | Odesa | Odessa | 192
++ Mykolayiv | Mikolayiv | Mykolaiv | 197
++ Kherson | Herson | Kherson | 196
++ Dnipropetrovsk | Dnipropetrovsk | | 226
++ Zaporizhzhya | Zaporijya | Zaporozhye | 200
++ Donetsk | Stalino | | 227
++ Luhansk | Voroşilovgrad | Voroshilovgrad | 228
++ Kharkiv | Harkov | Kharkov | 221
++ Poltava | Poltava | | 259
++ Sumy | Sumı | Sumy | 225
++ Chernihiv | Çernigov | Chernigov | 193
 
-= SOV | SOV GEO | 2 | Georgia | 3.4 | 1 1 0
-+ Tbilisi | Doğu Gürcistan | Eastern Georgia
-+ Batumi | Batı Gürcistan | Western Georgia
-= SOV | SOV ARM | 1 | Armenia | 1.2 | 1 0 0
-+ Yerevan | Ermenistan | Armenia
-= SOV | SOV AZR | 1 | Azerbaijan | 3.1 | 2 1 0
+= SOV | SOV GEO | Georgia | 3.4 | 1 1 0
++ Tbilisi | Gürcistan | Georgia SSR | 231
++ Sokhumi | Abhazya | Abkhazia | 826
+= SOV | SOV ARM | Armenia | 1.2 | 1 0 0
++ Yerevan | Ermenistan | Armenia | 230
+= SOV | SOV AZR | Azerbaijan | 3.1 | 2 1 0
 + Baku | Azerbaycan | Azerbaijan | 229
-= SOV | SOV KAZ | 9 | Kazakhstan | 6 | 2 0 0
-= SOV | SOV UZB | 3 | Uzbekistan | 6 | 2 1 0
-= SOV | SOV TMS | 3 | Turkmenistan | 1.2 | 1 0 0
-= SOV | SOV KYR | 1 | Kyrgyzstan | 1.4 | 1 0 0
-+ Bishkek | Kırgızistan | Kyrgyzstan
-= SOV | SOV TAJ | 1 | Tajikistan | 1.4 | 1 0 0
-+ Dushanbe | Tacikistan | Tajikistan
+= SOV | SOV KAZ | Kazakhstan | 6 | 2 0 0
++ Almaty | Alma-Ata | | 586 | KYR
++ Kyzylorda | Kızılorda | Kyzyl Orda | 404
++ Atyrau | Guryev | | 406
++ Oral | Uralsk | Ural'sk | 407
++ Aqtau | Üstyurt | Ust Urt | 587
++ Kostanay | Kostanay | | 583
++ Astana | Akmolinsk | | 590
++ Qaraghandy | Karaganda | Karagandy | 881
++ Pavlodar | Pavlodar | | 882
++ Semey | Semipalatinsk | | 588
++ Ayagoz | Ayaguz | | 589
+= SOV | SOV KYR UZB | Kyrgyzstan: Batken, Osh, Jalal-Abad, Talas, Chuy, Bishkek, Naryn, Ysyk-Köl; Uzbekistan [66.8 73.2 39.9 42.3] | 5.4 | 2 1 0
++ Tashkent | Taşkent | Tashkent | 405
+= SOV | SOV UZB | Uzbekistan | 2 | 1 0 0
++ Navoi | Nevai | Navoi | 585
++ Bukhara | Buhara | Bukhara | 830
++ Urgentch | Hive | Khiva | 831
++ Nukus | Karakalpakistan | Karakalpakstan | 823
+= SOV | SOV TMS | Turkmenistan | 1.2 | 1 0 0
++ Ashgabat | Aşkabat | Ashkhabad | 584
++ Dasoguz | Taşavuz | Tashauz | 832
+= SOV | SOV TAJ | Tajikistan | 1.4 | 1 0 0
++ Dushanbe | Stalinabad | | 742
++ Khorugh | Pamir | | 732
 
-= TAN | TAN | 1 | Russia: Tuva | .08 | 0 0 0
-+ Kyzyl | Tannu Tuva
-= MON | MON | 5 | Mongolia | .74 | 1 0 0
+= TAN | TAN | Russia: Tuva | .08 | 0 0 0
++ Kyzyl | Tannu Tuva | | 329
+= MON | MON | Mongolia | .74 | 1 0 0
++ Ulaanbaatar | Ulan Batur | Ulaanbaatar | 330
++ Dalandzadgad | Gobi | | 817
++ Khovd | Hovd | Khovd | 818
++ Choybalsan | Dornod | | 819
++ Moron | Hövsgöl | Khövsgöl | 820
 
-= JAP | JAP | 13 | Japan | 69.2 | 30 20 19
-+ Tokyo | Kanto
-+ Nagoya | Tokai
-+ Osaka | Kansai
-+ Niigata | Hokuriku
-+ Sendai | Tohoku
-+ Aomori | Kuzey Tohoku | Northern Tohoku
-+ Sapporo | Hokkaido
-+ Hiroshima | Chugoku
-+ Matsuyama | Shikoku
-+ Fukuoka | Kuzey Kyushu | Northern Kyushu
-+ Kagoshima | Güney Kyushu | Southern Kyushu
-+ Naha | Okinawa
-+ Nagano | Koshinetsu
+= JAP | JAP | Japan | 69.2 | 30 20 19
++ Tokyo | Kanto | | 282
++ Nagoya | Tokai | | 532
++ Osaka | Kansai | | 531
++ Nagano | Koshinetsu | | 534
++ Kanazawa | Hokuriku | | 535
++ Sendai | Güney Tohoku | Southern Tohoku | 1019
++ Aomori | Kuzey Tohoku | Northern Tohoku | 533
++ Sapporo | Hokkaido | | 536
++ Hiroshima | San'yo | | 529
++ Matsue | San'in | | 1020
++ Matsuyama | Shikoku | | 530
++ Fukuoka | Kuzey Kyushu | Northern Kyushu | 528
++ Kagoshima | Güney Kyushu | Southern Kyushu | 1018
++ Naha | Okinawa | | 526
++ Iwo Jima | Iwo Jima | | 645
++ Minamitorishima | Marcus Adası | Marcus Island | 648
 
-= JAP | JAP | 1 | Russia [141 144.8 45.8 50.0] | .33 | 1 0 0
-+ Yuzhno Sakhalinsk | Karafuto
-= JAP | JAP | 1 | Russia [144.8 156.6 43.3 50.95] | .02 | 0 0 0
-+ Severo Kurilsk | Kuril Adaları | Kuril Islands
+= JAP | JAP | Russia [141 144.8 45.8 50.0] | .33 | 1 0 0
++ Yuzhno Sakhalinsk | Karafuto | | 537
+= JAP | JAP | Russia [144.8 156.6 43.3 50.95] | .02 | 0 0 0
++ Severo Kurilsk | Kuril Adaları | Kuril Islands | 555
 
-= JAP | KOR | 4 | South Korea; North Korea | 22.9 | 5 1 1
-+ Seoul | Orta Kore | Central Korea | 525
-+ Busan | Güney Kore | Southern Korea
-+ Pyongyang | Batı Kuzey Kore | Northern Korea | 527
-+ Hamhung | Doğu Kuzey Kore | Eastern Korea
+= JAP | KOR | South Korea; North Korea | 22.9 | 5 1 1
++ Seoul | Gyeonggi | | 525
++ Gangneung | Gangwon | | 1029
++ Gwangju | Chungcheong-Jeolla | | 1031
++ Busan | Gyeongsang | | 1030
++ Pyongyang | Pyongan-Hwanghae | | 527
++ Hamhung | Hamgyong | | 1028
 
-= JAP | JAP CHI | 1 | Taiwan | 5.4 | 2 0 1
+= JAP | JAP CHI | Taiwan | 5.4 | 2 0 1
 + Taipei | Tayvan | Taiwan | 524
 
-= JAP | JAP | 1 | Palau | .02 | 0 0 0
-+ Koror | Palau
-= JAP | JAP | 1 | Northern Mariana Islands | .04 | 0 0 0
-+ Capitol Hill | Saipan
-= JAP | JAP | 3 | Federated States of Micronesia | .04 | 0 0 0
-+ Colonia | Yap
-+ Weno | Truk
-+ Palikir | Ponape
-= JAP | JAP | 1 | Marshall Islands | .01 | 0 0 0
-+ Majuro | Marshall Adaları | Marshall Islands
+= JAP | JAP | Palau | .02 | 0 0 0
++ Koror | Palau | | 647
+= JAP | JAP | Northern Mariana Islands | .04 | 0 0 0
++ Capitol Hill | Saipan | | 646
+= JAP | JAP | Federated States of Micronesia | .04 | 0 0 0
++ Weno | Karolin Adaları | Caroline Islands | 684
+= JAP | JAP | Marshall Islands | .01 | 0 0 0
++ Majuro | Marshall Adaları | Marshall Islands | 633
 
-= MAN | MAN CHI | 8 | China: Heilongjiang, Jilin, Liaoning; China [115 126.5 41.2 53.6] | 35 | 8 5 1
-+ Changchun | Hsinking
-+ Shenyang | Mukden
-+ Dandong | Antung
-+ Harbin | Harbin
-+ Qiqihar | Qiqihar
-+ Hailar | Hulunbuir
-+ Jiamusi | Sanjiang
-+ Chifeng | Jehol
-= MEN | MEN CHI | 2 | China: Inner Mongol | 3.5 | 1 0 0
-+ Hohhot | Suiyuan
-+ Xilinhot | Çahar | Chahar
+= MAN | MAN CHI | China: Heilongjiang, Jilin, Liaoning; China [115 126.5 41.2 53.6] | 35 | 8 5 1
++ Changchun | Kirin | | 328
++ Shenyang | Liaoning | | 716
++ Siping | Liaobei | | 715
++ Harbin | Sungkiang | | 717
++ Qiqihar | Heilungkiang | | 714
++ Hailar | Hulunbuir | | 761
++ Chifeng | Jehol | | 610
+= MEN | MEN CHI | China: Inner Mongol; China [113.9 115.9 41.1 43] | 1.6 | 1 0 0
++ Xilinhot | Şilingol | Xilingol | 612
++ Zhangbei | Çahar | Chahar | 611
++ Bailingmiao | Pailingmiao | | 1043
 
-= JAP | JAP CHI | 1 | China [120.8 122.4 38.6 39.35] | 1.6 | 2 1 1
-+ Dalian | Kwantung
+= JAP | JAP CHI | China [120.8 122.4 38.6 39.35] | 1.6 | 2 1 1
++ Dalian | Kwantung | | 745
+= JAP | CHI | China [117.2 119.9 39.3 40.5] | 3 | 1 0 0
++ Tangshan | Doğu Hebei | East Hebei | 609
 
-= CHI | CHI | 27 | China: Anhui, Beijing, Chongqing, Fujian, Guangdong, Guizhou, Hainan, Hebei, Henan, Hubei, Hunan, Jiangsu, Jiangxi, Shaanxi, Shandong, Shanghai, Sichuan, Tianjin, Zhejiang, Paracel Islands | 370 | 15 6 2
-+ Nanjing | Nanking
+= CHI | CHI | China: Anhui, Beijing, Chongqing, Fujian, Guangdong, Guizhou, Hainan, Hebei, Henan, Hubei, Hunan, Jiangsu, Jiangxi, Shaanxi, Shandong, Shanghai, Sichuan, Tianjin, Zhejiang, Paracel Islands | 370 | 15 6 2
++ Nanjing | Nanking | | 1035
 + Shanghai | Şanghay | Shanghai | 613
++ Suzhou | Suzhou | | 1034
++ Xuzhou | Kiangsu | Jiangsu | 598
 + Beijing | Peiping | Peiping | 608
-+ Tianjin | Tientsin
-+ Shijiazhuang | Hopei
-+ Jinan | Batı Şantung | Western Shandong
-+ Qingdao | Tsingtao
-+ Xuzhou | Süçov | Xuzhou
-+ Hefei | Anhui
-+ Hangzhou | Zhejiang
-+ Wenzhou | Güney Zhejiang | Southern Zhejiang
-+ Zhengzhou | Honan | Henan
-+ Nanyang | Batı Honan | Western Henan
-+ Wuhan | Wuhan
-+ Yichang | Batı Hupei | Western Hubei
-+ Changsha | Kuzey Hunan | Northern Hunan
-+ Hengyang | Güney Hunan | Southern Hunan
-+ Nanchang | Kuzey Kiangsi | Northern Jiangxi
-+ Ganzhou | Güney Kiangsi | Southern Jiangxi
-+ Fuzhou | Fukien | Fujian
-+ Guangzhou | Kanton | Guangzhou
-+ Shantou | Doğu Kanton | Eastern Guangdong
-+ Haikou | Hainan
-+ Guiyang | Kweichow | Guizhou
-+ Chongqing | Chungking
-+ Chengdu | Szechwan | Sichuan
-+ Xian | Shensi | Shaanxi
++ Shijiazhuang | Hopei | Hebei | 614
++ Zhangjiakou | Hopei-Çahar | Hebei-Chahar | 1039
++ Jinan | Batı Şantung | Western Shandong | 1038
++ Yantai | Şantung | Shandong | 597
++ Qingdao | Tsingtao | | 743
++ Hefei | Anhui | | 606
++ Huangshan | Huangshan | | 749
++ Hangzhou | Zhejiang | | 596
++ Zhengzhou | Honan | Henan | 607
++ Wuhan | Wuhan | | 1036
++ Yichang | Hupei | Hubei | 620
++ Changsha | Hunan | | 602
++ Changde | Changde | | 750
++ Nanchang | Kiangsi | Jiangxi | 600
++ Fuzhou | Fukien | Fujian | 595
++ Guangzhou | Kanton | Guangzhou | 592
++ Shaoguan | Guangdong | | 593
++ Zhanjiang | Nanlu | | 1033
++ Haikou | Hainan | | 591
++ Guiyang | Kweichow | Guizhou | 603
++ Zunyi | Zunyi | | 748
++ Chongqing | Chungking | | 1037
++ Chengdu | Chengdu | | 1041
++ Nanchong | Szechwan | Sichuan | 605
++ Xichang | Liangshan | | 751
++ Xian | Shensi | Xian | 744
 
-= CHI | CHI SIK | 1 | China [98.7 103.4 26.8 33] | 1.5 | 0 0 0
-+ Kangding | Sikang
-= PRC | CHI PRC | 1 | China [107.2 110.6 36.0 38.6] | 1.5 | 1 1 0
-+ Yanan | Yan'an
-= SHX | CHI SHX | 2 | China: Shanxi | 11.6 | 3 2 0
-+ Taiyuan | Şansi | Shanxi
-+ Datong | Kuzey Şansi | Northern Shanxi
-= XSM | CHI XSM | 5 | China: Gansu, Ningxia, Qinghai | 8.5 | 2 1 0
-+ Lanzhou | Kansu | Gansu
-+ Xining | Çinghay | Qinghai
-+ Yinchuan | Ningsia | Ningxia
-+ Jiuquan | Hexi
-+ Golmud | Tsaidam
-= GXC | CHI GXC | 2 | China: Guangxi | 13.4 | 2 1 0
-+ Nanning | Güney Guangxi | Southern Guangxi
-+ Guilin | Kuzey Guangxi | Northern Guangxi
-= YUN | CHI YUN | 2 | China: Yunnan | 12 | 2 1 0
-+ Kunming | Yunnan
-+ Dali | Batı Yunnan | Western Yunnan
-= SIK | CHI SIK | 5 | China: Xinjiang; Siachen Glacier | 3.7 | 1 0 0
-+ Urumqi | Dihua | Urumqi
-+ Kashgar | Kaşgar | Kashgar
-+ Hotan | Hotan
-+ Hami | Kumul
-+ Yining | İli | Ili
-= TIB | CHI TIB | 4 | China: Xizang | 1.2 | 1 0 0
-+ Lhasa | Lhasa
-+ Xigaze | Şigatse | Shigatse
-+ Qamdo | Çamdo | Chamdo
-+ Gar | Ngari
+= CHI | CHI SIK | China [98.7 102.6 28.3 33] | 1.5 | 0 0 0
++ Kangding | Sikang | Ganzi | 752
+= CHI | CHI | China [100.9 104.6 33.1 35.1] | 1.2 | 0 0 0
++ Hezuo | Gannan | | 753
+= PRC | CHI PRC | China [107.2 110.6 35.6 39.3] | 1.8 | 1 1 0
++ Yanan | Yan'an | | 1032
++ Zhidan | Shaanbei | | 622
++ Yulin | Yulin | | 1046
+= SHX | CHI SHX | China: Shanxi; China [106.8 112.4 39.3 41.3] | 13.4 | 3 2 0
++ Taiyuan | Şansi | Shanxi | 615
++ Hohhot | Suiyuan | | 621 | MEN
++ Dongsheng | Ordos | | 746 | MEN
+= XSM | CHI XSM | China: Gansu, Ningxia, Qinghai; China [97.2 106.7 37.6 42.8] | 8.5 | 2 1 0
++ Lanzhou | Kansu | Gansu | 283
++ Xining | Çinghay | Qinghai | 604
++ Maqen | Golog | | 754
++ Golmud | Tsaidam | Haixi | 755
++ Yinchuan | Ningsia | Ningxia | 616
++ Guyuan | Guyuan | | 1045
++ Bayan Hot | Alaşan | Alxa | 1040
++ Wuwei | Wuwei | | 1044
++ Jiuquan | Hexi | Jiuquan | 756
+= GXC | CHI GXC | China: Guangxi | 13.4 | 2 1 0
++ Nanning | Nanning | | 594
++ Guilin | Guangxi | | 599
+= YUN | CHI YUN | China: Yunnan | 12 | 2 1 0
++ Kunming | Yunnan | | 325
++ Dali | Dali | | 747
+= SIK | CHI SIK | China: Xinjiang; Siachen Glacier | 3.7 | 1 0 0
++ Urumqi | Urumçi | Urumqi | 617
++ Yining | Cungarya | Dzungaria | 618
++ Hami | Dabançeng | Dabancheng | 760
++ Kashgar | Yarkent | Yarkand | 619
++ Hotan | Hotan | | 1042
++ Qiemo | Taklamakan | | 287
++ Minfeng | Kunlun Dağları | Kunlun Shan | 759
+= TIB | CHI TIB | China: Xizang | 1.2 | 1 0 0
++ Lhasa | Lhasa | | 322
++ Xigaze | Şigatse | Shigatse | 757
++ Qamdo | Çamdo | Chamdo | 601
++ Gar | Ngari | | 758
 
-= ENG | CHI | 1 | Hong Kong S.A.R. | 1 | 1 0 1
+= ENG | CHI | Hong Kong S.A.R. | 1 | 1 0 1
 + Hong Kong | Hong Kong | | 326
-= ENG | MAL | 3 | Malaysia: Johor, Kedah, Kelantan, Kuala Lumpur, Melaka, Negeri Sembilan, Pahang, Perak, Perlis, Pulau Pinang, Putrajaya, Selangor, Terengganu; Singapore | 4.9 | 2 0 1
-+ Singapore | Singapur | Singapore
-+ Kuala Lumpur | Malaya
-+ George Town | Kuzey Malaya | Northern Malaya
-= ENG | MAL | 2 | Malaysia: Sabah, Sarawak, Labuan; Brunei | .75 | 0 0 0
-+ Kuching | Sarawak
-+ Kota Kinabalu | Kuzey Borneo | North Borneo
-= SIA | SIA | 6 | Thailand | 14.5 | 4 2 1
-+ Bangkok | Bangkok
-+ Chiang Mai | Chiang Mai
-+ Khon Kaen | Isan
-+ Nakhon Ratchasima | Korat
-+ Surat Thani | Güney Siyam | Southern Siam
-+ Kanchanaburi | Kanchanaburi
-= FRA | VIN | 4 | Vietnam | 19 | 3 0 1
-+ Hanoi | Tonkin
-+ Hue | Annam
-+ Nha Trang | Güney Annam | Southern Annam
-+ Ho Chi Minh City | Koçinçin | Cochinchina
-= FRA | LAO | 1 | Laos | 1 | 0 0 0
-+ Vientiane | Laos
-= FRA | CAM | 1 | Cambodia | 3 | 0 0 0
-+ Phnom Penh | Kamboçya | Cambodia
-= PHI | PHI | 4 | Philippines | 14.5 | 4 1 1
-+ Manila | Luzon
-+ Cebu | Visayas
-+ Davao | Mindanao
-+ Puerto Princesa | Palawan
-= INS | INS | 17 | Indonesia | 67 | 7 2 2
-+ Jakarta | Batavia
-+ Semarang | Orta Cava | Central Java
-+ Surabaya | Doğu Cava | East Java
-+ Medan | Kuzey Sumatra | Northern Sumatra
-+ Padang | Batı Sumatra | Western Sumatra
-+ Pekanbaru | Riau
-+ Palembang | Palembang
-+ Pontianak | Batı Borneo | Western Borneo
-+ Banjarmasin | Güney Borneo | Southern Borneo
-+ Balikpapan | Balikpapan
-+ Makassar | Güney Celebes | Southern Celebes
-+ Manado | Kuzey Celebes | Northern Celebes
-+ Denpasar | Bali-Lombok
-+ Kupang | Küçük Sunda | Lesser Sunda Islands
-+ Ambon | Moluklar | Moluccas
-+ Manokwari | Batı Yeni Gine | Western New Guinea
-+ Jayapura | Hollandia
+= FRA | CHI | China [110.2 110.7 20.75 21.15] | .2 | 0 0 0
++ Fort Bayard | Guangzhouwan | | 728
+= ENG | MAL | Malaysia: Johor, Kedah, Kelantan, Kuala Lumpur, Melaka, Negeri Sembilan, Pahang, Perak, Perlis, Pulau Pinang, Putrajaya, Selangor, Terengganu; Singapore | 4.9 | 2 0 1
++ Singapore | Singapur | Singapore | 1021
++ Johor Bahru | Johor | | 1060
++ Kuala Lumpur | Malaya | Kuala Lumpur | 336
++ Kuantan | Pahang | | 1063
++ Ipoh | Perak | | 1064
++ George Town | Penang | | 1065
++ Alor Setar | Perlis-Kedah | | 1061
++ Kota Baharu | Kelantan-Terengganu | | 1062
+= ENG | MAL | Malaysia: Sabah, Sarawak, Labuan; Brunei | .75 | 0 0 0
++ Kuching | Sarawak | | 333
++ Bandar Seri Begawan | Brunei | | 1023
++ Limbang | Limbang | | 1059
++ Kota Kinabalu | Sabah | | 1024
+= SIA | SIA | Thailand | 14.5 | 4 2 1
++ Bangkok | Bangkok | | 1076
++ Nakhon Sawan | Orta Siyam | Central Siam | 1077
++ Kanchanaburi | Batı Siyam | Western Siam | 289
++ Chanthaburi | Doğu Siyam | Eastern Siam | 1078
++ Chiang Mai | Lanna | | 869
++ Khon Kaen | Isan | | 868
++ Surat Thani | Güney Siyam | Southern Siam | 724
+= FRA | VIN | Vietnam | 19 | 3 0 1
++ Hanoi | Tonkin | | 671
++ Da Nang | Annam | Da Nang | 1017
++ Nha Trang | Güney Annam | Southern Annam | 286
++ Ho Chi Minh City | Koçinçin | Cochinchina | 1066
+= FRA | LAO | Laos | 1 | 0 0 0
++ Vientiane | Laos | | 670
++ Louangphrabang | Lan Chang | | 1069
++ Pakxe | Bassac | | 1068
+= FRA | CAM | Cambodia | 3 | 0 0 0
++ Phnom Penh | Kamboçya | Cambodia | 741
++ Battambang | Battambang | | 1067
+= PHI | PHI | Philippines | 14.5 | 4 1 1
++ Manila | Manila | | 327
++ Tuguegarao | Luzon | | 623
++ Olongapo | Bataan | | 1027
++ Masbate | Orta Adalar | Central Islands | 624
++ Tacloban | Doğu Visayas | Eastern Visayas | 625
++ Iloilo | Batı Visayas | Western Visayas | 628
++ Puerto Princesa | Palawan | | 626
++ Zamboanga | Zamboanga | | 1025
++ Cagayan de Oro | Kuzey Mindanao | Northern Mindanao | 1026
++ Davao | Davao | | 627
+= INS | INS | Indonesia | 67 | 7 2 2
++ Jakarta | Batavia | | 1058
++ Bandung | Batı Cava | West Java | 335
++ Surabaya | Doğu Cava | East Java | 1051
++ Banda Aceh | Açe | Atjeh | 1050
++ Medan | Medan-Riau | Medan and Riouw | 1049
++ Padang | Padang | | 1048
++ Palembang | Güney Sumatra | South Sumatra | 672
++ Pangkalpinang | Bangka-Belitung | | 1047
++ Pontianak | Batı Borneo | Western Borneo | 334
++ Palangkaraya | İç Borneo | Interior Borneo | 1022
++ Balikpapan | Doğu Borneo | East Borneo | 1055
++ Makassar | Celebes | Sulawesi | 673
++ Manado | Manado | | 1056
++ Denpasar | Bali | | 1052
++ Mataram | Batı Nusa Tenggara | West Nusa Tenggara | 667
++ Ende | Doğu Nusa Tenggara | East Nusa Tenggara | 1053
++ Kupang | Hollanda Timoru | Dutch Timor | 1054
++ Ambon | Moluklar | Moluccas | 668
++ Dobo | Aru Adaları | Aru Islands | 738
++ Manokwari | Hollanda Yeni Ginesi | Dutch New Guinea | 669
++ Merauke | Hollanda Papuası | Dutch Papua | 1057
 
-= RAJ | RAJ | 20 | India; Pakistan; Bangladesh | 335 | 12 4 1
-+ Delhi | Delhi
-+ Lahore | Pencap | Punjab
-+ Srinagar | Keşmir | Kashmir
-+ Peshawar | Kuzeybatı Sınırı | Northwest Frontier
-+ Quetta | Belucistan | Baluchistan
-+ Karachi | Sind | Sindh
-+ Jaipur | Racputana | Rajputana
-+ Ahmedabad | Gucerat | Gujarat
-+ Mumbai | Bombay
-+ Nagpur | Orta Eyaletler | Central Provinces
-+ Indore | Orta Hindistan | Central India
-+ Lucknow | Birleşik Eyaletler | United Provinces
-+ Patna | Bihar
-+ Bhubaneshwar | Orissa
-+ Kolkata | Batı Bengal | West Bengal
-+ Dhaka | Doğu Bengal | East Bengal
-+ Guwahati | Assam
-+ Hyderabad | Haydarabad | Hyderabad
-+ Bangalore | Mysore
-+ Chennai | Madras
-= POR | RAJ | 1 | India: Goa | .58 | 0 0 0
-+ Panaji | Goa
-= RAJ | BUR | 5 | Myanmar | 16 | 2 0 0
-+ Rangoon | Rangun | Rangoon
-+ Mandalay | Mandalay
-+ Sittwe | Arakan
-+ Myitkyina | Kaçin | Kachin
-+ Dawei | Tenasserim
-= ENG | RAJ | 1 | Sri Lanka | 5.6 | 1 0 0
-+ Colombo | Seylan | Ceylon
-= ENG | RAJ | 1 | Maldives | .08 | 0 0 0
-+ Male | Maldivler | Maldives
-= NEP | NEP | 1 | Nepal | 5.6 | 1 1 0
-+ Kathmandu | Nepal
-= BHU | BHU | 1 | Bhutan | .3 | 1 0 0
-+ Thimphu | Butan | Bhutan
-= AFG | AFG | 5 | Afghanistan | 8 | 2 1 0
-= PER | PER | 11 | Iran | 14.6 | 4 1 0
-+ Tehran | Tahran | Tehran
-+ Tabriz | Tebriz | Tabriz
-+ Rasht | Hazar Kıyısı | Caspian Coast
-+ Kermanshah | Kirmanşah | Kermanshah
-+ Ahvaz | Huzistan | Khuzestan
-+ Esfahan | İsfahan | Isfahan
-+ Shiraz | Fars
-+ Bandar-e-Abbas | Hürmüz | Hormuz
-+ Kerman | Kirman | Kerman
-+ Zahedan | Sistan
-+ Mashhad | Horasan | Khorasan
-= IRQ | IRQ | 4 | Iraq | 3.7 | 2 1 0
+= RAJ | RAJ | India; Pakistan; Bangladesh | 335 | 12 4 1
++ Delhi | Delhi | | 439
++ Lahore | Batı Pencap | West Punjab | 440
++ Ludhiana | Doğu Pencap | East Punjab | 986
++ Bahawalpur | Bahavalpur | Bahawalpur | 989
++ Srinagar | Keşmir | Kashmir | 441
++ Gilgit | Kuzey Keşmir | Northern Kashmir | 787
++ Peshawar | Peşaver | Peshawar | 442
++ Bannu | Veziristan | Waziristan | 987
++ Quetta | Kuzey Belucistan | North Baluchistan | 988
++ Sibi | Sibi | | 445
++ Kalat | Kelat | Kalat | 1012
++ Turbat | Güney Belucistan | South Baluchistan | 444
++ Karachi | Sind | Sindh | 443
++ Jaipur | Racputana | Rajputana | 433
++ Ahmedabad | Gucerat | Gujarat | 428
++ Mumbai | Bombay | | 429
++ Kolhapur | Kolhapur-Dekkan | Kolhapur and Deccan | 983
++ Nagpur | Orta Eyaletler | Central Provinces | 436
++ Indore | Orta Hindistan | Central India | 437
++ Gwalior | Gwalior | | 991
++ Lucknow | Birleşik Eyaletler | United Provinces | 438
++ Patna | Bihar | | 435
++ Bhubaneshwar | Orissa | | 426
++ Jagdalpur | Bastar | | 984
++ Kolkata | Batı Bengal | West Bengal | 431
++ Dhaka | Doğu Bengal | East Bengal | 430
++ Gangtok | Sikkim | | 985
++ Guwahati | Assam | | 432
++ Itanagar | Arunaçal Pradeş | Arunachal Pradesh | 434
++ Imphal | Manipur | | 990
++ Hyderabad | Haydarabad | Hyderabad | 427
++ Bangalore | Mysore | | 425
++ Vijayawada | Kuzey Madras | Northern Madras | 424
++ Chennai | Güney Madras | Southern Madras | 423
++ Thiruvananthapuram | Madras Prenslikleri | Madras States | 982
+= POR | RAJ | India: Goa | .58 | 0 0 0
++ Panaji | Goa | | 321
+= FRA | RAJ | India: Puducherry | .28 | 0 0 0
++ Puducherry | Fransız Hindistanı | French India | 320
+= RAJ | BUR | Myanmar | 16 | 2 0 0
++ Rangoon | Pegu | | 995
++ Pathein | İravadi | Irrawaddy | 996
++ Magway | Magwe | | 288
++ Mandalay | Mandalay | | 640
++ Sittwe | Arakan | | 997
++ Myitkyina | Sagaing | | 998
++ Taunggyi | Şan Federasyonu | Federated Shan | 999
++ Kengtung | Kengtung | Kentung and Yawnghwe | 993
++ Dawei | Tenasserim | | 994
+= ENG | RAJ | Sri Lanka | 5.6 | 1 0 0
++ Colombo | Seylan | Ceylon | 422
+= ENG | RAJ | Maldives | .08 | 0 0 0
++ Male | Maldivler | Maldives | 281
+= NEP | NEP | Nepal | 5.6 | 1 1 0
++ Kathmandu | Nepal | | 323
+= BHU | BHU | Bhutan | .3 | 1 0 0
++ Thimphu | Butan | Bhutan | 324
+= AFG | AFG | Afghanistan | 8 | 2 1 0
++ Kabul | Kabil | Kabul | 267
++ Jalalabad | Hayber Geçidi | Khyber Pass | 1006
++ Kunduz | Kattagan | Qataghan | 1005
++ Meymaneh | Meymene | Maymanah | 1007
++ Herat | Herat | | 415
++ Farah | Farah | | 1009
++ Kandahar | Kandehar | Qandahar | 1008
+= PER | PER | Iran | 14.6 | 4 1 0
++ Tehran | Tahran | Tehran | 266
++ Tabriz | Doğu Azerbaycan | East Azerbaijan | 1000
++ Orumiyeh | Batı Azerbaycan | West Azerbaijan | 419
++ Rasht | Gilan | | 420
++ Sanandaj | Kürdistan | Kurdistan | 1001
++ Hamadan | Hemedan | Hamadan | 417
++ Kermanshah | İlam | Ilam | 421
++ Ahvaz | Huzistan | Khuzestan | 413
++ Esfahan | İsfahan | Isfahan | 411
++ Yazd | Yezd | Yazd | 1002
++ Shiraz | Fars | | 412
++ Kerman | Kirman | Kerman | 414
++ Zahedan | Sistan | | 410
++ Semnan | Simnan | Semnan | 418
++ Mashhad | Horasan | Khorasan | 416
++ Bojnurd | Kuzey Horasan | North Khorasan | 1004
++ Birjand | Güney Horasan | South Khorasan | 1003
+= IRQ | IRQ | Iraq | 3.7 | 2 1 0
 + Baghdad | Bağdat | Baghdad | 291
-+ Mosul | Musul | Mosul
-+ Basra | Basra
-+ Ar Ramadi | Anbar
-= SAU | SAU | 7 | Saudi Arabia | 4 | 2 1 0
-= YEM | YEM | 2 | Yemen | 3 | 1 1 0
-+ Sanaa | Sana
-+ Taizz | Taiz
-= ENG | YEM | 2 | Yemen: Abyan, Al Bayda', Al Dali', Al Mahrah, Hadramawt, Lahij, Shabwah, `Adan | .7 | 0 0 0
-+ Aden | Aden
-+ Al Mukalla | Hadramut | Hadhramaut
-= OMA | OMA | 2 | Oman | .5 | 1 0 0
-+ Muscat | Maskat | Muscat
-+ Salalah | Zufar | Dhofar
-= ENG | OMA | 1 | United Arab Emirates | .08 | 0 0 0
-+ Abu Dhabi | Ateşkes Kıyısı | Trucial States
-= ENG | SAU | 1 | Qatar; Bahrain | .13 | 0 0 0
-+ Doha | Katar-Bahreyn | Qatar
-= ENG | IRQ | 1 | Kuwait | .08 | 0 0 0
-+ Kuwait City | Kuveyt | Kuwait
-= FRA | SYR | 3 | Syria | 2.4 | 1 0 0
-+ Damascus | Şam | Damascus
-+ Aleppo | Halep | Aleppo
-+ Deir ez Zor | Deyrizor | Deir ez-Zor
-= FRA | SYR TUR | 1 | Turkey: Hatay | .22 | 0 0 0
-+ Antioch | Hatay
-= FRA | LEB | 1 | Lebanon | .9 | 1 0 0
-+ Beirut | Lübnan | Lebanon
-= ENG | PAL | 1 | Israel; West Bank; Gaza Strip | 1.35 | 1 0 0
++ Mosul | Musul | Mosul | 676
++ Basra | Basra | Al Basrah | 1011
++ Samawah | El Hacara | Al Hajara | 675
++ Ar Ramadi | Anbar | Al Anbar | 1010
+= SAU | SAU | Saudi Arabia | 4 | 2 1 0
++ Riyadh | Necid | Nejd | 292
++ Buraydah | Kasım | Al-Qassim | 857
++ Dammam | Dammam | | 859
++ As Sulayyil | Rubülhali | Rub al Khali | 678
++ Najran | Necran | Najran | 858
++ Makkah | Asir-Mekke | Asir-Makkah | 856
++ Medina | Medine | Madinah | 679
++ Tabuk | Tebük | Tabuk | 855
++ Sakakah | Cevf | Jawf | 854
+= YEM | YEM | Yemen | 3 | 1 1 0
++ Sanaa | Kuzey Yemen | North Yemen | 293
+= ENG | YEM | Yemen: Abyan, Al Bayda', Al Dali', Al Mahrah, Hadramawt, Lahij, Shabwah, `Adan | .7 | 0 0 0
++ Aden | Aden | | 992
++ Al Mukalla | Güney Yemen | South Yemen | 659
++ Hadibu | Sokotra | Socotra | 906
+= OMA | OMA | Oman | .5 | 1 0 0
++ Muscat | Maskat | Muscat | 294
++ Khasab | Musandam | | 1013
++ Nizwa | Umman | Oman | 1015
++ Salalah | Zufar | Dhofar | 1016
+= ENG | OMA | United Arab Emirates | .08 | 0 0 0
++ Abu Dhabi | Ateşkes Kıyısı | Trucial States | 658
+= ENG | SAU | Qatar | .03 | 0 0 0
++ Doha | Katar | Qatar | 765
+= ENG | SAU | Bahrain | .1 | 0 0 0
++ Manama | Bahreyn | Bahrain | 1014
+= ENG | IRQ | Kuwait | .08 | 0 0 0
++ Kuwait City | Kuveyt | Kuwait | 656
+= FRA | SYR | Syria | 2.4 | 1 0 0
++ Damascus | Şam | Damascus | 554
++ Aleppo | Halep | Aleppo | 677
++ Deir ez Zor | Deyrizor | Deir ez-Zor | 680
+= FRA | SYR TUR | Turkey: Hatay | .22 | 0 0 0
++ Antioch | Hatay | | 799
+= FRA | LEB | Lebanon | .9 | 1 0 0
++ Beirut | Lübnan | Lebanon | 553
+= ENG | PAL | Israel; West Bank; Gaza Strip | 1.35 | 1 0 0
 + Jerusalem | Filistin | Palestine | 454
-= ENG | JOR | 1 | Jordan | .32 | 0 0 0
-+ Amman | Ürdün | Jordan
+= ENG | JOR | Jordan | .32 | 0 0 0
++ Amman | Ürdün | Jordan | 455
 
-= ENG | EGY | 6 | Egypt | 15.9 | 3 1 1
-+ Cairo | Kahire | Cairo
-+ Alexandria | İskenderiye | Alexandria
-+ Suez | Süveyş | Suez
-+ El Arish | Sina | Sinai
-+ Asyut | Yukarı Mısır | Upper Egypt
-+ Marsa Matruh | Batı Çölü | Western Desert
-= ENG | SUD | 6 | Sudan; S. Sudan | 6 | 0 0 0
-= ETH | ETH | 7 | Ethiopia | 14 | 2 1 0
-+ Addis Ababa | Addis Ababa
-+ Mekele | Tigray
-+ Gondar | Amhara
-+ Dese | Vollo | Wollo
-+ Harar | Harar
-+ Jima | Kaffa
-+ Goba | Bale
-= ENG | SOM | 1 | Somaliland | .35 | 0 0 0
-+ Hargeysa | Britanya Somalisi | British Somaliland
-= FRA | SOM | 1 | Djibouti | .045 | 0 0 0
-+ Djibouti | Fransız Somalisi | French Somaliland
-= ENG | KEN | 2 | Kenya | 3.3 | 1 0 0
-+ Nairobi | Kenya
-+ Mombasa | Doğu Kenya | Eastern Kenya
-= ENG | UGA | 1 | Uganda | 3.7 | 0 0 0
-+ Kampala | Uganda
-= ENG | TZN | 3 | United Republic of Tanzania | 5.2 | 0 0 0
-+ Dar es Salaam | Tanganika | Tanganyika
-+ Mwanza | Kuzey Tanganika | Northern Tanganyika
-+ Tabora | Batı Tanganika | Western Tanganyika
-= ENG | ZAM | 2 | Zambia | 1.4 | 1 0 0
-= ENG | ZIM | 1 | Zimbabwe | 1.3 | 1 0 0
-+ Harare | Güney Rodezya | Southern Rhodesia
-= ENG | MLW | 1 | Malawi | 1.6 | 0 0 0
-+ Lilongwe | Nyasaland
-= ENG | BOT | 1 | Botswana | .27 | 0 0 0
-+ Gaborone | Beçuanaland | Bechuanaland
-= SAF | SAF | 8 | South Africa; Lesotho; Swaziland | 10.3 | 7 2 1
-+ Cape Town | Cape Town
-+ Port Elizabeth | Doğu Cape | Eastern Cape
-+ Durban | Natal
-+ Johannesburg | Witwatersrand
-+ Pretoria | Transvaal
-+ Bloemfontein | Orange
-+ Kimberley | Kuzey Cape | Northern Cape
-+ Maseru | Basutoland
-= SAF | NMB | 2 | Namibia | .35 | 0 0 0
-+ Windhoek | Güneybatı Afrika | South West Africa
-+ Tsumeb | Ovamboland
-= BEL | COG | 7 | Democratic Republic of the Congo | 10.3 | 2 0 0
-+ Kinshasa | Léopoldville
-+ Mbandaka | Équateur
-+ Kisangani | Stanleyville
-+ Bukavu | Kivu
-+ Lubumbashi | Katanga
-+ Kananga | Kasai
-+ Buta | Uele
-= BEL | RWA | 1 | Rwanda; Burundi | 3.8 | 0 0 0
-+ Bujumbura | Ruanda-Urundi
-= FRA | MAD | 3 | Madagascar | 3.8 | 0 0 0
-= FRA | FRA | 1 | Comoros; France: Mayotte | .13 | 0 0 0
-+ Moroni | Komorlar | Comoros
-= FRA | FRA | 1 | France: La Réunion | .21 | 0 0 0
-+ Saint-Denis | Réunion
-= ENG | ENG | 1 | Mauritius | .42 | 0 0 0
-+ Port Louis | Mauritius
-= ENG | ENG | 1 | Seychelles | .03 | 0 0 0
-+ Victoria | Seyşeller | Seychelles
-= ENG | ENG | 1 | Saint Helena | .004 | 0 0 0
-+ Jamestown | Saint Helena
-= FRA | MOR | 4 | Morocco | 6.4 | 1 0 0
-+ Casablanca | Kazablanka | Casablanca
-+ Marrakesh | Marakeş | Marrakesh
-+ Fez | Fes | Fez
-+ Agadir | Agadir
-= FRA | ALG | 6 | Algeria | 7.2 | 2 0 1
+= ENG | EGY | Egypt | 15.9 | 3 1 1
++ Cairo | Kahire | Cairo | 907
++ Alexandria | İskenderiye | Alexandria | 447
++ Suez | Süveyş | Suez | 446
++ El Arish | Sina | Sinai | 453
++ Aswan | Asvan | Aswan | 456
++ Al Ghurdaqah | Doğu Çölü | Eastern Desert | 457
++ El Kharga | Batı Çölü | Western Desert | 552
++ Marsa Matruh | Matruh | Matrouh | 452
+= ENG | SUD | Sudan; S. Sudan | 6 | 0 0 0
++ Khartoum | Hartum | Khartoum | 551
++ Kassala | Kassala | | 883
++ Wad Medani | Mavi Nil | Blue Nile | 886
++ El Obeid | Kurdufan | | 549
++ El Fasher | Kuzey Darfur | North Darfur | 767
++ Nyala | Güney Darfur | South Darfur | 887
++ Malakal | Yukarı Nil | Upper Nile | 884
++ Wau | Bahr el Gazal | Bahr al Ghazal | 885
+= ETH | ETH | Ethiopia | 14 | 2 1 0
++ Addis Ababa | Şeva | Shewa | 271
++ Mekele | Tigray | | 842
++ Gondar | Begemder | | 841
++ Debre Markos | Gojjam | | 840
++ Dese | Vollo | Wollo | 843
++ Asayita | Afar | | 908
++ Harar | Hararge | Hararghe | 835
++ Nekemte | Velega | Welega | 839
++ Jima | İllubabor-Kaffa | Illubabor-Kaffa | 838
++ Awasa | Sidamo | | 837
++ Goba | Bale | | 836
+= ENG | SOM | Somaliland | .35 | 0 0 0
++ Hargeysa | Britanya Somalisi | British Somaliland | 269
+= FRA | SOM | Djibouti | .045 | 0 0 0
++ Djibouti | Fransız Somalisi | French Somaliland | 268
+= ENG | KEN | Kenya | 3.3 | 1 0 0
++ Nairobi | Nairobi | | 547
++ Kisumu | Nyanza-Rift Vadisi | Nyanza-Rift Valley | 904
++ Garissa | Garissa | | 903
++ Mombasa | Mombasa | | 905
+= ENG | UGA | Uganda | 3.7 | 0 0 0
++ Kampala | Uganda | | 548
+= ENG | TZN | United Republic of Tanzania | 5.2 | 0 0 0
++ Dar es Salaam | Tanganika | Tanganyika | 546
+= ENG | ZAM | Zambia | 1.4 | 1 0 0
++ Lusaka | Kuzey Rodezya | Northern Rhodesia | 771
++ Mongu | Barotseland | | 981
+= ENG | ZIM | Zimbabwe | 1.3 | 1 0 0
++ Harare | Güney Rodezya | Southern Rhodesia | 545
+= ENG | MLW | Malawi | 1.6 | 0 0 0
++ Lilongwe | Nyasaland | | 770
+= ENG | BOT | Botswana | .27 | 0 0 0
++ Gaborone | Beçuanaland | Bechuanaland | 542
+= SAF | SAF | South Africa; Lesotho; Swaziland | 10.3 | 7 2 1
++ Cape Town | Cape | | 681
++ Durban | Natal | | 719
++ Pretoria | Transvaal | | 275
+= SAF | NMB | Namibia | .35 | 0 0 0
++ Windhoek | Khomas | | 541
++ Keetmanshoop | Karas | | 893
++ Opuwo | Kunene | | 894
++ Grootfontein | Otjozondjupa | | 895
+= BEL | COG | Democratic Republic of the Congo | 10.3 | 2 0 0
++ Kinshasa | Léopoldville | | 295
++ Mbandaka | Coquilhatville | | 538
++ Kisangani | Stanleyville | | 718
++ Bukavu | Costermansville | | 890
++ Kananga | Lusambo | | 888
++ Lubumbashi | Elisabethville | | 889
+= BEL | RWA | Rwanda | 1.9 | 0 0 0
++ Kigali | Ruanda | Rwanda | 768
+= BEL | RWA | Burundi | 1.9 | 0 0 0
++ Bujumbura | Urundi | Burundi | 769
+= FRA | MAD | Madagascar | 3.8 | 0 0 0
++ Antananarivo | Madagaskar | Madagascar | 543
+= FRA | FRA | Comoros; France: Mayotte | .13 | 0 0 0
++ Moroni | Komorlar | Comoros | 708
+= FRA | FRA | France: La Réunion | .21 | 0 0 0
++ Saint-Denis | Réunion | | 706
+= FRA | FRA | French Southern and Antarctic Lands: Archipel des Kerguelen | .0001 | 0 0 0
++ Port-aux-Francais | Kerguelen | | 713
+= ENG | ENG | Mauritius | .42 | 0 0 0
++ Port Louis | Mauritius | | 707
+= ENG | ENG | Seychelles | .03 | 0 0 0
++ Victoria | Seyşeller | Seychelles | 709
+= ENG | ENG | British Indian Ocean Territory | .001 | 0 0 0
++ Diego Garcia | Diego Garcia | | 710
+= ENG | ENG | Indian Ocean Territories: Christmas Island | .001 | 0 0 0
++ Flying Fish Cove | Christmas Adası | Christmas Island | 711
+= ENG | ENG | Indian Ocean Territories: Cocos (Keeling) Islands | .001 | 0 0 0
++ Bantam | Cocos Adaları | Cocos Islands | 712
+= ENG | ENG | Saint Helena | .004 | 0 0 0
++ Jamestown | Saint Helena | | 704
+= ENG | ENG | Saint Helena: Ascension | .001 | 0 0 0
++ Georgetown Ascension | Ascension | | 703
+= FRA | MOR | Morocco | 6.4 | 1 0 0
++ Casablanca | Kazablanka | Casablanca | 461
++ Marrakesh | Marakeş | Marrakesh | 462
+= FRA | ALG | Algeria | 7.2 | 2 0 1
 + Algiers | Cezayir | Algiers | 459
-+ Oran | Oran
-+ Constantine | Konstantin | Constantine
-+ Ghardaia | Ghardaia
-+ Bechar | Batı Sahra | Western Algerian Desert
-+ Tamanrasset | Hoggar
-= FRA | TUN | 2 | Tunisia | 2.6 | 1 0 1
-+ Tunis | Tunus | Tunisia
-+ Gabes | Güney Tunus | Southern Tunisia
-= FRA | SEN | 1 | Senegal | 1.8 | 0 0 0
-+ Dakar | Senegal
-= ENG | ENG | 1 | Gambia | .2 | 0 0 0
-+ Banjul | Gambiya | Gambia
-= FRA | MRT | 2 | Mauritania | .37 | 0 0 0
-= FRA | MLI | 3 | Mali | 3.5 | 0 0 0
-= FRA | NGR | 2 | Niger | 1.8 | 0 0 0
-= FRA | CHA | 3 | Chad | 1.4 | 0 0 0
-= FRA | VOL | 1 | Burkina Faso | 3 | 0 0 0
-+ Ouagadougou | Yukarı Volta | Upper Volta
-= FRA | IVO | 1 | Ivory Coast | 2 | 0 0 0
-+ Abidjan | Fildişi Kıyısı | Ivory Coast
-= FRA | GNA | 1 | Guinea | 2.1 | 0 0 0
-+ Conakry | Gine | Guinea
-= FRA | DAH | 1 | Benin; Togo | 2.1 | 0 0 0
-+ Porto-Novo | Dahomey-Togo
-= FRA | CMR | 2 | Cameroon | 3 | 0 0 0
-= FRA | GAB | 1 | Gabon | .4 | 0 0 0
-+ Libreville | Gabon
-= FRA | RCG | 1 | Republic of the Congo | .75 | 0 0 0
-+ Brazzaville | Orta Kongo | Middle Congo
-= FRA | CAR | 2 | Central African Republic | 1 | 0 0 0
-= ENG | NGA | 4 | Nigeria | 20.5 | 1 0 0
-= ENG | GHA | 1 | Ghana | 3.6 | 0 0 0
-+ Accra | Altın Kıyısı | Gold Coast
-= ENG | SIE | 1 | Sierra Leone | 1.9 | 0 0 0
-+ Freetown | Sierra Leone
-= LIB | LIB | 1 | Liberia | 1 | 1 0 0
-+ Monrovia | Liberya | Liberia
++ Oran | Tlemsen | Tlemcen | 513
++ Constantine | Konstantin | Constantine | 460
++ Ghardaia | Cezayir Çölü | Algerian Desert | 514
++ Tamanrasset | Güney Sahra | Southern Sahara | 515
+= FRA | TUN | Tunisia | 2.6 | 1 0 1
++ Tunis | Tunus | Tunisia | 458
++ Gabes | Güney Tunus | Southern Tunisia | 665
+= FRA | SEN | Senegal | 1.8 | 0 0 0
++ Dakar | Senegal | | 272
+= ENG | ENG | Gambia | .2 | 0 0 0
++ Banjul | Gambiya | Gambia | 701
+= FRA | MRT | Mauritania | .37 | 0 0 0
++ Nouakchott | Moritanya | Mauritania | 557
++ Atar | Moritanya Çölü | Mauritanian Desert | 786
+= FRA | MLI | Mali | 3.5 | 0 0 0
++ Bamako | Bamako | | 556
++ Kayes | Kayes-Koulikoro | | 899
++ Timbuktu | Tombouctou | | 782
++ Gao | Gao | | 898
+= FRA | NGR | Niger | 1.8 | 0 0 0
++ Niamey | Nijer | Niger | 781
+= FRA | CHA | Chad | 1.4 | 0 0 0
++ Ndjamena | Çad | Chad | 774
++ Faya Largeau | B.E.T. | | 775
+= FRA | VOL | Burkina Faso | 3 | 0 0 0
++ Ouagadougou | Yukarı Volta | Upper Volta | 778
+= FRA | IVO | Ivory Coast | 2 | 0 0 0
++ Abidjan | Fildişi Kıyısı | Ivory Coast | 779
+= FRA | GNA | Guinea | 2.1 | 0 0 0
++ Conakry | Gine | Guinea | 780
+= FRA | DAH | Benin | 1.35 | 0 0 0
++ Porto-Novo | Dahomey | | 776
+= FRA | DAH | Togo | .75 | 0 0 0
++ Lome | Togo | | 777
+= FRA | CMR | Cameroon | 3 | 0 0 0
++ Yaounde | Kamerun | Cameroon | 773
+= FRA | GAB | Gabon | .4 | 0 0 0
++ Libreville | Gabon | | 539
+= FRA | RCG | Republic of the Congo | .75 | 0 0 0
++ Brazzaville | Orta Kongo | Middle Congo | 772
+= FRA | CAR | Central African Republic | 1 | 0 0 0
++ Bangui | Ekvator Afrikası | Equatorial Africa | 660
+= ENG | NGA | Nigeria | 20.5 | 1 0 0
++ Lagos | Lagos | | 558
++ Makurdi | Benue | | 900
++ Maiduguri | Borno | | 901
++ Sokoto | Sokoto | | 902
+= ENG | GHA | Ghana | 3.6 | 0 0 0
++ Accra | Altın Kıyısı | Gold Coast | 274
+= ENG | SIE | Sierra Leone | 1.9 | 0 0 0
++ Freetown | Sierra Leone | | 700
+= LIB | LIB | Liberia | 1 | 1 0 0
++ Monrovia | Liberya | Liberia | 298
 
-= USA | USA | each | United States of America | 128 | 135 14 26
-= USA | PUE | 1 | Puerto Rico; United States Virgin Islands | 1.75 | 0 0 0
-+ San Juan | Porto Riko | Puerto Rico
-= USA | USA | 1 | Guam | .02 | 0 0 0
-+ Hagatna | Guam
-= USA | USA | 1 | American Samoa | .01 | 0 0 0
-+ Pago Pago | Amerikan Samoası | American Samoa
-= CAN | CAN | each | Canada | 11 | 16 3 2
-= ENG | ENG | 2 | Canada: Newfoundland and Labrador | .29 | 1 0 0
-+ Saint John's | Newfoundland
-+ Labrador City | Labrador
-= MEX | MEX | 10 | Mexico | 18 | 8 3 1
-+ Mexico City | Meksiko | Mexico City
-+ Guadalajara | Jalisco
-+ Monterrey | Nuevo León
-+ Chihuahua | Chihuahua
-+ Hermosillo | Sonora
-+ Tijuana | Baja California
-+ San Luis Potosi | San Luis Potosí
-+ Veracruz | Veracruz
-+ Oaxaca | Oaxaca
-+ Merida | Yucatán
-= GUA | GUA | 1 | Guatemala | 2 | 1 1 0
-+ Guatemala | Guatemala
-= ENG | GUA | 1 | Belize | .05 | 0 0 0
-+ Belmopan | Britanya Hondurası | British Honduras
-= HON | HON | 1 | Honduras | .98 | 1 0 0
-+ Tegucigalpa | Honduras
-= ELS | ELS | 1 | El Salvador | 1.6 | 1 0 0
-+ San Salvador | El Salvador
-= NIC | NIC | 1 | Nicaragua | .83 | 1 0 0
-+ Managua | Nikaragua | Nicaragua
-= COS | COS | 1 | Costa Rica | .6 | 1 0 0
-+ San Jose | Kosta Rika | Costa Rica
-= PAN | PAN | 1 | Panama | .55 | 1 0 0
-+ Panama City | Panama
-= CUB | CUB | 2 | Cuba; US Naval Base Guantanamo Bay | 4.1 | 3 1 0
-+ Havana | Küba | Cuba
-+ Santiago de Cuba | Oriente
-= HAI | HAI | 1 | Haiti | 2.6 | 1 0 0
-+ Port-au-Prince | Haiti
-= DOM | DOM | 1 | Dominican Republic | 1.5 | 1 0 0
-+ Santo Domingo | Dominik Cumhuriyeti | Dominican Republic
-= ENG | ENG | 1 | Jamaica; Cayman Islands | 1.1 | 0 0 0
-+ Kingston | Jamaika | Jamaica
-= ENG | ENG | 1 | The Bahamas; Turks and Caicos Islands | .07 | 0 0 0
-+ Nassau | Bahamalar | Bahamas
-= ENG | ENG | 1 | Barbados; Saint Lucia; Saint Vincent and the Grenadines; Grenada; Dominica; Antigua and Barbuda; Saint Kitts and Nevis; Montserrat; Anguilla | .65 | 0 0 0
-+ Bridgetown | Küçük Antiller | Lesser Antilles
-= ENG | ENG | 1 | Trinidad and Tobago | .43 | 1 0 0
-+ Port-of-Spain | Trinidad
-= ENG | ENG | 1 | Bermuda | .03 | 0 0 0
-+ Hamilton | Bermuda
-= FRA | FRA | 1 | France: Martinique, Guadeloupe | .55 | 0 0 0
-+ Fort-de-France | Fransız Antilleri | French Antilles
-= FRA | FRA | 1 | France: Guyane française | .03 | 0 0 0
-+ Cayenne | Fransız Guyanası | French Guiana
-= HOL | HOL | 1 | Suriname | .16 | 0 0 0
-+ Paramaribo | Surinam | Suriname
-= HOL | HOL | 1 | Curaçao; Aruba; Caribbean Netherlands; Netherlands: Saba, St. Eustatius | .1 | 1 0 0
-+ Willemstad | Curaçao
-= ENG | GYA | 1 | Guyana | .33 | 0 0 0
-+ Georgetown | Britanya Guyanası | British Guiana
-= COL | COL | 5 | Colombia | 8.7 | 4 1 0
-= VEN | VEN | 4 | Venezuela | 3.4 | 3 1 0
-= ECU | ECU | 2 | Ecuador | 2.5 | 2 1 0
-+ Quito | Quito
-+ Guayaquil | Guayaquil
-= PRU | PRU | 5 | Peru | 6.2 | 4 1 1
-= BOL | BOL | 4 | Bolivia | 2.4 | 2 1 0
-= PAR | PAR | 2 | Paraguay | .95 | 1 1 0
-+ Asuncion | Doğu Paraguay | Eastern Paraguay
-+ Filadelfia | Chaco
-= URG | URG | 1 | Uruguay | 2.05 | 3 1 0
-+ Montevideo | Uruguay
-= CHL | CHL | 6 | Chile | 4.6 | 4 1 1
-+ Santiago | Santiago
-+ Concepcion | Concepción
-+ Puerto Montt | Los Lagos
-+ Antofagasta | Atacama
-+ Iquique | Tarapacá
-+ Punta Arenas | Magallanes
-= ARG | ARG | 11 | Argentina | 12.9 | 10 3 2
-= BRA | BRA | each | Brazil | 39 | 12 4 2
-= ENG | ENG | 1 | Falkland Islands | .002 | 0 0 0
-+ Stanley | Falkland Adaları | Falkland Islands
-= ENG | ENG | 1 | South Georgia and the Islands | .001 | 0 0 0
-+ Grytviken | Güney Georgia | South Georgia
+= USA | USA | United States of America | 128 | 135 14 26 | regions
++ Massachusetts, Maine, New Hampshire, Vermont, Connecticut, Rhode Island | New England | | 357
++ Maryland, Delaware, District of Columbia | Maryland | | 361
++ New York | New York | | 358
++ New Jersey | New Jersey | | 359
++ Pennsylvania | Pensilvanya | Pennsylvania | 360
++ Virginia | Virginia | | 362
++ North Carolina | Kuzey Carolina | North Carolina | 363
++ South Carolina | Güney Carolina | South Carolina | 364
++ Georgia | Georgia | | 365
++ Florida | Florida | | 366
++ Alabama | Alabama | | 367
++ Tennessee | Tennessee | | 368
++ Kentucky | Kentucky | | 369
++ Mississippi | Mississippi | | 370
++ Louisiana | Louisiana | | 371
++ Arkansas | Arkansas | | 372
++ Missouri | Missouri | | 373
++ Oklahoma | Oklahoma | | 374
++ Texas | Teksas | Texas | 375
++ New Mexico | New Mexico | | 376
++ Arizona | Arizona | | 377
++ California | Kaliforniya | California | 378
++ Nevada | Nevada | | 379
++ Utah | Utah | | 380
++ Wyoming | Wyoming | | 381
++ Colorado | Colorado | | 382
++ Kansas | Kansas | | 383
++ Nebraska | Nebraska | | 384
++ Oregon | Oregon | | 385
++ Washington | Washington | | 386
++ Idaho | Idaho | | 387
++ Montana | Montana | | 388
++ North Dakota | Kuzey Dakota | North Dakota | 389
++ South Dakota | Güney Dakota | South Dakota | 390
++ Minnesota | Minnesota | | 391
++ Iowa | Iowa | | 392
++ Michigan | Michigan | | 393
++ Wisconsin | Wisconsin | | 394
++ Illinois | Illinois | | 395
++ Indiana | Indiana | | 396
++ Ohio | Ohio | | 261
++ West Virginia | Batı Virginia | West Virginia | 816
++ Alaska | Alaska | | 463
++ Hawaii | Hawaii | | 629
+= USA | USA | United States of America [171.5 174.5 52.2 53.2] | .0001 | 0 0 0
++ Attu | Attu Adası | Attu Island | 650
+= USA | USA | United States Minor Outlying Islands: Johnston Atoll | .0002 | 0 0 0
++ Johnston Atoll | Johnston Atolü | Johnston Atoll | 630
+= USA | USA | United States Minor Outlying Islands: Midway Islands | .0004 | 0 0 0
++ Midway | Midway Adası | Midway Island | 631
+= USA | USA | United States Minor Outlying Islands: Wake Atoll | .0002 | 0 0 0
++ Wake | Wake Adası | Wake Island | 632
+= USA | USA | Kiribati [-175 -170 -5 -2] | .0001 | 0 0 0
++ Kanton | Phoenix Adaları | Phoenix Island | 642
+= USA | USA | Kiribati [-161 -150 -12 5] | .0003 | 0 0 0
++ Kiritimati | Line Adaları | Line Islands | 727
+= USA | USA PAN | Panama [-80.15 -79.45 8.75 9.45] | .05 | 0 0 0
++ Balboa | Panama Kanalı | Panama Canal | 685
+= USA | PUE | Puerto Rico; United States Virgin Islands | 1.75 | 0 0 0
++ San Juan | Porto Riko | Puerto Rico | 686
+= USA | USA | Guam | .02 | 0 0 0
++ Hagatna | Guam | | 638
+= USA | USA | American Samoa | .01 | 0 0 0
++ Pago Pago | Amerikan Samoası | American Samoa | 1072
+= CAN | CAN | Canada: Ontario | 3.6 | 8 2 1
++ Toronto | Güney Ontario | Southern Ontario | 276
++ Sudbury | Kuzey Ontario | Northern Ontario | 682
++ Thunder Bay | Batı Ontario | Districts of Ontario | 866
+= CAN | CAN | Canada: Québec | 3 | 5 1 1
++ Montreal | Saint Lawrence | | 468
++ Trois-Rivieres | Maurice | | 863
++ Chicoutimi | Saguenay | | 861
++ Sept-Iles | Côte-Nord | | 860
++ Rouyn-Noranda | Batı Quebec | Western Quebec | 862
++ Chisasibi | Kuzey Quebec | Northern Quebec | 466
+= CAN | CAN | Canada: Nova Scotia, Prince Edward Island, New Brunswick | 1.05 | 1 0 0
++ Halifax | Nova Scotia | | 464
++ Fredericton | New Brunswick | | 465
+= CAN | CAN | Canada: Manitoba | .73 | 1 0 0
++ Winnipeg | Manitoba | | 467
++ Thompson | Kuzey Manitoba | Northern Manitoba | 867
+= CAN | CAN | Canada: Saskatchewan | .93 | 0 0 0
++ Regina | Saskatchewan | | 469
++ La Ronge | Kuzey Saskatchewan | Northern Saskatchewan | 865
+= CAN | CAN | Canada: Alberta | .78 | 0 0 0
++ Edmonton | Alberta | | 470
+= CAN | CAN | Canada: British Columbia | .77 | 1 0 0
++ Vancouver | Britanya Kolumbiyası | British Columbia | 473
++ Prince Rupert | Prince Rupert | | 471
++ Victoria | Vancouver Adası | Vancouver Island | 740
++ Masset | Haida Gwaii | | 739
+= CAN | CAN | Canada | .02 | 0 0 0
++ Whitehorse | Yukon | | 864
++ Yellowknife | Kuzeybatı Toprakları | Northwest Territories | 472
++ Baker Lake | Nunavut | | 683
+= ENG | ENG | Canada: Newfoundland and Labrador | .29 | 1 0 0
++ Saint John's | Newfoundland | | 331
++ Labrador City | Labrador | | 332
+= FRA | FRA | Saint Pierre and Miquelon | .004 | 0 0 0
++ Saint-Pierre | St. Pierre ve Miquelon | St. Pierre and Miquelon | 730
+= MEX | MEX | Mexico | 18 | 8 3 1
++ Mexico City | Meksiko | Mexico City | 277
++ Guadalajara | Jalisco | | 478
++ Monterrey | Coahuila | | 480
++ Tampico | Tamaulipas | | 479
++ Durango | Durango | | 481
++ Chihuahua | Chihuahua | | 482
++ Hermosillo | Sonora | | 483
++ Tijuana | Baja California | | 484
++ Acapulco | Guerrero | | 485
++ Veracruz | Veracruz | | 477
++ Oaxaca | Oaxaca | | 476
++ Tuxtla Gutierrez | Chiapas | | 475
++ Merida | Yucatán | | 474
+= GUA | GUA | Guatemala | 2 | 1 1 0
++ Guatemala | Guatemala | | 313
+= ENG | GUA | Belize | .05 | 0 0 0
++ Belmopan | Britanya Hondurası | British Honduras | 311
+= HON | HON | Honduras | .98 | 1 0 0
++ Tegucigalpa | Honduras | | 312
+= ELS | ELS | El Salvador | 1.6 | 1 0 0
++ San Salvador | El Salvador | | 314
+= NIC | NIC | Nicaragua | .83 | 1 0 0
++ Managua | Nikaragua | Nicaragua | 317
+= COS | COS | Costa Rica | .6 | 1 0 0
++ San Jose | Kosta Rika | Costa Rica | 316
+= PAN | PAN | Panama | .55 | 1 0 0
++ Panama City | Panama | | 304
+= CUB | CUB | Cuba; US Naval Base Guantanamo Bay | 4.1 | 3 1 0
++ Havana | Küba | Cuba | 315
+= HAI | HAI | Haiti | 2.6 | 1 0 0
++ Port-au-Prince | Haiti | | 318
+= DOM | DOM | Dominican Republic | 1.5 | 1 0 0
++ Santo Domingo | Dominik Cumhuriyeti | Dominican Republic | 319
+= ENG | ENG | Jamaica; Cayman Islands | 1.1 | 0 0 0
++ Kingston | Jamaika | Jamaica | 689
+= ENG | ENG | The Bahamas | .06 | 0 0 0
++ Nassau | Kuzey Bahamalar | Northern Bahamas | 690
+= ENG | ENG | Turks and Caicos Islands; The Bahamas [-74.5 -72.5 20.8 22.6] | .01 | 0 0 0
++ Grand Turk | Güney Bahamalar | Southern Bahamas | 693
+= ENG | ENG | Antigua and Barbuda; Saint Kitts and Nevis; Montserrat; Anguilla; British Virgin Islands | .12 | 0 0 0
++ Saint John's | Leeward Adaları | Leeward Islands | 308
+= ENG | ENG | Barbados; Saint Lucia; Saint Vincent and the Grenadines; Grenada; Dominica | .53 | 0 0 0
++ Bridgetown | Windward Adaları | Windward Islands | 692
+= ENG | ENG | Trinidad and Tobago | .43 | 1 0 0
++ Port-of-Spain | Trinidad | | 691
+= ENG | ENG | Bermuda | .03 | 0 0 0
++ Hamilton | Bermuda | | 696
+= FRA | FRA | France: Martinique, Guadeloupe | .55 | 0 0 0
++ Fort-de-France | Fransız Karayipleri | French Caribbean | 694
+= FRA | FRA | France: Guyane française | .03 | 0 0 0
++ Cayenne | Fransız Guyanası | French Guiana | 310
+= HOL | HOL | Suriname | .16 | 0 0 0
++ Paramaribo | Surinam | Suriname | 309
+= HOL | HOL | Curaçao; Aruba; Caribbean Netherlands; Netherlands: Saba, St. Eustatius | .1 | 1 0 0
++ Willemstad | Curaçao | | 695
+= ENG | GYA | Guyana | .33 | 0 0 0
++ Georgetown | Britanya Guyanası | British Guiana | 687
+= COL | COL | Colombia | 8.7 | 4 1 0
++ Bogota | Cundinamarca | | 306
++ Villavicencio | Meta | | 486
++ Florencia | La Libertad | | 493
+= VEN | VEN | Venezuela | 3.4 | 3 1 0
++ Caracas | Miranda | | 307
++ Maracaibo | Zulia | | 489
++ Ciudad Bolivar | Bolivar | | 488
+= ECU | ECU | Ecuador | 2.5 | 2 1 0
++ Quito | Ekvador | Ecuador | 305
++ Puyo | Pastaza | | 490
++ Puerto Ayora | Galapagos Adaları | Galapagos Islands | 649
+= PRU | PRU | Peru | 6.2 | 4 1 1
++ Lima | Lima | | 303
++ Iquitos | Loreto | | 491
++ Pucallpa | Ucayali | | 494
++ Arequipa | Arequipa | | 492
++ Tacna | Tacna-Moquegua | | 947
+= BOL | BOL | Bolivia | 2.4 | 2 1 0
++ La Paz | La Paz | | 302
++ Santa Cruz | Santa Cruz | | 487
+= PAR | PAR | Paraguay | .95 | 1 1 0
++ Asuncion | Paraguay | | 301
++ Filadelfia | Chaco Boreal | | 688
+= URG | URG | Uruguay | 2.05 | 3 1 0
++ Montevideo | Montevideo | | 300
++ Melo | Cerro Largo | | 945
++ Paysandu | Paysandú | | 946
+= CHL | CHL | Chile | 4.6 | 4 1 1
++ Santiago | Santiago | | 279
++ Temuco | Araucanía | | 950
++ Coihaique | Aysén | | 949
++ Punta Arenas | Magallanes | | 507
++ Copiapo | Atacama | | 952
++ Antofagasta | Antofagasta | | 506
++ Arica | Arica ve Tarapacá | Arica and Tarapacá | 951
++ Hanga Roa | Paskalya Adası | Easter Island | 948
+= ARG | ARG | Argentina | 12.9 | 10 3 2
++ Buenos Aires | Buenos Aires | | 278
++ Rosario | Santa Fe | | 956
++ Concordia | Mezopotamya Bölgesi | Mesopotamian Region | 510
++ Resistencia | Güney Chaco | Chaco Austral | 509
++ Formosa | Formosa | | 957
++ Tucuman | Tucumán | | 508
++ Salta | Los Andes | | 959
++ San Juan | San Juan ve La Rioja | San Juan and La Rioja | 960
++ Mendoza | Mendoza | | 511
++ San Luis | San Luis ve La Pampa | San Luis and La Pampa | 958
++ Neuquen | Río Negro | | 512
++ Rawson | Chubut | | 955
++ Rio Gallegos | Santa Cruz (Patagonya) | Santa Cruz (Patagonia) | 954
++ Ushuaia | Ateş Toprakları | Tierra del Fuego | 953
+= BRA | BRA | Brazil | 38.4 | 12 4 2 | regions
++ Rio de Janeiro | Rio de Janeiro | | 500
++ São Paulo | São Paulo | | 501
++ Minas Gerais | Minas Gerais | | 496
++ Espírito Santo | Espírito Santo | | 943
++ Bahia, Sergipe | Bahia | | 499
++ Pernambuco, Alagoas | Pernambuco | | 936
++ Rio Grande do Norte, Paraíba | Rio Grande do Norte | | 498
++ Ceará | Ceará | | 935
++ Piauí | Piauí | | 937
++ Maranhão | Maranhão | | 497
++ Pará | Pará | | 938
++ Amapá | Amapá | | 939
++ Roraima | Rio Branco | | 969
++ Acre | Acre | | 940
++ Rondônia | Guaporé | | 942
++ Mato Grosso | Mato Grosso | | 280
++ Mato Grosso do Sul | Ponta Porã | | 504
++ Goiás, Distrito Federal | Goiás | | 505
++ Tocantins | Tocantins | | 941
++ Paraná | Paraná | | 944
++ Santa Catarina | Santa Catarina | | 503
++ Rio Grande do Sul | Rio Grande do Sul | | 502
+= BRA | BRA | Brazil: Amazonas | .6 | 0 0 0
++ Manaus | Amazonas | | 495
++ Barcelos | Yukarı Negro | Upper Negro | 961
++ Sao Gabriel da Cachoeira | Uaupés | | 962
++ Tefe | Orta Solimões | Middle Solimões | 963
++ Benjamin Constant | Yukarı Solimões | Upper Solimões | 964
++ Eirunepe | Juruá | | 965
++ Labrea | Purus | | 966
++ Humaita | Madeira Boyu | Madeira Basin | 967
++ Coari | Coari | | 968
+= ENG | ENG | Falkland Islands | .002 | 0 0 0
++ Stanley | Falkland Adaları | Falkland Islands | 299
+= ENG | ENG | South Georgia and the Islands | .001 | 0 0 0
++ Grytviken | Güney Georgia | South Georgia | 720
 
-= AST | AST | each | Australia | 6.8 | 11 3 3
-= AST | AST | 3 | Papua New Guinea | 1 | 0 0 0
-+ Port Moresby | Papua
-+ Lae | Kuzeydoğu Yeni Gine | Northeast New Guinea
-+ Rabaul | Bismarck Adaları | Bismarck Archipelago
-= NZL | NZL | 2 | New Zealand | 1.57 | 5 1 1
-+ Auckland | Kuzey Ada | North Island
-+ Christchurch | Güney Ada | South Island
-= NZL | NZL | 1 | Samoa | .055 | 0 0 0
-+ Apia | Batı Samoa | Western Samoa
-= ENG | ENG | 1 | Solomon Islands | .09 | 0 0 0
-+ Honiara | Solomon Adaları | Solomon Islands
-= ENG | ENG | 1 | Fiji | .2 | 0 0 0
-+ Suva | Fiji
-= ENG | ENG | 1 | Tonga | .03 | 0 0 0
-+ Nukualofa | Tonga
-= ENG | ENG | 1 | Kiribati | .03 | 0 0 0
-+ Tarawa | Gilbert Adaları | Gilbert Islands
-= ENG | ENG | 1 | Vanuatu | .05 | 0 0 0
-+ Port-Vila | Yeni Hebridler | New Hebrides
-= FRA | FRA | 1 | New Caledonia | .053 | 0 0 0
-+ Noumea | Yeni Kaledonya | New Caledonia
-= FRA | FRA | 1 | French Polynesia | .045 | 0 0 0
-+ Papeete | Tahiti
+= AST | AST | Australia | 5.3 | 9 3 3 | regions
++ New South Wales, Australian Capital Territory, Jervis Bay Territory | Yeni Güney Galler | New South Wales | 285
++ Victoria | Victoria | | 517
++ Tasmania | Tazmanya | Tasmania | 518
++ South Australia | Güney Avustralya | South Australia | 519
+= AST | AST | Australia: Queensland | 1 | 1 0 0
++ Brisbane | Queensland | | 521
++ Townsville | Kuzey Queensland | North Queensland | 872
++ Mount Isa | Batı Queensland | West Queensland | 1075
++ Windorah | Kanal Ülkesi | Channel Country | 873
+= AST | AST | Australia: Western Australia | .45 | 1 0 0
++ Perth | Batı Avustralya | Western Australia | 522
++ Kalgoorlie | Esperance-Goldfields | | 871
++ Broome | Pilbara-Kimberley | | 870
++ Warburton | Gibson Çölü | Gibson Desert | 1074
+= AST | AST | Australia: Northern Territory | .005 | 0 0 0
++ Darwin | Kuzey Toprakları | Northern Territory | 520
++ Alice Springs | Orta Avustralya | Central Australia | 674
+= AST | AST | Papua New Guinea | 1 | 0 0 0
++ Port Moresby | Papua | | 523
++ Mendi | İç Papua | Interior Papua | 1073
++ Lae | Yeni Gine | New Guinea | 979
++ Rabaul | Bismarck Adaları | Bismarck Archipelago | 737
++ Arawa | Bougainville | | 1070
+= AST | AST | Nauru | .003 | 0 0 0
++ Yaren | Nauru | | 725
+= NZL | NZL | New Zealand | 1.57 | 5 1 1
++ Auckland | Auckland | | 1079
++ Wellington | Wellington | | 284
++ Nelson | Marlborough | | 1080
++ Christchurch | Canterbury | | 723
++ Dunedin | Otago | | 1081
+= NZL | NZL | Samoa | .055 | 0 0 0
++ Apia | Batı Samoa | Western Samoa | 726
+= ENG | ENG | Solomon Islands | .085 | 0 0 0
++ Honiara | Solomon Adaları | Solomon Islands | 634
+= ENG | ENG | Solomon Islands [165 169.5 -13 -9.5] | .005 | 0 0 0
++ Lata | Santa Cruz Adaları | Santa Cruz Islands | 734
+= ENG | ENG | Fiji | .2 | 0 0 0
++ Suva | Fiji | | 636
+= ENG | ENG | Kiribati | .03 | 0 0 0
++ Tarawa | Gilbert Adaları | Gilbert Islands | 639
+= ENG | ENG | Tuvalu | .004 | 0 0 0
++ Funafuti | Ellice Adaları | Ellice Islands | 643
+= ENG | ENG | Pitcairn Islands | .0002 | 0 0 0
++ Adamstown | Pitcairn Adası | Pitcairn Island | 270
+= FRA | FRA ENG | Vanuatu | .05 | 0 0 0
++ Port-Vila | Yeni Hebridler | New Hebrides | 1071
+= FRA | FRA | New Caledonia | .053 | 0 0 0
++ Noumea | Yeni Kaledonya | New Caledonia | 635
+= FRA | FRA | French Polynesia | .045 | 0 0 0
++ Papeete | Tahiti | | 641
+= ENG | ENG | India [92 94.5 6 14] | .03 | 0 0 0
++ Port Blair | Andaman Adaları | Andaman Islands | 733

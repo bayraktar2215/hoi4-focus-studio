@@ -1,4 +1,4 @@
-capital = 5653
+capital = 316
 oob = "COS_1936"
 set_stability = 0.7
 set_war_support = 0.05

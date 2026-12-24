@@ -1,1 +1,1 @@
-capital = 5556
+capital = 780

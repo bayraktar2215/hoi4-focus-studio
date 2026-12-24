@@ -1,0 +1,64 @@
+# A game of dice between two countries. It needs two people, and each of them sees a window of their own.
+scripted_gui = {
+	# This button stands in the diplomacy window of another country: ROOT plays, THIS is the country that was opened.
+	DMO_dice_invite = {
+		context_type = selected_country_context
+		parent_window_name = "countrydiplomacyview"
+		window_name = "DMO_dice_invite_window"
+
+		visible = {
+			ROOT = { is_ai = no }
+			NOT = { tag = ROOT }
+			NOT = { has_variable = global.DMO_dice_host }
+		}
+
+		effects = {
+			DMO_dice_ask_click = {
+				country_event = { id = DMO_events.5 }
+			}
+		}
+	}
+
+	DMO_dice = {
+		context_type = player_context
+		window_name = "DMO_dice_window"
+
+		visible = {
+			OR = {
+				check_variable = { global.DMO_dice_host = THIS }
+				check_variable = { global.DMO_dice_guest = THIS }
+			}
+		}
+
+		effects = {
+			DMO_dice_throw_click = {
+				DMO_throw_dice = yes
+				if = {
+					limit = {
+						NOT = { has_global_flag = DMO_dice_over }
+						var:global.DMO_dice_turn = { is_ai = yes }
+					}
+					var:global.DMO_dice_turn = { DMO_throw_dice = yes }
+				}
+			}
+			DMO_dice_leave_click = {
+				DMO_clear_dice = yes
+			}
+		}
+
+		triggers = {
+			DMO_dice_throw_click_enabled = {
+				NOT = { has_global_flag = DMO_dice_over }
+				check_variable = { global.DMO_dice_turn = THIS }
+			}
+		}
+
+		dynamic_lists = {
+			DMO_dice_players = {
+				array = global.DMO_dice_players
+				change_scope = yes
+				entry_container = "DMO_dice_entry"
+			}
+		}
+	}
+}

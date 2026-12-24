@@ -1,0 +1,7 @@
+music_station = "base_music"
+
+# Only a script plays it: the winner of a game of dice hears it.
+music = {
+	song = "DMO_lake_song"
+	chance = { factor = 0 }
+}

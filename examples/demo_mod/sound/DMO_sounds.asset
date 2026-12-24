@@ -1,0 +1,10 @@
+sound = {
+	name = "DMO_dice_cup_file"
+	file = "DMO_dice_cup.wav"
+}
+
+soundeffect = {
+	name = "DMO_dice_cup"
+	sounds = { sound = DMO_dice_cup_file }
+	volume = 0.8
+}

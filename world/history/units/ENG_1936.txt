@@ -3,26 +3,26 @@ division_template = { name = "Cavalry Division" regiments = { cavalry = { x = 0 
 division_template = { name = "Motorized Division" regiments = { motorized = { x = 0 y = 0 } motorized = { x = 0 y = 1 } motorized = { x = 0 y = 2 } motorized = { x = 0 y = 3 } motorized = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
 division_template = { name = "Armoured Division" regiments = { light_armor = { x = 0 y = 0 } light_armor = { x = 0 y = 1 } light_armor = { x = 0 y = 2 } light_armor = { x = 0 y = 3 } light_armor = { x = 0 y = 4 } motorized = { x = 1 y = 0 } motorized = { x = 1 y = 1 } motorized = { x = 1 y = 2 } motorized = { x = 1 y = 3 } } support = { engineer = { x = 0 y = 0 } recon = { x = 0 y = 1 } } }
 units = {
-	division = { location = 1251 division_template = "Infantry Division" }
-	division = { location = 1251 division_template = "Infantry Division" }
-	division = { location = 1247 division_template = "Infantry Division" }
-	division = { location = 954 division_template = "Infantry Division" }
-	division = { location = 953 division_template = "Infantry Division" }
-	division = { location = 1044 division_template = "Infantry Division" }
-	division = { location = 1044 division_template = "Infantry Division" }
-	division = { location = 347 division_template = "Infantry Division" }
-	division = { location = 348 division_template = "Infantry Division" }
-	division = { location = 327 division_template = "Infantry Division" }
-	division = { location = 327 division_template = "Infantry Division" }
-	division = { location = 333 division_template = "Infantry Division" }
-	division = { location = 336 division_template = "Infantry Division" }
-	division = { location = 346 division_template = "Infantry Division" }
-	division = { location = 1468 division_template = "Infantry Division" }
-	division = { location = 1791 division_template = "Infantry Division" }
-	division = { location = 1795 division_template = "Cavalry Division" }
-	division = { location = 1862 division_template = "Motorized Division" }
-	division = { location = 1863 division_template = "Motorized Division" }
-	division = { location = 2149 division_template = "Armoured Division" }
+	division = { location = 1420 division_template = "Infantry Division" }
+	division = { location = 1420 division_template = "Infantry Division" }
+	division = { location = 1416 division_template = "Infantry Division" }
+	division = { location = 1072 division_template = "Infantry Division" }
+	division = { location = 1070 division_template = "Infantry Division" }
+	division = { location = 1181 division_template = "Infantry Division" }
+	division = { location = 1181 division_template = "Infantry Division" }
+	division = { location = 379 division_template = "Infantry Division" }
+	division = { location = 380 division_template = "Infantry Division" }
+	division = { location = 358 division_template = "Infantry Division" }
+	division = { location = 358 division_template = "Infantry Division" }
+	division = { location = 366 division_template = "Infantry Division" }
+	division = { location = 378 division_template = "Infantry Division" }
+	division = { location = 1633 division_template = "Infantry Division" }
+	division = { location = 1986 division_template = "Infantry Division" }
+	division = { location = 1990 division_template = "Infantry Division" }
+	division = { location = 2063 division_template = "Cavalry Division" }
+	division = { location = 2065 division_template = "Motorized Division" }
+	division = { location = 2389 division_template = "Motorized Division" }
+	division = { location = 2393 division_template = "Armoured Division" }
 	fleet = { task_force = {
 		ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship } ship = { definition = battleship }
 		ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser } ship = { definition = heavy_cruiser }

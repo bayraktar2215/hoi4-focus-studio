@@ -1,4 +1,4 @@
-capital = 5125
+capital = 812
 oob = "EST_1936"
 set_stability = 0.6
 set_war_support = 0.2

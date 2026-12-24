@@ -1662,6 +1662,100 @@ check('a special project asks what its prototype shall bring, the agency grows a
   for (const x of [/^project DMO_storm_signals/m, /^prize 1/m, /scientist = /, /^create_intelligence_agency = yes$/m, /^agency DMO_code_room$/m]) eq(x.test(text), true, `${x} in ${text}`);
 });
 
+check('the trace shows what a focus did, who called an event, and goes back with the game', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_new_constitution'); openPanel('log'); });
+  await p.click('#drawer .to-trace');
+  eq(await p.evaluate(() => { const c = document.querySelector('#drawer .trace [aria-expanded="true"]').parentNode; return [c.textContent.includes('A New Constitution'), [...c.querySelectorAll('code')].map(x => x.textContent)]; }), [true, ['add_political_power = 120', 'country_event = { id = DMO_events.1 days = 3 }']]);
+  await p.evaluate(() => advance(play.game.world.day + 10, false));
+  eq(await p.evaluate(() => [play.game.pending.id, $('play-event').textContent.includes('Called by: Focus: A New Constitution')]), ['DMO_events.1', true]);
+  await p.evaluate(() => { PLAY_ACTIONS.answer('0'); if (play.panel !== 'trace') openPanel('trace'); });
+  await p.fill('#drawer [data-keep="traceFind"]', 'add_stability');
+  eq(await p.$$eval('#drawer .trace', e => e.length), 1);
+  await p.fill('#drawer [data-keep="traceFind"]', '');
+  const all = await p.evaluate(() => play.game.trail.list.length);
+  await p.evaluate(() => goTo(1));
+  eq(await p.evaluate((n) => play.game.trail.list.length < n, all), true);
+  await p.evaluate(() => goTo(play.points.length - 1));
+  eq(await p.evaluate(() => play.game.trail.list.length), all);
+  // a kept game that is opened again, and goes back to its start: nothing of a later day stays
+  await p.reload();
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_state_industry'); goTo(0); });
+  eq(await p.evaluate(() => play.game.trail.list.filter(r => r.day > play.game.world.day || r.kind === 'focus').length), 0);
+});
+
+check('a watched variable shows its changes, a stop halts the time, and both are kept', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.show.level = 'off'; openPanel('watch'); });
+  await p.fill('#play-watch', 'DMO_treasury');
+  await p.press('#play-watch', 'Enter');
+  await p.fill('#play-watch', 'DMO_treasury > 200');
+  await p.click('#drawer [data-p="halt-add"]');
+  await p.evaluate(() => advance(play.game.world.day + 300, false));
+  const at = await p.evaluate(() => [play.game.world.day - play.game.world.start < 200, play.halted.id, play.game.watchList()[0].by.length > 0]);
+  eq(at, [true, 'DMO_treasury > 200', true]);
+  eq(await p.evaluate(() => $('drawer-body').textContent.includes('on_monthly_DMO')), true);
+  await p.click('#drawer [data-halt="DMO_treasury > 200"]');
+  const day = await p.evaluate(() => play.game.world.day);
+  await p.evaluate(() => advance(play.game.world.day + 100, false));
+  eq(await p.evaluate((d) => play.game.world.day - d, day), 100, 'a stop that is off does not halt');
+  eq(await p.evaluate(() => { const d = keptDebug(); return [d.watch, d.halts]; }), [['DMO_treasury'], [{ v: 'DMO_treasury > 200', off: true }]]);
+});
+
+check('a halt fires while its page is open, and its trace is the one that did it', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS['halt-add']('zz_gold > 5'); openPanel('watch'); runLine('set_variable = { zz_gold = 9 }'); runLine('add_political_power = 1'); drawPanel(true); drawPanel(true); advance(play.game.world.day + 10, false); });
+  const [id, first] = await p.evaluate(() => [play.halted && play.halted.id, play.halted && play.halted.no === play.game.trail.list.find(r => r.id.includes('zz_gold')).no]);
+  eq([id, first], ['zz_gold > 5', true]);
+});
+
+check('a switch of a halt that is no longer there does nothing, and halts are taken away by name', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { for (const v of ['a > 1', 'b > 1', 'c > 1']) PLAY_ACTIONS['halt-add'](v); openPanel('watch'); });
+  eq(await p.evaluate(() => {
+    const old = document.querySelector('#drawer [data-halt="b > 1"]');
+    play.debug.halts = play.debug.halts.filter(h => h.v !== 'b > 1');  // another game came, the page still shows the list before
+    old.checked = false; old.dispatchEvent(new Event('input', { bubbles: true }));
+    PLAY_ACTIONS.unhalt('c > 1');
+    return [play.debug.halts, play.game.haltList().map(h => h.v)];
+  }), [[{ v: 'a > 1' }], ['a > 1']]);
+});
+
+check('a game that is made anew from changed files keeps its trace, and going back shows nothing of later days', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS['watch-add']('zz_gold'); for (let i = 1; i < 5; i++) { runLine(`set_variable = { zz_gold = ${i} }`); mark(`step ${i}`); advance(play.game.world.day + 2, false); } });
+  const before = await p.evaluate(() => play.game.trail.list.map(r => r.no));
+  await p.evaluate(() => { window.oldGame = play.game; play.mod = null; openPlay(); });
+  await p.waitForFunction(() => play.game && play.game !== window.oldGame && !play.loading && !play.waiting);
+  eq(await p.evaluate(() => [play.game.trail.list.map(r => r.no), play.game.watchList()[0].by.length]), [before, 4]);
+  await p.evaluate(() => { runLine('set_variable = { zz_gold = 9 }'); advance(play.game.world.day + 2, false); });
+  const seen = await p.evaluate(() => play.points.map((_, i) => { goTo(i); const { day } = play.game.world, [w] = play.game.watchList(), last = w.by[w.by.length - 1]; return [play.game.trail.list.every(r => r.day <= day), w.by.every(x => x.day <= day), (last ? last.b : 0) === w.now]; }).flat().every(Boolean));
+  eq(seen, true);
+});
+
+check('who only watches follows the country that is looked at, with what was asked for', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { play.debug.hooks = true; setDebug(true); choosePlay('watch', play.tag); switchTab('play'); });
+  await p.waitForFunction(() => play.game && watching() && !play.loading && !play.waiting);
+  const now = () => p.evaluate(() => [play.eye !== '', play.game.trail.who === play.eye, play.game.trail.hooks]);
+  eq(await now(), [true, true, true]);
+  await p.evaluate(() => lookAt(play.game.worldView().countries.find(c => c.tag !== play.eye).tag));
+  eq(await now(), [true, true, true]);
+});
+
+check('a phone fits the pages of the debugger, and a name leads to its lines in the mod', async (p) => {
+  await playMod(p);
+  await p.evaluate(() => { PLAY_ACTIONS.finish('DMO_state_industry'); PLAY_ACTIONS['watch-add']('DMO_treasury'); PLAY_ACTIONS['halt-add']('stability'); advance(play.game.world.day + 40, false); });
+  await p.evaluate(() => PLAY_ACTIONS.where('DMO_treasury'));
+  await p.waitForSelector('#drawer mark');
+  eq(await p.evaluate(() => [...new Set([...document.querySelectorAll('#drawer mark')].map(m => m.textContent))]), ['DMO_treasury']);
+  for (const page of ['log', 'trace', 'watch', 'where']) {
+    await p.evaluate((v) => { if (play.panel !== v) openPanel(v); document.querySelectorAll('#drawer .trace [aria-expanded="false"]').forEach(b => PLAY_ACTIONS['trace-open'](b.dataset.v)); }, page);
+    eq(await p.evaluate(() => { const b = $('drawer-body'); return [b.scrollWidth <= b.clientWidth + 1, b.textContent.length > 100]; }), [true, true], page);
+  }
+});
+
 check('what the player gives up or cannot be repeated is written down, and a state finds its own steps', async (p) => {
   await playMod(p);
   const [one, two] = await p.evaluate(() => play.nodes.filter(n => play.game.status(play.game.byId.get(n.id)) === 'open').map(n => n.id));

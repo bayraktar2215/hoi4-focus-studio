@@ -2348,6 +2348,277 @@ check('what the engine says it simulates is in its code, and nothing of the game
   eq([g.grade('modifier', 'stability_factor'), g.grade('modifier', 'army_attack_factor'), g.grade('modifier', 'cannot_use_abilities'), g.grade('effect', 'add_political_power'), g.grade('effect', 'no_such_thing'), g.grade('moment', 'on_daily_GER')], ['full', 'near', 'none', 'full', 'unknown', 'full']);
 });
 
+// What a record says, short: [command, what it changed, [what stands in it]]
+const told = (n) => [n.kind ? `${n.kind} ${n.id}` : n.k, n.n || [], n.kids.map(told)];
+const followed = (focuses, about = {}, hooks = false) => { const g = start(focuses, about); g.follow('AAA', { hooks }); return g; };
+
+check('the trace says what each line changed, which branch ran and why', () => {
+  const g = followed([focus('A', { reward: 'add_political_power = 100 if = { limit = { has_war = yes } add_stability = 0.1 } else_if = { limit = { has_stability > 0.4 } set_variable = { gold = 7 } add_to_variable = { gold = 3 } } else = { add_political_power = 1 }' })]);
+  g.complete('A');
+  const [r] = g.trail.list;
+  eq(g.trail.list.length, 1);
+  eq([r.kind, r.id, r.day], ['focus', 'A', g.world.day]);
+  eq(told(r)[2].map(k => k[0]), ['add_political_power', 'if']);
+  eq(r.kids[0].n.length, 1);
+  const branch = r.kids[1];
+  eq(branch.arms.map(a => a.ok), [false, true]);
+  eq(branch.arms[0].why.map(w => w.ok), [false]);
+  eq(branch.kids.map(k => [k.k, k.n]), [['set_variable', ['gold: 0 → 7']], ['add_to_variable', ['gold: 7 → 10']]]);
+});
+
+check('the trace tells what did not work: no such scope, nothing that fits, a command that is unknown', () => {
+  const g = followed([]);
+  g.run('every_owned_state = { limit = { state = 99 } add_manpower = 5 } random_owned_state = { add_manpower = 5 } 999 = { add_manpower = 5 } add_stabilty = 0.1 set_temp_variable = { a = 4 }');
+  const [every, one, gone, wrong, temp] = g.trail.list[0].kids;
+  eq(every.hits, [0, 1, 0]);
+  eq(one.hits, [1, 1, 1]);
+  eq(one.kids.length, 1);
+  eq([gone.lost || wrong.none, wrong.none], [1, 1]);
+  eq(temp.n.length, 1);
+});
+
+check('a followed game goes on like any other', () => {
+  const about = { play: { ...twoLands(), onActions: [['on_daily', 'effect = { random_list = { 50 = { add_political_power = 1 } 50 = { add_to_variable = { x = 1 } } } random_owned_state = { add_manpower = 1 } }'], ['on_monthly', 'effect = { random = { chance = 40 add_stability = 0.01 } }']] }, events: [event('e.1', { options: [{ label: 'a', effect: 'random_list = { 1 = { add_stability = 0.01 } 1 = { add_war_support = 0.01 } }' }] })] };
+  const lives = [0, 1, 2, 3].map(how => {
+    const g = start([focus('A', { reward: 'country_event = { id = e.1 days = 3 random_days = 5 }' })], about);
+    if (how) g.follow('AAA', { hooks: how > 1 });
+    if (how === 3) { g.watch(['x', 'stability', 'x > 5']); g.halt(['x > 9', 'e.1', 'A', 'stability']); }
+    g.begin('A');
+    for (let i = 0; i < 120; i++) { g.day(); while (g.pending) g.answer(0); }
+    return g.save();
+  });
+  eq(lives.map(s => s === lives[0]), [true, true, true, true]);
+});
+
+check('an event knows what called it, and the trace why one did not happen', () => {
+  const g = followed([focus('A', { reward: 'country_event = { id = e.1 days = 2 } country_event = e.2 country_event = e.3' })], { events: [event('e.1'), event('e.2', { extra: ['trigger = { has_war = yes }'] })] });
+  g.complete('A');
+  eq(g.trail.list[0].kids.flatMap(k => k.kids).map(k => [k.id, k.stayed, (k.why || []).length]), [['e.2', 'trigger', 1], ['e.3', 'missing', 0]]);
+  g.play(3);
+  eq([g.pending.id, g.calledBy.kind, g.calledBy.id], ['e.1', 'focus', 'A']);
+  g.answer(0);
+  const last = g.trail.list[g.trail.list.length - 1];
+  eq([last.kind, last.id, last.i, last.by.id], ['option', 'e.1', 0, 'A']);
+});
+
+check('daily on_actions are written down only on request', () => {
+  const about = { play: { onActions: [['on_daily', 'effect = { add_political_power = 1 }']] } };
+  const quiet = followed([], about), all = followed([], about, true);
+  quiet.play(5);
+  all.play(5);
+  eq([quiet.trail.list.length, all.trail.list.length], [0, 5]);
+  all.play(200);
+  if (all.trail.list.length > 60) throw new Error(`${all.trail.list.length} records`);
+});
+
+check('a watched value tells who changed it and when', () => {
+  const g = followed([focus('A', { reward: 'add_to_variable = { gold = 5 }' })], { play: { onActions: [['on_monthly', 'effect = { add_to_variable = { gold = 1 } }']] } });
+  g.watch(['gold', 'gold > 5']);
+  g.complete('A');
+  g.play(40);
+  const [gold, more] = g.watchList();
+  eq(gold.by.map(x => [x.a, x.b, x.kind, x.id]), [[0, 5, 'focus', 'A'], [5, 6, 'hook', 'on_monthly']]);
+  eq([gold.now, gold.seen.map(x => x[1]), more.when, more.now], [6, [0, 5, 6], true, true]);
+  g.watch(['gold > 5']);
+  eq(g.watchList().map(w => w.name), ['gold > 5']);
+});
+
+check('halts stop the time once when a condition comes true, a value changes, or something named happens', () => {
+  const g = followed([focus('A')], { events: [event('e.1')], play: { onActions: [['on_daily', 'effect = { add_to_variable = { x = 1 } }']] } });
+  eq(g.halt(['x > 3', 'e.1', 'A', 'flagged']).map(h => h.k), ['when', 'event', 'focus', 'value']);
+  const stopsOf = (days) => { const out = []; for (let i = 0; i < days; i++) { g.day(); out.push(...g.takeStops().filter(s => s.kind === 'halt').map(s => [i, s.id])); } return out; };
+  eq(stopsOf(10), [[3, 'x > 3']]);
+  g.run('country_event = e.1');
+  g.complete('A');
+  eq(g.takeStops().filter(s => s.kind === 'halt').map(s => s.id), ['e.1', 'A']);
+  g.answer(0);
+  g.run('set_variable = { flagged = 2 }');
+  eq(stopsOf(2), [[0, 'flagged']]);
+});
+
+check('going back takes the trace and the watched values back', () => {
+  const g = followed([focus('A', { reward: 'set_variable = { gold = 5 }' }), focus('B', { reward: 'set_variable = { gold = 9 }' })]);
+  g.watch(['gold']);
+  g.complete('A');
+  g.play(2);
+  const saved = g.save(), { no } = g.trail;
+  g.play(1);
+  g.complete('B');
+  g.play(1);
+  const all = g.followed();
+  g.load(saved);
+  g.unfollow(no, all);
+  eq([g.trail.list.map(r => r.id), g.watchList()[0].now, g.watchList()[0].by.length], [['A'], 5, 1]);
+  g.follow(null);
+  g.complete('B');
+  eq([g.trail.list, g.watchList()], [[], []]);
+});
+
+/* A followed game is the same game. Each of these scripts runs once with nobody looking and once with the trace, watched
+   values and halts: the worlds that they leave behind have to be equal to the letter. */
+check('following, watching and halting change nothing that a script can notice', () => {
+  const lands = { ids: [1, 2, 3, 4], states: [1, 2, 3, 4].map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 3 ? 'AAA' : 'BBB', cores: [id < 3 ? 'AAA' : 'BBB'], b: { industrial_complex: id } })) };
+  const moods = {
+    ideas: { calm: { cat: 'country', body: 'do_effect = { has_country_flag = rich } modifier = { stability_factor = 0.3 }' }, other: { cat: 'country', body: 'modifier = { political_power_gain = 1 }' } },
+    dynamic: { dyn: 'enable = { has_country_flag = rich } stability_factor = 0.3' },
+  };
+  const rich = 'add_ideas = other set_country_flag = rich if = { limit = { has_stability > 0.7 } set_variable = { gold = 1 } }';
+  for (const [what, before, script] of [
+    ['a temporary variable in a limit', '', 'if = { limit = { add_to_temp_variable = { x = 1 } check_variable = { x > 0 } } set_variable = { gold = x } }'],
+    ['taken from one', '', 'set_temp_variable = { n = 3 } if = { limit = { subtract_from_temp_variable = { n = 1 } check_variable = { n > 0 } } add_political_power = n }'],
+    ['a loop that is not reached', '', 'add_to_array = { a = 5 } add_to_array = { a = 9 } if = { limit = { OR = { always = yes any_of = { array = a value = v check_variable = { v > 8 } } } } set_variable = { gold = v } }'],
+    ['a question that is not reached', '', 'if = { limit = { OR = { always = yes ai_irrationality > 5 } } set_variable = { gold = 1 } }'],
+    ['a spirit with a condition', 'add_ideas = calm', rich], ['a dynamic modifier with a condition', 'add_dynamic_modifier = { modifier = dyn }', rich],
+  ]) {
+    const play = (look) => {
+      const g = start([], { play: { ...lands, ...moods } });
+      if (look) { g.follow('AAA', { hooks: true }); g.watch(['stability', 'BBB.gold', 'CCC = { has_war = yes }', 'x']); g.halt(['DDD = { has_government = fascism }', 'EEE.gold', 'has_stability > 0.7']); }
+      if (before) g.run(before);
+      g.play(2); g.run(script); g.play(2);
+      return [g.save(), [...g.unknown.keys()]];
+    };
+    eq(play(true), play(false), what);
+  }
+});
+
+check('why a branch was taken is told as it was when the script asked', () => {
+  const g = followed([focus('A', { reward: 'if = { limit = { add_to_temp_variable = { x = 1 } check_variable = { x = 1 } } add_political_power = 1 }' })]);
+  g.complete('A');
+  eq(g.trail.list[0].kids[0].arms[0].why.map(w => w.ok), [true, true]);
+});
+
+check('what is typed in to be watched says nothing about the mod', () => {
+  const g = followed([focus('A')]), said = () => [g.unknown.size, g.problems.size, g.missing.size, g.strangeNames().length], before = said();
+  g.watch(['mispelt = { x = y }', '777.gold', 'constant:foo', 'mispelt > 3', 'ai_irrationality > 5']); g.halt(['wrong = { a = b }', '778.gold']);
+  g.watchList(); g.run('set_variable = { gold = 1 }'); g.play(3);
+  eq(said(), before);
+});
+
+check('a halt keeps waiting while its list is looked at, and names the record that did it', () => {
+  const g = followed([focus('A', { reward: 'set_variable = { gold = 9 }' })]);
+  g.halt(['gold > 5', 'gold']);
+  g.complete('A'); g.run('add_political_power = 1');
+  g.haltList(); g.halt(['gold > 5', 'gold']);
+  g.day();
+  eq(g.takeStops().filter(s => s.kind === 'halt').map(s => [s.id, s.b, s.no]), [['gold > 5', true, g.trail.list[0].no], ['gold', 9, g.trail.list[0].no]]);
+  g.day();
+  eq(g.takeStops().filter(s => s.kind === 'halt'), []);
+});
+
+check('a value that is no number is no change every day', () => {
+  const g = followed([]);
+  g.watch(['gold']); g.halt(['gold']);
+  g.run('set_variable = { name = token:abc } set_variable = { gold = 2 } multiply_variable = { gold = name }');
+  g.day(); g.takeStops();
+  const n = g.watchList()[0].seen.length;
+  g.play(4);
+  eq([g.takeStops().filter(s => s.kind === 'halt').length, g.watchList()[0].seen.length], [0, n]);
+});
+
+check('halts know the focuses of the followed country and decisions with their target', () => {
+  const trees = ['AAA', 'BBB'].map(tag => ({ tag, head: '', focuses: [focus(`${tag}_1`)] }));
+  const g = Sim.createGame({ ...madeOf([], { play: { tag: 'Z0Z', start: '', states: ['AAA', 'BBB'].map((owner, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner, cores: [owner], b: { industrial_complex: 4 } })), nations: { AAA: [['', { cap: 1, gov: 'neutrality' }]], BBB: [['', { cap: 2, gov: 'neutrality' }]] } } }), trees }, { seed: 1, live: true }).reset();
+  g.follow('AAA');
+  eq(g.halt(['AAA_1', 'BBB_1']).map(h => h.k), ['focus', 'value']);
+  const hits = [];
+  for (let i = 0; i < 60; i++) { g.day(); hits.push(...g.takeStops().filter(s => s.kind === 'halt').map(s => s.id)); }
+  eq(hits, ['AAA_1']);
+  const d = followed([], { play: { ids: [1, 2], states: ['AAA', 'BBB'].map((owner, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner, cores: [owner], b: {} })), categories: { cat: '' }, decisions: [['cat', 'buy', 'cost = 0 target_trigger = { FROM = { tag = BBB } } days_re_enable = 1 complete_effect = { add_stability = 0.01 }']] } });
+  d.play(1);
+  eq(d.halt(['buy@BBB', 'buy', 'buy@AAA']).map(h => h.k), ['decision', 'decision', 'decision']);
+  d.takeStops(); d.takeDecision('buy@BBB');
+  eq(d.takeStops().filter(s => s.kind === 'halt').map(s => [s.id, s.no]), [['buy@BBB', d.trail.no], ['buy', d.trail.no]]);
+});
+
+check('what called an event is known after the game was loaded', () => {
+  const g = followed([focus('A', { reward: 'country_event = { id = e.1 days = 5 }' })], { events: [event('e.1')] });
+  g.complete('A'); g.play(1); g.load(g.save()); g.play(6);
+  eq([g.pending.id, g.calledBy.kind, g.calledBy.id], ['e.1', 'focus', 'A']);
+  g.load(g.save());
+  eq([g.calledBy.kind, g.calledBy.id], ['focus', 'A']);
+});
+
+check('going forward again brings back what was watched, and what was undone is gone', () => {
+  const g = followed([]);
+  g.watch(['gold']);
+  g.play(2);
+  const first = [g.save(), g.trail.no];
+  g.run('set_variable = { gold = 5 }'); g.play(1); g.run('set_variable = { gold = 7 }'); g.play(1);
+  const last = [g.save(), g.trail.no], all = g.followed(), at = () => { const [w] = g.watchList(); return [w.now, w.by.map(x => x.b), w.seen.map(x => x[1])]; };
+  const then = at();
+  g.load(first[0]); g.unfollow(first[1], all);
+  eq(at(), [0, [], [0]]);
+  g.load(last[0]); g.unfollow(last[1], all);
+  eq(at(), then);
+  // The same for a game that is made anew, as after a file was saved.
+  const h = followed([]);
+  h.watch(['gold']); h.load(last[0]); h.unfollow(all.no, all);
+  eq([h.watchList()[0].by.length, h.trail.list.length, h.trail.no], [2, 2, last[1]]);
+});
+
+check('a value that is watched since a later day shows nothing of it after going back', () => {
+  const g = followed([]);
+  const first = [g.save(), g.trail.no];
+  g.play(10); g.watch(['political_power', 'gold']); g.play(5);
+  const last = [g.save(), g.trail.no], all = g.followed();
+  for (const [save, no] of [first, last, first]) {
+    g.load(save); g.unfollow(no, all);
+    for (const w of g.watchList()) eq([w.seen.every(x => x[0] <= g.world.day), w.seen[w.seen.length - 1][1]], [true, w.now], w.name);
+  }
+});
+
+check('a watched value changed by a script of another country has an author', () => {
+  const g = Sim.createGame({ ...madeOf([], { play: { tag: 'Z0Z', start: '', onActions: [['on_monthly', 'effect = { if = { limit = { tag = BBB } AAA = { add_to_variable = { gold = 1 } } } }'], ['on_monthly_BBB', 'effect = { set_variable = { global.g = 7 } }']],
+    states: ['AAA', 'BBB'].map((owner, i) => ({ id: i + 1, name: `STATE_${i + 1}`, mp: 1000000, cat: 'city', owner, cores: [owner], b: {} })), nations: { AAA: [['', { cap: 1, gov: 'neutrality' }]], BBB: [['', { cap: 2, gov: 'neutrality' }]] } } }), trees: [] }, { seed: 1, live: true }).reset();
+  g.follow('AAA');
+  g.watch(['gold', 'global.g']);
+  for (let i = 0; i < 40; i++) g.day();
+  for (const w of g.watchList()) eq([w.by.length > 0, w.by[0].kind, w.by[0].t, w.by[0].no], [true, 'hook', 'BBB', 0], w.name + JSON.stringify(w));
+  eq(g.trail.list.length, 0, 'records of others');
+});
+
+check('events that a monthly on_action fires keep their record while something is watched', () => {
+  for (const [hook, extra] of [['on_monthly', ['hidden = yes', 'immediate = { add_stability = 0.1 }']], ['on_weekly', ['trigger = { has_war = yes }']]]) {
+    const run = (names) => { const g = followed([], { play: { onActions: [[hook, 'effect = { country_event = e.1 }']] }, events: [event('e.1', { options: [], extra })] }); g.watch(names); g.play(33); return g.trail.list.map(r => [r.kind, r.id, r.stayed || '', r.by.kind, r.by.id]); };
+    eq(run(['stability']), run([]), hook);
+    holds(run([]).length > 0, `nothing written down for ${hook}`);
+  }
+});
+
+check('the trace names every kind of change, and says so when it has no name for one', () => {
+  const g = followed([focus('A'), focus('B', { available: 'always = no' })], { play: {
+    ids: [1, 2, 3], states: [1, 2, 3].map(id => ({ id, name: `STATE_${id}`, mp: 1000000, cat: 'city', owner: id < 3 ? 'AAA' : 'BBB', cores: [], b: {} })), ideas: { boom: { cat: 'country', body: 'modifier = { political_power_gain = 1 }' } },
+    categories: { cat: '' }, decisions: [['cat', 'task', 'days_mission_timeout = 50 activation = { always = no } available = { always = no }']],
+  } });
+  const lines = (script) => { g.run(script); const r = g.trail.list[g.trail.list.length - 1]; return r.kids[r.kids.length - 1].n; };
+  for (const [script, word] of [
+    ['set_variable = { st = 3 } transfer_state = var:st', 'AAA'], ['activate_mission = task', 'task'], ['add_days_mission_timeout = { mission = task days = 7 }', '57'], ['remove_mission = task', '− '], ['unlock_national_focus = B', 'B'],
+    ['save_global_event_target_as = foe', 'foe'], ['set_capital = { state = 2 }', 'Başkent'], ['set_country_flag = { flag = f value = 3 } modify_country_flag = { flag = f value = 3 }', '3 → 6'], ['add_timed_idea = { idea = boom days = 10 } add_timed_idea = { idea = boom days = 50 }', '50'],
+    ['add_to_array = { global.list = 4 }', 'global.list'],
+  ]) { const said = lines(script); holds(said.length > 0 && said.some(x => x.includes(word)), `${script}: ${JSON.stringify(said)}`); }
+  eq(lines('set_variable = { gold = 0 } set_variable = { gold = 0 }'), []);
+});
+
+check('unknown commands with a block are flagged, and those that hold others are not', () => {
+  const g = followed([]);
+  g.run('add_timd_ideas = { idea = x days = 5 } build_railway = { level = 1 } add_stabilty = 0.1 every_owned_state = { limit = { state = 99 } add_manpower = 1 } BBB = { set_country_flag = z } hidden_effect = { set_country_flag = y }');
+  eq(g.trail.list[0].kids.map(k => [k.k, k.none || 0]), [['add_timd_ideas', 1], ['build_railway', 1], ['add_stabilty', 1], ['every_owned_state', 0], ['BBB', 0], ['hidden_effect', 0]]);
+});
+
+check('after the last command that is written down the others leave no mark', () => {
+  const g = followed([]);
+  g.run(`${'add_to_variable = { gold = 1 } '.repeat(505)} overlord = { add_manpower = 5 } random_owned_state = { limit = { state = 99 } add_manpower = 1 }`);
+  const [r] = g.trail.list;
+  eq([r.cut, r.lost, r.hits, r.kids.length, g.country('AAA').v.gold], [1, undefined, undefined, 500, 505]);
+});
+
+check('a change is named once, by the command inside', () => {
+  const g = followed([focus('A', { reward: 'country_event = e.1' }), focus('B', { reward: 'complete_national_focus = C' }), focus('C', { reward: 'add_to_variable = { gold = 5 }' })], { events: [event('e.1', { options: [], extra: ['hidden = yes', 'immediate = { set_variable = { gold = 5 } }'] })] });
+  g.watch(['gold']);
+  g.complete('A'); g.complete('B');
+  eq(g.watchList()[0].by.map(x => [x.a, x.b, x.s]), [[0, 5, 'set_variable = { gold = 5 }'], [5, 10, 'add_to_variable = { gold = 5 }']]);
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   let problem = '';

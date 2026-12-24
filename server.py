@@ -12,6 +12,7 @@ Pillow is optional: it adds WebP output and PNG/JPG -> DDS conversion.
 import argparse
 import base64
 import colorsys
+import functools
 import gzip
 import hashlib
 import http.cookies
@@ -2033,11 +2034,18 @@ def meant_for(tag: str, *bodies: str) -> bool:
     """False when `allowed` or `trigger` names other countries only: that can never happen to `tag`."""
     if tag == OBSERVER:
         return True
+    named = tags_named(*bodies)
+    return not named or tag in named
+
+
+@functools.lru_cache(maxsize=60000)
+def tags_named(*bodies: str) -> tuple[str, ...]:
+    """The countries that `allowed` or `trigger` asks for; none when it is open to others. The same for whoever plays,
+    so it is worth keeping: a large mod has thousands of events, and every country asks again."""
     allowed = next((v for body in bodies for k, _op, v, sub in iter_entries(body) if sub and k in ("allowed", "trigger")), "")
     if re.search(r"\bNOT\b", allowed):
-        return True
-    named = re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed)
-    return not named or tag in named
+        return ()
+    return tuple(re.findall(r"\b(?:original_)?tag\s*=\s*(" + TAG_PATTERN + r")\b", allowed))
 
 
 PROVINCE_BUILDINGS = {"naval_base", "bunker", "coastal_bunker"}
@@ -2149,6 +2157,62 @@ def find_words(ref: str, files: dict[str, str], words: list[str]) -> dict[str, l
                 if len(found[m[1]]) < 8:
                     found[m[1]].append([rel, text.count("\n", 0, m.start()) + 1])
     return found
+
+
+_NESTED_RE = re.compile(r'"[^"\n]*"|(?<![\w.:@^?\-])([\w.:@^?\-]+)\s*[=<>]+\s*\{|[{}]')
+_OWN_ID_RE = re.compile(r"\s*(?:[\w.]+\s*=\s*[^\s{}]+\s+){0,6}?id\s*=\s*([\w.\-]+)")
+_NAMED_BLOCKS = {"focus", "shared_focus", "joint_focus", "country_event", "news_event", "state_event", "unit_leader_event", "operative_leader_event", "focus_tree"}
+MOST_PLACES = 300
+
+
+def where_used(ref: str, files: dict[str, str], word: str) -> dict:
+    """Every place where a name stands: {places: [[file, line, the line itself, [the blocks around it]]], more}. A block
+    with an id, such as a focus or an event, goes by it: "focus DMO_a"."""
+    # A name may have a scope before it and a scope word after it: global.DMO_gold, var:DMO_state.owner. Numbers and names
+    # with a dot may not: DMO_events.1.t is a text and not the event. And DMO_events is no hit in DMO_events.1.
+    pattern = re.compile(r"(?<![\w.])" + re.escape(word) + r"(?![\w.])" if word[0].isdigit() or "." in word else r"(?<!\w)" + re.escape(word) + r"(?!\w|\.\d)")
+    texts = sorted((rel, v) for rel, v in files.items() if rel.endswith((".txt", ".yml", ".gui", ".gfx")))
+    places, more, raw_word = [], 0, word.encode()
+    for at in range(0, len(texts), 200):
+        for (rel, _v), raw in zip(texts[at : at + 200], read_many(ref, texts[at : at + 200])):
+            if raw_word not in raw:
+                continue
+            text = raw.decode("utf-8-sig", errors="replace")
+            code = text if rel.endswith(".yml") else strip_comments(text)
+            hits = [m.start() for m in pattern.finditer(code)]
+            if not hits:
+                continue
+            more += max(0, len(hits) - (MOST_PLACES - len(places)))
+            hits = hits[: MOST_PLACES - len(places)]
+            around: list[list[str]] = []
+            if rel.endswith(".yml"):
+                around = [[] for _hit in hits]
+            else:  # the brackets that are open at each of them
+                stack: list[str] = []
+                tokens = _NESTED_RE.finditer(code)
+                token = next(tokens, None)
+                for hit in hits:
+                    while token and token.start() < hit:
+                        if token[1]:
+                            own = _OWN_ID_RE.match(code, token.end()) if token[1] in _NAMED_BLOCKS else None
+                            stack.append(f"{token[1]} {own[1]}" if own else token[1])
+                        elif token[0] == "{":
+                            stack.append("")
+                        elif token[0] == "}" and stack:
+                            stack.pop()
+                        token = next(tokens, None)
+                    around.append([name for name in stack if name][-6:])
+            line, seen = 1, 0
+            for hit, blocks in zip(hits, around):
+                line += code.count("\n", seen, hit)
+                seen = hit
+                start, end = code.rfind("\n", 0, hit) + 1, code.find("\n", hit)
+                if hit - start > 140:  # of a long line the part around the name
+                    start = hit - 60
+                    places.append([rel, line, "…" + code[start : end if end >= 0 else None].strip()[:200], blocks])
+                else:
+                    places.append([rel, line, code[start : end if end >= 0 else None].strip()[:200], blocks])
+    return {"places": places, "more": more}
 
 
 def play_library(ref: str, bundle: dict) -> dict:
@@ -2559,6 +2623,7 @@ def _play_library(ref: str, bundle: dict) -> dict:
     defined = re.compile(r'\bname\s*=\s*"?([\w.\-]+)')
     tag_line = re.compile(r'^\s*(' + TAG_PATTERN + r')\s*=\s*"?([^"\n]+)"?', re.M)
     return {
+        "eventTexts": {}, "textNames": {},  # filled by the first country that asks: see build_play_data
         "countries": countries,
         "numbers": numbers,
         "ideas": ideas,
@@ -2719,6 +2784,17 @@ def only_the_mod(extra: bool) -> bool:
     return not extra and MOD_ROOT.name != NO_MOD_FOLDER
 
 
+def text_names(keys: list[str]) -> dict[str, list[str]]:
+    """The texts by the name that they belong to: {"DMO_a": ["DMO_a", "DMO_a_desc"], ...}."""
+    found: dict[str, list[str]] = {}
+    for key in keys:
+        found.setdefault(key, []).append(key)
+        for end in ("_desc", "_DEF", "_ADJ", "_tt"):
+            if key.endswith(end):
+                found.setdefault(key[: -len(end)], []).append(key)
+    return found
+
+
 def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bool = False, calm: bool = False, extra: bool = False) -> dict:
     """full: the other countries play their own trees, events and decisions too, as they do for who only watches.
     calm: a laboratory for the mod. What the game or the ready-made world would let happen by itself is left out.
@@ -2754,7 +2830,9 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     texts = [start, *(body for _name, body in on_actions), *(" ".join(d) for d in decisions)]
     texts += [t["head"] + json.dumps(t["focuses"], ensure_ascii=False) for t in bundle["trees"].values() if full or t["tag"] == tag]
     texts += [(_read_raw(p) or b"").decode("utf-8", errors="replace") for p in drafts_of(tag, full)]
-    texts += [json.dumps(ev, ensure_ascii=False) for ev in events.values()]
+    written = library["eventTexts"]  # each is written once for all countries
+    as_text = lambda ev: (written.get(ev["id"]) or written.setdefault(ev["id"], json.dumps(ev, ensure_ascii=False))) if library["events"].get(ev["id"]) is ev else json.dumps(ev, ensure_ascii=False)
+    texts += [as_text(ev) for ev in events.values()]
     texts += [json.dumps([ready, trees, history], ensure_ascii=False)] if READY_MADE else []
     # Laws, designers and advisors can be hired without any script naming them.
     slots = IDEA_SLOTS | set(re.findall(r"\bslot\s*=\s*(\w+)", " ".join(library["ideaTags"].values())))
@@ -2801,10 +2879,15 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     while texts:
         fresh = "\n".join(texts)
         texts = []
-        new_words = set(_WORD_RE.findall(fresh.replace("\\n", " ").replace("\\t", " "))) - words
+        fresh = fresh.replace("\\n", " ").replace("\\t", " ")
+        here = set(_WORD_RE.findall(fresh))
+        new_words = here - words
         words |= new_words
         if only:  # to be there from the start is not to be called
-            for post in set(_WORD_RE.findall(re.sub(r"\brecruit_character\s*=\s*\S+", " ", fresh))) & library["posts"].keys() - posts:
+            called_posts = here & library["posts"].keys() - posts
+            if called_posts and "recruit_character" in fresh:
+                called_posts &= set(_WORD_RE.findall(re.sub(r"\brecruit_character\s*=\s*\S+", " ", fresh)))
+            for post in called_posts:
                 posts.add(post)
                 name = library["posts"][post]
                 picked["characters"][name] = without_posts(library["characters"][name], posts)
@@ -2837,7 +2920,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
         elif missing and GAME_ROOT:
             called.update((ev["id"], ev) for ev in game_events(missing))
         events.update(called)
-        texts += [json.dumps(ev, ensure_ascii=False) for ev in called.values()]
+        texts += [as_text(ev) for ev in called.values()]
 
     # The armies a script loads by name, and the texts of the equipment.
     orders = dict(parse_files(ref, "orders", [library["orders"][w] for w in words & library["orders"].keys()], parse_orders))
@@ -2865,13 +2948,18 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     plain = {*techs, *(t.get("folder", "") for t in techs.values()), *(g for t in techs.values() for g in t.get("gives", ())),
              *(k for k, e in equipment.items() if "mod" not in e), *library["units"]}
     loc, game_loc = {}, game_localisation(lang)
-    todo = [n + end for n in names for end in ("", "_desc", "_DEF", "_ADJ", "_tt")] + list(plain)
+    # Most of these names have no text, so it is the texts that are asked for their name.
+    if lang not in library["textNames"]:
+        library["textNames"][lang] = text_names([*bundle["loc"], *game_loc])
+    by_name = library["textNames"][lang]
+    todo = [key for name in names & by_name.keys() for key in by_name[name]] + list(plain)
     while todo:
         key = todo.pop()
         text = bundle["loc"].get(key, game_loc.get(key))
         if text is not None and key not in loc:
             loc[key] = text
-            todo += re.findall(r"\$([\w.\-]+)\$", text)
+            if "$" in text:
+                todo += re.findall(r"\$([\w.\-]+)\$", text)
             scripted = [n for n in re.findall(r"\b(\w+)\]", text) if n in library["scriptedTexts"] and n not in picked["scriptedTexts"]] if "[" in text else []
             for name in scripted:  # a text may be chosen by a script, which names more texts
                 body = picked["scriptedTexts"][name] = library["scriptedTexts"][name]
@@ -2887,7 +2975,7 @@ def build_play_data(ref: str, bundle: dict, tag: str, lang: str = "en", full: bo
     sprites = bundle["spriteMap"].keys() | game_sprites().keys() | list_event_pics().keys() | list_draft_icons().keys()
     pictures = {f"GFX_idea_{i}" for i in picked["ideas"]} | {w for w in words if w.startswith("GFX_")}
     pictures |= {f"GFX_{n}" for n in slots} | {f"GFX_{n}_medium" for n in techs}
-    pictures |= {f"{start}{w}" for w in words for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_")}
+    pictures |= {s for s in sprites for start in ("GFX_", "GFX_idea_", "GFX_decision_", "GFX_decision_category_") if s.startswith(start) and s[len(start) :] in words}
     if READY_MADE:  # its divisions are called by plain words
         for name in {n for a in armies.values() for n in a.get("t", {})} | {n for o in orders.values() for n in o["divisions"]}:
             if text := game_loc.get("WORLD_" + name.replace(" ", "_")):
@@ -3612,12 +3700,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"version": f"{commit_key}{build_ref_bundle(ref, commit_key, look=True).get('_builtAt', 0.0)}"}, cache="no-store")
             return
 
-        if path in ("/api/check", "/api/find"):
+        if path in ("/api/check", "/api/find", "/api/where"):
             bundle = build_ref_bundle(ref, commit_key)
             files = file_versions(ref, CHECKED_FOLDERS)
             now = hashlib.blake2b(repr(sorted(files.items())).encode(), digest_size=8).hexdigest()
             if path == "/api/check":
                 self.send_cached_json(("check", ref, now, asset_version(bundle)), lambda: check_mod(ref, bundle, files), cache="no-cache")
+                return
+            if path == "/api/where":
+                word = qs.get("word", [""])[0]
+                if not re.fullmatch(r"[\w.\-]{2,120}", word):
+                    self.send_json(200, {"places": [], "more": 0})
+                    return
+                self.send_cached_json(("where", ref, now, word), lambda: where_used(ref, files, word), cache="no-cache")
                 return
             words = tuple(w for w in dict.fromkeys(qs.get("word", [])) if re.fullmatch(r"[\w.\-]{2,120}", w))[:60]
             self.send_cached_json(("find", ref, now, words), lambda: find_words(ref, files, list(words)) if words else {}, cache="no-cache")

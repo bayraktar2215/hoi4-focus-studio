@@ -4,3 +4,4 @@
 *.dds binary
 *.ogg binary
 *.wav binary
+version.txt export-subst

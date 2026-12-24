@@ -23,14 +23,15 @@ HAS_PLAYWRIGHT = NODE and subprocess.run([NODE, "-e", "require('playwright')"], 
 class PageTest(unittest.TestCase):
     def test_page_in_a_browser(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            server.configure({"gamePath": False}, ROOT / "examples" / "demo_mod", Path(tmp), Path(tmp) / ".studio_token")
+            server.configure({"gamePath": False, "updateCheck": False}, ROOT / "examples" / "demo_mod", Path(tmp), Path(tmp) / ".studio_token")
             srv = server.QuietThreadingHTTPServer(("127.0.0.1", 0), server.StudioHandler)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             # A second one without a mod, for the studio's own world. A server holds one mod, so it runs by itself.
             with socket.socket() as free:
                 free.bind(("127.0.0.1", 0))
                 port = free.getsockname()[1]
-            bare = subprocess.Popen([sys.executable, str(ROOT / "server.py"), "--no-mod", "--data", str(Path(tmp) / "bare"), "--config", str(Path(tmp) / "none.json"),
+            (Path(tmp) / "bare.json").write_text('{"updateCheck": false}', encoding="utf-8")
+            bare = subprocess.Popen([sys.executable, str(ROOT / "server.py"), "--no-mod", "--data", str(Path(tmp) / "bare"), "--config", str(Path(tmp) / "bare.json"),
                                      "--port", str(port)], stdout=subprocess.PIPE, text=True, encoding="utf-8")
             try:
                 url = f"http://127.0.0.1:{srv.server_address[1]}/?token={server.STUDIO_TOKEN}"

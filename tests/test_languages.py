@@ -43,10 +43,10 @@ def page_texts() -> set[str]:
 
 
 def server_texts() -> set[str]:
-    code = (ROOT / "server.py").read_text(encoding="utf-8")
+    code = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("server.py", "github.py"))
     texts = set(re.findall(r"\{\{(.+?)\}\}", server.LOGIN_HTML))
     texts |= {label.split(":")[0] for label in re.findall(r'highlights\.append\(f"([^{"]+): ?\{?', code)}
-    for call in re.findall(r'(?:self\.fail\(\d+, |(?<!def )\bsay\()((?:\s*"(?:[^"\\]|\\.)*")+)', code):
+    for call in re.findall(r'(?:self\.fail\(\d+, |(?<!def )\bsay\(|(?<!class )\bTrouble\()((?:\s*"(?:[^"\\]|\\.)*")+)', code):
         texts.add("".join(js_string(part) for part in re.findall(r'"((?:[^"\\]|\\.)*)"', call)))
     texts.add(re.search(r'save_snapshot\(backup_as, cur_obj, "([^"]+)"', code)[1])
     return texts

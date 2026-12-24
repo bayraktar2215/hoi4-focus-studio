@@ -1872,6 +1872,63 @@ check('a phone fits every page of the institutions', async (p) => {
   }
 });
 
+// Answers of the server for the window of GitHub and updates.
+const github = async (p, link, update) => {
+  const sent = [];
+  await p.route(/\/api\/(link|update|sync)/, (route) => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (req.method() === 'POST') { sent.push([path, req.postDataJSON()]); return route.fulfill({ json: { ok: true, error: path === '/api/link/connect' ? 'No such repository' : undefined } }); }
+    return route.fulfill({ json: path === '/api/update' ? update : link });
+  });
+  await p.click('#link-btn');
+  await p.waitForFunction(() => link.state && link.update);
+  return sent;
+};
+const LINKED = { repo: 'ada/mod', branch: 'main', auto: true, hasKey: true, checked: 1, job: null, connected: true, git: true, branches: ['main', 'al<b>pha'], head: { commit: 'abc1234', date: '2026-01-02T03:04:05Z', subject: 'New <i>focus</i>' } };
+const CURRENT = { how: 'git', now: 'a'.repeat(40), new: '', changes: [], failed: false, last: {} };
+
+check('a mod on GitHub is connected with its address and key', async (p) => {
+  const sent = await github(p, { repo: '', branch: '', auto: true, hasKey: false, checked: 0, job: null, connected: false, git: true }, CURRENT);
+  await p.fill('#link-repo', 'https://github.com/ada/mod');
+  await p.fill('#link-key', 'ghp_secret');
+  await p.click('#link-connect');
+  await p.waitForSelector('#toast.err');
+  eq(sent, [['/api/link/connect', { repo: 'https://github.com/ada/mod', key: 'ghp_secret', auto: true }]]);
+  eq(await p.isVisible('#link-form'), true, 'the form stays after a refusal');
+});
+
+check('the connected repository shows its state and can be updated and changed', async (p) => {
+  const sent = await github(p, LINKED, CURRENT);
+  eq(await p.evaluate(() => [$('link-form').hidden, $('link-now').querySelectorAll('i, b').length, [...$('link-branch').options].map(o => o.text), $('update-btn').hidden]), [true, 0, ['main', 'al<b>pha'], true]);
+  await p.click('#link-pull');
+  await p.waitForFunction(() => !link.busy && $('toast').textContent.includes('up to date'));
+  await p.selectOption('#link-branch', 'al<b>pha');
+  await p.click('label:has(#link-auto)');
+  await p.waitForFunction(() => link.state);
+  eq(sent.map(s => s[0]), ['/api/sync', '/api/link/connect', '/api/link/auto']);
+  eq(sent[1][1], { repo: 'ada/mod', branch: 'al<b>pha', auto: true });
+  await p.click('#link-other');
+  eq(await p.isVisible('#link-key'), true);
+});
+
+check('a new version of the studio shows a button, one that did not start does not', async (p) => {
+  await github(p, LINKED, { ...CURRENT, new: 'b'.repeat(40), changes: ['Better <b>maps</b>'] });
+  eq(await p.evaluate(() => [$('update-btn').hidden, $('update-now').querySelector('li').textContent, Boolean($('update-go')), $('lang-select').getBoundingClientRect().width > 40]), [false, 'Better <b>maps</b>', true, true]);
+  await p.evaluate((u) => { link.update = u; renderUpdate(); }, { ...CURRENT, new: 'b'.repeat(40), failed: true, last: { ok: false, to: 'b'.repeat(40), why: '<script>', at: 1 } });
+  eq(await p.evaluate(() => [$('update-btn').hidden, Boolean($('update-go')), $('update-now').querySelector('.why').textContent]), [true, false, '<script>']);
+});
+
+check('a phone fits the window of GitHub and its buttons', async (p) => {
+  await github(p, LINKED, { ...CURRENT, new: 'b'.repeat(40), changes: ['x'.repeat(90)] });
+  eq(await p.evaluate(() => { const c = document.querySelector('#link-modal .modal-card'); return [c.scrollWidth <= c.clientWidth, document.documentElement.scrollWidth]; }), [true, 390]);
+  await p.keyboard.press('Escape');
+  await p.click('#tab-play');
+  const shown = () => p.evaluate(() => ['link-btn', 'update-btn'].map(id => { const r = $(id).getBoundingClientRect(); return r.width > 20 && r.right <= 390; }));
+  eq(await shown(), [false, true], 'both open the same window');
+  await p.evaluate(() => { $('update-btn').hidden = true; });
+  eq(await shown(), [true, false]);
+});
+
 check('without a mod: the ready-made world has no institutions and shows no button for them', async (p) => {
   await p.waitForSelector('.pick-card[data-tag="TUR"]');
   await chosen(p, 'TUR');

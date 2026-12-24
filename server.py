@@ -15,6 +15,7 @@ import colorsys
 import functools
 import gzip
 import hashlib
+import http.client
 import http.cookies
 import json
 import io
@@ -23,6 +24,7 @@ import mmap
 import os
 import re
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -35,6 +37,8 @@ import webbrowser
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import github
 
 try:
     from PIL import Image as _PIL_Image
@@ -62,6 +66,12 @@ GAME_ROOT: Path | None = None  # the installed game: only read, for what the mod
 WORLD_ROOT = STUDIO_DIR / "world"  # the studio's own countries, map and rules, for when the game is not installed
 READY_MADE = False  # GAME_ROOT is WORLD_ROOT
 STUDIO_TOKEN = ""
+CONFIG_PATH: Path | None = None  # where choices made on the page are kept; None: nowhere
+LINK = github.ModLink()     # the repository on GitHub that the mod comes from
+UPDATES = github.Updates()  # new versions of the studio
+OPEN_DOOR = False  # no access key: only for a server that nobody but its owner can reach, as in a Colab notebook
+RESTART_CODE, RELINK_CODE = 75, 76  # tell launch.py to start the server again; see there
+RESTARTING = threading.Event()
 
 
 # ---------------------------------------------------------------------- languages
@@ -128,7 +138,7 @@ def load_config(path: Path) -> dict:
     return cfg
 
 
-def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) -> None:
+def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path, cache_dir: Path | None = None) -> None:
     """Point the server at a mod folder and a data folder. Must run before serving."""
     global CONFIG, MOD_ROOT, MOD_HAS_GIT, STUDIO_TOKEN, GAME_ROOT, READY_MADE
     global DRAFTS_DIR, DRAFT_ICONS_DIR, ICON_DISK_CACHE_DIR, SNAPSHOTS_DIR
@@ -144,7 +154,7 @@ def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) ->
         GAME_ROOT = WORLD_ROOT
     DRAFTS_DIR = data_dir
     DRAFT_ICONS_DIR = DRAFTS_DIR / "icons"
-    ICON_DISK_CACHE_DIR = DRAFTS_DIR / ".icon_cache"
+    ICON_DISK_CACHE_DIR = cache_dir or DRAFTS_DIR / ".icon_cache"
     SNAPSHOTS_DIR = DRAFTS_DIR / ".snapshots"
     EXPORTS_DIR = DRAFTS_DIR / "exports"
     EVENT_DRAFTS_DIR = DRAFTS_DIR / ".events"
@@ -157,6 +167,83 @@ def configure(config: dict, mod_root: Path, data_dir: Path, token_file: Path) ->
     ):
         folder.mkdir(parents=True, exist_ok=True)
     STUDIO_TOKEN = get_or_create_token(token_file)
+
+
+def use_mod(mod_root: Path) -> None:
+    """Another mod while the server runs."""
+    global MOD_ROOT, MOD_HAS_GIT, _REFS_CACHE, _APP_HTML_CACHE
+    has_git = is_git_root(mod_root)
+    with _LOCK:
+        MOD_ROOT, MOD_HAS_GIT = mod_root, has_git
+        for cache in (_PARSED, _TREE_CACHE, _PNG_CACHE, _JSON_RESP_CACHE, _IMAGE_SIZES):
+            cache.clear()
+        _REFS_CACHE, _APP_HTML_CACHE = (0.0, None), (None, b"")
+
+
+def save_config(key: str, value: object) -> None:
+    """Keeps one setting that was chosen on the page; None takes it out. The rest of the file stays as it is."""
+    try:
+        kept = load_config(CONFIG_PATH) if CONFIG_PATH else {}
+    except SystemExit:  # somebody is in the middle of editing it
+        raise github.Trouble("Ayar dosyası okunamadı: {0}", CONFIG_PATH) from None
+    for config in (CONFIG, kept):
+        if value is None:
+            config.pop(key, None)
+        else:
+            config[key] = value
+    if CONFIG_PATH:
+        write_atomic(CONFIG_PATH, (json.dumps(kept, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+def empty_mod() -> Path:
+    """The empty folder that takes the place of a mod."""
+    folder = DRAFTS_DIR / NO_MOD_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def mod_without_link() -> Path:
+    """The mod that is open when none comes from GitHub."""
+    if CONFIG.get("modPath"):
+        folder = ((CONFIG_PATH.parent if CONFIG_PATH else STUDIO_DIR) / str(CONFIG["modPath"])).resolve()
+        if folder.is_dir():
+            return folder
+    return empty_mod()
+
+
+def link_in_use() -> bool:
+    return bool(LINK.repo) and (MOD_ROOT == LINK.copy or MOD_ROOT.parent == LINK.copy)
+
+
+def connect_mod(address: str, branch: str = "", key: str = "", auto: bool = True) -> None:
+    """Fetches the mod from GitHub and opens it. The page asks for the state meanwhile."""
+    try:
+        settings = LINK.connect(address, branch, key, auto)
+        save_config("modRepo", settings)
+        use_mod(LINK.mod_folder())
+    except github.Trouble as exc:
+        LINK.error = exc
+    except Exception as exc:  # the page would wait for ever
+        LINK.error = github.Trouble("Beklenmeyen hata: {0}", exc)
+
+
+def mod_files_changed() -> None:
+    """After an update of the copy. Changed files are noticed by themselves; the branches have new commits."""
+    global _REFS_CACHE
+    if link_in_use():
+        folder = LINK.mod_folder()
+        if folder != MOD_ROOT:
+            use_mod(folder)
+        _REFS_CACHE = (0.0, None)
+
+
+def restart_soon(srv: ThreadingHTTPServer) -> None:
+    """Ends the server after the answer that is on its way; launch.py starts it again."""
+    def run() -> None:
+        time.sleep(0.6)
+        RESTARTING.set()
+        srv.shutdown()
+    threading.Thread(target=run, daemon=True).start()
 
 
 def client_config() -> dict:
@@ -615,10 +702,15 @@ def token_matches(candidate: str | None) -> bool:
     )
 
 
+def git_env(folder: Path) -> dict | None:
+    """The copy from GitHub may belong to another account of this computer than the one that runs the studio."""
+    return github.git_environment(LINK.copy) if LINK.repo and folder.is_relative_to(LINK.copy) else None
+
+
 def is_git_root(folder: Path) -> bool:
     """False too for a subfolder of a repository, whose branches hold other paths than the mod's."""
     try:
-        res = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=folder, capture_output=True, check=False)
+        res = subprocess.run([github.git_program(), "rev-parse", "--show-prefix"], cwd=folder, env=git_env(folder), capture_output=True, check=False)
     except FileNotFoundError:
         return False
     return res.returncode == 0 and not res.stdout.strip()
@@ -628,7 +720,7 @@ def run_git_bytes(args: list, stdin: bytes | None = None) -> tuple[int, bytes, s
     if not MOD_HAS_GIT:
         return 128, b"", "Mod klasörü bir git deposunun kökü değil"
     try:
-        res = subprocess.run(["git"] + args, cwd=MOD_ROOT, input=stdin, capture_output=True, check=False)
+        res = subprocess.run([github.git_program(), *args], cwd=MOD_ROOT, env=git_env(MOD_ROOT), input=stdin, capture_output=True, check=False)
     except FileNotFoundError:
         return 127, b"", "git bulunamadı"
     return res.returncode, res.stdout, res.stderr.decode("utf-8", errors="replace")
@@ -3354,6 +3446,11 @@ class StudioHandler(BaseHTTPRequestHandler):
             return ""
         return jar[name].value if name in jar else ""
 
+    def token_cookie(self) -> str:
+        """Lasts a month. Behind a proxy that encrypts, it is only ever sent encrypted."""
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
+        return f"studio_token={STUDIO_TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000{secure}"
+
     def language(self) -> str:
         return pick_language(self.cookie("studio_lang"), CONFIG.get("language"), self.headers.get("Accept-Language"))
 
@@ -3381,6 +3478,15 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         Loopback is not trusted: a reverse proxy or tunnel on this machine also connects from there.
         """
+        allowed, set_cookie = self.look_at_key(parsed_url)
+        if allowed:
+            LINK.seen = time.time()
+        return allowed, set_cookie
+
+    def look_at_key(self, parsed_url) -> tuple[bool, bool]:
+        if OPEN_DOOR:  # then at least no other website may ask in the name of the person
+            page = self.command == "GET" and not parsed_url.path.startswith("/api/")
+            return page or self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none"), False
         qs = urllib.parse.parse_qs(parsed_url.query)
         if token_matches(qs.get("token", [None])[0]):
             return True, True
@@ -3418,10 +3524,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if cache:
             self.send_header("Cache-Control", cache)
         if set_cookie:
-            self.send_header(
-                "Set-Cookie",
-                f"studio_token={STUDIO_TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000",
-            )
+            self.send_header("Set-Cookie", self.token_cookie())
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -3551,10 +3654,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if set_ck and path == "/":
             self.send_response(302)
             self.send_header("Location", "/")
-            self.send_header(
-                "Set-Cookie",
-                f"studio_token={STUDIO_TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000",
-            )
+            self.send_header("Set-Cookie", self.token_cookie())
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -3583,6 +3683,14 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if path == "/api/favorites":
             self.send_json(200, {"favorites": load_favorites()}, cache="no-store")
+            return
+
+        if path == "/api/link":
+            self.send_link()
+            return
+
+        if path == "/api/update":
+            self.send_update(force="force" in qs)
             return
 
         if path == "/api/event_drafts":
@@ -4081,10 +4189,28 @@ class StudioHandler(BaseHTTPRequestHandler):
             ]})
             return
 
+        if path.startswith("/api/link/") or path == "/api/update":
+            payload = self.read_json(16 * 1024)
+            if payload is not None:
+                try:
+                    self.change_link(path.rpartition("/")[2], payload)
+                except github.Trouble as exc:
+                    self.fail(400, exc.text, *exc.fill)
+            return
+
         if path == "/api/sync":
-            rc, out, err = run_git_bytes(["fetch", "--all", "--prune"])
+            linked = link_in_use()
+            if linked:
+                try:
+                    LINK.update()
+                    mod_files_changed()
+                    rc, out, err = 0, b"", ""
+                except github.Trouble as exc:
+                    rc, out, err = 1, b"", tr(self.language(), exc.text, *exc.fill)
+            else:
+                rc, out, err = run_git_bytes(["fetch", "--all", "--prune"])
             with _LOCK:
-                for k in [k for k in _TREE_CACHE if k[0].startswith("origin/")]:
+                for k in [k for k in _TREE_CACHE if linked or k[0].startswith("origin/")]:  # a copy's files changed too
                     _TREE_CACHE.pop(k, None)
                 _PNG_CACHE.clear()
                 _JSON_RESP_CACHE.clear()
@@ -4092,6 +4218,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.send_json(200 if rc == 0 else 500, {
                 "ok": rc == 0,
                 "output": (out.decode("utf-8", errors="replace") + "\n" + err).strip(),
+                **({"error": err} if rc and linked else {}),
                 "github": sources["github"],
                 "local": sources["local"],
                 "branches": sources["github"] + sources["local"],
@@ -4116,6 +4243,55 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         self.send_json(404, {"error": "Not found"})
+
+    def send_link(self) -> None:
+        """Where the mod comes from. The key is never sent, only whether there is one."""
+        state = LINK.state()
+        # A copy counts as connected only once it is the mod that is open.
+        state.update(connected=bool(state.get("connected")) and link_in_use(), git=shutil.which(github.git_program()) is not None)
+        if LINK.error and not LINK.job:
+            state["error"] = tr(self.language(), LINK.error.text, *LINK.error.fill)
+        self.send_json(200, state, cache="no-store")
+
+    def send_update(self, force: bool = False) -> None:
+        """Is there a newer studio? `updateCheck: false` in the config means: do not ask GitHub by yourself."""
+        about: dict = {"last": UPDATES.last()}
+        if not force and CONFIG.get("updateCheck", True) is False:
+            self.send_json(200, {**about, "off": True}, cache="no-store")
+            return
+        try:
+            about.update(UPDATES.state(force))
+        except github.Trouble as exc:
+            about["error"] = tr(self.language(), exc.text, *exc.fill)
+        self.send_json(200, about, cache="no-store")
+
+    def change_link(self, what: str, payload: dict) -> None:
+        """What the page's window for GitHub and updates asks for."""
+        if what == "connect":
+            if LINK.job:
+                raise github.Trouble("Bir indirme zaten sürüyor")
+            repo, branch = github.parse_repo(str(payload.get("repo") or ""))
+            LINK.job, LINK.error = {"percent": 0}, None
+            threading.Thread(target=connect_mod, daemon=True,
+                             args=(repo, str(payload.get("branch") or branch or ""), str(payload.get("key") or ""), payload.get("auto") is not False)).start()
+            self.send_json(202, {"ok": True})
+        elif what == "auto" and LINK.repo:
+            LINK.settings = {**LINK.settings, "auto": payload.get("auto") is not False}
+            save_config("modRepo", LINK.settings)
+            self.send_json(200, {"ok": True})
+        elif what == "forget":
+            LINK.forget()
+            save_config("modRepo", None)
+            use_mod(mod_without_link())
+            self.send_json(200, {"ok": True})
+        elif what == "update":
+            found = UPDATES.install()
+            restarts = bool(os.environ.get("STUDIO_LAUNCHER"))
+            self.send_json(200, {"ok": True, "to": found["new"], "restart": restarts})
+            if restarts:
+                restart_soon(self.server)
+        else:
+            self.send_json(404, {"error": "Not found"})
 
     @staticmethod
     def doc_folders(kind: str) -> tuple[Path, str]:
@@ -4408,14 +4584,14 @@ def find_mods() -> list[tuple[str, Path]]:
     return [(name, folder) for folder, name in found.items()]
 
 
-def ask_for_mod() -> Path | None:
-    """Let the person at the terminal choose a mod by number or by path."""
+def ask_for_mod() -> Path | tuple[str, str | None] | None:
+    """Let the person at the terminal choose a mod by number, by path or by its address on GitHub."""
     mods = find_mods()
     print(say("Hangi modu düzenlemek istiyorsun?"))
     for i, (name, folder) in enumerate(mods, 1):
         print(f"  {i}) {name}  [{folder}]")
     print(say("  0) Modsuz: stüdyonun hazır dünyasında oyna"))
-    print(say("  Numarasını veya mod klasörünün yolunu yaz. Örnek modu denemek için Enter'a bas."))
+    print(say("  Numarasını, mod klasörünün yolunu veya GitHub adresini yaz. Örnek modu denemek için Enter'a bas."))
     while True:
         try:
             answer = input("> ").strip().strip('"')
@@ -4425,6 +4601,12 @@ def ask_for_mod() -> Path | None:
             return STUDIO_DIR / "examples" / "demo_mod"
         if answer == "0":
             return NO_MOD
+        if "github.com" in answer:
+            try:
+                return github.parse_repo(answer)
+            except github.Trouble as exc:
+                print(say(exc.text, *exc.fill))
+                continue
         if answer.isdigit() and 1 <= int(answer) <= len(mods):
             return mods[int(answer) - 1][1]
         if not answer.isdigit() and Path(answer).is_dir():
@@ -4432,34 +4614,84 @@ def ask_for_mod() -> Path | None:
         print(say("Mod klasörü bulunamadı: {0}", answer))
 
 
+def prove_start(host: str, port: int) -> None:
+    """After an update: once the new version answers, launch.py need not bring the old one back."""
+    if not UPDATES.pending():
+        return
+    host = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+    for _ in range(50):
+        try:
+            con = http.client.HTTPConnection(host, port, timeout=30)
+            con.request("GET", "/", headers={"X-Studio-Token": STUDIO_TOKEN})
+            res = con.getresponse()
+            page = res.read()
+            con.close()
+            if res.status == 200 and b"</html>" in page:
+                UPDATES.settle()
+                return
+        except OSError:
+            pass
+        time.sleep(0.2)
+
+
 def main():
-    global CONFIG, OS_LANG
+    global CONFIG, CONFIG_PATH, OS_LANG, OPEN_DOOR
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     OS_LANG = os_language()
     parser = argparse.ArgumentParser(description=say("HOI4 Focus Studio sunucusu"))
     parser.add_argument("--mod", help=say("HOI4 mod klasörü (config.json içindeki modPath yerine)"))
+    parser.add_argument("--mod-repo", help=say("Modun GitHub adresi; indirilir ve güncel tutulur"))
+    parser.add_argument("--mod-branch", help=say("O deponun dalı (varsayılan: ana dal)"))
     parser.add_argument("--no-mod", action="store_true", help=say("Mod olmadan başla: yalnızca hazır dünyada oyna"))
     parser.add_argument("--config", default=str(STUDIO_DIR / "config.json"), help=say("Ayar dosyası"))
     parser.add_argument("--data", help=say("Taslak klasörü (varsayılan: drafts)"))
     parser.add_argument("--host", help=say("Dinlenecek adres (varsayılan: 127.0.0.1; yerel ağ için 0.0.0.0)"))
     parser.add_argument("--port", type=int, help=say("Port (varsayılan: 8765)"))
     parser.add_argument("--open", action="store_true", help=say("Açılınca tarayıcıda göster"))
+    parser.add_argument("--cache", help=argparse.SUPPRESS)  # for the notebook: decoded pictures, when the drafts are on a slow disk
+    parser.add_argument("--no-key", action="store_true", help=argparse.SUPPRESS)  # for the notebook: see OPEN_DOOR
     args = parser.parse_args()
 
-    config_path = Path(args.config).resolve()
+    config_path = CONFIG_PATH = Path(args.config).resolve()
     config = CONFIG = load_config(config_path)
+    host = args.host or str(config.get("host") or "127.0.0.1")
+    if args.no_key and host != "127.0.0.1":
+        parser.error("--no-key needs --host 127.0.0.1")
+    OPEN_DOOR = args.no_key
     demo = STUDIO_DIR / "examples" / "demo_mod"
+    link = config.get("modRepo")
+    link = link if isinstance(link, dict) and link.get("repo") else None
+    fetch: tuple[str, str] | None = None  # the repository and branch to connect once the server runs
     # A relative path on the command line is relative to the shell, one in the file to the file.
     if args.no_mod:
         mod_root = NO_MOD
     elif args.mod:
         mod_root = Path(args.mod).resolve()
+    elif args.mod_repo or link:
+        try:
+            repo, branch = github.parse_repo(args.mod_repo or link["repo"])
+        except github.Trouble as exc:
+            print(say(exc.text, *exc.fill), file=sys.stderr)
+            raise SystemExit(2) from None
+        same = link is not None and str(link["repo"]).lower() == repo.lower()
+        branch = args.mod_branch or branch or (str(link.get("branch") or "") if same else "")
+        LINK.settings = {**link, "repo": repo} if same else {}
+        mod_root = NO_MOD
+        if same and branch == link.get("branch") and LINK.ready():
+            try:
+                mod_root = LINK.mod_folder()
+            except github.Trouble:
+                pass
+        if mod_root == NO_MOD:
+            fetch = (repo, branch)
     elif config.get("modPath"):
         mod_root = (config_path.parent / str(config["modPath"])).resolve()
     else:
         mod_root = ask_for_mod() if sys.stdin and sys.stdin.isatty() else None
-        if mod_root not in (None, NO_MOD, demo):  # the demo is not remembered, so that the question comes again
+        if isinstance(mod_root, tuple):
+            mod_root, fetch = NO_MOD, (mod_root[0], mod_root[1] or "")
+        elif mod_root not in (None, NO_MOD, demo):  # the demo is not remembered, so that the question comes again
             config["modPath"] = mod_root.as_posix()
             write_atomic(config_path, (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
             print(say("Seçimin kaydedildi: {0}", config_path))
@@ -4478,9 +4710,8 @@ def main():
         raise SystemExit(2)
     token_file = (data_dir if args.data else STUDIO_DIR) / ".studio_token"
     data_dir.mkdir(parents=True, exist_ok=True)
-    configure(config, mod_root, data_dir, token_file)
+    configure(config, mod_root, data_dir, token_file, Path(args.cache).resolve() if args.cache else None)
 
-    host = args.host or str(config.get("host") or "127.0.0.1")
     port = args.port or int(config.get("port") or 8765)
     try:
         srv = QuietThreadingHTTPServer((host, port), StudioHandler)
@@ -4488,17 +4719,23 @@ def main():
         print(say("Port {0} açılamadı: {1}\nStüdyo zaten açık olabilir. Başka bir port denemek için: --port {2}",
                   port, exc.strerror or exc, port + 1), file=sys.stderr)
         raise SystemExit(2) from None  # run_studio.cmd does not restart after this code
-    link = f"http://127.0.0.1:{port}/?token={STUDIO_TOKEN}"
+    link = f"http://127.0.0.1:{port}/" + ("" if OPEN_DOOR else f"?token={STUDIO_TOKEN}")
     print(f"=== {studio_title()} (Port {port}) ===")
-    print(f"Mod    : {mod_root if mod_root.name != NO_MOD_FOLDER else '-'}")
+    print(f"Mod    : {f'{github.GITHUB}/{fetch[0]}' if fetch else mod_root if mod_root.name != NO_MOD_FOLDER else '-'}")
     print(f"PC     : {link}")
     if host in ("0.0.0.0", "::"):
         for alias, ip in detect_lan_ips():
             print(f"Tablet : http://{ip}:{port}/?token={STUDIO_TOKEN}  ({alias})")
     else:
         print(say("Yerel ağdan erişim kapalı. Açmak için: --host 0.0.0.0"))
-    print(say("Bu bağlantılar erişim anahtarını içerir; yalnızca güvendiğin kişilerle paylaş."))
+    if not OPEN_DOOR:
+        print(say("Bu bağlantılar erişim anahtarını içerir; yalnızca güvendiğin kişilerle paylaş."))
     sys.stdout.flush()
+    if fetch:
+        LINK.job = {"percent": 0}
+        threading.Thread(target=connect_mod, args=fetch, daemon=True).start()
+    threading.Thread(target=LINK.keep_up, args=(mod_files_changed, lambda: connect_mod(LINK.repo, LINK.branch)), daemon=True).start()
+    threading.Thread(target=prove_start, args=(host, port), daemon=True).start()
     threading.Thread(target=_warm_draft_icons_cache, daemon=True).start()
     if args.open and config.get("openBrowser", True):
         threading.Thread(target=webbrowser.open, args=(link,), daemon=True).start()
@@ -4508,6 +4745,8 @@ def main():
         pass
     finally:
         srv.server_close()
+    if RESTARTING.is_set():
+        raise SystemExit(RELINK_CODE if link_in_use() else RESTART_CODE)
 
 
 if __name__ == "__main__":

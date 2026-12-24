@@ -148,6 +148,56 @@ check('events: delay, immediate, options with a condition, and what they do', ()
   eq(g.problems.size, 1, 'a missing event is reported');
 });
 
+check('what comes from outside the mod keeps its share of the luck, waits without a mistake, and leaves the quiet world quiet', () => {
+  const often = (outside) => {
+    const g = start([], { events: [event('mm.1', { options: [{ label: 'a', effect: 'add_to_variable = { n = 1 }' }] })], play: { extra: false, left: { events: outside }, onActions: [['on_daily', 'random_events = { 90 = g.1 10 = mm.1 }']] }, options: { calm: true, ai: true } });
+    for (let i = 0; i < 400; i++) { g.day(); while (g.pending) g.answer(0); }
+    return [g.view().variables.n || 0, g.skipped.get('g.1') || 0, g.problems.size];
+  };
+  const [mine, passed, wrong] = often(['g.1']);
+  eq([mine > 15 && mine < 70, passed > 300, wrong], [true, true, 0]);
+  eq(often([])[0], 400, 'an event that is nowhere takes no share');
+  // A decision of the game, and an event of the game that was on its way when only the mod was left.
+  const g = start([], { play: { extra: false, left: { events: [], decisions: ['gd'] } } });
+  g.run('activate_decision = gd');
+  eq([g.skipped.get('gd'), g.problems.size], [1, 0]);
+  const before = start([], { events: [event('g.2')], play: { extra: true } });
+  before.run('country_event = { id = g.2 days = 5 }');
+  const after = start([], { play: { extra: false, left: { events: [] } } });
+  after.load(before.save());
+  after.play(8);
+  eq([after.skipped.get('g.2'), after.problems.size], [1, 0]);
+  // Great moments: only the mod's own open a window in the quiet world, unless more than the mod is in play.
+  for (const [extra, shown] of [[false, 0], [true, 1], [undefined, 1]]) {
+    const w = start([], { play: { extra }, options: { calm: true } });
+    w.run('BBB = { declare_war_on = { target = AAA type = annex_everything } }');
+    eq(w.log.filter(x => x.s).length > 0 ? 1 : 0, shown, String(extra));
+  }
+});
+
+check('a condition that is computed does not count among those that the player answers', () => {
+  const g = start([]);
+  eq(['has_attache_from', 'num_volunteers', 'is_fully_decrypted', 'network_strength', 'has_naval_control', 'no_such_word'].map(k => g.grade('trigger', k)), ['full', 'full', 'full', 'full', 'asked', 'unknown']);
+  g.run('add_history_entry = { key = done } ai_message = hello add_ace = { name = X }');
+  eq([[...g.missing.keys()].join(' '), g.problems.size], ['add_ace', 0], 'what only concerns the display is no gap');
+});
+
+check('what is within reach holds the trees that a script here can load, not those of other countries', () => {
+  const wood = (id) => ({ head: `id = ${id}`, focuses: [focus(`${id}_1`), focus(`${id}_2`)] });
+  const g = start([focus('A', { reward: 'load_focus_tree = second' })], { more: { woods: { second: wood('second'), foreign: wood('foreign') } }, play: { loads: ['second'] } });
+  eq(g.parts().filter(x => x.kind === 'focus').map(x => x.id), ['A', 'second_1', 'second_2']);
+});
+
+check('an event from outside the mod is named once and does not happen; an unknown one is a mistake', () => {
+  const g = start([focus('A', { reward: 'country_event = base.1' })], { events: [event('own.1')], play: { left: { events: ['base.1'], copies: 0 } } });
+  g.run('country_event = base.1 country_event = { id = base.1 days = 2 } country_event = own.1 country_event = none.1');
+  for (let i = 0; i < 4; i++) { g.day(); while (g.pending) { eq(g.pending.id, 'own.1'); g.answer(0); } }
+  eq([...g.skipped], [['base.1', 2]]);
+  eq([g.log.filter(x => x.kind === 'skip').length, [...g.problems.keys()].map(x => /none\.1/.test(x))], [1, [true]]);
+  g.reset();
+  eq(g.skipped.size, 0);
+});
+
 check('events that fire by themselves wait for their trigger and fire once', () => {
   const g = start([], { events: [event('m.1', { isTriggeredOnly: false, fireOnlyOnce: true, extra: ['trigger = { has_country_flag = go }', 'mean_time_to_happen = { days = 1 }'] })] });
   g.play(100);
@@ -299,6 +349,16 @@ check('the trial plays many games and finds the focus that is never taken', () =
   const r = Sim.study({ ...{ play: { tag: 'AAA', start: 'set_stability = 0.5', ideas: {}, effects: {}, triggers: {}, characters: {}, traits: {}, opinions: {}, dynamic: {}, ideologies: {}, categories: {}, decisions: [], states: [], tags: ['AAA'], bookmarks: [], onActions: [], events: [], loc: {}, sprites: [], flags: [] } },
     head: '', events: [], start: '1936.1.1', focuses: [focus('A'), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], aiWillDo: 'factor = 0', extra: ['ai_will_do = { factor = 0 }'] })] }, { runs: 20, until: '1936.6.1' });
   eq(r.focuses.map(f => [f.id, f.n]), [['A', 20], ['B', 20], ['C', 0]]);
+});
+
+check('trials play the same games again, follow the way they are given, and tell how the games ended', () => {
+  const data = madeOf([focus('A', { reward: 'add_stability = 0.1 set_variable = { gold = 7 }' }), focus('B', { groups: [['A']], mutually: ['C'] }), focus('C', { groups: [['A']], mutually: ['B'], reward: 'add_ideas = calm_spirit' })], { play: { ideas: { calm_spirit: { cat: 'country', body: '' } } } });
+  const about = { runs: 12, until: '1936.6.1', calm: true }, taken = (r) => r.focuses.map(f => f.n);
+  const free = Sim.study(data, about);
+  eq(Sim.study(data, about), free, 'the same twice');
+  eq(taken(free)[1] > 0 && taken(free)[2] > 0, true, 'both ways are gone');
+  eq([taken(Sim.study(data, { ...about, first: ['A', 'B'] })), taken(Sim.study(data, { ...about, first: ['A', 'C'] }))], [[12, 12, 0], [12, 0, 12]]);
+  eq([Math.round(free.sums.stability / 12 * 100), free.sums['var:gold'] / 12, free.sums.civ / 12, free.ideas.calm_spirit], [60, 7, 4, taken(free)[2]]);
 });
 
 /* ----- government, economy, research, balances of power and windows of the mod */

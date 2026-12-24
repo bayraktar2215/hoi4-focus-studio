@@ -38,13 +38,19 @@ The **Play** tab (key `5`) runs the tree of the mod or of your draft on the game
 
 Two buttons at the top decide how the world behaves:
 
-- **Quiet** (the default): a place for testing. No country does anything by itself, and the game's own events and the course of history do not run. Every change you see comes from your mod or from you.
+- **Quiet** (the default): a place for testing. No country does anything by itself. Every change you see comes from your mod or from you.
 - **Living**: the other countries form factions, produce and fight. A running game goes from one to the other and is not lost.
+
+In both worlds only what is written in your mod plays: the game's own events, decisions, focuses, advisors and the course of history stay out. Only the rules come from the game: states, laws, technologies, equipment.
+
+- If your mod calls an event or a decision of the game, it does not happen; its name goes into the log and the **Report**.
+- If the game is installed, events, decisions and `on_actions` parts that were copied into your mod unchanged are left out too. If it is not, you can switch such files off yourself under **Report > Event files**.
+- If you want all of it, turn on **Include content from outside the mod** in the **Report**. Without the game installed, **New Game** has the same switch.
 
 - Double-click a focus to start it, or choose **Play up to here** and the way there is taken for you.
 - Events open in a window like the game's; answer with a click or `1`…`9`. `Space` starts and stops time, `→` goes on to the next thing that happens, `←` goes back to before your last move.
 - Political power, stability, war support, manpower, party support, spirits, laws, leaders, variables, flags, factories, states and wars change as the scripts say. Decisions and missions run too.
-- **Continuous focuses** (`common/continuous_focus`): open once ten focuses are done, go on until you give them up, and cost Political Power every day. Starting another focus ends them. If your mod has none, those of the ready-made world are used.
+- **Continuous focuses** (`common/continuous_focus`): open once ten focuses are done, go on until you give them up, and cost Political Power every day. Starting another focus ends them. If your mod has none, the ready-made ones come only with **Include content from outside the mod** turned on.
 - **Shared focuses**: a `shared_focus` or `joint_focus` shows up in every tree that takes it in, whatever file it is written in. When a `joint_focus` is done, each country that takes part gets its own reward. One file may hold several trees; a country gets the one with the highest weight in `country = { … }`.
 - **All modifiers** in the **Country** screen says where every number comes from: which spirit, law, technology, advisor or focus adds how much. Those that are not computed, or only roughly, are marked.
 - **Government**: appoint and dismiss advisors, change laws, choose designers. The offices, prices, traits and conditions come from the files.
@@ -59,6 +65,7 @@ Two buttons at the top decide how the world behaves:
 - **Screens**: windows that the mod adds itself (`common/scripted_guis` with their `.gui` and `.gfx` files) are drawn and their buttons work. Balances of power are shown too.
 - Appointments, construction, production, training and research can each be left to the computer.
 - **AI trial** in the report plays the tree up to hundreds of times with the AI's weights and shows how often, and when, each focus is taken. It finds focuses that are never reached.
+- **Comparison**: every trial plays the same games with the same luck, so a difference between two trials comes from your change alone. Keep one trial to compare with, change your mod and try again; or try two paths with **Go to this focus first**. You see side by side what became of the focuses, events, spirits, factories and variables.
 - **Occupation**: the people of taken land go along or resist as time passes. Compliance keeps the factories running, resistance stops them; a restless state without troops can rise up and go over to its country while that still fights. The **Resistance** view of the map shows it in colours. Effects and conditions on `compliance` and `resistance` work on the same numbers.
 - **Intervene**: on the page of a country you can strengthen or weaken it, change its government, send it to war, make peace, add it to an alliance or split it in two. `←` takes it back. This is for trying how your mod behaves in a different world.
 - **Civil war**: `start_civil_war` breaks a country in two; land, army, planes and ships are shared out. The winner gets the whole country.
@@ -103,7 +110,7 @@ Not simulated: raids. A condition that depends on them is shown as unknown and y
 
 ### The ready-made world
 
-When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
+When the game's files are not found, the studio uses a world of its own (the folder `world/`). Your mod's files lie over it: whatever state, country, technology or law the mod changes, the mod's version counts. The ready-made focuses, advisors and course of history only play when no mod is open or **Include content from outside the mod** is on. With the game installed, its files are read and the ready-made world is not used (see `gamePath`).
 
 - 847 states and 81 countries, starting in 1936 or 1939. Germany, the Soviet Union, the United Kingdom, the USA, France, Italy, Japan, China, Poland and Turkey have focuses of their own; all countries share a common tree.
 - 118 technologies, 80 kinds of equipment, laws, advisors, divisions and armies.

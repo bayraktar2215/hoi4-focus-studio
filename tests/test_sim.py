@@ -37,7 +37,7 @@ class SimTest(unittest.TestCase):
             countries = {}
             for name in ("TUR", "GER", "SWE", "ENG", "full TUR", server.OBSERVER):
                 full = name.startswith("full")
-                play = server.build_play_data("WORKTREE", bundle, name.split()[-1], "tr", full)
+                play = server.build_play_data("WORKTREE", bundle, name.split()[-1], "tr", full, extra=True)
                 own = play["tree"] or {"head": "", "focuses": []}
                 countries[name] = {"play": play, "head": own["head"], "focuses": [{**f, "groups": f["prereqs"]} for f in own["focuses"]], "events": play["events"], "start": "1936.1.1"}
                 if full or name == server.OBSERVER:

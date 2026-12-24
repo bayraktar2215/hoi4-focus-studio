@@ -1711,6 +1711,8 @@
       // Names of places, sounds and figures on the map: nothing here depends on them.
       'set_province_name', 'reset_province_name', 'sound_effect', 'scoped_sound_effect', 'scoped_play_song', 'event_option_tooltip', 'news_event_tooltip',
       'show_unit_leaders_tooltip', 'unlock_mio_policy_tooltip', 'unlock_military_industrial_organization_tooltip', 'activate_shine_on_focus', 'deactivate_shine_on_focus', 'print_variables',
+      'add_history_entry', 'add_raid_history_entry', 'add_unit_medal_to_latest_entry', 'force_update_map_mode', 'mark_technology_tree_layout_dirty', 'set_power_balance_gfx', 'select_tech_tree_icon_origin',
+      'activate_mission_tooltip', 'character_list_tooltip', 'unlock_mio_trait_tooltip', 'ai_message', 'career_profile_step_missiolini',
       'create_entity', 'destroy_entity', 'set_entity_animation', 'set_entity_movement', 'set_entity_position', 'set_entity_rotation', 'set_entity_scale']);
     // Real changes that are shown and logged, but have no numbers here to act on.
     const NOTED = new Set(['add_mines',
@@ -3340,10 +3342,16 @@
     const eventContext = (job) => { const c = new Ctx(job.to, job.to, job.from, null, job.more); if (job.tg) c.tg = { ...job.tg }; return c; };
     let shownOn = -1;
     const shown = new Set();  // super events of the day: one that goes to every country is shown once
+    // Events that the mod calls, but that are not its own or were switched off: they are named once, and do not happen.
+    const outside = new Set([...(play.left || NOTHING).events || NONE, ...(play.left || NOTHING).decisions || NONE]), passed = new Map();
+    function passOver(id, decision = false) {
+      if (!passed.has(id) && W.running) note('skip', decision ? T('Modunun dışında kalan karar atlandı: {0}', id) : T('Modunun dışında kalan event atlandı: {0}', id));
+      passed.set(id, (passed.get(id) || 0) + 1);
+    }
     function fire(job) {
       const { id, to } = job;
       const e = eventOf(id);
-      if (!e) { problem(T('Event bulunamadı: {0}', id)); return; }
+      if (!e) { if (outside.has(id)) passOver(id); else problem(T('Event bulunamadı: {0}', id)); return; }
       if (e.once && W.fired[id]) return;
       const c = eventContext(job);
       if (e.when(c) === false) return;
@@ -3613,11 +3621,14 @@
       const c = self(t), list = palettes.length ? paletteOf(t).filter(x => !steadyStop(x, t)) : NONE, i = list.length ? pick(list.map(x => Math.max(0, x.ai(c)))) : -1;
       if (i >= 0) carryOn(list[i].id, t);
     }
+    // The focuses that the computer takes before all others for the played country: the way that a study is to try.
+    const wayFirst = new Set(options.first || NONE);
     function chooseFocus(t = tag) {
-      const c = self(t), { last } = mindOf(t);
+      const c = self(t), { last } = mindOf(t), way = t === tag && wayFirst.size > 0;
       let best = null, top = 0;
       for (const f of reachable(t)) {
         if ((t !== tag && toCome(t, f)) || f.ready(c) === false) continue;
+        if (way) { if (wayFirst.has(f.id)) return f; if (f.rivals.some(r => wayFirst.has(r.id))) continue; }  // nor what would close it
         let w = f.ai(c);
         if (last && f.parents.some(g => g.some(p => p.id === last))) w *= 1.5;
         const roll = random() * w;
@@ -3704,7 +3715,7 @@
     const affordable = (d, c) => (d.pays ? d.pays(c) !== false : country(c.s).pp >= (valueOf(d.cost, c) || 0));
     function takeDecision(id, free = false, t = tag) {
       const d = decisionOf(id);
-      if (!d) { if (free) problem(T('Karar bulunamadı: {0}', id)); return false; }
+      if (!d) { if (free) { if (outside.has(id)) passOver(id, true); else problem(T('Karar bulunamadı: {0}', id)); } return false; }
       const c = at(d, t), m = ownMind(t);
       if (!free) {
         const s = decisionState(d, t);
@@ -6908,6 +6919,7 @@
     function tell(s) {
       if (!W.running || W.quiet) return;
       const [title, says] = SAID[s.k](s, s.a ? countryName(s.a) : '', s.b ? countryName(s.b) : '', s.id ? plain(stateName(s.id)) : '');
+      if (W.calm && play.extra === false && s.k !== 'mod') { note('war', title); return; }  // only the mod speaks up in the quiet world
       const x = { k: s.k, title, text: says, ...(s.a ? { a: s.a } : {}), ...(s.b ? { b: s.b } : {}), ...(s.id ? { id: s.id } : {}), ...(s.n ? { n: s.n } : {}), ...(s.g ? { g: s.g } : {}), ...(s.pic ? { pic: s.pic } : {}) };
       note('super', title, { s: x });
       stops.push({ kind: 'super', day: W.day, ...x });
@@ -7483,7 +7495,9 @@
       for (const body of list) for (const e of parse(body)) {
         if (e.k === 'effect') effects(e.v)(x);
         else if (e.k === 'random_events' && isList(e.v)) {
-          const items = e.v.filter(y => y.k && !isList(y.v)), i = pick(items.map(y => (y.v === '0' ? Number(y.k) : (eventOf(y.v) && eventOf(y.v).when(x) !== false ? Number(y.k) : 0))));
+          // One from outside the mod keeps its share, so that the others come as often as they should.
+          const open = (id) => { const d = eventOf(id); return d ? d.when(x) !== false : outside.has(id); };
+          const items = e.v.filter(y => y.k && !isList(y.v)), i = pick(items.map(y => (y.v === '0' || open(y.v) ? Number(y.k) : 0)));
           if (i >= 0 && items[i].v !== '0') fire({ id: items[i].v, to, from, ...(more ? { more } : {}) });
         }
       }
@@ -7714,7 +7728,7 @@
       readNations(start);
       forget();
       log.length = 0; owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; stops = [];
-      modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear();
+      modifiers.clear(); riches.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); problems.clear(); missing.clear(); passed.clear();
       for (const [map, key, value] of flaws) map.set(key, value);
       const me = country(tag);
       const later = [];
@@ -7819,6 +7833,7 @@
         }
       }
       W.ask = W.ask.filter(job => events.has(job.id));
+      if (play.extra === false) for (const job of W.q) if (!events.has(job.id)) outside.add(job.id);  // it was known when it was put there, with more than the mod in play
       if (W.past === undefined || W.past > readDeeds().length) Object.assign(W, { past: deedsBefore(W.day), late: [] });
       W.late = W.late.filter(i => i < deeds.length);
       owned = null; usables.clear(); sought.clear(); allowedJobs.clear(); frontiers.clear(); techFrontier = null; onOffer = null; worked = null; moves++; riches.clear(); modifiers.clear(); held.clear(); techSums.clear(); factories.clear(); unknown.clear(); stops = [];
@@ -8150,7 +8165,8 @@
       if (kind === 'modifier') return !ACTING.has(name) && !ACTING_KINDS.test(name) ? 'none' : ROUGHLY.test(name) ? 'near' : 'full';
       if (kind === 'moment') return HEARD.has(name.replace(/_[A-Z][A-Z0-9]{2}$/, '')) ? 'full' : 'none';
       if (kind === 'effect') return NOTED.has(name) ? 'shown' : SILENT.has(name) || EFFECTS[name] || WORDS.has(name.toLowerCase()) || /^(?:(?:global_)?every|random)_/.test(name) && !OTHER_EFFECTS.has(name) ? 'full' : OTHER_EFFECTS.has(name) ? 'none' : 'unknown';
-      return OTHER_TRIGGERS.has(name) ? 'asked' : TRIGGERS[name] || BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
+      if (TRIGGERS[name]) return 'full';  // also where the list of the others still names it
+      return OTHER_TRIGGERS.has(name) ? 'asked' : BUILDING_KEYS.has(name) || ideologies.includes(name) || WORDS.has(name.toLowerCase()) || /^(?:any|all)_/.test(name) ? 'full' : 'unknown';
     }
     const WORDS = new Set('and or not if else else_if limit hidden_trigger hidden_effect custom_trigger_tooltip custom_override_tooltip count_triggers random random_list effect_tooltip while_loop_effect for_loop_effect for_each_loop for_each_scope_loop meta_effect meta_trigger capital_scope any_of all_of any_of_scopes all_of_scopes random_scope_in_array break'.split(' '));
     function strangeNames() {
@@ -8171,8 +8187,10 @@
     /* What of the mod a game can touch in this country, and what this one has touched: every focus, every choice of an
        event, every decision. Laid over each other, the games and scenarios show what nobody has tried yet. */
     const asksFor = (e) => !e.hidden && e.options.length > 0;  // a hidden event is never shown, so nothing of it is chosen
+    // The other trees that a script of this country can load. The mod may have a hundred more, for other countries.
+    const loadable = () => Object.keys(data.woods || NOTHING).filter(id => id !== ours.id && (!play.loads || play.loads.includes(id)));
     function withinReach() {
-      const woods = Object.keys(data.woods || NOTHING).filter(id => id !== ours.id).flatMap(id => woodland(id).focuses), { fixed, seek } = (usableDecisions(), usables.get(tag)), list = [];
+      const woods = loadable().flatMap(id => data.woods[id].focuses), { fixed, seek } = (usableDecisions(), usables.get(tag)), list = [];
       for (const f of new Set([...grove().focuses, ...woods])) list.push({ key: `focus:${f.id}`, kind: 'focus', id: f.id, name: plain(f.title) });
       for (const id of events.keys()) {
         const e = eventOf(id), name = eventName(id);
@@ -8193,7 +8211,7 @@
     // Everything that can happen in this country, one by one: { from, run }.
     function everyDeed() {
       const list = [];
-      const woods = Object.keys(data.woods || NOTHING).filter(id => id !== ours.id).flatMap(id => woodland(id).focuses);  // those that a script can load
+      const woods = loadable().flatMap(id => woodland(id).focuses);
       for (const f of [...grove().focuses, ...woods]) {
         list.push({ from: `focus:${f.id}`, run: () => f.reward(self()) });
         if (f.select !== nothing) list.push({ from: `focus:${f.id}`, run: () => f.select(self()) });
@@ -8495,7 +8513,7 @@
     }
 
     const api = {
-      ...institutions, look, changes, expect, strangeNames, parts: withinReach, touched, grade, ledger,
+      ...institutions, look, changes, expect, strangeNames, skipped: passed, parts: withinReach, touched, grade, ledger,
       // The sums behind the numbers of a country: where stability and war support come from, and any modifier.
       sums: (t = tag) => ({ stability: stability(t), warSupport: warSupport(t), stabilityParts: stabilityParts(t), supportParts: supportParts(t), mods: { ...modifiersOf(t) }, factories: { ...factoriesOf(t) } }), mightOf, met, everyDeed, tag, get focuses() { return grove().focuses; }, get byId() { return grove().byId; }, treeId: () => W.tree || '', decisions, hasDecision: (id) => Boolean(decisionOf(id)), aimedAt: (id) => { const d = seekers.get(id); return d ? (firstTarget(d) || NOTHING).id || '' : id; }, choicesOf: (id) => eventOf(id).options.length, log, unknown, missing, problems, ideologies, statesKnown,
       get world() { return W; },
@@ -8787,13 +8805,13 @@
   /* ------------------------------------------------------------------ study */
 
   // Lets the computer play the tree many times: how often and when each focus is finished.
-  function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, calm = false, progress = null, words = null } = {}) {
+  function study(data, { runs = 50, until = '1945.1.1', seed = 1, assume = {}, calm = false, first = [], progress = null, words = null } = {}) {
     // Production and training cost time, and matter to a tree only where its scripts ask for them.
     const armed = /has_equipment|has_army_size|num_divisions|has_manpower/.test(JSON.stringify([data.focuses, data.events, ...['decisions', 'triggers', 'effects', 'onActions', 'ideas', 'guis', 'characters', 'bops', 'techs'].map(k => data.play[k])]));
     // Wars are not fought here: whether a tree works does not hang on the luck of a front, and a study takes seconds, not minutes.
-    const game = createGame(data, { T: speaker(words), ai: true, quiet: true, unarmed: !armed, war: false, calm });  // calm: only the mod and the played country, like the game on the screen
-    const done = {}, events = {}, rulers = {}, touched = new Set();
-    const end = dayOf(until), idle = [];
+    const game = createGame(data, { T: speaker(words), ai: true, quiet: true, unarmed: !armed, war: false, calm, first });  // calm: only the mod and the played country, like the game on the screen
+    const done = {}, events = {}, rulers = {}, ideas = {}, sums = {}, touched = new Set();
+    const end = dayOf(until), idle = [], add = (key, n) => { if (Number.isFinite(n)) sums[key] = (sums[key] || 0) + n; };
     for (let r = 0; r < runs; r++) {
       game.reset({ seed: seed + r * 7919, assume });
       const W = game.world;
@@ -8806,10 +8824,14 @@
       for (const id in W.fired) events[id] = (events[id] || 0) + 1;
       rulers[c.gov] = (rulers[c.gov] || 0) + 1;
       for (const x of game.touched()) touched.add(x);
+      const v = game.view();
+      for (const x of v.ideas) ideas[x.id] = (ideas[x.id] || 0) + 1;
+      for (const [key, n] of Object.entries({ pp: c.pp, stability: v.stability, support: v.warSupport, ...v.factories, manpower: v.manpower, states: v.states })) add(key, n);
+      for (const key in c.v) add(`var:${key}`, c.v[key]);
       if (progress) progress(r + 1, runs);
     }
     return {
-      runs, until, rulers, events, touched: [...touched], idle: idle.reduce((a, b) => a + b, 0) / Math.max(1, runs), missing: [...game.missing.values()], problems: [...game.problems.keys()],
+      runs, until, rulers, events, ideas, sums, touched: [...touched], idle: idle.reduce((a, b) => a + b, 0) / Math.max(1, runs), missing: [...game.missing.values()], problems: [...game.problems.keys()],
       focuses: game.focuses.map(f => ({ id: f.id, n: (done[f.id] || {}).n || 0, average: done[f.id] ? Math.round(done[f.id].sum / done[f.id].n) : 0, first: (done[f.id] || {}).first || 0, last: (done[f.id] || {}).last || 0 })),
     };
   }

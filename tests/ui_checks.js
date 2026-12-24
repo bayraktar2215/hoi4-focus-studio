@@ -530,6 +530,40 @@ check('the AI trial shows on every card how often a focus is taken', async (p) =
   eq([shares.length, shares.filter(n => n === 100).length, shares.filter(n => n > 0 && n < 100).length], [5, 3, 2]);
 });
 
+check('two trials are laid side by side: along two paths, and before and after a change to the mod', async (p) => {
+  await playMod(p);
+  await p.click('#play-report');
+  const run = async (path) => {
+    await p.fill('[data-keep="studyPath"]', path);
+    await p.evaluate(() => { play.study = null; });
+    await p.click('[data-p="study"]');
+    await p.waitForFunction(() => play.study, null, { timeout: 20000 });
+  };
+  const taken = () => p.evaluate(() => Object.fromEntries(play.study.focuses.map(f => [f.id, f.n / play.study.runs])));
+  const compared = () => p.evaluate(() => [...document.querySelectorAll('.diff-row')].slice(1).map(r => [...r.children].map(x => x.textContent.trim())));
+  await run('DMO_state_industry');
+  eq([(await taken()).DMO_state_industry, (await taken()).DMO_free_market], [1, 0]);
+  eq(await compared(), [], 'nothing to compare with yet');
+  await p.click('[data-p="study-keep"]');
+  await run('DMO_free_market');
+  const rows = await compared();
+  eq(rows.filter(([name]) => /State Industry|Free Market/.test(name)), [['State Industry', '100%', '0%'], ['Free Market', '0%', '100%']]);
+  // The kept one outlives the page, and the same games end the same.
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && play.game);
+  await p.evaluate(() => { if (play.panel !== 'report') openPanel('report'); });
+  await run('DMO_state_industry');
+  eq([await compared(), await p.evaluate(() => /no difference/i.test(document.getElementById('drawer').textContent))], [[], true]);
+  // A focus that the mod no longer has, and a path that is not there.
+  await p.evaluate(() => { const x = keptStudy('DMO'); keepStudy('DMO', { ...x, focuses: [...x.focuses, { id: 'DMO_gone', n: 5, average: 706700 }] }); drawPanel(true); });
+  eq((await compared()).filter(([name]) => name === 'DMO_gone').length, 1);
+  await p.fill('[data-keep="studyPath"]', 'nowhere');
+  await p.click('[data-p="study"]');
+  eq(await p.evaluate(() => play.workers.length), 0);
+  await p.click('[data-p="study-forget"]');
+  eq(await p.evaluate(() => [keptStudy('DMO'), localStorage.getItem(keptKey('DMO'))]), [null, null]);
+});
+
 check('time stops when the play tab is left, and its page is fully translated', async (p) => {
   await playMod(p);
   await p.keyboard.press(' ');
@@ -1440,6 +1474,92 @@ check('the quiet world leaves everything to the mod and me; the living one goes 
   await p.keyboard.press('Escape');
   await playMod(p);
   eq(await p.evaluate(() => play.calm), false, 'a saved game keeps its world');
+});
+
+check('with a mod only the mod plays, whatever the world; the rest comes on demand and can go again', async (p) => {
+  await playMod(p);
+  const seen = () => p.evaluate(() => [play.extra, play.data.play.extra, Boolean(play.data.play.left), (play.data.play.history || []).length, Boolean(play.data.play.tree)]);
+  const ready = (on) => p.waitForFunction((on) => !play.loading && !play.waiting && play.game && play.data.play.extra === on, on);
+  eq(await seen(), [false, false, true, 0, false]);
+  await p.click('#play-mode-live');
+  await p.waitForFunction(() => !play.loading && !play.waiting && play.game && !play.game.world.calm);
+  eq(await seen(), [false, false, true, 0, false], 'the living world brings nothing of its own along either');
+  await p.click('#play-report');
+  await p.click('[data-p="extra"]');
+  await ready(true);
+  eq(await seen(), [true, true, false, 0, true]);
+  await p.evaluate(() => saveGame());
+  await p.evaluate(() => { play.game.run('add_political_power = 33'); });
+  const pp = await p.evaluate(() => play.game.view().pp);
+  await p.click('[data-p="extra"]');
+  await ready(false);
+  eq(await p.evaluate(() => play.game.view().pp), pp, 'the same game goes on');
+  // A whole file of events is switched off, and stays so.
+  await p.evaluate(() => { play.inputs['open:play-files'] = true; openPanel('report'); });
+  const n = await p.evaluate(() => play.data.events.length), file = 'events/DMO_events.txt';
+  await p.evaluate((file) => PLAY_ACTIONS['event-file'](file), file);
+  await p.waitForFunction((n) => !play.loading && play.game && play.data.events.length < n, n);
+  eq(await p.evaluate(() => { const id = play.data.play.left.events.find(x => play.off.has(x)); play.game.run(`country_event = ${id}`); return [play.data.events.length, play.game.pending, play.game.skipped.get(id), play.game.problems.size, [...closedFiles()]]; }), [0, null, 1, 0, [file]]);
+  await p.evaluate((file) => PLAY_ACTIONS['event-file'](file), file);
+  await p.waitForFunction((n) => !play.loading && play.game && play.data.events.length === n, n);
+  // A game from before there was a quiet world, kept in the living one, goes on with the mod alone.
+  await p.evaluate(() => { play.calm = false; saveGame(); const k = PLAY_STORE + playKey(), old = JSON.parse(localStorage.getItem(k)); delete old.calm; delete old.extra; localStorage.setItem(k, JSON.stringify(old)); play.game = null; });
+  await p.reload();
+  await p.waitForFunction(() => !state.loading && Object.keys(state.refData.trees).length > 0);
+  await p.keyboard.press('Escape');
+  await playMod(p);
+  eq(await p.evaluate(() => [play.calm, play.game.world.calm, play.extra, play.game.view().pp]), [true, 1, false, pp]);
+});
+
+check('a country without a tree in the mod is played without one, until the ready-made is asked for', async (p) => {
+  await playMod(p);
+  await p.click('#play-new');
+  await p.waitForSelector('#play-pick:not(.hidden) .pick-card');
+  eq(await p.evaluate(() => [$('pick-extra').checked, $('pick-history').closest('label').hidden, Boolean(document.querySelector('#play-pick .pick-card[data-src="world"] em'))]), [false, true, false]);
+  await p.click('#play-pick .pick-card[data-src="world"][data-tag="DMN"]');
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.src === 'world');
+  eq(await p.evaluate(() => [play.game.tag, play.game.focuses.length, $('empty-state').style.display, $('play-src-world').hidden]), ['DMN', 0, 'flex', false]);
+  await p.click('#empty-btn');
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.extra);
+  eq(await p.evaluate(() => [play.game.focuses.length > 10, $('empty-state').style.display]), [true, 'none']);
+});
+
+check('the switch for more than the mod goes with its game, and closed files with their mod', async (p) => {
+  await playMod(p);
+  const how = () => p.evaluate(() => [play.tag, play.src, play.calm, play.extra]);
+  const settled = () => p.waitForFunction(() => play.game && !play.loading && !play.waiting);
+  await p.evaluate(() => setExtra(true));
+  await settled();
+  await p.click('#play-mode-live');
+  await settled();
+  eq(await how(), ['DMO', 'mod', false, true]);
+  // Another country begins without it; the first one still has it when it comes back.
+  await p.evaluate(() => { choosePlay(sourceFor('DMN'), 'DMN'); switchTab('play'); });
+  await settled();
+  eq((await how()).slice(2), [true, false]);
+  await p.evaluate(() => { choosePlay('mod', 'DMO'); switchTab('play'); });
+  await settled();
+  eq(await how(), ['DMO', 'mod', false, true]);
+  // The ready-made tree of the same country is part of what was switched on.
+  await p.click('#play-src-world');
+  await settled();
+  eq([(await how()).slice(1, 4), await p.evaluate(() => play.nodes.length > 0)], [['world', true, true], true]);
+  await p.evaluate(() => { closeFiles(['events/DMO_events.txt'], true); });
+  await settled();
+  eq(await p.evaluate(() => [Object.keys(localStorage).filter(k => k.endsWith('closed-files')).length, CLOSED_FILES.includes(CFG.modKey), /[/\\\\]/.test(CFG.modKey)]), [1, true, false]);
+  await p.evaluate(() => { closeFiles(['events/DMO_events.txt'], false); });
+});
+
+check('scenarios that are being written stay with their country when another one is opened', async (p) => {
+  await playMod(p);
+  // The answer comes when no game stands, then when another country is open.
+  await p.evaluate(() => { writeTests(); choosePlay(sourceFor('DMN'), 'DMN'); play.game = null; play.testing.onmessage({ data: { result: [{ id: 'DMO_a', name: 'a', text: '# a' }] } }); });
+  eq(await p.evaluate(() => [state.scenarios.DMO.tests.map(x => x.of), (state.scenarios.DMN || { tests: [] }).tests.length, play.testing]), [['DMO_a'], 0, null]);
+  await p.evaluate(() => { switchTab('play'); });
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.game.tag === 'DMN');
+  await p.evaluate(() => { choosePlay('mod', 'DMO'); switchTab('play'); });
+  await p.waitForFunction(() => play.game && !play.loading && !play.waiting && play.game.tag === 'DMO');
+  await p.evaluate(() => { state.scenarios.DMO.tests = []; scenarioStore.touch('DMO'); return scenarioStore.saveNow(); });
 });
 
 check('a phone fits every page of the laboratory', async (p) => {

@@ -326,8 +326,124 @@ class GameFolderTest(unittest.TestCase):
         data = Path(self.tmp.name) / "data"
         server.configure(config, self.mod, data, data / ".studio_token")
 
-    def play(self, ref="WORKTREE", commit="WORKTREE"):
-        return server.build_play_data(ref, server.build_ref_bundle(ref, commit), "TST")
+    def play(self, ref="WORKTREE", commit="WORKTREE", extra=True, **more):
+        return server.build_play_data(ref, server.build_ref_bundle(ref, commit), "TST", extra=extra, **more)
+
+    def test_only_what_the_mod_holds_is_played(self):
+        """Whatever the world is like: no event, decision, person or window of the game unless it is asked for."""
+        self.write(self.game, {
+            "events/Copied.txt": "add_namespace = copied\ncountry_event = { id = copied.1 title = copied.1.t trigger = { tag = TST } mean_time_to_happen = { days = 5 } option = { name = copied.1.a add_stability = 0.1 } }\n"
+                                 "country_event = { id = copied.2 trigger = { tag = TST } mean_time_to_happen = { days = 5 } option = { name = copied.2.a add_stability = 0.1 } }",
+            "common/on_actions/00_on_actions.txt": "on_actions = { on_startup = { effect = { country_event = game.1 add_stability = 0.1 } random_events = { 100 = 0 50 = game.1 } } on_monthly = { effect = { country_event = copied.1 } } }",
+            "common/decisions/b.txt": "politics = { copied_decision = { cost = 10 } changed_decision = { cost = 10 } }",
+            "common/ideas/people.txt": "ideas = { political_advisor = { game_advisor = { cost = 5 } } economy = { law = yes game_law = { default = yes } } }",
+            "common/characters/a.txt": "characters = { TST_leader = { name = TST_leader country_leader = { ideology = liberalism } advisor = { slot = theorist idea_token = game_theorist } } }",
+            "common/scripted_guis/a.txt": "scripted_gui = { game_window = { context_type = player_context window_name = game_window_box } }",
+            "common/special_projects/projects/a.txt": "game_project = { specialization = specialization_land }\nnamed_project = { specialization = specialization_land }",
+            "common/continuous_focus/a.txt": "continuous_focus_palette = { id = game_palette default = yes }",
+            "history/countries/TST - Test.txt": "capital = 1\nset_stability = 0.3\nrecruit_character = TST_leader\n",
+        })
+        self.write(self.mod, {
+            "descriptor.mod": 'name = "Test"\n',
+            "common/decisions/b.txt": "politics = { copied_decision = {\n\tcost = 10\n} changed_decision = { cost = 20 } }",
+            # Whole files of the game that were brought along, one with something of the mod's own in it.
+            "events/Copied.txt": "add_namespace = copied\n# a remark\ncountry_event = {\n\tid = copied.1\n\ttitle = copied.1.t\n\ttrigger = { tag = TST }\n\tmean_time_to_happen = { days = 5 }\n\toption = { name = copied.1.a add_stability = 0.1 }\n}\n"
+                                 "country_event = { id = copied.2 trigger = { tag = TST } mean_time_to_happen = { days = 5 } option = { name = copied.2.a add_stability = 0.3 } }",
+            "events/New.txt": "add_namespace = new\ncountry_event = { id = new.1 is_triggered_only = yes option = { name = new.1.a complete_special_project = named_project add_ideas = other_spirit } }",
+            "common/on_actions/00_on_actions.txt": "on_actions = { on_startup = { effect = { country_event = game.1 add_stability = 0.1 country_event = new.1 } random_events = { 100 = 0 50 = game.1 } } on_monthly = { effect = { country_event = copied.1 } } }",
+        })
+        for calm in (True, False):
+            with self.subTest(calm=calm):
+                play = self.play(extra=False, calm=calm)
+                self.assertEqual(sorted(ev["id"] for ev in play["events"]), ["copied.2", "new.1"])
+                self.assertEqual(sorted(d[1] for d in play["decisions"]), ["changed_decision", "new_decision"])
+                self.assertEqual([tuple(a) for a in play["onActions"]], [("on_startup", "effect = { country_event = new.1 }")])
+                self.assertEqual(play["left"], {"events": ["game.1"], "decisions": [], "copies": 1})
+                self.assertNotIn("game_advisor", play["ideas"])
+                self.assertIn("game_law", play["ideas"])  # a rule, and not somebody who does something
+                self.assertIn("country_leader", play["characters"]["TST_leader"])
+                self.assertNotIn("advisor", play["characters"]["TST_leader"])
+                self.assertEqual((play["guis"], play["palettes"], list(play["projects"])), ({}, [], ["named_project"]))
+                self.assertIn("other_spirit", play["ideas"])  # the mod gives it by name
+        more = self.play(extra=True)
+        self.assertEqual(sorted(ev["id"] for ev in more["events"]), ["copied.1", "copied.2", "game.1", "new.1"])
+        self.assertIn("game_advisor", more["ideas"])
+        self.assertIn("game_window", more["guis"])
+        self.assertNotIn("left", more)
+
+    def test_nothing_of_the_mod_is_taken_for_the_game(self):
+        """What looks like the game's but is not, or what the mod needs of it, stays."""
+        event = lambda eid, stability: f"country_event = {{ id = {eid} is_triggered_only = yes option = {{ name = a add_stability = {stability} }} }}"
+        shared = "on_startup = { effect = { set_temp_variable = { x = 7 } save_event_target_as = friend add_stability = 0.1 if = { limit = { tag = TST } add_stability = 0.2 } else = { add_stability = 0.3 }"
+        self.write(self.game, {
+            "common/on_actions/00.txt": "on_actions = { " + shared + " } } on_monthly = { random_events = { 100 = 0 } } on_weekly = { effect = { add_political_power = 5 } } }",
+            "events/G.txt": "add_namespace = g\n" + event("g.1", "0.1"),
+            "events/C.txt": "add_namespace = c\n@d = 5\n" + event("c.1", "@d") + event("c.2", "@d"),
+            "common/characters/a.txt": "characters = { TST_man = { name = TST_man country_leader = { } advisor = { slot = theorist idea_token = wanted_post modifier = { stability_factor = 0.1 } } "
+                                       "advisor = { slot = political_advisor idea_token = other_post } } TST_far = { name = TST_far advisor = { slot = theorist idea_token = far_post } } }",
+            "common/intelligence_agency_upgrades/a.txt": "branch_a = { upgrade_named = { level = { modifier = { stability_factor = 0.1 } } } upgrade_other = { level = { } } }",
+            "common/scripted_guis/a.txt": "scripted_gui = { opened_window = { context_type = decision_category window_name = box } closed_window = { context_type = player_context window_name = box } }",
+            "common/decisions/b.txt": "politics = { called_decision = { cost = 10 } silent_decision = { cost = 10 } }",
+            "history/countries/TST - Test.txt": "capital = 1\nrecruit_character = TST_man\nrecruit_character = TST_far\n",
+        })
+        self.write(self.mod, {
+            "descriptor.mod": 'name = "Test"\n',
+            # The file of the game with changes: a new branch behind the same `if`, something that uses the game's variable, other odds.
+            "common/on_actions/00.txt": "on_actions = { " + shared.replace("add_stability = 0.3", "add_stability = 0.4") + " set_variable = { mod_v = x } } } on_monthly = { random_events = { 100 = 0 1 = mm.1 } } }",
+            # Files of its own: a command that the game has as well, and two lists of random events.
+            "common/on_actions/mine.txt": "on_actions = { on_weekly = { effect = { add_political_power = 5 add_stability = 0.1 } random_events = { 100 = mm.1 } random_events = { 100 = mm.2 } } }",
+            "events/G.txt": "add_namespace = g\n" + event("g.1", "0.1"),
+            "events/zz.txt": event("g.1", "0.5") + event("mm.1", "0.1") + event("mm.2", "0.1"),
+            "events/C.txt": "add_namespace = c\n@d = 500\n" + event("c.1", "@d") + event("c.2", "5"),
+            "common/decisions/categories/m.txt": "mod_category = { scripted_gui = opened_window }",
+            "common/decisions/m.txt": "mod_category = { mod_decision = { cost = 1 complete_effect = { activate_decision = called_decision activate_advisor = wanted_post upgrade_intelligence_agency = upgrade_named } } }",
+            "common/national_focus/t.txt": "focus_tree = { id = t country = { factor = 0 modifier = { add = 10 tag = TST } } focus = { id = TST_a x = 0 y = 0 cost = 1 "
+                                           "completion_reward = { country_event = g.1 country_event = c.1 country_event = c.2 country_event = mm.1 } } }",
+        })
+        for calm in (True, False):
+            play = self.play(extra=False, calm=calm)
+            actions = [tuple(a) for a in play["onActions"]]
+            startup = dict(actions)["on_startup"]
+            self.assertEqual(startup, "effect = { set_temp_variable = { x = 7 } if = { limit = { tag = TST } add_stability = 0.2 } else = { add_stability = 0.4 } set_variable = { mod_v = x } }")
+            self.assertEqual(dict(actions)["on_monthly"], "random_events = { 100 = 0 1 = mm.1 }")
+            self.assertEqual(dict(actions)["on_weekly"], "effect = { add_political_power = 5 add_stability = 0.1 } random_events = { 100 = mm.1 } random_events = { 100 = mm.2 }")
+            events = {ev["id"]: ev["options"][0]["effect"] for ev in play["events"]}
+            self.assertEqual(events, {"g.1": "add_stability = 0.5", "c.1": "add_stability = 500", "mm.1": "add_stability = 0.1", "mm.2": "add_stability = 0.1"})
+            self.assertEqual(play["left"], {"events": ["c.2"], "decisions": ["called_decision"], "copies": 1})
+            self.assertIn("wanted_post", play["characters"]["TST_man"])  # called by name
+            self.assertNotIn("other_post", play["characters"]["TST_man"])
+            self.assertNotIn("far_post", play["characters"]["TST_far"])  # only there from the start
+            self.assertEqual(play["agency"], {"branch_a": "upgrade_named = { level = { modifier = { stability_factor = 0.1 } } }"})
+            self.assertEqual(list(play["guis"]), ["opened_window"])
+
+    def test_copies_are_known_wherever_they_stand(self):
+        """The game's files under their own name or another, in folders that the mod has taken over, one thing changed in them or none."""
+        content = {
+            "common/decisions/%s.txt": "politics = { game_decision = { cost = 10 } }",
+            "common/on_actions/%s.txt": "on_actions = { on_startup = { effect = { add_stability = 0.1 } } }",
+            "common/ideas/%s.txt": "ideas = { theorist = { game_person = { cost = 5 } } }",
+            "common/characters/%s.txt": "characters = { TST_man = { name = TST_man advisor = { slot = theorist idea_token = game_post } } }",
+            "common/scripted_guis/%s.txt": "scripted_gui = { game_window = { context_type = player_context window_name = box } }",
+            "common/special_projects/projects/%s.txt": "game_project = { specialization = land }",
+            "common/continuous_focus/%s.txt": "continuous_focus_palette = { id = game_palette default = yes }",
+        }
+        more = {"common/continuous_focus/%s.txt": " continuous_focus_palette = { id = mod_palette default = yes }", "common/special_projects/projects/%s.txt": " mod_project = { specialization = land }"}
+        self.write(self.game, {**{rel % "a": text for rel, text in content.items()}, "history/countries/TST - Test.txt": "capital = 1\nrecruit_character = TST_man\n"})
+        replaced = "".join(f'replace_path = "{rel.rsplit("/", 1)[0]}"\n' for rel in content)
+        for name, head, added in (("a", "", {}), ("b", "", {}), ("b", replaced, {}), ("a", "", more)):
+            with self.subTest(name=name, replaced=bool(head), changed=bool(added)):
+                for rel in content:
+                    for old in (self.mod / rel).parent.glob("*.txt"):
+                        old.unlink()
+                self.write(self.mod, {"descriptor.mod": 'name = "Test"\n' + head, **{rel % name: text + added.get(rel, "") for rel, text in content.items()}})
+                play = self.play(extra=False)
+                self.assertEqual((play["decisions"], play["onActions"], play["guis"]), ([], [], {}))
+                self.assertNotIn("game_person", play["ideas"])
+                self.assertNotIn("game_post", play["characters"]["TST_man"])
+                self.assertEqual((list(play["projects"]), [p.split()[2] for p in play["palettes"]]), (["mod_project"], ["mod_palette"]) if added else ([], []))
+                for calm in (True, False):  # the switch brings them all, also in the quiet world
+                    full = self.play(extra=True, calm=calm)
+                    self.assertEqual(({d[1] for d in full["decisions"]}, bool(full["onActions"]), list(full["guis"])), ({"game_decision"}, True, ["game_window"]))
 
     def test_the_mod_lies_over_the_game(self):
         play = self.play()
@@ -608,8 +724,17 @@ class ReadyWorldTest(unittest.TestCase):
     def bundle(self):
         return server.build_ref_bundle("WORKTREE", "WORKTREE")
 
-    def play(self, tag="TUR", lang="tr"):
-        return server.build_play_data("WORKTREE", self.bundle(), tag, lang)
+    def play(self, tag="TUR", lang="tr", extra=True, **more):
+        return server.build_play_data("WORKTREE", self.bundle(), tag, lang, extra=extra, **more)
+
+    def test_a_mod_is_not_mixed_with_the_ready_made_content(self):
+        for full in (False, True):
+            play = self.play(extra=False, full=full)
+            self.assertEqual((play["tree"], play["history"], play["events"], play["decisions"], play["onActions"], play.get("trees", {})), (None, [], [], [], [], {}))
+            self.assertEqual([i for i, idea in play["ideas"].items() if not idea["law"] and idea["cat"] != "country"], [])
+            self.assertTrue(play["states"] and play["techs"] and any(idea["law"] for idea in play["ideas"].values()))  # the rules stay
+        with mock.patch.object(server, "MOD_ROOT", self.mod.parent / server.NO_MOD_FOLDER):
+            self.assertFalse(server.only_the_mod(False))  # without a mod there is nothing else to play with
 
     def test_every_country_can_be_played_without_any_mod(self):
         found = server.ready_countries("WORKTREE", self.bundle(), "tr")
@@ -624,7 +749,7 @@ class ReadyWorldTest(unittest.TestCase):
         ids = {f["id"] for f in play["tree"]["focuses"]}
         self.assertTrue(ids and all(p in ids for f in play["tree"]["focuses"] for group in f["prereqs"] for p in group))
         self.assertTrue(play["history"] and all(day["t"] != "TUR" for day in play["history"]))
-        full = server.build_play_data("WORKTREE", self.bundle(), "TUR", "tr", True)["history"]
+        full = self.play(full=True)["history"]
         self.assertGreater(len(full), len(play["history"]) + 5)  # some days are only for a world where all play their trees
         self.assertEqual(len({(f["x"], f["y"]) for f in play["tree"]["focuses"]}), len(ids))
         for section in ("techs", "equipment", "units", "ideas", "nations", "armies"):
@@ -733,6 +858,10 @@ class InstitutionsTest(unittest.TestCase):
         self.assertRegex(body, r"soft_attack\s*=\s*0\.05")
         ideas = server.blocks_in("@one = 3\n@two = 0.5\nthing = { a = @one b = @two c = @three }\n")
         self.assertEqual([" ".join(body.split()) for name, body in ideas if name == "thing"], ["a = 3 b = 0.5 c = @three"])
+        (focus,), _head = server.parse_focus_tree_text("@col = 3\nfocus_tree = { id = t focus = { id = A x = @col y = 1 cost = @col completion_reward = { add_political_power = @col } } }", {}, {})
+        self.assertEqual((focus["x"], focus["cost"], focus["reward"]), (3, 3, "add_political_power = 3"))
+        (event,) = server.parse_events_text("@one = 0.1\ncountry_event = { id = t.1 option = { name = a add_stability = @one } }", {}, "events/t.txt")
+        self.assertEqual(event["options"][0]["effect"], "add_stability = 0.1")
 
 
 class ModCheckTest(unittest.TestCase):

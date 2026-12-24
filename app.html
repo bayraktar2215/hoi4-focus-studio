@@ -464,11 +464,17 @@
     .edge.lit { stroke: #c9a24c; stroke-width: 2.8; }
     .fc-progress { position: absolute; left: 0; right: 0; bottom: 37px; height: 4px; background: rgba(8,11,15,.7); pointer-events: none; }
     .fc-progress i { display: block; height: 100%; background: var(--blue); transform-origin: 0 0; }
+    .diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr); gap: 8px; padding: 2px 0; font-size: 12.5px; align-items: baseline; overflow-wrap: anywhere; }
+    .diff-row > :nth-child(n+2) { text-align: right; } .diff-row b.up { color: var(--green); } .diff-row b.down { color: var(--red); }
+    .diff-head { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--soft); }
     .fc-share { display: inline-block; padding: 1px 4px; border-radius: 5px; background: rgba(79,209,224,.18); color: var(--cyan); font-weight: 700; } .fc-share.none { background: rgba(242,127,120,.2); color: var(--red); }
 
     @media (min-width: 701px) {
-      @container (max-width: 1130px) { .play-dock .btn:not(#play-toggle) { min-width: 40px; } .play-dock .btn:not(#play-toggle) .lbl { display: none; } }
-      @container (max-width: 830px) { .play-dock .btn:not(#play-toggle) { min-width: 32px; padding-inline: 5px; } .play-dock .speed { display: none; } }
+      /* Measured with every button there: with their names the parts need 1000 px beside the small map, without them 760. */
+      @container (max-width: 1270px) { .play-dock .btn:not(#play-toggle) { min-width: 40px; } .play-dock .btn:not(#play-toggle) .lbl { display: none; } }
+      @container (max-width: 1010px) { .play-dock .btn:not(#play-toggle) { min-width: 32px; padding-inline: 5px; } .play-dock .speed { display: none; } }
+      @container (max-width: 820px) { .play-dock { flex-wrap: wrap; justify-content: center; } .play-dock .sep { display: none; } }
+      @container (max-width: 640px) { [data-tab="play"] .map-tools { display: none; } }
     }
     .play-dock .btn { min-width: 54px; position: relative; } .play-dock .break { display: none; }
     .play-event > div:focus { outline: none; }
@@ -2701,6 +2707,11 @@
     }
     box.style.display = nodes.length ? 'none' : 'flex';
     if (nodes.length) return;
+    if (state.tab === 'play' && play.game && play.src === 'world') {
+      box.innerHTML = `${ic('tree')}<div>${T('Modunda bu ülkenin odak ağacı yok. Eventlerin ve kararların yine çalışır.')}</div>${play.extra ? '' : `<button id="empty-btn" class="btn" type="button">${T('Hazır odak ağacını kat')}</button>`}`;
+      if (!play.extra) $('empty-btn').addEventListener('click', () => setExtra(true));
+      return;
+    }
     const button = (label) => `<button id="empty-btn" class="btn btn-primary" type="button">${label}</button>`;
     const choose = state.tab === 'play' && CFG.readyWorld && !state.loading && !state.loadError;
     if (choose) box.innerHTML = `${ic('globe')}<div>${T('Oynamak için bir ülke seç.')}</div>${button(T('Ülke seç'))}`;
@@ -4285,8 +4296,9 @@
     lands: { dates: [], countries: [] }, landsOf: '',    // the countries of the ready-made world, and where they were read
     tree: null, begin: null, told: 0,                    // the ready-made tree; how a new game starts; the news shown so far
     screens: null, screen: '',                           // the mod's windows that are open now, and the one shown
-    seed: 1, study: null, workers: [], progress: 0,
+    seed: 1, study: null, past: new Map(), workers: [], progress: 0,  // past: the trial before this one, by country
     trees: [], full: false, mine: true,                  // the trees of all countries; whether the others play them, and with the drafts in them
+    extra: false,                                        // whether the content of the game or of the ready-made world plays along with the mod
     eye: '', rush: 0, cam: true, camAt: 0, camOn: null, chart: [], metric: 0, probe: -1, sight: null,      // watching: the country looked at, the camera, the figures of every month
     moments: [], moment: null, onwards: false, momentAt: 0, show: { level: 'all', sound: true },              // great moments that wait for their window
   };
@@ -4329,17 +4341,36 @@
   // What the game is built from. When it changes, the running game goes on with the new version.
   const playSign = () => {
     const stamp = (d) => (d ? d.updatedAt || 0 : 0);
-    return [playKey(), state.ref, play.calm ? 'calm' : '', ...(play.src === 'draft' ? [stamp(playTree())] : []), ...(play.full && play.mine ? Object.values(state.drafts).map(stamp) : []), ...(play.src === 'draft' || (play.full && play.mine) ? Object.values(state.evDrafts).map(stamp) : [])].join('|');
+    return [playKey(), state.ref, play.calm ? 'calm' : '', play.extra ? 'extra' : '', [...closedFiles()].join(), ...(play.src === 'draft' ? [stamp(playTree())] : []), ...(play.full && play.mine ? Object.values(state.drafts).map(stamp) : []), ...(play.src === 'draft' || (play.full && play.mine) ? Object.values(state.evDrafts).map(stamp) : [])].join('|');
   };
+
+  // Event files of the mod that the player has switched off: whole files of the game are often brought along unchanged.
+  const OF_THIS_MOD = `${STORAGE_KEY}:${CFG.modKey || 'mod'}`;  // several mods may be opened at the same address, one after the other
+  const CLOSED_FILES = `${OF_THIS_MOD}:closed-files`;
+  let closed = null;
+  const closedFiles = () => { if (!closed) { try { closed = new Set(JSON.parse(localStorage.getItem(CLOSED_FILES)) || []); } catch (_) { closed = new Set(); } } return closed; };
+  function closeFiles(list, shut) {
+    for (const x of list) if (shut) closedFiles().add(x); else closedFiles().delete(x);
+    try { localStorage.setItem(CLOSED_FILES, JSON.stringify([...closed])); } catch (_) { /* storage blocked: it holds until the page is left */ }
+    openPlay();
+  }
+  // Without a mod there is nothing else to play with, so the switch is only there where a mod is open.
+  function setExtra(on) {
+    if (CFG.noMod || play.extra === on) return;
+    pauseClock();
+    play.extra = on;
+    toast(on ? T('Modun dışındaki içerik de oyunda') : T('Yalnızca modunda yazanlar oyunda'));
+    openPlay();
+  }
 
   function choosePlay(src, tag, anew = false) {
     if (play.src === src && play.tag === tag && !anew) return;
-    play.calm = true;
     play.under = '';
     closeMoments();
     pauseClock();
-    saveGame();
+    saveGame();  // as it was played, before the world is chosen anew
     stopStudy();
+    Object.assign(play, { calm: true, extra: play.extra && play.tag === tag && !anew });  // the same country from another source keeps the switch
     if (src === 'watch') { play.eye = isTag(play.tag) && play.tag !== OBSERVER ? play.tag : ''; Object.assign(atlas, { mode: 'owner', chosen: false }); }
     Object.assign(play, { trees: [], full: src === 'watch', wasFull: false, mine: true, chart: [], sight: null, camOn: null, src, tag, game: null, data: null, before: null, nodes: [], points: [], cut: 0, book: null, goal: '', panel: '', study: null, sign: '', inputs: {}, tree: null });
     play.plan.clear();
@@ -4363,7 +4394,7 @@
 
   /* ----- choosing a country */
 
-  const pick = { date: '', calm: true, history: true, full: false, mine: true, find: '' };
+  const pick = { date: '', calm: true, extra: false, history: true, full: false, mine: true, find: '' };
   const IDEAS_OF_STATE = { democratic: T('Demokrasi'), communism: T('Komünizm'), fascism: T('Faşizm'), neutrality: T('Tarafsızlık') };
   const threeOf = (date) => date.split('.').slice(0, 3).map(Number);
   function openPick() {
@@ -4373,7 +4404,8 @@
     pick.find = '';
     $('play-pick').innerHTML = `<div class="pick-head"><h2>${T('Ülke seç')}</h2><div class="seg" role="group" aria-label="${T('Başlangıç tarihi')}" id="pick-dates"></div>
       <div class="seg" role="group" aria-label="${T('Dünya')}" id="pick-world">${[[1, 'flask', T('Sakin dünya'), T('Modunu denemek için: savaş, tarih ve öteki ülkeler durur. Yalnızca modun ve senin yaptıkların olur.')], ['', 'globe', T('Canlı dünya'), T('Öteki ülkeler üretir, ittifak kurar ve savaşır.')]].map(([v, icon, name, why]) => `<button class="btn btn-sm ${Boolean(v) === pick.calm ? 'on' : ''}" type="button" aria-pressed="${Boolean(v) === pick.calm}" data-calm="${v}" title="${why}">${ic(icon)}${name}</button>`).join('')}</div>
-      <label class="switch" ${pick.calm ? 'hidden' : ''} title="${T('Öteki ülkeler 1936-1942 arasında tarihte yaptıklarını yapar. Kapalıyken kendi yollarını çizerler.')}"><input type="checkbox" id="pick-history" ${pick.history ? 'checked' : ''} />${T('Tarihî gidişat')}</label>
+      ${CFG.noMod ? '' : `<label class="switch" title="${T('Oyunun ve hazır dünyanın kendi eventleri, kararları, odakları, danışmanları ve tarihî gidişatı da katılır. Kapalıyken yalnızca modunda yazanlar olur.')}"><input type="checkbox" id="pick-extra" ${pick.extra ? 'checked' : ''} />${T('Modun dışındakiler de')}</label>`}
+      <label class="switch" ${pick.calm || !(pick.extra || CFG.noMod) ? 'hidden' : ''} title="${T('Öteki ülkeler 1936-1942 arasında tarihte yaptıklarını yapar. Kapalıyken kendi yollarını çizerler.')}"><input type="checkbox" id="pick-history" ${pick.history ? 'checked' : ''} />${T('Tarihî gidişat')}</label>
       <label class="switch" ${pick.calm ? 'hidden' : ''} title="${T('Öteki ülkeler de kendi odaklarını, eventlerini ve kararlarını oynar. Kapalıyken yalnızca savaşır, üretir ve ittifak kurarlar.')}"><input type="checkbox" id="pick-full" ${pick.full ? 'checked' : ''} />${T('Tam yapay zekâ')}</label>
       ${Object.keys(state.drafts).some(t => isPlayable(treeIn('draft', t))) ? `<label class="switch" title="${T('Yapay zekâ taslağı olan ülkeleri taslağındaki ağaçla oynar.')}"><input type="checkbox" id="pick-mine" ${pick.mine ? 'checked' : ''} />${T('Taslaklarım da oynasın')}</label>` : ''}
       <input class="input" type="search" id="pick-find" placeholder="${T('Ülke ara')}" aria-label="${T('Ülke ara')}" autocomplete="off" />
@@ -4388,25 +4420,26 @@
     if (!dates.some(d => d[0] === pick.date)) pick.date = dates.length ? dates[0][0] : '';
     $('pick-dates').innerHTML = dates.map(([date, name]) => `<button class="btn btn-sm ${date === pick.date ? 'on' : ''}" type="button" aria-pressed="${date === pick.date}" data-date="${escapeHtml(date)}" title="${escapeHtml(name)}">${dateText(...threeOf(date))}</button>`).join('');
     $('pick-close').hidden = !play.tag;
-    const known = new Map(countries.map(c => [c.tag, c])), card = (src, tag) => {
+    const ready = pick.extra || CFG.noMod, known = new Map(countries.map(c => [c.tag, c])), card = (src, tag) => {
       const c = known.get(tag), at = c && c.at[pick.date], name = COUNTRY_NAMES[tag] || (c && c.name) || (treeIn(src, tag) || {}).label || tag;
       if (find && !plainText(name).includes(find) && !tag.toLowerCase().includes(find)) return '';
       const [states, people, civ, mil, nav, gov] = at || [];
       return `<button class="pick-card" type="button" data-src="${src}" data-tag="${escapeHtml(tag)}" style="--c:rgb(${((c && c.colour) || [110, 118, 128]).join(',')})"><b>${escapeHtml(name)}</b>
         <small>${at ? [IDEAS_OF_STATE[gov] || gov, T('{0} eyalet', states), short(people)].filter(Boolean).map(escapeHtml).join(' · ') : escapeHtml(tag)}</small>
-        <span>${at ? [['factory', civ, T('Sivil fabrika')], ['swords', mil, T('Askerî fabrika')], ['anchor', nav, T('Tersane')]].map(([icon, n, what]) => `<i style="font-style:normal" title="${what}">${ic(icon)} ${n}</i>`).join('') : ''}${src === 'draft' ? `<em>${T('Taslak')}</em>` : src === 'mod' ? `<em>${T('Modun ağacı')}</em>` : c && c.own ? `<em>${T('Kendi odak dalı var')}</em>` : ''}</span></button>`;
+        <span>${at ? [['factory', civ, T('Sivil fabrika')], ['swords', mil, T('Askerî fabrika')], ['anchor', nav, T('Tersane')]].map(([icon, n, what]) => `<i style="font-style:normal" title="${what}">${ic(icon)} ${n}</i>`).join('') : ''}${src === 'draft' ? `<em>${T('Taslak')}</em>` : src === 'mod' ? `<em>${T('Modun ağacı')}</em>` : c && c.own && ready ? `<em>${T('Kendi odak dalı var')}</em>` : ''}</span></button>`;
     };
     const own = [...Object.keys(state.refData.trees).filter(t => isPlayable(treeIn('mod', t))).map(t => ['mod', t]), ...Object.keys(state.drafts).filter(t => isPlayable(treeIn('draft', t))).map(t => ['draft', t])];
     const here = countries.filter(c => c.at[pick.date]), size = (c) => c.at[pick.date][2] + c.at[pick.date][3] + c.at[pick.date][4], sorted = [...here].sort((a, b) => size(b) - size(a));
     const great = sorted.slice(0, 7), rest = sorted.slice(7), part = (label, list) => { const cards = list.map(([src, tag]) => card(src, tag)).join(''); return cards ? `<h3>${label}</h3><div class="pick-grid">${cards}</div>` : ''; };
     const world = (list) => list.map(c => ['world', c.tag]);
     const watch = find ? '' : `<button class="pick-watch" type="button" data-src="watch" data-tag="${OBSERVER}">${ic('watch')}<b>${T('Gözlemci modu')}</b><span class="btn btn-primary">${ic('play')}${T('İzle')}</span><small>${T('Hiçbir ülkeyi oynamazsın. Bütün ülkelerin odaklarını, kararlarını, ordularını ve savaşlarını yapay zekâ yönetir; sen haritadan izlersin.')}</small></button>`;
-    box.lastElementChild.innerHTML = watch + part(T('Kendi ağaçların'), own) + part(T('Büyük devletler'), world(great)) + part(T('Kendi odak dalı olanlar'), world(rest.filter(c => c.own))) + part(T('Öteki ülkeler'), world(rest.filter(c => !c.own)))
+    box.lastElementChild.innerHTML = watch + part(T('Kendi ağaçların'), own) + part(T('Büyük devletler'), world(great)) + part(T('Kendi odak dalı olanlar'), world(rest.filter(c => c.own && ready))) + part(T('Öteki ülkeler'), world(rest.filter(c => !(c.own && ready))))
       || `<div class="note-box" style="margin-top:16px;">${play.landsOf && !countries.length && CFG.readyWorld ? T('Ülkeler okunuyor...') : T('Bulunamadı')}</div>`;
   }
   $('play-pick').addEventListener('input', (e) => {
     if (e.target.id === 'pick-find') { pick.find = e.target.value; drawPick(); }
     if (['pick-history', 'pick-full', 'pick-mine'].includes(e.target.id)) pick[e.target.id.slice(5)] = e.target.checked;
+    if (e.target.id === 'pick-extra') { const { find } = pick; pick.extra = e.target.checked; openPick(); pick.find = $('pick-find').value = find; drawPick(); $('pick-extra').focus({ preventScroll: true }); }
   });
   $('play-pick').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
@@ -4423,9 +4456,9 @@
       if (!answer) return;
       if (answer === 'old') { closePick(); choosePlay(src, tag); switchTab('play'); return; }
     }
-    const begin = { start: threeOf(pick.date || '1936.1.1').join('.'), history: pick.history, full: (pick.full && !pick.calm) || watch, mine: pick.mine, calm: pick.calm && !watch };
+    const begin = { start: threeOf(pick.date || '1936.1.1').join('.'), history: pick.history, full: (pick.full && !pick.calm) || watch, mine: pick.mine, calm: pick.calm && !watch, extra: pick.extra };
     closePick();
-    if (play.src === src && play.tag === tag && play.game && play.full === begin.full && play.calm === begin.calm && (!play.full || play.mine === begin.mine)) { restart(begin); return; }
+    if (play.src === src && play.tag === tag && play.game && play.full === begin.full && play.calm === begin.calm && play.extra === begin.extra && (!play.full || play.mine === begin.mine)) { restart(begin); return; }
     choosePlay(src, tag, true);
     try { localStorage.removeItem(key); } catch (_) { /* storage blocked */ }
     play.begin = begin;
@@ -4450,31 +4483,33 @@
     press($('play-src-watch'), watching());
     if (watching()) document.body.dataset.watch = ''; else delete document.body.dataset.watch;
     const here = watching() ? play.eye : play.tag;
-    $('play-src-world').hidden = !CFG.readyWorld;
     $('play-src-watch').hidden = false;
     $('play-src-world').disabled = !isTag(here);
     $('play-src-draft').disabled = !isPlayable(state.drafts[here]);
     $('play-src-mod').disabled = !isPlayable(state.refData.trees[here]);
     countrySelect.title = watching() ? T('Bakılan ülke') : '';
     const from = play.before || (play.game ? null : savedGame()), how = from || play.begin;
-    if (how) Object.assign(play, { full: watching() || Boolean(how.full), mine: how.mine !== false, calm: Boolean(how.calm) });
+    // A game that was kept before there was a quiet world goes on in it: with a mod open, nothing but the mod is to play.
+    if (how) Object.assign(play, { full: watching() || Boolean(how.full), mine: how.mine !== false, calm: how.calm === undefined ? !CFG.noMod : Boolean(how.calm), extra: Boolean(how.extra) });
     if (watching()) play.calm = false;
     if (play.calm) play.full = false;
     press($('play-mode-calm'), play.calm);
     press($('play-mode-live'), !play.calm);
+    $('play-src-world').hidden = !CFG.readyWorld || !(CFG.noMod || play.extra || play.src === 'world');
     const sign = playSign();
     if (play.game && play.sign === sign && play.mod === state.refData) { renderTree(); return; }
     const request = ++play.request, onwards = play.clock > 0 && play.sign === sign;  // only the files are new: time goes on
     if (play.game) play.before = packGame(true);  // kept until the new game stands: the answer may fail or be overtaken
     pauseClock();
     stopStudy();
+    if (play.study && play.game) play.past.set(play.game.tag, play.study);
     Object.assign(play, { game: null, error: '', loading: isPlayable(playTree()) || treeless() || state.loading, nodes: watching() ? [] : playNodes(), shown: [], study: null });
     renderTree();
     if (state.loading || (!play.nodes.length && !treeless())) return;     // showMod() calls again
     try {
       // The server looks at the drafts to find out which spirits and texts the country needs.
       await Promise.all([draftStore.saveNow(), eventStore.saveNow()]);
-      const [res] = await Promise.all([fetch(`/api/play?ref=${encodeURIComponent(state.ref)}&tag=${encodeURIComponent(playCountry())}${play.full ? '&full=1' : ''}${play.calm ? '&calm=1' : ''}`), loadSim()]);
+      const [res] = await Promise.all([fetch(`/api/play?ref=${encodeURIComponent(state.ref)}&tag=${encodeURIComponent(playCountry())}${play.full ? '&full=1' : ''}${play.calm ? '&calm=1' : ''}${play.extra ? '&extra=1' : ''}`), loadSim()]);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (request !== play.request) return;
@@ -4508,9 +4543,14 @@
   function buildGame(data, before) {
     const events = new Map(data.events.map(e => [e.id, e])), tree = playTree() || {};
     if (play.src === 'draft' || (play.full && play.mine)) for (const d of Object.values(state.evDrafts)) for (const e of d.events || []) events.set(e.id, e);
+    const shut = closedFiles(), off = shut.size ? [...events.values()].filter(e => shut.has(e.file)).map(e => e.id) : [], { left } = data;
+    for (const id of off) events.delete(id);
+    play.off = new Set(off);
+    play.eventFiles = new Map();  // file -> how many events of this country's game stand in it
+    for (const e of data.events) if (e.file) play.eventFiles.set(e.file, (play.eventFiles.get(e.file) || 0) + 1);
     play.sprites = new Set(data.sprites);
     play.data = {
-      play: data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
+      play: off.length ? { ...data, left: { copies: 0, ...left, events: [...((left || {}).events || []), ...off] } } : data, head: tree.head || '', events: [...events.values()], countries: COUNTRY_NAMES, start: '1936.1.1',
       woods: woodsOf(), focuses: watching() ? [] : play.nodes.map(costed), ...(data.trees ? { trees: play.trees = treesOfAll(data.trees) } : {}),
     };
     const game = FocusSim.createGame(play.data, { T, date: dateText, format: fine.format, live: true, calm: play.calm });
@@ -4562,7 +4602,7 @@
   // Of a long diary the end is kept, and every great moment.
   const packGame = (whole = false) => {
     const { world, log } = play.game, from = whole ? 0 : Math.max(0, log.length - 1500), s = play.game.save(), [y, m, d] = FocusSim.dateOf(world.start);
-    return { s, log: from ? [...log.slice(0, from).filter(x => x.s).slice(-200), ...log.slice(from)] : log.slice(), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), did: doneLines().slice(-400).map(({ line, day }) => ({ line, day })), full: play.full, mine: play.mine, calm: play.calm, ...(play.film || play.filmKept ? { film: play.film ? packFilm(play.film, world.day) : play.filmKept } : {}), ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
+    return { s, log: from ? [...log.slice(0, from).filter(x => x.s).slice(-200), ...log.slice(from)] : log.slice(), start: `${y}.${m}.${d}`, now: FocusSim.dateOf(world.day).join('.'), seed: play.seed, time: Date.now(), did: doneLines().slice(-400).map(({ line, day }) => ({ line, day })), full: play.full, mine: play.mine, calm: play.calm, extra: play.extra, ...(play.film || play.filmKept ? { film: play.film ? packFilm(play.film, world.day) : play.filmKept } : {}), ...(watching() ? { chart: play.chart, eye: play.eye } : {}) };
   };
   const PLAY_STORE = `${STORAGE_KEY}:play:`;
   function savedGame() {
@@ -5671,7 +5711,7 @@
       if (checked() || tried()) lookOver();
       const misspelt = missing.length ? new Set(game.strangeNames().filter(x => !x.real).map(x => x.key)) : null;
       return [T('Rapor'), `
-        ${measureHtml()}${checkHtml()}${tried() ? trialHtml() : ''}
+        ${bordersHtml()}${measureHtml()}${checkHtml()}${tried() ? trialHtml() : ''}
         ${problems.length ? block(T('Hatalar'), `<div class="col">${problems.slice(0, 40).map(t => issue('bad', paint(t))).join('')}</div>${play.data.play.hasGame || CFG.noMod ? '' : `<p class="muted" style="margin:7px 0 0;">${T('Oyunun kendi dosyaları okunamıyor. Bunlar temel oyundan geliyorsa config.json dosyasına gamePath olarak oyun klasörünü yaz.')}</p>`}`) : issue('good', T('Şimdiye kadar eksik event, milli ruh veya karar çıkmadı.'))}
         ${rows.length ? block(T('Bilinmeyen koşullar'), `<p class="muted" style="margin:0 0 7px;">${T('Stüdyo bunları hesaplayamaz. Cevabı sen seç.')}</p>${needsHtml(rows)}`) : ''}
         ${missing.length ? section('play-missing', 'code', T('Hesaplanmayan komutlar'), String(missing.length), false, `<p class="muted" style="margin:0;">${T('Bu oyunda sıra bunlara geldi, stüdyo hesaplamadan geçti.')}</p><div class="col">${missing.slice(0, 80).map(x => `<div><b class="mono" style="font-size:12px;">${escapeHtml(x.key)}</b> <span class="muted">×${x.count}</span>${misspelt.has(x.key) ? ` <span style="color:var(--red)">${T('Tanınmıyor, yazımını kontrol et')}</span>` : ''}<div class="mono muted" style="font-size:11px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(String(x.sample).slice(0, 220))}</div></div>`).join('')}</div>`) : ''}
@@ -5806,10 +5846,12 @@
     openPanel('tests');
     runTests([x], fill);
   }
+  const stillPlays = (tag) => Boolean(play.game) && play.game.tag === tag;  // a worker may answer when another country is open, or none yet
   const newTest = (name, text) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, text });
   // The scenarios run in a worker, each in a fresh quiet world built from what the page has.
   function runTests(list = scenarios(), fill = '') {
     if (!list.length) return;
+    const { tag } = play.game;
     if (play.testing) play.testing.terminate();
     const worker = play.testing = new Worker('/sim.js'), end = () => { worker.terminate(); if (play.testing === worker) play.testing = null; drawLab(); };
     worker.onerror = (e) => { toast(e.message || 'sim.js', true); end(); };
@@ -5817,9 +5859,9 @@
       if (m.progress !== undefined) return;
       if (m.error) toast(m.error, true); else for (const r of m.result) play.tests.set(r.id, r);
       end();
-      if (!fill || m.error || !play.game) return;
+      if (!fill || m.error) return;
       const x = list[0], more = m.result[0].more.filter(q => fill === true || q.startsWith(`? ${fill} = {`)).slice(0, 40);
-      if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(play.game.tag); runTests([x]); }
+      if (more.length) { x.text += `\n${more.join('\n')}`; scenarioStore.touch(tag); if (stillPlays(tag)) runTests([x]); }
     };
     worker.postMessage({ data: forWorker(list.map(x => x.text).join('\n')), tests: true, options: { list: list.map(({ id, name, text, start, seed }) => ({ id, name, text, start, seed, write: Boolean(fill) })), words: DICT } });
     drawLab();
@@ -5868,9 +5910,9 @@
   }
   // A focus is tried once in a worker; what it has changed becomes the questions.
   function writeTest(kind, id, name) {
-    const worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
+    const { tag } = play.game, worker = new Worker('/sim.js'), end = (error) => { worker.terminate(); if (error) toast(error, true); };
     worker.onerror = (e) => end(e.message || 'sim.js');
-    worker.onmessage = ({ data: m }) => { if (m.progress !== undefined) return; end(m.error); if (m.result && play.game) keepScenario({ ...newTest(name, m.result), of: id }); };
+    worker.onmessage = ({ data: m }) => { if (m.progress !== undefined) return; end(m.error); if (m.result && stillPlays(tag)) keepScenario({ ...newTest(name, m.result), of: id }); };
     worker.postMessage({ data: forWorker(), write: true, options: { kind, id, words: DICT } });
   }
   // One for every focus that has none yet: what the mod does today, so that a later mistake shows.
@@ -5882,14 +5924,14 @@
     worker.onerror = (e) => end(e.message || 'sim.js');
     worker.onmessage = ({ data: m }) => {
       if (m.progress !== undefined) return;
-      if (m.result && play.game && play.game.tag === tag) {
+      if (m.result) {
         const doc = state.scenarios[tag] || (state.scenarios[tag] = { tests: [] });
         doc.tests.push(...m.result.map((x, i) => ({ ...newTest(x.name, x.text), id: `${Date.now().toString(36)}${i}`, of: x.id })));
         scenarioStore.touch(tag);
         toast(T('{0} senaryo yazıldı', m.result.length));
       }
       end(m.error);
-      if (m.result) runTests();
+      if (m.result && stillPlays(tag)) runTests();
     };
     worker.postMessage({ data: forWorker(), write: true, options: { items, words: DICT } });
     drawLab();
@@ -7040,6 +7082,18 @@
       ${other.length ? section('play-other', 'code', T('Oyunda var, burada hesaplanmıyor'), String(other.length), false, `<div class="col">${other.map(odd).join('')}</div>`) : ''}`);
   }
 
+  // What plays: the mod alone, or the game and the ready-made world with it; and what of the mod is not its own.
+  function bordersHtml() {
+    if (CFG.noMod || !play.data) return '';
+    const { left } = play.data.play, { skipped } = play.game, files = [...play.eventFiles].sort(([a], [b]) => a.localeCompare(b)), shut = closedFiles(), some = 40;
+    const called = left ? [...left.events, ...(left.decisions || [])].filter(id => !shut.size || !play.off.has(id)).sort((a, b) => (skipped.get(b) || 0) - (skipped.get(a) || 0) || a.localeCompare(b)) : [];
+    return block(T('Oyunda ne var?'), `<label class="switch"><input type="checkbox" data-p="extra" ${play.extra ? 'checked' : ''} />${T('Modun dışındakiler de')}</label>
+      <p class="muted" style="margin:5px 0 8px;">${play.extra ? T('Oyunun ve hazır dünyanın kendi eventleri, kararları, odakları ve danışmanları da oyunda.') : T('Yalnızca modunda yazanlar oyunda. Oyundan gelen tek şey kurallar: eyaletler, yasalar, teknolojiler, teçhizat.')}</p>
+      ${left && left.copies ? `<p class="muted" style="margin:0 0 8px;">${T('Modunda duran {0} event oyundakinin aynısı, bu yüzden katılmadı.', number.format(left.copies))}</p>` : ''}
+      <div class="col">${called.length ? section('play-outside', 'news', T('Modunun çağırdığı, ama modunda olmayan event ve kararlar'), String(called.length), false, `<div class="col" style="gap:4px;">${called.slice(0, some).map(id => `<div><b class="mono" style="font-size:12px;">${escapeHtml(id)}</b>${skipped.get(id) ? ` <span class="muted">${T('{0} kez atlandı', skipped.get(id))}</span>` : ''}</div>`).join('')}${called.length > some ? `<span class="muted">${T('ve {0} tane daha', called.length - some)}</span>` : ''}</div>`) : ''}
+      ${files.length ? section('play-files', 'folder', T('Event dosyaları'), shut.size ? T('{0} kapalı', files.filter(([f]) => shut.has(f)).length) : String(files.length), false, `<p class="muted" style="margin:0 0 7px;">${T('Moduna oyundan kopyalanmış bir dosya varsa kapat: içindeki eventler çıkmaz.')}</p><div class="col" style="gap:4px;">${files.map(([f, n]) => `<label class="switch" style="justify-content:flex-start;"><input type="checkbox" data-p="event-file" data-v="${escapeHtml(f)}" ${shut.has(f) ? '' : 'checked'} /><span class="mono" style="font-size:12px;overflow-wrap:anywhere;">${escapeHtml(f.replace(/^events\//, ''))}</span> <span class="muted">${number.format(n)}</span></label>`).join('')}</div>`) : ''}</div>`);
+  }
+
   /* ----- the command line */
 
   // A dot stands for the letters that people write with and without their dots and hooks.
@@ -7093,6 +7147,8 @@
     const { study, game, workers } = play, runs = play.inputs.runs || '100', until = play.inputs.until || '1945.1.1';
     const pick = (name, list, value) => `<select class="select" data-keep="${name}" style="flex:1 1 110px;" aria-label="${name === 'runs' ? T('Oyun sayısı') : T('Bitiş')}">${list.map(([v, label]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
     let out = `<p class="muted" style="margin:0 0 7px;">${T('Bilgisayar ülkeyi baştan defalarca oynar. Hangi odakların ne sıklıkta ve ne zaman bittiğini görürsün.')}</p>
+      <input class="input" list="study-focuses" placeholder="${T('Önce şu odağa git (isteğe bağlı)')}" spellcheck="false" ${keep('studyPath')} aria-label="${T('Önce şu odağa git (isteğe bağlı)')}" style="margin-bottom:7px;" />
+      <datalist id="study-focuses">${game.focuses.slice(0, 1500).map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(game.plain(x.title))}</option>`).join('')}</datalist>
       <div class="row">${pick('runs', ['20', '100', '500'].map(n => [n, T('{0} oyun', n)]), runs)}${pick('until', ['1939.9.1', '1942.1.1', '1945.1.1', '1949.1.1'].map(d => [d, T('{0} yılına dek', d.slice(0, 4))]), until)}
       ${workers.length ? button('unstudy', '', T('Durdur'), { icon: 'close' }) : button('study', '', T('Dene'), { icon: 'cpu', cls: 'btn-primary' })}</div>`;
     if (workers.length) out += `<div class="bars" style="margin-top:8px;"><i style="width:${Math.round(play.progress * 100)}%;background:var(--gold)"></i></div>`;
@@ -7105,6 +7161,7 @@
       const silent = play.data.events.filter(e => !study.events[e.id]);
       out += `<div class="stat-grid" style="margin-top:10px;"><div class="stat"><b>${taken.length}/${study.focuses.length}</b>${T('en az bir kez biten odak')}</div><div class="stat"><b>${number.format(study.idle)}</b>${T('odaksız geçen gün')}</div></div>
         <p style="margin:8px 0;">${T('Bitişte yönetim: {0}', heads)}</p>
+        ${differenceHtml(study, name)}
         ${never.length ? `<div class="issue bad"><b>${T('{0} odak hiç alınmadı', never.length)}</b><div class="col" style="margin-top:6px;gap:2px;">${never.slice(0, 60).map(f => `<button class="share-row" style="grid-template-columns:1fr;" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}${why(f) ? `<br><small>${why(f)}</small>` : ''}</span></button>`).join('')}</div></div>` : `<div class="issue good">${T('Her odak en az bir oyunda alındı.')}</div>`}
         ${silent.length ? section('play-silent', 'news', T('Hiç çıkmayan eventler'), String(silent.length), false, `<div class="chip-wrap">${silent.slice(0, 120).map(e => `<span class="chip"><button type="button" data-p="fire-id" data-v="${escapeHtml(e.id)}" title="${T('Bu eventi şimdi çıkar')}">${escapeHtml(e.id)}</button></span>`).join('')}</div>`) : ''}
         <div class="col" style="margin-top:8px;gap:1px;">${taken.map(f => `<button class="share-row" type="button" data-p="focus" data-v="${escapeHtml(f.id)}"><span>${name(f.id)}</span><b>${share(f)}</b><small>${dayText(f.average)}</small></button>`).join('')}</div>`;
@@ -7112,12 +7169,66 @@
     return block(T('Yapay zeka denemesi'), out);
   }
 
+  /* What came out differently than in an earlier trial: before and after a change to the mod, or along two paths. Every
+     trial plays the same games, day by day with the same luck, so that a difference comes from the change alone. */
+  const keptKey = (tag) => `${OF_THIS_MOD}:study:${tag}`;
+  const keptStudies = new Map();
+  function keptStudy(tag) {
+    if (!keptStudies.has(tag)) { let x = null; try { x = JSON.parse(localStorage.getItem(keptKey(tag))); } catch (_) { /* none */ } keptStudies.set(tag, x && x.sums && Array.isArray(x.focuses) ? x : null); }
+    return keptStudies.get(tag);
+  }
+  function keepStudy(tag, x) {
+    keptStudies.set(tag, x);
+    try { if (x) localStorage.setItem(keptKey(tag), JSON.stringify({ ...x, touched: [] })); else localStorage.removeItem(keptKey(tag)); } catch (_) { toast(T('Tarayıcının yeri doldu: sonuç yalnızca bu sayfada duruyor'), true); }
+  }
+  const studyName = (x) => [x.path ? T('{0} yolu', play.game.plain(play.game.focusName(x.path))) : T('Serbest'), { draft: T('Taslak'), world: T('Hazır') }[x.src] || T('Mod'), new Date(x.at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].join(' · ');
+  function differenceHtml(now, name) {
+    const { game } = play, kept = keptStudy(game.tag), old = kept && kept.at !== now.at ? kept : play.past.get(game.tag);
+    const save = button('study-keep', '', T('Bunu kıyas noktası yap'), { icon: 'save', title: T('Sonraki denemeler bununla karşılaştırılır. Sayfayı kapatsan da kalır.') });
+    if (!old || old.at === now.at) return `<div class="row" style="margin:0 0 8px;">${kept ? `<span class="muted" style="flex:1;">${T('Kıyas noktası bu deneme. Modunu değiştir veya başka bir yol seç, sonra yeniden dene.')}</span>` : save}</div>`;
+    const figures = { pp: [T('Politik Güç'), fine], stability: [T('İstikrar'), percent], support: [T('Savaş Desteği'), percent], civ: [T('Sivil fabrika'), fine], mil: [T('Askeri fabrika'), fine], nav: [T('Tersane'), fine], manpower: [T('İnsan Gücü'), number], states: [T('Eyalet sayısı'), fine] };
+    const write = (format, v) => (typeof format === 'function' ? format(v) : format.format(v));
+    const row = (label, a, b, cls = '') => `<div class="diff-row"><span>${label}</span><small>${a}</small><b class="${cls}">${b}</b></div>`;
+    const averages = (x, key) => (x.sums[key] || 0) / x.runs, sizes = [];
+    for (const key of new Set([...Object.keys(figures), ...[...Object.keys(old.sums), ...Object.keys(now.sums)].filter(k => k.startsWith('var:'))])) {
+      const a = averages(old, key), b = averages(now, key), [label, format] = figures[key] || [`<span class="mono">${escapeHtml(key.slice(4))}</span>`, fine], was = write(format, a), is = write(format, b);
+      if (was !== is) sizes.push(row(label, was, is, b > a ? 'up' : 'down'));
+    }
+    const part = (x, n) => Math.round((n || 0) / x.runs * 100), before = new Map(old.focuses.map(f => [f.id, f])), today = new Map(now.focuses.map(f => [f.id, f])), moved = [];
+    for (const id of new Set([...today.keys(), ...before.keys()])) {
+      const a = before.get(id), b = today.get(id);
+      if (!a || !b) { moved.push([1e6, row(name(id), a ? `${part(old, a.n)}%` : '', b ? T('Yeni') : T('Silinmiş'), b ? 'up' : 'down')]); continue; }
+      const from = part(old, a.n), to = part(now, b.n), days = a.n && b.n ? b.average - a.average : 0;
+      if (from !== to) moved.push([Math.abs(to - from) * 10, row(name(id), T('%{0}', from), T('%{0}', to), to > from ? 'up' : 'down')]);
+      else if (Math.abs(days) >= 1) moved.push([Math.abs(days) / 10, row(name(id), dayText(a.average), days > 0 ? T('{0} gün geç', number.format(days)) : T('{0} gün erken', number.format(-days)), days > 0 ? 'down' : 'up')]);
+    }
+    const counts = (label, key, title) => {
+      const rows = [...new Set([...Object.keys(old[key]), ...Object.keys(now[key])])].map(id => [part(old, old[key][id]), part(now, now[key][id]), id]).filter(([a, b]) => a !== b).sort((x, y) => Math.abs(y[1] - y[0]) - Math.abs(x[1] - x[0]));
+      return rows.length ? `<div class="diff-head">${label}</div>${rows.slice(0, 20).map(([a, b, id]) => row(title(id), T('%{0}', a), T('%{0}', b), b > a ? 'up' : 'down')).join('')}` : '';
+    };
+    const lists = [
+      sizes.length ? `<div class="diff-head">${T('Bitişte ortalama')}</div>${sizes.slice(0, 40).join('')}` : '',
+      moved.length ? `<div class="diff-head">${T('Odaklar')}</div>${moved.sort((x, y) => y[0] - x[0]).slice(0, 40).map(x => x[1]).join('')}` : '',
+      counts(T('Milli ruhlar, yasalar, danışmanlar'), 'ideas', id => escapeHtml(game.plain(game.ideaName(id)))), counts(T('Eventler'), 'events', id => `<span class="mono">${escapeHtml(id)}</span>`), counts(T('Bitişte yönetim'), 'rulers', id => escapeHtml(game.ideologyName(id))),
+    ].filter(Boolean);
+    const unlike = old.until !== now.until || old.calm !== now.calm || old.runs !== now.runs;
+    return `<div class="play-card" style="margin-bottom:10px;"><b>${T('Karşılaştırma')}</b>
+      <div class="diff-row muted"><span></span><small>${escapeHtml(studyName(old))}</small><small>${escapeHtml(studyName(now))}</small></div>
+      ${unlike ? `<div class="issue">${T('İki deneme aynı ayarla yapılmadı (oyun sayısı, bitiş veya dünya). Farkın bir kısmı bundan gelebilir.')}</div>` : ''}
+      ${lists.length ? lists.join('') : `<div class="issue good">${T('Hiçbir fark yok: aynı oyunlar aynı sonucu verdi.')}</div>`}
+      <div class="row" style="margin-top:8px;">${save}${kept ? button('study-forget', '', T('Kıyas noktasını sil'), { icon: 'trash' }) : ''}</div></div>`;
+  }
+
   function stopStudy() { play.workers.forEach(w => w.terminate()); play.workers = []; }
   function startStudy() {
     const total = Number(play.inputs.runs || 100), until = play.inputs.until || '1945.1.1';
     const count = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1, Math.ceil(total / 5))), parts = [], shares = [];
-    const assume = { ...play.game.assumptions }, seed = newSeed();
+    const { tag } = play.game, assume = { ...play.game.assumptions }, seed = 1, path = (play.inputs.studyPath || '').trim();  // always the same games, so that two trials can be compared
+    if (path && !play.game.byId.has(path)) { toast(T('Böyle bir {0} yok: {1}.', T('odak'), path), true); return; }
+    const way = path ? [...focusPath(path, new Map(play.nodes.map(n => [n.id, n])))] : [];
+    const about = { path, until, calm: play.calm, src: play.src };
     stopStudy();
+    if (play.study) play.past.set(tag, play.study);
     play.study = null;
     play.progress = 0;
     let first = 0;
@@ -7131,11 +7242,11 @@
         shares[i] = data.result ? runs : (data.progress || 0) * runs;
         play.progress = shares.reduce((a, b) => a + (b || 0), 0) / total;
         if (data.result) parts.push(data.result);
-        if (parts.length === count) { stopStudy(); play.study = mergeStudies(parts); showShares(); }
+        if (parts.length === count) { stopStudy(); play.study = { ...mergeStudies(parts), ...about, at: Date.now() }; showShares(); }
         drawPlay(true);
       };
       play.workers.push(worker);
-      worker.postMessage({ data: forWorker(), options: { runs, until, assume, calm: play.calm, words: DICT, seed: seed + first * 7919 } });
+      worker.postMessage({ data: forWorker(), options: { runs, until, assume, calm: play.calm, first: way, words: DICT, seed: seed + first * 7919 } });
       first += runs;
     }
     drawPlay(true);
@@ -7144,7 +7255,7 @@
     const sum = (key) => parts.reduce((all, p) => { for (const [k, n] of Object.entries(p[key])) all[k] = (all[k] || 0) + n; return all; }, {});
     const runs = parts.reduce((n, p) => n + p.runs, 0);
     return {
-      runs, events: sum('events'), rulers: sum('rulers'), touched: [...new Set(parts.flatMap(p => p.touched))], idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
+      runs, events: sum('events'), rulers: sum('rulers'), ideas: sum('ideas'), sums: sum('sums'), touched: [...new Set(parts.flatMap(p => p.touched))], idle: parts.reduce((n, p) => n + p.idle * p.runs, 0) / runs,
       focuses: parts[0].focuses.map((f, i) => {
         const all = parts.map(p => p.focuses[i]), n = all.reduce((a, x) => a + x.n, 0);
         return { id: f.id, n, average: n ? Math.round(all.reduce((a, x) => a + x.average * x.n, 0) / n) : 0 };
@@ -7732,6 +7843,8 @@
     },
     fair() { if (!play.game.world.deal) { hidePanel(); return; } play.terms = fairTerms(); drawPlay(true); tintMap(); },
     sign() { const { terms } = play; play.terms = {}; act(T('Barış imzalandı'), g => g.makePeace(terms)); if (!play.game.world.deal) hidePanel(); tintMap(); toast(T('Barış imzalandı')); },
+    extra() { setExtra(!play.extra); },
+    'event-file'(v) { closeFiles([v], !closedFiles().has(v)); },
     'log-only'(v) { play.inputs.log = v; drawPlay(true); },
     study: startStudy,
     lab(v) { labRun(v); },
@@ -7788,6 +7901,8 @@
       openPanel('tools');
     },
     unstudy() { stopStudy(); drawPlay(true); },
+    'study-keep'() { if (play.study) { keepStudy(play.game.tag, play.study); drawPanel(true); } },
+    'study-forget'() { keepStudy(play.game.tag, null); drawPanel(true); },
   };
   for (const el of [hud, playNow, playEvent, playScreen, mapView, $('play-dock'), drawer, playSuper]) {
     el.addEventListener('click', (e) => {

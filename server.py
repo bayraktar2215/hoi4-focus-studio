@@ -1365,6 +1365,7 @@ SOURCE_FOLDERS = ["common/national_focus", "events", "interface", "localisation/
                   "common/resources", "common/modifiers", "common/bop", "common/scripted_guis",
                   "common/scripted_localisation", "common/units", "common/defines", "history/units", "common/countries", "map",
                   "common/military_industrial_organization", "common/special_projects", "common/intelligence_agency_upgrades", "common/factions",
+                  "common/operations", "common/operation_phases", "common/operation_tokens",
                   "common/equipment_groups", "common/game_rules", "common/scorers", "common/mtth", "common/autonomous_states", "common/continuous_focus", "common/collections", "common/script_constants",
                   "descriptor.mod"]  # which stays the last one
 
@@ -1926,7 +1927,8 @@ MOMENTS = set("""startup daily weekly monthly war peace declare_war war_relation
     subject_autonomy_level_change puppet release_as_puppet release_as_free government_change ruling_party_change ruling_party_change_immediate new_term_election force_government
     before_peace_conference_start peaceconference_started peaceconference_ended state_control_changed create_faction faction_formed join_faction offer_join_faction leave_faction
     assume_faction_leadership guarantee justifying_wargoal_pulse generate_wargoal wargoal_expire nuke_drop naval_invasion border_war_lost
-    civil_war_end civil_war_end_before_annexation government_exiled exile_government_reinstated unit_leader_created unit_leader_level_up army_leader_won_combat army_leader_lost_combat""".split())
+    civil_war_end civil_war_end_before_annexation government_exiled exile_government_reinstated unit_leader_created unit_leader_level_up army_leader_won_combat army_leader_lost_combat
+    fully_decrypted_cipher operation_completed operative_captured operative_created operative_death operative_detected_during_operation operative_on_mission_spotted operative_recruited recall_volunteers send_volunteers""".split())
 _DAYS_RE = re.compile(r"on_(?:daily|weekly|monthly)_(" + TAG_PATTERN + ")")
 
 
@@ -1947,7 +1949,8 @@ DEFINES = {"FOCUS_POINT_DAYS", "FOCUS_PROGRESS_PP", "BASE_POLITICAL_POWER_INCREA
            "BASE_STABILITY_PARTY_POPULARITY_FACTOR", "BASE_STABILITY_WAR_FACTOR", "DEFAULT_EMPTY_REWARD_WEIGHT",
            "DEFAULT_INITIAL_ATTACH_POLICY_COOLDOWN", "DEFAULT_INITIAL_POLICY_ATTACH_COST", "DEFAULT_INITIAL_TASK_CAPACITY",
            "DESIGN_TEAM_RESEARCH_BONUS", "ITERATION_REWARD_DEFAULT_WEIGHT", "SPECIAL_FORCES_CAP_BASE", "SPECIAL_FORCES_CAP_MIN",
-           "WAR_SUPPORT_DEFENSIVE_WAR", "WAR_SUPPORT_OFFNSIVE_WAR", "WAR_SUPPORT_TENSION_IMPACT"}
+           "WAR_SUPPORT_DEFENSIVE_WAR", "WAR_SUPPORT_OFFNSIVE_WAR", "WAR_SUPPORT_TENSION_IMPACT", "POPULATION_YEARLY_GROWTH_BASE",
+           "VOLUNTEERS_DIVISIONS_REQUIRED", "VOLUNTEERS_PER_COUNTRY_ARMY", "VOLUNTEERS_PER_TARGET_PROVINCE", "BASE_SEND_ATTACHE_COST", "BASE_SEND_ATTACHE_CIC_COST"}
 
 
 def parse_defines(text: str, _rel: str) -> dict[str, float]:
@@ -2116,7 +2119,8 @@ def check_mod(ref: str, bundle: dict, files: dict[str, str]) -> dict:
     known = {"event": library["events"], "idea": library["ideas"], "decision": {d[1] for d in library["decisions"]}, "category": library["categories"],
              "character": library["characters"], "tech": library["techs"], "dynamic": library["dynamic"], "opinion": library["opinions"],
              "org": library["orgs"], "policy": library["orgPolicies"], "spec": library["specs"], "reward": library["rewards"], "project": library["projects"],
-             "upgrade": agency_upgrades(library["agency"]), "goal": library["alliances"], "rule": library["alliances"], "template": library["alliances"]}
+             "upgrade": agency_upgrades(library["agency"]), "goal": library["alliances"], "rule": library["alliances"], "template": library["alliances"],
+             "operation": library["operations"], "phase": library["phases"], "token": library["tokens"]}
     if GAME_ROOT:
         ids = read_game_tables("common/national_focus", ".txt", lambda text: dict.fromkeys(re.findall(r"\bid\s*=\s*([\w.\-]+)", strip_comments(text)), ""))
         known.update(focus=ids, tree=ids, text=game_localisation())
@@ -2296,6 +2300,7 @@ INSTITUTIONS = {
     "orgs": "common/military_industrial_organization/organizations", "orgPolicies": "common/military_industrial_organization/policies",
     "projects": "common/special_projects/projects", "rewards": "common/special_projects/prototype_rewards",
     "specs": "common/special_projects/specialization", "agency": "common/intelligence_agency_upgrades",
+    "operations": "common/operations", "phases": "common/operation_phases", "tokens": "common/operation_tokens",
     "alliances": "common/factions", "gearGroups": "common/equipment_groups",
 }
 

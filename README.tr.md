@@ -88,6 +88,10 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 - **Mod kontrolü**: **Rapor** modunun dosyalarını okur ve hataları dosya ve satırıyla yazar: kapanmayan parantez veya tırnak, olmayan odak, event veya milli ruh adları, iki kez tanımlanmış ID'ler, eksik `add_namespace`, yazılmamış metinler, olmayan komut ve değiştirici adları, yanlış kapsamda kullanılan komutlar (eyalet komutunu ülkede çalıştırmak gibi), koşul yerine yazılmış komutlar, tek taraflı `mutually_exclusive`, kimsenin çağırmadığı eventler, hiçbir ağacın almadığı ortak odaklar. Yakın bir ad varsa onu önerir. "Belki" işaretliler modunda bulunamadı; oyunun kendisinde varsa sorun değildir.
 - **Ne kadarı hesaplanıyor**: Rapor'daki gösterge modunun kullandığı komut, koşul, değiştirici ve `on_action`ların ne kadarının hesaplandığını, ne kadarının yaklaşık olduğunu söyler. Hesaplanmayanları dosya ve satırıyla listeler; oyunda denemen gerekenler bunlardır.
 - **Kurumlar** (`K`): modundaki askeri sanayi kuruluşlarını, özel projeleri, istihbarat teşkilatını ve ittifak hedeflerini çalıştırır. Kuruluşların özellik ağacını ve politikalarını, projelerin deneme ödüllerini, teşkilatın geliştirmelerini ve ittifak şablonlarını ekrandan seçersin. Her birinin yanında, koşula bakmadan denemek için ayrı bir düğme vardır.
+- **Ajanlar ve operasyonlar** (`K` > İstihbarat): teşkilat kurulunca ajanlar gelir. Onlara ülke ve görev verirsin; ağ kurar, propaganda yapar, karşı istihbarat yürütürler. Modundaki operasyonlar ağ, ajan, teçhizat ve koşul ister, bitince sızıntı ve sonuç getirir. **Denemek için başlat** hepsini atlar.
+- **Gönüllüler ve ataşeler**: **Dünya** ekranında, savaştaki bir ülkeye gönüllü tümen veya ataşe gönderebilirsin. Savaş bitince tümenler döner. Canlı dünyada büyük güçler de gönderir.
+- **Kapsama** (Senaryolar ekranında): oynadığın oyunun, senaryoların ve otomatik oyunların modun hangi odağına, event seçeneğine ve kararına hiç dokunmadığını listeler. **Dokunulmayanlar için senaryo yaz** eksikleri kendisi tamamlar.
+- **Otomatik oyunlar** seçtiğin dünyada oynanır: sakin dünyada yalnızca modun ve senin ülken, canlı dünyada herkes.
 - **Ağaç değişimi**: `load_focus_tree` gerçekten yeni ağaca geçer, ekrandaki ağaç da değişir. `←` eskisini geri getirir.
 - **Her şeyi dene**: her odak ödülünü, kararı ve event seçeneğini oyunun bir kopyasında birer kez çalıştırır, yanlış yazılmış komutları bulur. Süren oyunun değişmez.
 - **Komut satırı**: **Dünya** düğmesinin **Deneme** sayfasına oyunun kodunu yaz (`add_stability = 0.05`), `Enter` ile çalıştır. Altında neyin değiştiğini görürsün. `gün 30` gibi kısa komutlar da var.
@@ -95,7 +99,7 @@ Tarihî gidişat açıkken bile her oyun farklı biter: Almanya bazen 1944'te, b
 
 Basitleştirilenler: muharebeler il (province) değil, eyalet düzeyinde hesaplanır. Uçaklar ve gemiler tek tek değil, bölge ve deniz olarak hesaplanır; komutanların özel yetenekleri yoktur. Garnizon şablonları yoktur; direnişi eyaletteki birlikler bastırır. Öteki ülkeler odak ağaçlarını yalnızca **Tam yapay zekâ** açıkken veya gözlemci modunda oynar. Yapay zeka denemesi savaşları yapmaz.
 
-Hesaplanmayanlar: ajanlar, operasyonlar ve baskınlar. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Mod dosyalarında yazmayan sayılar, örneğin bir kuruluşun büyümesi için gereken fon veya bir projenin kuruluş süresi, stüdyonun tahminidir ve ekranda öyle belirtilir. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
+Hesaplanmayanlar: baskınlar. Bunlara bağlı koşullar "bilinmiyor" görünür, cevabını sen seçersin. Mod dosyalarında yazmayan sayılar, örneğin bir kuruluşun büyümesi için gereken fon veya bir projenin kuruluş süresi, stüdyonun tahminidir ve ekranda öyle belirtilir. Stüdyonun tanımadığı her komut raporda listelenir, hiçbiri sessizce atlanmaz.
 
 ### Hazır dünya
 

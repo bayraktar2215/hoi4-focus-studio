@@ -1048,9 +1048,10 @@ check('a truce, rules, compliance and the like are kept and asked for', () => {
   g.load(g.save());
   eq(['has_truce_with = BBB', 'can_declare_war_on = BBB', 'has_rule = can_create_factions', 'has_rule = can_puppet', 'is_in_tech_sharing_group = club', 'num_of_nukes = 2', '2 = { compliance = 30 }', '2 = { resistance > 9 is_demilitarized_zone = yes }', '2 = { non_damaged_building_level = { building = arms_factory level < 2 } }'].map(c => g.test(c)),
     [true, false, false, null, true, true, true, true, true]);
+  eq(g.test('state_population_k = 3000', 1), true);
   g.play(25);
   eq([g.test('has_truce_with = BBB'), g.test('can_declare_war_on = BBB')], [false, true], 'the truce has ended');
-  eq([g.test('strength_ratio = { tag = BBB ratio > 1 }'), g.test('ic_ratio = { tag = BBB ratio < 1 }'), g.test('state_population_k = 3000', 1)], [true, true, true]);
+  eq([g.test('strength_ratio = { tag = BBB ratio > 1 }'), g.test('ic_ratio = { tag = BBB ratio < 1 }'), g.test('state_population_k > 3000', 1)], [true, true, true], 'and the people have become a few more');
 });
 
 check('whoever changes sides brings the troops home', () => {
@@ -1408,7 +1409,7 @@ check('modifiers of a state are used where they belong and end on their day', ()
   g.run('1 = { add_state_modifier = { modifier = { local_resources_factor = 0.5 state_resource_steel = 6 } } }');
   eq([steel(), lab(g).mods.length], [30, 2]);
   g.play(6);
-  eq([steel(), g.view().manpower, g.test('1 = { has_dynamic_modifier = { modifier = rich } }')], [24, men, false], 'only the script is left');
+  eq([steel(), Math.round(g.view().manpower / men * 100), g.test('1 = { has_dynamic_modifier = { modifier = rich } }')], [24, 100, false], 'only the script is left');
   g.run('1 = { add_resource = { type = steel amount = 10 days = 3 } }');
   eq(steel(), 39);
   g.play(4);
@@ -1620,6 +1621,174 @@ check('the agency is founded and grows step by step with civilian factories', ()
   g.agencyNow('watch'); holds(g.world.c.AAA.fl.watched, 'the effect of the level did not run');
   g.run('if = { limit = { has_intelligence_agency = yes agency_upgrade_number > 2 has_done_agency_upgrade = watch } set_country_flag = all_true }');
   holds(g.world.c.AAA.fl.all_true, 'the conditions do not know the agency');
+});
+
+const SPIES = { play: { agency: AGENCY.agency, dynamic: {},
+  operations: { peek: 'name = peek days = 5 network_strength = 10 operatives = 1 phases = { boat = 1 } awarded_tokens = { papers } outcome_execute = { add_political_power = 7 FROM = { set_country_flag = was_peeked } } outcome_extra_chance = 1 outcome_extra_execute = { set_country_flag = lucky }',
+    strike: 'days = 3 operatives = 1 required_tokens = { papers } available = { has_war_with = FROM } risk_chance = 1 outcome_execute = { FROM = { add_stability = -0.1 } }' },
+  phases: { boat: 'name = boat' }, tokens: { papers: 'intel_source = civilian intel_gain = 30' } } };
+const spies = () => { const g = atWar(SPIES); g.agencyNow(''); return g; };
+
+check('agents are recruited, build networks and run the operations of the mod', () => {
+  const g = spies(), a = () => g.agents();
+  eq([a().slots, a().list.length, g.plan('peek', 'CCC').why !== ''], [1, 0, true]);
+  g.play(g.estimates.recruit);
+  eq([a().list.length, g.test('num_of_operatives = 1'), g.test('num_free_operative_slots = 0')], [1, true, true]);
+  const { id } = a().list[0];
+  eq([g.orderAgent(id, 'build_intel_network', 'AAA'), g.orderAgent(id, 'no_such', 'CCC'), g.orderAgent(id, 'build_intel_network', 'CCC')], [false, false, true], 'not at home, and only what is known');
+  g.play(25);
+  holds(g.test('network_strength = { target = CCC value > 10 }') && g.test('network_national_coverage = { target = CCC value < 0.5 }'), 'the network grows');
+  eq(g.test('any_operative_leader = { operative_leader_mission = build_intel_network is_operative = yes is_operative_captured = no }'), true);
+  eq([g.startPlan('strike', 'CCC'), g.startPlan('peek', 'CCC'), g.startPlan('peek', 'CCC')], [false, true, false], 'the other one asks for a token and a war');
+  eq(g.test('is_preparing_operation = { target = CCC operation = peek }'), true);
+  g.play(6);
+  eq([g.test('has_operation_token = { tag = CCC token = papers }'), g.test('num_finished_operations = { target = CCC operation = peek value > 0 }'), g.test('has_country_flag = lucky'), g.test('has_country_flag = was_peeked', 'CCC')], [true, true, true, true]);
+  eq(g.test('intel_level_over = { target = CCC civilian_intel > 0.4 }'), true, 'the token tells of the country');
+  g.load(g.save());
+  eq(a().known[0].tokens, ['papers'], 'kept in a saved game');
+  g.run('remove_operation_token = { tag = CCC token = papers }');
+  eq(g.test('has_operation_token = { tag = CCC token = papers }'), false);
+});
+
+check('scripts make, catch, turn and free agents, and break ciphers', () => {
+  const g = spies();
+  g.run('create_operative_leader = { name = "Mira" bypass_recruitment = yes } create_operative_leader = { name = "Onur" bypass_recruitment = yes }');
+  eq(g.agents().list.map(x => x.name), ['Mira', 'Onur']);
+  g.run('random_operative = { limit = { is_operative = yes } capture_operative = { captured_by = CCC ignore_death_chance = yes } }');
+  eq([g.test('has_captured_operative = yes', 'CCC'), g.test('has_captured_operative = AAA', 'CCC'), g.agents().list.filter(x => x.cap).length], [true, true, 1]);
+  g.run('free_random_operative = { all = yes }');
+  eq([g.test('has_captured_operative = yes', 'CCC'), g.agents().list.filter(x => x.hide).length], [false, 1]);
+  g.run('every_operative = { harm_operative_leader = 40 }');
+  eq(g.agents().list.map(x => x.hide >= 40), [true, true]);
+  g.run('random_operative = { turn_operative = { turned_by = CCC } } random_operative = { kill_operative = yes }');
+  eq([g.agents().list.length, g.test('num_of_operatives = 1', 'CCC')], [0, true]);
+  eq(g.breakCipher('BBB'), true);
+  g.run('add_decryption = { target = BBB ratio = 0.5 }');
+  eq([g.test('decryption_progress = { target = BBB value > 0.4 }'), g.test('is_fully_decrypted = BBB'), g.test('is_decrypting = BBB')], [true, false, true]);
+  g.run('add_decryption = { target = BBB ratio = 0.6 } add_intel = { target = BBB army_intel = 50 }');
+  eq([g.test('is_fully_decrypted = BBB'), g.test('intel_level_over = { target = BBB army_intel > 0.5 }'), g.test('compare_intel_with = { target = BBB army_intel > 0 }'), g.breakCipher('BBB')], [true, true, true, false]);
+});
+
+check('volunteers fight for another country and come home, an attache learns', () => {
+  const g = atWar({ mine: 60, play: { defines: { VOLUNTEERS_DIVISIONS_REQUIRED: 30, VOLUNTEERS_PER_TARGET_PROVINCE: 0.5 } } }), of = (t) => g.dealings(t).find(x => x.id === 'guests');
+  eq(of('CCC'), undefined, 'only where there is a war');
+  g.run('CCC = { declare_war_on = { target = BBB type = annex_everything } }');
+  holds(!of('CCC').stop, of('CCC').stop);
+  eq(g.deal('CCC', 'guests'), true);
+  const n = g.warView().divisions;
+  eq([60 - n, g.test('has_volunteers_amount_from = { tag = AAA count > 2 }', 'CCC'), g.test('has_volunteers = yes', 'CCC')], [3, true, true], 'a twentieth of the army');
+  g.run('add_political_power = 200');
+  eq([g.deal('CCC', 'attache'), g.test('has_attache_from = AAA', 'CCC'), g.test('has_attache = yes', 'CCC')], [true, true, true]);
+  g.load(g.save()); g.play(2);
+  g.run('recall_volunteers_from = CCC recall_attache = CCC');
+  eq([g.warView().divisions, g.test('has_volunteers = yes', 'CCC'), g.test('has_attache = yes', 'CCC')], [60, false, false]);
+  eq(g.deal('CCC', 'guests'), true);
+  g.run('CCC = { white_peace = BBB }'); g.play(1);
+  eq([g.warView().divisions, Object.keys(g.world.c.CCC.tpl).length], [60, 0], 'home when the war is over');
+  g.run('CCC = { declare_war_on = { target = BBB type = annex_everything } }');
+  eq(g.deal('CCC', 'guests'), true);
+  g.run('BBB = { annex_country = { target = CCC } }'); g.play(1);
+  eq([g.warView().divisions, g.world.vol || null], [60, null], 'and also when the country is gone');
+});
+
+const HELP = { VOLUNTEERS_DIVISIONS_REQUIRED: 30, VOLUNTEERS_PER_TARGET_PROVINCE: 0.5 };
+const helped = (about = {}) => {  // five of a hundred divisions fight for CCC
+  const g = atWar({ mine: 100, others: { CCC: { at: { 7: { Guard: 12 } }, t: { Guard: GUARD } } }, play: { defines: HELP }, ...about });
+  g.run('CCC = { transfer_state = 6 add_state_core = 6 } CCC = { declare_war_on = { target = BBB type = annex_everything } }');
+  eq([g.deal('CCC', 'guests'), g.warView().divisions], [true, 95]);
+  return g;
+};
+const guard = (g, t) => Object.values(g.world.c[t].arm).reduce((n, a) => n + Object.values(a.d).reduce((x, y) => x + y, 0), 0);
+
+check('volunteers are neither lost nor given away when their host falls, splits or hands its army over', () => {
+  let g = helped();
+  g.run('6 = { add_victory_points = { value = 80 } set_state_controller_to = BBB } BBB = { add_nuclear_bombs = 1 launch_nuke = { state = 7 } }'); g.play(2);
+  eq([Boolean(g.world.c.CCC.out || g.world.c.CCC.gone), g.warView().divisions, g.world.vol || null], [true, 100, null], 'the host has given up');
+  g = helped();
+  g.run('CCC = { start_civil_war = { ideology = communism size = 0.5 } }');
+  const rebels = Object.keys(g.world.c).find(t => g.world.c[t].was === 'CCC');
+  eq([guard(g, rebels), Object.values(g.world.c[rebels].tpl).filter(x => x.by).length], [6, 0], 'half of the twelve, and nobody who came to help');
+  g.load(g.save());
+  g.run('recall_volunteers_from = CCC');
+  eq(g.warView().divisions, 100, 'after a civil war');
+  g = helped();
+  g.run('CCC = { transfer_units_fraction = { target = DDD size = 0.5 } }');
+  eq(Object.keys(g.world.c.DDD.tpl).filter(k => g.world.c.DDD.tpl[k].by), [], 'only its own are handed over');
+  g.run('CCC = { white_peace = BBB }'); g.play(1);
+  eq([g.warView().divisions, guard(g, 'CCC') + guard(g, 'DDD')], [100, 13]);
+});
+
+check('volunteers and attaches follow the rules when a scenario sends them, too', () => {
+  const T = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]), g = atWar({ mine: 100, play: { defines: HELP } }), say = (line) => Sim.carryOut(g, Sim.readLine(line), 'AAA', T);
+  for (const line of ['gönüllü CCC 3', 'gönüllü AAA 3', 'ataşe AAA', 'ataşe CCC', 'gönüllü XYZ']) holds(say(line), line);
+  eq([g.sendGuests('AAA', 3), g.warView().divisions, g.world.att || null], [0, 100, null], 'nobody helps itself');
+  g.run('CCC = { declare_war_on = { target = BBB type = annex_everything } } add_political_power = 500');
+  holds(say('gönüllü CCC 40'), 'more than there is room for');
+  eq([say('gönüllü CCC 2'), g.warView().divisions, say('gönüllü CCC'), g.warView().divisions], [null, 98, null, 96], 'without a number as many as may go: a twentieth of what is left');
+  const pp = g.view().pp;
+  eq([say('ataşe CCC'), g.world.att, Math.round(pp - g.view().pp)], [null, [['AAA', 'CCC']], 100], 'at the price that the button takes');
+  holds(say('ataşe CCC'), 'one is enough');
+});
+
+check('operations: a start for the trial needs nobody, the chosen state counts, old saves go on', () => {
+  const g = atWar({ play: { agency: AGENCY.agency, dynamic: {}, operations: { crew: 'days = 3 operatives = 2 outcome_execute = { add_political_power = 7 }', now: 'days = 0 operatives = 0 outcome_execute = { add_political_power = 7 }', spot: 'days = 1 operatives = 0 selection_target_state = { always = yes } outcome_execute = { FROM.FROM = { set_state_flag = here } }' } } });
+  g.agencyNow('');
+  eq([g.startPlan('crew', 'BBB'), g.freePlan('crew', 'BBB')], [false, true]);
+  g.play(1); eq(g.agents().jobs.length, 1, 'it goes on without agents');
+  g.play(4); holds(g.test('num_finished_operations = { target = BBB operation = crew value > 0 }'));
+  eq(g.startPlan('now', 'BBB'), true);
+  eq(g.agents().jobs.map(x => [x.part, x.days]), [[1, 0]], 'no days, but a number');
+  g.play(1);
+  const spots = g.plan('spot', 'BBB').places.map(x => x.id), line = Sim.readLine(`operasyon spot BBB ${spots[1]}`);
+  eq([spots.length, Sim.carryOut(g, line, 'AAA', s => s)], [3, null]);
+  g.play(2);
+  eq(spots.map(id => g.test(`${id} = { has_state_flag = here }`)), [false, true, false], 'the state that was named');
+  g.freePlan('spot', 'BBB', spots[2]); g.play(2);
+  eq(g.test(`${spots[2]} = { has_state_flag = here }`), true, 'also for the trial');
+  const old = JSON.parse(g.save()); delete old.c.AAA.spy.net; delete old.c.AAA.spy.ops; g.load(JSON.stringify(old));
+  eq([typeof g.plan('crew', 'BBB').why, g.startPlan('crew', 'BBB'), g.freePlan('crew', 'BBB')], ['string', false, true], 'a save from before there were networks');
+});
+
+check('a game knows what of the mod it has touched, and scenarios are written for the rest', () => {
+  const mod = { events: [{ id: 'a.1', type: 'country_event', extra: ['is_triggered_only = yes'], options: [{ label: 'A', effect: 'add_political_power = 5' }, { label: 'B', effect: 'add_stability = 0.05' }] }], play: { decisions: [['cat', 'dig', 'cost = 0 complete_effect = { add_war_support = 0.1 }'], ['cat', 'theirs', 'allowed = { tag = CCC } complete_effect = { add_war_support = 0.1 }'], ['cat', 'hurry', 'available = { always = no } days_mission_timeout = 20 activation = { always = no } timeout_effect = { add_stability = -0.05 }']] } };
+  const data = madeOf([], mod), g = Sim.createGame(data, { seed: 1 }).reset();
+  const all = g.parts().map(x => x.key);
+  for (const key of ['event:a.1:0', 'event:a.1:1', 'decision:dig', 'decision:hurry']) holds(all.includes(key), key);
+  holds(!all.includes('decision:theirs'), 'what this country can never take is not counted');
+  holds(!g.touched().some(x => all.includes(x)), 'nothing has happened yet');
+  g.run('country_event = a.1'); g.day(); g.answer(1); g.run('activate_decision = dig activate_mission = hurry');
+  eq(g.touched().filter(x => all.includes(x)).sort(), ['decision:dig', 'decision:hurry', 'event:a.1:1']);
+  g.load(g.save());
+  eq(g.touched().filter(x => all.includes(x)).length, 3, 'kept in a saved game');
+  const items = g.parts().filter(x => x.kind !== 'focus'), list = Sim.writeScenario(data, { items });
+  eq(list.map(x => x.id), items.map(x => x.key));
+  const done = Sim.runScenarios(data, { list });
+  eq(done.map(x => x.ok), items.map(() => true));
+  const seen = new Set(done.flatMap(x => x.touched));
+  eq(items.filter(x => !seen.has(x.key)).map(x => x.key), [], 'every one touches what it was written for');
+});
+
+check('written scenarios find the event, the option and the target that they are for', () => {
+  const two = (first = '') => [{ label: 'A', effect: `${first}add_political_power = 5` }, { label: 'B', effect: 'add_stability = 0.05' }], ev = (id, extra, options) => event(id, { extra, options });
+  const tried = (mod) => {
+    const data = madeOf([], mod), items = Sim.createGame(data, { seed: 1 }).reset().parts().filter(x => x.kind !== 'focus'), list = Sim.writeScenario(data, { items }), done = Sim.runScenarios(data, { list });
+    return Object.fromEntries(items.map((x, i) => [x.key, [done[i].ok, done[i].touched.includes(x.key)]]));
+  };
+  eq(tried({ events: [ev('a.1', ['immediate = { country_event = a.2 }'], two()), ev('a.2', [], two())] })['event:a.1:1'], [true, true], 'another event is asked first');
+  eq(tried({ events: [ev('a.1', [], two('trigger = { tag = BBB } '))] }), { 'event:a.1:0': [true, false], 'event:a.1:1': [true, true] }, 'an option that is closed cannot be chosen');
+  eq(tried({ events: [ev('a.1', ['hidden = yes'], two())] }), { 'event:a.1': [true, true] }, 'a hidden event has nothing to choose');
+  const g = atWar({ play: { decisions: [['cat', 'dig', 'cost = 0 target_trigger = { FROM = { tag = CCC } } complete_effect = { FROM = { add_stability = 0.1 } }']], categories: { cat: '' } } });
+  eq([g.hasDecision('dig'), g.aimedAt('dig'), Boolean(Sim.carryOut(g, Sim.readLine('karar dig'), 'AAA', s => s)), Sim.carryOut(g, Sim.readLine('karar dig@CCC'), 'AAA', s => s), g.touched()], [false, 'dig@CCC', true, null, ['decision:dig']]);
+});
+
+check('people are counted the same whoever takes a state, and every way of asking agrees', () => {
+  const g = atWar({ mine: 40, options: {} });
+  g.world.c.AAA.grow = 0.1;
+  const heads = () => Math.round(g.stateView(4).mp / 1000), before = heads();
+  g.run('BBB = { transfer_state = 4 } AAA = { transfer_state = 4 }');
+  eq(heads(), before);
+  g.run('4 = { set_variable = { THIS.k = state_population_k } }');
+  eq([g.test('4 = { check_variable = { k > 2999 } }'), g.test('4 = { state_population_k > 2999 }'), g.test('4 = { check_variable = { k < 3001 } }')], [true, true, true]);
 });
 
 const PACT = { alliances: {
@@ -1967,14 +2136,14 @@ check('only a part of the army may be special forces', () => {
 });
 
 check('every modifier can be traced to where it comes from', () => {
-  const ideas = { up: { cat: 'country', body: 'modifier = { stability_factor = 0.05 army_attack_factor = 0.1 operative_slot = 1 }' }, down: { cat: 'country', body: 'modifier = { stability_factor = -0.05 }' } };
+  const ideas = { up: { cat: 'country', body: 'modifier = { stability_factor = 0.05 army_attack_factor = 0.1 cannot_use_abilities = 1 }' }, down: { cat: 'country', body: 'modifier = { stability_factor = -0.05 }' } };
   const g = start([], { play: { ideas, techs: { drill: { cost: 1, mods: 'army_attack_factor = 0.05' } } } });
   g.run('add_ideas = up add_ideas = down set_technology = { drill = 1 }');
   const of = (key) => g.ledger().find(x => x.key === key);
   eq(of('stability_factor').parts.map(x => x.name).sort(), ['down', 'up']);
-  eq([of('army_attack_factor').parts.length, of('army_attack_factor').grade, of('operative_slot').grade], [2, 'near', 'none']);
+  eq([of('army_attack_factor').parts.length, of('army_attack_factor').grade, of('cannot_use_abilities').grade], [2, 'near', 'none']);
   near(g.sums().stabilityParts.reduce((n, x) => n + x[1], 0), g.sums().stability);
-  for (const x of g.ledger()) near(g.sums().mods[x.key] || 0, { stability_factor: 0, army_attack_factor: 0.15, operative_slot: 1 }[x.key], x.key);
+  for (const x of g.ledger()) near(g.sums().mods[x.key] || 0, { stability_factor: 0, army_attack_factor: 0.15, cannot_use_abilities: 1 }[x.key], x.key);
 });
 
 check('what a subject builds counts for its overlord at once, as after loading', () => {
@@ -2116,7 +2285,7 @@ check('what the engine says it simulates is in its code, and nothing of the game
   const g = start([]), lost = [];
   for (const [kind, part] of [['effect', names.effects], ['trigger', names.triggers]]) for (const words of Object.values(part)) for (const w of words.split(' ')) if (g.grade(kind, w) === 'unknown') lost.push(w);
   eq(lost, []);
-  eq([g.grade('modifier', 'stability_factor'), g.grade('modifier', 'army_attack_factor'), g.grade('modifier', 'operative_slot'), g.grade('effect', 'add_political_power'), g.grade('effect', 'no_such_thing'), g.grade('moment', 'on_daily_GER')], ['full', 'near', 'none', 'full', 'unknown', 'full']);
+  eq([g.grade('modifier', 'stability_factor'), g.grade('modifier', 'army_attack_factor'), g.grade('modifier', 'cannot_use_abilities'), g.grade('effect', 'add_political_power'), g.grade('effect', 'no_such_thing'), g.grade('moment', 'on_daily_GER')], ['full', 'near', 'none', 'full', 'unknown', 'full']);
 });
 
 let failed = 0;

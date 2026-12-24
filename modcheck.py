@@ -34,6 +34,9 @@ NAMED = {
     **dict.fromkeys(("upgrade_intelligence_agency", "has_done_agency_upgrade"), ("upgrade", ("",))),
     **dict.fromkeys(("add_faction_goal", "remove_faction_goal", "complete_faction_goal"), ("goal", ("goal",))),
     "create_faction_from_template": ("template", ("template",)),
+    **dict.fromkeys(("num_finished_operations", "is_preparing_operation", "is_running_operation", "has_finished_collecting_for_operation"), ("operation", ("operation",))),
+    "operative_leader_operation": ("operation", ("",)),
+    **dict.fromkeys(("has_operation_token", "add_operation_token", "remove_operation_token"), ("token", ("token",))),
 }
 # Folders whose blocks are things with a name, and which of their fields name others: field -> kind
 LISTS = {
@@ -42,6 +45,9 @@ LISTS = {
     "common/special_projects/specialization": ("spec", {}),
     "common/special_projects/prototype_rewards": ("reward", {}),
     "common/special_projects/projects": ("project", {"specialization": "spec", "special_project_parent": "project", "breakthrough_cost": "spec", "generic_prototype_rewards": "reward"}),
+    "common/operations": ("operation", {"awarded_tokens": "token", "required_tokens": "token"}),
+    "common/operation_phases": ("phase", {}),
+    "common/operation_tokens": ("token", {}),
     "common/factions/goals": ("goal", {}),
     "common/factions/rules": ("rule", {}),
     "common/factions/templates": ("template", {"manifest": "goal", "goals": "goal", "default_rules": "rule"}),
@@ -190,7 +196,9 @@ def read_list(root: list, found: dict, kind: str, fields: dict) -> None:
             continue
         found["defs"].append((kind, name, line))
         for k, v, at in body:
-            if k in fields:
+            if k == "phases" and isinstance(v, list):  # one of several, each with its weight
+                found["refs"] += [("phase", n or x, i) for n, x, i in v if isinstance(n or x, str) and (n or x) and not CHANGES.search(n or x)]
+            elif k in fields:
                 # One name, or a list of names; the price of a project has its numbers behind them.
                 words = [(v, at)] if isinstance(v, str) else [(n or x, i) for n, x, i in v if n or isinstance(x, str)]
                 found["refs"] += [(fields[k], w, i) for w, i in words if w and not CHANGES.search(w)]
@@ -390,8 +398,8 @@ def read_sprites(text: str, _rel: str) -> dict:
 
 
 KINDS = ("focus", "event", "idea", "decision", "category", "character", "tech", "dynamic", "opinion", "tree",
-         "org", "policy", "spec", "reward", "project", "upgrade", "goal", "rule", "template")
-ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree", "org", "project", "upgrade"}  # defined twice, one of them is lost
+         "org", "policy", "spec", "reward", "project", "upgrade", "goal", "rule", "template", "operation", "phase", "token")
+ONCE = {"focus", "event", "idea", "decision", "character", "tech", "tree", "org", "project", "upgrade", "operation", "phase", "token"}  # defined twice, one of them is lost
 
 
 def check(scripts: list, locs: list, sprites: list, known: dict[str, set], pictures: set, has_file, sure: bool, said: dict[str, set] | None = None) -> tuple[list, dict]:

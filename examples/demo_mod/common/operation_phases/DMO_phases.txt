@@ -1,0 +1,3 @@
+DMO_night_boat = { name = DMO_night_boat desc = DMO_night_boat_desc equipment = { infantry_equipment = 10 } }
+DMO_market_day = { name = DMO_market_day desc = DMO_market_day_desc }
+DMO_quiet_office = { name = DMO_quiet_office desc = DMO_quiet_office_desc }

@@ -1,0 +1,28 @@
+DMO_read_the_ledgers = {
+	name = DMO_read_the_ledgers
+	desc = DMO_read_the_ledgers_desc
+	days = 20
+	network_strength = 15
+	operatives = 1
+	risk_chance = 0.1
+	phases = { DMO_night_boat = 3 DMO_market_day = 1 }
+	phases = { DMO_quiet_office = 1 }
+	awarded_tokens = { DMO_ledger_copy }
+	outcome_execute = { add_political_power = 15 }
+}
+
+DMO_jam_the_cranes = {
+	name = DMO_jam_the_cranes
+	desc = DMO_jam_the_cranes_desc
+	days = 30
+	network_strength = 30
+	operatives = 1
+	risk_chance = 0.25
+	outcome_extra_chance = 0.4
+	available = { has_war_with = FROM }
+	required_tokens = { DMO_ledger_copy }
+	equipment = { infantry_equipment = 50 }
+	phases = { DMO_night_boat = 1 }
+	outcome_execute = { FROM = { add_stability = -0.03 } }
+	outcome_extra_execute = { FROM = { add_war_support = -0.05 } }
+}

@@ -5025,7 +5025,7 @@
       <div class="hoi4-ev-body"><div class="hoi4-ev-desc">${text}</div><div class="hoi4-ev-opts">${options.map(([action, value, label]) => `<button class="hoi4-ev-opt-btn" type="button" data-p="${action}" data-v="${value}">${label}</button>`).join('')}</div></div></div>`;
     if (game.world.over) {
       const { at0 } = game.country(game.tag);
-      return frame(T('Oyun bitti'), T('{0} haritadan silindi', game.countryName(game.tag)), T('Bütün eyaletlerin başka ülkelere geçti. Zamanı geri sarıp başka bir yol deneyebilirsin.'), [['undo', '', at0 ? T('Savaştan önceye dön') : T('Bir yıl öncesine dön')], ['again', '', T('Yeni oyun')]]);
+      return frame(T('Oyun bitti'), T('{0} haritadan silindi', game.countryName(game.tag)), T('Bütün eyaletlerin başka ülkelere geçti. Zamanı geri sarıp başka bir yol deneyebilirsin.'), [['before-war', '', at0 ? T('Savaştan önceye dön') : T('Bir yıl öncesine dön')], ['again', '', T('Yeni oyun')]]);
     }
     if (!l) return '';
     const c = game.countryView(l.from), name = escapeHtml(l.name), wars = c.wars.length ? `<br><br>${T('Şu an savaşta oldukları: {0}. Kabul edersen sen de savaşa girersin.', escapeHtml(c.wars.join(', ')))}` : '';
@@ -7573,7 +7573,7 @@
       if (resume && !heldUp()) startClock(); else play.resume = resume;
     },
     // The end of the country: back to before its last war, or a little less far.
-    undo() {
+    'before-war'() {
       const { points } = play, { at0 } = play.game.country(play.game.tag), before = at0 || play.game.world.day - 365;
       let i = points.length - 1;
       while (i > 0 && points[i].day >= before) i--;
@@ -7650,8 +7650,8 @@
     agent(id) { const read = (k) => (drawerBody.querySelector(`[data-keep="${k}:${id}"]`) || {}).value || '', m = read('mission'), at = read('where'), n = play.game.agents().list.findIndex(x => x.id === id) + 1; act(T('Ajan'), g => g.orderAgent(id, m, at), `${T('ajan')} ${n} ${m} ${at}`); },
     'agent-rest': (id) => act(T('Ajan'), g => g.orderAgent(id, ''), `${T('ajan')} ${play.game.agents().list.findIndex(x => x.id === id) + 1}`), 'new-agent': () => act(T('Ajan'), g => g.newAgent(), 'create_operative_leader = { bypass_recruitment = yes }'),
     cipher: (t) => act(T('Şifre'), g => g.breakCipher(t), `${T('şifre')} ${t}`), 'operate-stop': (i) => act(T('Operasyon'), g => g.stopPlan(Number(i))),
-    operate(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value, at = drawerBody.querySelector(`[data-keep="spot:${id}"]`); act(T('Operasyon'), g => g.startPlan(id, to, at ? at.value : 0), `${T('operasyon')} ${id} ${to}`); },
-    'operate-now'(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value; act(T('Operasyon'), g => g.freePlan(id, to)); },
+    operate(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value, at = drawerBody.querySelector(`[data-keep="spot:${id}"]`); act(T('Operasyon'), g => g.startPlan(id, to, at ? at.value : 0), `${T('operasyon')} ${id} ${to}${at ? ` ${at.value}` : ''}`); },
+    'operate-now'(id) { const to = drawerBody.querySelector(`[data-keep="target:${id}"]`).value, at = drawerBody.querySelector(`[data-keep="spot:${id}"]`); act(T('Operasyon'), g => g.freePlan(id, to, at ? at.value : 0)); },
     mold: (v) => act(T('İttifak kur'), g => g.fromMold(v), `create_faction_from_template = ${v}`), 'goal-add': (v) => act(T('İttifak hedefi'), g => g.aim(v), `add_faction_goal = ${v}`), 'goal-drop': (v) => act(T('İttifak hedefi'), g => g.unaim(v), `remove_faction_goal = ${v}`),
     'goal-end': (v) => act(T('İttifak hedefi'), g => g.fulfil(v), `complete_faction_goal = ${v}`), 'pact-rule': (v) => act(T('İttifak kuralı'), g => g.setPactRule(v), `set_faction_rule = ${v}`),
     'build-at'(v) { const [b, s] = v.split(':'); act(T('İnşaat'), g => g.order(b, Number(s), 1), buildLine(b, s, 1)); },
@@ -7699,7 +7699,7 @@
       act(T('Saldırı: {0}', game.plain(game.nameOfState(to))), g => { went = g.attackState(to, from ? [from] : undefined); });
       if (!went) toast(T('Saldırı başlatılamadı. Birliklerin örgütlenmesi düşük olabilir veya orada başka bir ülke savaşıyor.'), true);
     },
-    deal(v) { const [t, id] = v.split(':'), d = play.game.dealings(t).find(x => x.id === id); if (d) act(`${play.game.countryName(t)}: ${d.name}`, g => g.deal(t, id)); },
+    deal(v) { const [t, id] = v.split(':'), d = play.game.dealings(t).find(x => x.id === id); if (d) act(`${play.game.countryName(t)}: ${d.name}`, g => g.deal(t, id), id === 'guests' ? `${T('gönüllü')} ${t} ${play.game.guestRoom(t)}` : id === 'attache' ? `${T('ataşe')} ${t}` : undefined); },
     // The peace table: next to the map, where states can be picked too.
     table() {
       const { game } = play;

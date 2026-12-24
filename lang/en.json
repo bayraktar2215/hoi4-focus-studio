@@ -2566,5 +2566,13 @@
  "Şifresini çöz": "Break the cipher",
  "şifre": "cipher",
  "şifre TAG": "cipher TAG",
- "şifre çözüldü": "cipher broken"
+ "şifre çözüldü": "cipher broken",
+ "Bu eventin açık seçeneği yok.": "No option of this event is open.",
+ "Bu karar bir hedef ister, örneğin: {0}": "This decision needs a target, for example: {0}",
+ "Bu kararın şu an hedefi yok.": "This decision has no target at the moment.",
+ "En fazla {0} tümen gönderilebilir.": "At most {0} divisions can be sent.",
+ "ataşe": "attache",
+ "gönüllü": "volunteers",
+ "{0} şu an yardım alamıyor: savaşta değil, düşmanın veya ataşen zaten orada.": "{0} cannot be helped at the moment: it is not at war, it is your enemy or your attache is already there.",
+ "{0}. seçenek kapalı: koşulu tutmuyor.": "Option {0} is closed: its condition does not hold."
 }

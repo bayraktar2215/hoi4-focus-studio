@@ -703,7 +703,8 @@ check('a lost war can be taken back', async (p) => {
   const before = await p.evaluate(() => play.game.world.day);
   await p.evaluate(() => { const g = play.game; for (const id in g.country('DMO').arm) delete g.country('DMO').arm[id]; g.country('DMO').div = {}; for (let i = 0; i < 700 && !g.world.over; i++) { g.day(); handleStops(); while (g.pending) g.answer(0); } drawPlay(true); });
   eq(await p.evaluate(() => play.game.world.over > 0), true);
-  await p.click('#play-event [data-p="undo"]');
+  eq(await p.evaluate(() => { mark('late in the war'); mark(''); return play.points.length > 1; }), true, 'one step back would still be in the war');
+  await p.click('#play-event [data-p="before-war"]');
   eq(await p.evaluate((d) => [play.game.world.over, play.game.world.day <= d, play.game.view().wars, play.game.ownerOf(901)], before), [0, true, [], 'DMO']);
 });
 
@@ -1491,6 +1492,8 @@ check('the scenarios page shows what of the mod nobody has tried, and writes sce
   eq([before > 3, await p.locator('[data-sec="lab-reach"] .list-row').count() >= 2], [true, true], `parts are counted: ${before}`);
   await p.click('[data-p="reach-write"]');
   await p.waitForFunction(() => !play.testing && play.tests.size > 3, null, { timeout: 15000 });
+  const boxes = await p.evaluate(() => [...document.querySelectorAll('[data-sec="lab-reach"] .chip')].slice(0, 2).map(x => x.getBoundingClientRect()).map(r => [r.left, r.right, r.top]));
+  if (boxes.length === 2 && boxes[0][2] === boxes[1][2]) eq(boxes[1][0] - boxes[0][1] > 2, true, 'the boxes do not touch');
   const after = await left();
   eq(after < before / 2, true, `most of it is touched now: ${after} of ${before} left`);
 });
